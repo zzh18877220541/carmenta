@@ -1,0 +1,190 @@
+topics:
+  - id: sports
+    name: 体育
+    description: 聊球赛、球队、球星与赛事预测，适合路上打发时间
+    topic_type: general
+
+  - id: esports
+    name: 电子竞技
+    description: 聊游戏战队、赛事与选手八卦（如LPL、TI等）
+    topic_type: general
+
+  - id: games
+    name: 游戏
+    description: 主机/PC/手游推荐、通关体验与新作讨论
+    topic_type: general
+
+  - id: music
+    name: 音乐
+    description: 歌手与歌单分享、演唱会、驾驶场景歌单推荐
+    topic_type: general
+
+  - id: movies
+    name: 电影
+    description: 新片口碑、经典回顾、类型片安利与观后感
+    topic_type: general
+
+  - id: tv_series
+    name: 电视剧
+    description: 热门剧集追更、角色讨论与结局预测
+    topic_type: general
+
+  - id: anime
+    name: 动漫
+    description: 新番推荐、名作回顾、角色与设定讨论
+    topic_type: general
+
+  - id: books
+    name: 图书
+    description: 小说与非虚构荐书、读书清单与金句分享
+    topic_type: general
+
+  - id: tech_news
+    name: 科技快讯
+    description: 新品发布、行业趋势、数码圈动态闲聊
+    topic_type: general
+
+  - id: ai_robotics
+    name: AI与机器人
+    description: 大模型、自动驾驶、机器人新闻与观点
+    topic_type: general
+
+  - id: gadgets
+    name: 数码与硬件
+    description: 手机、耳机、相机与配件选购体验
+    topic_type: general
+
+  - id: cars_ev
+    name: 汽车与电动化
+    description: 新车聊聊、补能体验、用车心得与改装趣事
+    topic_type: general
+
+  - id: travel
+    name: 旅行
+    description: 自驾路线、美食与景点攻略、避坑与季节建议
+    topic_type: general
+
+  - id: food
+    name: 美食
+    description: 餐厅安利、地方小吃、烹饪技巧与健康饮食
+    topic_type: general
+
+  - id: health_fitness
+    name: 健康与健身
+    description: 跑步、力量训练、睡眠与营养科普
+    topic_type: general
+
+  - id: parenting
+    name: 亲子与教育
+    description: 接送孩子、学习方法、成长话题与亲子活动
+    topic_type: general
+
+  - id: career
+    name: 职业与职场
+    description: 求职面试、办公效率、团队协作与成长路径
+    topic_type: general
+
+  - id: finance_investing
+    name: 理财与投资
+    description: 基金股票常识、风险观念与资产配置闲聊
+    topic_type: general
+
+  - id: local_events
+    name: 本地活动
+    description: 城市展览、音乐节、赛事与社区活动
+    topic_type: general
+
+  - id: weather
+    name: 天气
+    description: 当天天气体感、出行穿搭与极端天气注意
+    topic_type: general
+
+  - id: traffic_commute
+    name: 路况与通勤
+    description: 实时路况吐槽、绕行经验与通勤小技巧
+    topic_type: general
+
+  - id: photography
+    name: 摄影
+    description: 器材选择、构图与旅行拍照点分享
+    topic_type: general
+
+  - id: pets
+    name: 宠物
+    description: 萌宠趣事、养护经验、出行注意与友好地点
+    topic_type: general
+
+  - id: fashion
+    name: 时尚与穿搭
+    description: 风格建议、品牌故事与季节穿搭灵感
+    topic_type: general
+
+  - id: astrology_mbti
+    name: 星座与人格
+    description: 星座运势、MBTI 与社交话题破冰
+    topic_type: general
+
+  - id: festivals_holidays
+    name: 节日与假期
+    description: 节日传统、出行计划与家庭活动灵感
+    topic_type: general
+
+  - id: language_learning
+    name: 语言学习
+    description: 英语口语、词汇记忆与多语学习经验
+    topic_type: general
+
+  - id: jokes_fun
+    name: 段子与趣闻
+    description: 冷笑话、新闻花絮与轻松互动
+    topic_type: general
+
+  - id: life_hacks
+    name: 生活技巧
+    description: 效率工具、家务妙招与出行小贴士
+    topic_type: general
+
+  - id: mindfulness
+    name: 心理与情绪
+    description: 压力管理、专注练习与通勤放松法
+    topic_type: general
+
+  - id: environment
+    name: 环境与可持续
+    description: 低碳出行、环保小知识与城市绿化
+    topic_type: general
+
+  - id: science_space
+    name: 科学与航天
+    description: 趣味科学、太空探索与天文新知
+    topic_type: general
+
+  - id: home_improvement
+    name: 家居与收纳
+    description: 装修经验、收纳改造与居家舒适度提升
+    topic_type: general
+
+  - id: gardening
+    name: 园艺
+    description: 阳台种植、花草养护与园艺工具分享
+    topic_type: general
+
+  - id: culture_history
+    name: 文化与历史
+    description: 历史故事、民俗文化与城市记忆
+    topic_type: general
+
+  - id: podcasts
+    name: 播客
+    description: 通勤可听节目推荐、主播与选题讨论
+    topic_type: general
+
+  - id: productivity
+    name: 生产力与学习
+    description: 笔记方法、时间管理与工具流实践
+    topic_type: general
+
+  - id: milktea
+    name: 奶茶
+    description: 用户的奶茶偏好
+    topic_type: general

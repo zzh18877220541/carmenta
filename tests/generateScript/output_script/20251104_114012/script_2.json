@@ -1,0 +1,44 @@
+{
+  "schedule": {
+    "id": "f0ce34f6-7a04-4de6-b51e-678ca1e81d50",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_grocery_stopby",
+      "name": "顺路超市购物",
+      "description": "回家路上顺路去超市，需推荐就近停车位与停靠时间提醒",
+      "interval": 20,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-16T17:45:32",
+    "end_time": "2025-08-16T18:15:47"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "location_query",
+    "climate_control",
+    "music_entertainment",
+    "food",
+    "weather",
+    "traffic_commute",
+    "life_hacks",
+    "photography",
+    "window_control",
+    "system_status"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户需要去超市购物",
+    "导航到附近超市并调用路线规划工具，选择最优路线",
+    "查询实时路况并估算到达时间，提醒超市营业时间",
+    "根据天气情况调节车内空调温度，保持舒适环境",
+    "聊美食话题：讨论今晚想做的菜和需要购买的食材清单",
+    "调用天气查询工具：确认购物期间是否会下雨，提醒带伞",
+    "聊通勤路况：分享避开晚高峰的小技巧和备选路线",
+    "调用音乐娱乐工具：播放轻松购物主题歌单，营造氛围",
+    "调用位置查询工具：寻找超市附近可用停车位并推荐",
+    "聊生活技巧：分享快速选购生鲜和节省时间的购物策略",
+    "调用车窗控制工具：根据室外温度和空气质量调整车窗开合",
+    "调用系统状态工具：确认车辆剩余电量/油量是否足够往返",
+    "临近超市时提醒准备下车，确认停车位置和预计停留时间"
+  ]
+}

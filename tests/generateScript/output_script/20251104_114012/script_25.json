@@ -1,0 +1,50 @@
+{
+  "schedule": {
+    "id": "9fad0a01-35f5-4cba-9679-8a2c9e39b644",
+    "schedule_type": "pre",
+    "scenario": {
+      "id": "scene_commute_evening",
+      "name": "晚高峰回家",
+      "description": "下班高峰回家，偏好少红绿灯或高速优先策略",
+      "interval": 60,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-26T17:20:00",
+    "end_time": "2025-08-26T18:25:00"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "seat_adjustment",
+    "traffic_commute",
+    "music",
+    "cars_ev",
+    "jokes_fun",
+    "weather",
+    "event_ticket_info",
+    "system_status",
+    "media_control",
+    "photography"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是下班回家",
+    "导航到家庭地址并调用路线规划工具，要求少红绿灯或高速优先策略",
+    "查询实时路况并估算到达时间，告知预计到家时间",
+    "根据车内环境调节空调温度和座椅舒适度",
+    "聊路况与通勤：分享晚高峰避堵经验和常用绕行路线",
+    "调用音乐娱乐工具：播放适合下班放松的轻音乐或流行歌单",
+    "用户询问车辆当前状态，调用系统状态工具显示空调、电量等信息",
+    "聊汽车与电动化：讨论电动车在拥堵路段的能耗表现",
+    "调用多媒体控制：根据用户偏好调整音量和播放模式",
+    "用户提到之前讨论过的赛事门票信息：确认2025-08-28 19:30的球赛座位和停车建议",
+    "聊天气：讨论当晚天气是否适合开窗通风",
+    "调用车窗控制：根据用户要求微调车窗开合程度",
+    "讲个轻松的笑话或趣闻缓解拥堵焦虑",
+    "调用拍照工具：记录晚霞或有趣的路况瞬间",
+    "行程将近结束时提醒即将到家，确认小区入口和停车位置",
+    "结束导航并确认行程完成，准备停车"
+  ]
+}

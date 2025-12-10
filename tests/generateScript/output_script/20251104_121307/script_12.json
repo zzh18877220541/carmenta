@@ -1,0 +1,50 @@
+{
+  "schedule": {
+    "id": "e5f792b5-6324-4476-81d4-7e1d2b44085c",
+    "schedule_type": "memory",
+    "scenario": {
+      "id": "scene_test_drive_dealer",
+      "name": "试驾-4S店",
+      "description": "前往4S店试驾，需预约时间提醒与路线时间缓冲",
+      "interval": 30,
+      "pre_memories": [
+        {
+          "id": "test_drive_appointment",
+          "name": "试驾预约信息",
+          "description": "之前讨论过的试驾预约时间、4S店位置、感兴趣的车型等信息",
+          "topic_type": "memory",
+          "start_time": null,
+          "end_time": null
+        }
+      ]
+    },
+    "start_time": "2025-08-02T09:15:00",
+    "end_time": "2025-08-02T10:15:00"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "cars_ev",
+    "tech_news",
+    "jokes_fun",
+    "weather_query",
+    "photography"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是要去4S店试驾",
+    "导航到预约的4S店地址，调用路线规划工具并预留10分钟缓冲时间",
+    "查询实时路况并估算到达时间，确认能否在预约时间前到达",
+    "根据当前天气状况调节车内空调温度，确保舒适试驾环境",
+    "聊汽车话题：讨论近期热门新能源车型的优缺点和试驾期待",
+    "调用音乐娱乐工具：播放适合驾驶的轻快歌单，营造轻松氛围",
+    "聊科技新闻：讨论最新发布的智能汽车技术和自动驾驶进展",
+    "遇到红灯等待时，调用车窗控制工具：适当开窗通风换气",
+    "讲个轻松笑话缓解试驾前的紧张情绪，保持愉快氛围",
+    "调用拍照工具：记录沿途有趣的车流或风景，分享试驾心情",
+    "临近4S店时提醒用户准备下车，确认具体入口和停车位置",
+    "到达后确认试驾预约信息，祝用户试驾体验愉快"
+  ]
+}

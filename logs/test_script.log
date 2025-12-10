@@ -1,0 +1,111 @@
+====================================
+   Script Generation Runner   
+====================================
+准备生成 10 条脚本...
+脚本输出目录: /home/zzh/carmenta/datasets/tests/generateScript/output_script/20251104_121307
+写入文件: script_1.json
+写入文件: script_2.json
+写入文件: script_3.json
+写入文件: script_4.json
+写入文件: script_5.json
+写入文件: script_6.json
+写入文件: script_7.json
+写入文件: script_8.json
+写入文件: script_9.json
+写入文件: script_10.json
+写入文件: script_11.json
+写入文件: script_12.json
+写入文件: script_13.json
+写入文件: script_14.json
+写入文件: script_15.json
+写入文件: script_16.json
+写入文件: script_17.json
+写入文件: script_18.json
+写入文件: script_19.json
+
+[1/19] 顺路洗车 · standard
+  时间段: 2025-07-21 10:15:32 -> 2025-07-21 10:45:17
+  话题预览: navigation, traffic_info, weather_query, music_entertainment, climate_control, ...
+
+[2/19] 深夜驾驶 · standard
+  时间段: 2025-07-22 23:10:32 -> 2025-07-23 00:05:17
+  话题预览: navigation, traffic_info, climate_control, music_entertainment, weather_query, ...
+
+[3/19] 晚高峰回家 · standard
+  时间段: 2025-07-24 17:42:13 -> 2025-07-24 18:41:27
+  话题预览: navigation, traffic_info, climate_control, music_entertainment, window_control, ...
+
+[4/19] 纯电-紧急补能 · standard
+  时间段: 2025-07-25 19:15:33 -> 2025-07-25 19:45:22
+  话题预览: navigation, location_query, climate_control, music_entertainment, window_control, ...
+
+[5/19] 早高峰通勤 · standard
+  时间段: 2025-07-26 08:15:33 -> 2025-07-26 09:18:27
+  话题预览: navigation, traffic_info, climate_control, music_entertainment, system_status, ...
+
+[6/19] 商场停车 · standard
+  时间段: 2025-07-27 14:35:18 -> 2025-07-27 15:12:43
+  话题预览: navigation, traffic_info, location_query, climate_control, music_entertainment, ...
+
+[7/19] 深夜驾驶 · pre
+  时间段: 2025-07-28 22:15:30 -> 2025-07-28 23:05:18
+  插入记忆脚本数: 4
+  话题预览: navigation, traffic_info, climate_control, music_entertainment, window_control, ...
+
+[8/19] 早高峰通勤 · standard
+  时间段: 2025-07-29 07:35:22 -> 2025-07-29 08:32:18
+  插入记忆脚本数: 3
+  话题预览: navigation, traffic_info, climate_control, music_entertainment, weather_query, ...
+
+[9/19] 小区停车 · standard
+  时间段: 2025-07-30 21:15:32 -> 2025-07-30 21:35:18
+  插入记忆脚本数: 2
+  话题预览: navigation, climate_control, music_entertainment, window_control, vehicle_security, ...
+
+[10/19] 学校接送 · standard
+  时间段: 2025-07-31 16:45:22 -> 2025-07-31 17:25:38
+  插入记忆脚本数: 1
+  话题预览: navigation, traffic_info, climate_control, window_control, music_entertainment, ...
+
+[11/19] 纯电-紧急补能 · standard
+  时间段: 2025-08-01 18:15:22 -> 2025-08-01 19:25:38
+  插入记忆脚本数: 0
+  话题预览: navigation, traffic_info, climate_control, music_entertainment, cars_ev, ...
+
+[12/19] 试驾-4S店 · memory
+  时间段: 2025-08-02 09:15:00 -> 2025-08-02 10:15:00
+  话题预览: navigation, traffic_info, climate_control, music_entertainment, window_control, ...
+
+[13/19] 顺路洗车 · standard
+  时间段: 2025-08-03 14:20:00 -> 2025-08-03 14:35:00
+  话题预览: navigation, traffic_info, weather_query, music_entertainment, climate_control, ...
+
+[14/19] 雨天通勤 · pre
+  时间段: 2025-08-04 08:15:30 -> 2025-08-04 09:25:45
+  插入记忆脚本数: 2
+  话题预览: navigation, traffic_info, climate_control, weather_query, music_entertainment, ...
+
+[15/19] 早高峰通勤 · standard
+  时间段: 2025-08-05 08:15:32 -> 2025-08-05 09:15:32
+  插入记忆脚本数: 1
+  话题预览: navigation, traffic_info, climate_control, music_entertainment, weather_query, ...
+
+[16/19] 雨天通勤 · standard
+  时间段: 2025-08-06 08:15:32 -> 2025-08-06 09:25:42
+  插入记忆脚本数: 0
+  话题预览: navigation, traffic_info, weather_query, climate_control, window_control, ...
+
+[17/19] 医院就诊 · memory
+  时间段: 2025-08-07 09:15:00 -> 2025-08-07 09:55:00
+  话题预览: navigation, traffic_info, climate_control, health_fitness, music_entertainment, ...
+
+[18/19] 外卖自取 · pre
+  时间段: 2025-08-08 12:15:00 -> 2025-08-08 12:35:00
+  插入记忆脚本数: 0
+  话题预览: navigation, traffic_info, climate_control, music_entertainment, window_control, ...
+
+[19/19] 送人-机场出发 · memory
+  时间段: 2025-08-09 07:15:00 -> 2025-08-09 08:45:00
+  话题预览: navigation, traffic_info, weather_query, climate_control, music_entertainment, ...
+
+共生成 19 条脚本，全部写入本地文件。

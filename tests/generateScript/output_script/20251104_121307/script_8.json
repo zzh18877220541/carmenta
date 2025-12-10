@@ -1,0 +1,49 @@
+{
+  "schedule": {
+    "id": "85849706-a837-47a4-a79b-9fe759c39646",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_commute_morning",
+      "name": "早高峰通勤",
+      "description": "早上通勤，需避堵与车内环境（空调/音乐）一键优化",
+      "interval": 60,
+      "pre_memories": null
+    },
+    "start_time": "2025-07-29T07:35:22",
+    "end_time": "2025-07-29T08:32:18"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "weather_query",
+    "cars_ev",
+    "sports",
+    "tech_news",
+    "jokes_fun",
+    "life_hacks",
+    "window_control",
+    "seat_adjustment",
+    "media_control",
+    "system_status",
+    "location_query"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是去公司上班",
+    "导航到公司地址并调用路线规划工具，要求避开早高峰拥堵路段",
+    "查询实时路况并估算到达时间，告知能否在9:00前到达",
+    "根据车内温度调节空调至舒适温度，开启座椅通风功能",
+    "查询今日天气情况，提醒是否需要带伞或调整穿着",
+    "聊汽车话题：讨论最近新款电动车的续航表现和充电便利性",
+    "调用音乐娱乐工具：推荐适合早晨通勤的活力歌单并开始播放",
+    "聊体育话题：聊聊昨晚NBA夏季联赛中国球员的表现和潜力",
+    "遇到前方拥堵路段，调用路况工具寻找替代路线并估算时间差",
+    "聊科技新闻：讨论最新发布的折叠屏手机使用体验和耐用性",
+    "调用车窗控制工具：根据空气质量建议适当开窗通风",
+    "讲个轻松笑话或趣闻缓解通勤压力",
+    "分享生活技巧：介绍几个提高通勤效率的手机APP或车载功能",
+    "行程接近结束时提醒即将到达，确认公司具体入口和停车位置",
+    "查询附近可用停车位，提供最优停车建议"
+  ]
+}

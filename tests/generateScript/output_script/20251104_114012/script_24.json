@@ -1,0 +1,40 @@
+{
+  "schedule": {
+    "id": "601c7607-2464-4fe6-baa4-a8f5bcff0b45",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_food_pickup_takeout",
+      "name": "外卖自取",
+      "description": "去门店自取餐品，需门店短停点与取餐时间同步",
+      "interval": 20,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-26T16:15:28",
+    "end_time": "2025-08-26T16:35:48"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "food",
+    "weather_query",
+    "window_control",
+    "photography",
+    "location_query",
+    "system_status"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是要去门店自取外卖",
+    "导航到外卖门店地址并调用路线规划工具，选择最优路线",
+    "查询实时路况并估算到达时间，确保取餐时间同步",
+    "根据天气状况调节车内空调温度，保持舒适环境",
+    "播放轻松的背景音乐，营造愉快的取餐氛围",
+    "聊美食话题：讨论这家外卖店的招牌菜和用户平时的点餐偏好",
+    "调用天气查询工具：确认取餐时段的天气情况，是否需要带伞",
+    "用户觉得车内空气闷，要求微开车窗通风，调用车窗控制工具",
+    "途经有趣街景时，用户想拍照记录，调用拍照工具拍摄车外照片",
+    "即将到达门店时，调用位置查询确认具体取餐窗口位置",
+    "到达门店后查询车辆系统状态，确认空调车窗已关闭准备下车取餐"
+  ]
+}

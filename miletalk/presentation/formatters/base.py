@@ -1,0 +1,136 @@
+"""
+Base Output Formatter - 输出格式化器基类
+
+定义输出格式化器的统一接口
+"""
+
+from abc import ABC, abstractmethod
+from typing import Optional
+from miletalk.core.models import Turn, UserProfile
+
+
+class OutputFormatter(ABC):
+    """输出格式化器基类
+    
+    所有输出格式化器都应该继承此类并实现其抽象方法。
+    这样可以确保业务逻辑与输出格式完全解耦。
+    """
+    
+    @abstractmethod
+    def user_profile_display(self, user_profile: UserProfile):
+        """显示用户档案
+        
+        Args:
+            user_profile: 用户档案对象
+        """
+        pass
+    
+    @abstractmethod
+    def session_start(self, session_id: int, total_sessions: int, scenario_name: str,
+                      start_time=None, end_time=None, memory_topic_time=None):
+        """会话开始时调用
+        
+        Args:
+            session_id: 当前会话ID
+            total_sessions: 总会话数
+            scenario_name: 场景名称
+            start_time: 会话开始时间
+            end_time: 会话结束时间
+            memory_topic_time: 记忆话题时间
+        """
+        pass
+    
+    @abstractmethod
+    def turn_output(self, turn: Turn, turn_id: int):
+        """输出单个对话轮次
+        
+        Args:
+            turn: 对话轮次对象
+            turn_id: 轮次ID
+        """
+        pass
+    
+    @abstractmethod
+    def session_end(self):
+        """会话结束时调用"""
+        pass
+    
+    @abstractmethod
+    def conversation_complete(self, total_sessions: int):
+        """所有对话完成时调用
+        
+        Args:
+            total_sessions: 总会话数
+        """
+        pass
+    
+    @abstractmethod
+    def memory_operation(self, operation_type: str, details: dict):
+        """输出记忆操作
+        
+        Args:
+            operation_type: 操作类型 ('add', 'update', 'delete', 'noop')
+            details: 操作详情字典
+        """
+        pass
+    
+    @abstractmethod
+    def finalize(self):
+        """完成所有输出操作
+        
+        用于执行清理工作，如关闭文件、刷新缓冲区等
+        """
+        pass
+
+
+class MultiOutputFormatter(OutputFormatter):
+    """多输出格式化器
+    
+    允许同时使用多个格式化器，例如同时输出到控制台和HTML文件
+    """
+    
+    def __init__(self, formatters: list[OutputFormatter]):
+        """初始化多输出格式化器
+        
+        Args:
+            formatters: 格式化器列表
+        """
+        self.formatters = formatters
+    
+    def user_profile_display(self, user_profile: UserProfile):
+        """所有格式化器的用户档案显示"""
+        for formatter in self.formatters:
+            formatter.user_profile_display(user_profile)
+    
+    def session_start(self, session_id: int, total_sessions: int, scenario_name: str,
+                      start_time=None, end_time=None, memory_topic_time=None):
+        """所有格式化器的会话开始"""
+        for formatter in self.formatters:
+            formatter.session_start(session_id, total_sessions, scenario_name,
+                                   start_time, end_time, memory_topic_time)
+    
+    def turn_output(self, turn: Turn, turn_id: int):
+        """所有格式化器的轮次输出"""
+        for formatter in self.formatters:
+            formatter.turn_output(turn, turn_id)
+    
+    def session_end(self):
+        """所有格式化器的会话结束"""
+        for formatter in self.formatters:
+            formatter.session_end()
+    
+    def conversation_complete(self, total_sessions: int):
+        """所有格式化器的对话完成"""
+        for formatter in self.formatters:
+            formatter.conversation_complete(total_sessions)
+    
+    def memory_operation(self, operation_type: str, details: dict):
+        """所有格式化器的记忆操作"""
+        for formatter in self.formatters:
+            formatter.memory_operation(operation_type, details)
+    
+    def finalize(self):
+        """所有格式化器的最终化"""
+        for formatter in self.formatters:
+            formatter.finalize()
+

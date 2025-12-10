@@ -1,0 +1,59 @@
+{
+  "schedule": {
+    "id": "023e67fd-d0c0-451b-8a9a-eb199eaa7bf5",
+    "schedule_type": "memory",
+    "scenario": {
+      "id": "scene_hospital_visit",
+      "name": "医院就诊",
+      "description": "前往医院，需选择合适门诊楼/车库入口并记录就诊信息",
+      "interval": 40,
+      "pre_memories": [
+        {
+          "id": "hospital_appointment",
+          "name": "就诊预约信息",
+          "description": "之前讨论过的就诊预约时间、科室、医生等信息",
+          "topic_type": "memory",
+          "start_time": null,
+          "end_time": null
+        }
+      ]
+    },
+    "start_time": "2025-08-07T09:15:00",
+    "end_time": "2025-08-07T09:55:00"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "health_fitness",
+    "music_entertainment",
+    "weather_query",
+    "location_query",
+    "window_control",
+    "seat_adjustment",
+    "system_status",
+    "sports",
+    "movies",
+    "food",
+    "jokes_fun",
+    "life_hacks"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是要去医院就诊",
+    "导航到医院并调用路线规划工具，选择最优路线避开拥堵",
+    "查询实时路况并估算到达时间，确认能否在预约时间前到达",
+    "根据天气情况调节车内空调温度和座椅舒适度",
+    "聊健康话题：询问用户最近的身体状况和就诊原因，给予关心和建议",
+    "调用音乐娱乐工具：播放轻松舒缓的音乐帮助用户放松心情",
+    "聊电影话题：讨论最近热门的医疗题材剧集或电影情节",
+    "查询医院周边停车场信息，推荐最方便的停车位置",
+    "聊美食话题：推荐医院附近适合就诊后休息的餐厅或咖啡馆",
+    "调用车窗控制工具：根据车内空气流通需求微调车窗开合程度",
+    "聊体育话题：讨论昨晚的篮球比赛结果和球星表现",
+    "调用系统状态工具：检查车辆各项功能是否正常运行",
+    "讲个轻松的笑话缓解用户紧张情绪",
+    "提供生活小技巧：如何快速找到医院科室和办理就诊手续",
+    "临近医院时提醒用户准备下车，确认具体门诊楼入口位置",
+    "确认就诊预约信息，提醒带齐相关证件和资料"
+  ]
+}

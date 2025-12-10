@@ -1,0 +1,100 @@
+# 工具话题配置文件
+# 基于车机助手的工具功能，转换为对话话题
+# 每个工具话题描述了该工具的功能和使用场景
+
+tool_topics:
+  # 日程管理类
+  - id: schedule_management
+    topic_type: tool_call
+    name: 日程管理
+    description: 添加会议、约会、提醒等日程安排，查询和管理个人日程
+    related_tools: [add_schedule, search_schedules]
+
+  # 车辆控制类
+  - id: climate_control
+    topic_type: tool_call
+    name: 空调温控
+    description: 调节车内温度、开关空调、控制不同区域的温度设置
+    related_tools: [adjust_temperature, control_ac, turn_on_ac, turn_off_ac, car_control]
+
+  - id: window_control
+    topic_type: tool_call
+    name: 车窗控制
+    description: 打开或关闭车窗、天窗，调节车窗开合程度
+    related_tools: [open_window, close_window, control_window, car_control]
+
+  - id: lighting_control
+    topic_type: tool_call
+    name: 车灯控制
+    description: 控制车内外灯光，包括氛围灯、阅读灯、车灯等
+    related_tools: [control_light, car_control]
+
+  - id: seat_adjustment
+    topic_type: tool_call
+    name: 座椅调节
+    description: 调节座椅加热、通风、按摩功能，调整座椅位置
+    related_tools: [control_seat]
+
+  - id: vehicle_security
+    topic_type: tool_call
+    name: 车辆安全
+    description: 控制车锁、儿童锁等安全功能
+    related_tools: [car_control]
+
+  # 多媒体娱乐类
+  - id: music_entertainment
+    topic_type: tool_call
+    name: 音乐娱乐
+    description: 播放音乐、切换歌曲、选择歌手或歌单
+    related_tools: [music_play, control_media]
+
+  - id: media_control
+    topic_type: tool_call
+    name: 多媒体控制
+    description: 控制音量、播放暂停、切换音源等多媒体操作
+    related_tools: [control_volume, control_media]
+
+  # 导航出行类
+  - id: navigation
+    topic_type: tool_call
+    name: 导航路线
+    description: 搜索地点、规划路线、开始导航到目的地
+    related_tools: [search_poi, path_planning, start_navigation]
+
+  - id: weather_query
+    topic_type: tool_call
+    name: 天气查询
+    description: 查询当前天气、未来天气预报、24小时天气变化
+    related_tools: [area_to_weather, get_city_weather, weather_hour24]
+
+  - id: traffic_info
+    topic_type: tool_call
+    name: 路况信息
+    description: 查询实时路况、规划最优路线、避开拥堵路段
+    related_tools: [path_planning]
+
+  # 信息查询类
+  - id: location_query
+    topic_type: tool_call
+    name: 位置查询
+    description: 查询当前位置、搜索附近地点、获取地址信息
+    related_tools: [ip_location, search_poi]
+
+  - id: express_tracking
+    topic_type: tool_call
+    name: 快递查询
+    description: 查询快递物流信息、追踪包裹状态
+    related_tools: [express_tracking]
+
+  - id: system_status
+    topic_type: tool_call
+    name: 系统状态
+    description: 查询车辆当前状态，如空调、车灯、车速等
+    related_tools: [get_system_status]
+
+  # 拍照功能
+  - id: photography
+    topic_type: tool_call
+    name: 拍照记录
+    description: 拍摄车内外照片、记录行程瞬间
+    related_tools: [take_picture, crop_and_resize]

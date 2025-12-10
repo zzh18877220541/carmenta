@@ -1,0 +1,61 @@
+{
+  "schedule": {
+    "id": "967369b4-053f-48a6-8c51-42f0a2e8d9a4",
+    "schedule_type": "memory",
+    "scenario": {
+      "id": "scene_dropoff_airport_departure",
+      "name": "送人-机场出发",
+      "description": "送家人去机场，需估算路况与安检所需时间，提醒提前出发",
+      "interval": 50,
+      "pre_memories": [
+        {
+          "id": "airport_dropoff_person",
+          "name": "机场送人信息",
+          "description": "讨论要送谁去机场、航班号、起飞时间等信息",
+          "topic_type": "memory",
+          "start_time": null,
+          "end_time": null
+        }
+      ]
+    },
+    "start_time": "2025-08-09T07:15:00",
+    "end_time": "2025-08-09T08:45:00"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "weather_query",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "seat_adjustment",
+    "system_status",
+    "location_query",
+    "photography",
+    "traffic_commute",
+    "music",
+    "movies",
+    "travel",
+    "food",
+    "jokes_fun"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户要送家人去机场，航班时间为09:30",
+    "导航到机场并调用路线规划工具，要求计算最佳路线和预计到达时间",
+    "查询实时路况并估算安检所需时间，提醒用户提前出发避免误机",
+    "根据天气情况调节车内空调温度，确保舒适乘车环境",
+    "调用音乐娱乐工具，播放轻松愉快的旅行歌单缓解送别情绪",
+    "聊交通路况：分享早高峰机场高速的常见拥堵点和绕行经验",
+    "聊音乐：讨论最近热门的旅行主题歌曲和适合长途飞行的音乐推荐",
+    "调整座椅舒适度，为长途驾驶做好准备",
+    "聊电影：分享最近上映的适合在飞机上观看的电影推荐",
+    "查询系统状态，确认车辆燃油/电量是否足够往返机场",
+    "聊旅行：讨论机场美食和免税店购物攻略，为家人提供建议",
+    "调用车窗控制工具，根据空气质量适当通风换气",
+    "聊美食：推荐机场周边的特色早餐店，让家人出发前享用",
+    "行程中途调用拍照工具，记录送别时的温馨瞬间",
+    "聊轻松趣闻：分享几个有趣的旅行段子缓解离别氛围",
+    "临近机场时提醒用户注意航站楼入口和临时停车区域",
+    "确认到达机场后协助家人拿行李，并祝福旅途平安"
+  ]
+}

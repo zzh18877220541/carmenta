@@ -1,0 +1,40 @@
+{
+  "schedule": {
+    "id": "586d6508-0508-41a2-a6ac-86dab1540169",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_carwash_detour",
+      "name": "顺路洗车",
+      "description": "路过洗车店，需评估排队时长与是否值得绕行",
+      "interval": 15,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-03T14:20:00",
+    "end_time": "2025-08-03T14:35:00"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "weather_query",
+    "music_entertainment",
+    "climate_control",
+    "cars_ev",
+    "traffic_commute",
+    "jokes_fun",
+    "life_hacks",
+    "photography"
+  ],
+  "stages": [
+    "唤醒车载助手，用户询问前方洗车店排队情况",
+    "调用导航工具查询附近洗车店位置和实时排队等待时间",
+    "调用路况工具评估绕行洗车对整体行程时间的影响",
+    "根据天气情况讨论是否需要立即洗车（如近期是否有雨）",
+    "聊汽车话题：讨论电动车洗车注意事项和保养技巧",
+    "调用音乐工具播放轻松的车内音乐缓解等待焦虑",
+    "聊通勤话题：分享避开洗车高峰时段的小技巧",
+    "调节车内空调温度，确保等待时舒适度",
+    "聊轻松话题：讲个关于洗车的有趣段子缓解情绪",
+    "调用拍照工具记录洗车前后对比照片",
+    "确认洗车完成，重新规划最优路线继续行程"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "schedule": {
+    "id": "ac7a0178-4a7e-46f3-b2de-18742dc20ae1",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_carwash_detour",
+      "name": "顺路洗车",
+      "description": "路过洗车店，需评估排队时长与是否值得绕行",
+      "interval": 15,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-20T14:15:33",
+    "end_time": "2025-08-20T14:35:18"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "location_query",
+    "climate_control",
+    "music_entertainment",
+    "cars_ev",
+    "traffic_commute",
+    "jokes_fun",
+    "life_hacks",
+    "photography"
+  ],
+  "stages": [
+    "唤醒车载助手，用户表示路过洗车店想评估是否值得绕行洗车",
+    "调用导航工具规划到洗车店的路线并计算绕行距离和时间成本",
+    "查询实时路况信息，评估洗车店当前排队情况和预计等待时长",
+    "根据天气状况建议是否适合洗车（如近期是否下雨）",
+    "调节车内空调温度，营造舒适讨论环境",
+    "聊汽车话题：讨论电动车洗车注意事项和不同洗车方式的优缺点",
+    "调用音乐娱乐工具播放轻松的背景音乐缓解决策焦虑",
+    "聊通勤技巧：分享避开洗车高峰时段的小贴士和经验",
+    "插入幽默段子：讲一个关于洗车排队的有趣经历或笑话",
+    "建议用户如果决定洗车，可调用拍照工具记录洗车前后的对比",
+    "最终给出综合建议：是否值得绕行洗车，并提供备选方案"
+  ]
+}

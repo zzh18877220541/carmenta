@@ -1,0 +1,48 @@
+{
+  "schedule": {
+    "id": "a0cad6b7-bd20-45d0-869b-cad610e4690e",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_commute_morning",
+      "name": "早高峰通勤",
+      "description": "早上通勤，需避堵与车内环境（空调/音乐）一键优化",
+      "interval": 60,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-21T07:32:18",
+    "end_time": "2025-08-21T08:35:42"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "weather_query",
+    "location_query",
+    "system_status",
+    "traffic_commute",
+    "music",
+    "esports",
+    "tech_news",
+    "jokes_fun",
+    "cars_ev"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是去公司上班",
+    "导航到公司地址并调用路线规划工具，要求避开早高峰拥堵路段",
+    "查询实时路况并估算到达时间，告知能否在9:00前到达",
+    "调节车内空调温度至舒适状态，开启座椅通风功能",
+    "播放适合早晨通勤的轻快音乐歌单",
+    "聊路况与通勤：分享避开某个拥堵路口的经验技巧",
+    "聊电竞：讨论最近英雄联盟全球总决赛的战队表现和热门英雄",
+    "查询当前天气情况，提醒是否需要调整车窗或空调",
+    "聊科技新闻：聊聊最新发布的折叠屏手机使用体验和优缺点",
+    "调用系统状态工具：检查车辆当前空调、音乐播放状态是否正常",
+    "讲一个轻松的笑话或趣闻缓解早高峰压力",
+    "聊汽车电动化：交流电动车在拥堵路段的能耗表现和节能技巧",
+    "行程接近结束时提醒即将到达公司",
+    "询问公司园区具体入口和最近停车位情况，调用POI查询工具",
+    "确认到达后关闭音乐和空调，准备下车"
+  ]
+}

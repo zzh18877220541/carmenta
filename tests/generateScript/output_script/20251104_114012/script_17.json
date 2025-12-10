@@ -1,0 +1,41 @@
+{
+  "schedule": {
+    "id": "0e37f5ce-8647-409d-88b2-336dc2ec395a",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_pet_transport",
+      "name": "宠物出行",
+      "description": "携带宠物外出，需调整车内温度/除味并避开限宠区域",
+      "interval": 10,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-23T09:15:32",
+    "end_time": "2025-08-23T10:25:18"
+  },
+  "topics": [
+    "navigation",
+    "climate_control",
+    "pets",
+    "music_entertainment",
+    "traffic_info",
+    "weather_query",
+    "location_query",
+    "window_control",
+    "media_control",
+    "photography"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户要带宠物出行并询问目的地",
+    "规划导航路线，特别要求避开宠物限制区域和拥堵路段",
+    "调节车内温度至宠物舒适范围（22-24℃），开启空气净化功能",
+    "聊宠物话题：讨论不同品种狗狗的出行适应性和注意事项",
+    "查询实时天气情况，确认户外温度是否适合宠物活动",
+    "播放轻松舒缓的背景音乐，帮助宠物保持平静",
+    "途中遇到临时交通管制，重新规划路线避开限行区域",
+    "聊旅行话题：分享宠物友好型酒店和景点的选择经验",
+    "用户要求微调车窗开合程度，保持通风同时防止宠物跳出",
+    "途经风景优美路段时，建议拍摄宠物在车内的可爱瞬间",
+    "临近目的地时提醒用户准备宠物用品，确认停车位置",
+    "到达宠物友好区域后，确认周边设施和注意事项"
+  ]
+}

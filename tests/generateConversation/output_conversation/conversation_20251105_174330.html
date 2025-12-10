@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>车机对话记录</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f7fa;
+            line-height: 1.6;
+            color: #333;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .header h1 {
+            margin: 0 0 10px 0;
+            font-size: 32px;
+            font-weight: 600;
+        }
+        
+        .header p {
+            margin: 0;
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        
+        .session {
+            background: white;
+            border-radius: 12px;
+            padding: 0;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        
+        .session-header {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 20px 25px;
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .session-time-info {
+            background-color: #f8f9fa;
+            padding: 15px 25px;
+            border-bottom: 2px solid #e9ecef;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .time-item {
+            color: #495057;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .session-body {
+            padding: 25px;
+        }
+        
+        .turn {
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .turn:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .turn.user {
+            background-color: #e3f2fd;
+            border-left-color: #2196f3;
+        }
+        
+        .turn.assistant {
+            background-color: #e8f5e9;
+            border-left-color: #4caf50;
+        }
+        
+        .turn-header {
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+        }
+        
+        .turn-header .icon {
+            font-size: 22px;
+        }
+        
+        .turn-content {
+            margin-left: 32px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            line-height: 1.8;
+        }
+        
+        /* 思考部分高亮样式 */
+        .thinking {
+            background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
+            border-left: 4px solid #ff9800;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(255, 152, 0, 0.15);
+        }
+        
+        .thinking-title {
+            font-weight: 700;
+            color: #e65100;
+            margin-bottom: 10px;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .thinking-content {
+            color: #5d4037;
+            line-height: 1.8;
+            padding-left: 10px;
+        }
+        
+        /* JSON代码块样式 */
+        .json-block {
+            background-color: #263238;
+            color: #aed581;
+            padding: 18px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        
+        .flags {
+            margin-top: 12px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .flag {
+            background-color: #fff3cd;
+            color: #856404;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            border: 1px solid #ffeaa7;
+            font-weight: 500;
+        }
+        
+        .tool-call {
+            background-color: #fff9c4;
+            color: #f57f17;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-top: 12px;
+            display: inline-block;
+            font-weight: 500;
+            border: 1px solid #fff59d;
+        }
+        
+        .session-end {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            margin-top: 25px;
+            padding: 15px;
+            background-color: #f5f5f5;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding: 25px;
+            background: white;
+            border-radius: 12px;
+            color: #666;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        
+        .footer h3 {
+            color: #4caf50;
+            margin-bottom: 10px;
+        }
+        
+        .footer p {
+            margin: 5px 0;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 24px;
+            }
+            
+            .turn-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎭 车机对话生成记录</h1>
+        <p>生成时间: 2025-11-05 17:43:30</p>
+    </div>
+
+    <div class="session">
+        <div class="session-header">
+            📋 会话 1/5 - 纯电-紧急补能
+        </div>
+        <div class="session-time-info">
+            <div class="time-item">⏰ 开始时间: 2025-07-22 15:20:00</div>
+            <div class="time-item">⏰ 结束时间: 2025-07-22 15:50:00</div>
+        </div>
+        <div class="session-body">
+
+            <div class="turn user">
+                <div class="turn-header">
+                    <span class="icon">👤</span>
+                    <span>用户 - Turn 1</span>
+                </div>
+                <div class="turn-content">
+面壁同学，我车电量是不是不太够了？                </div>            </div>
+            <div class="turn assistant">
+                <div class="turn-header">
+                    <span class="icon">🤖</span>
+                    <span>助手 - Turn 1</span>
+                </div>
+                <div class="turn-content">
+是的，您的车辆电量目前较低，系统检测到剩余电量已低于15%，触发了紧急补能提醒。为了确保行程顺利，建议您立即前往附近充电站。需要我为您搜索最近的可用直流快充桩，并规划最快路线吗？                </div>            </div>
+            <div class="turn user">
+                <div class="turn-header">
+                    <span class="icon">👤</span>
+                    <span>用户 - Turn 2</span>
+                </div>
+                <div class="turn-content">
+好啊，帮我找找最近的快充桩吧，看看哪个比较空                </div>            </div>
+            <div class="turn assistant">
+                <div class="turn-header">
+                    <span class="icon">🤖</span>
+                    <span>助手 - Turn 2</span>
+                </div>
+                <div class="turn-content">
+已为您找到附近3个可用快充站：1. 国网充电站（1.2km，120kW，2个空闲）2. 特斯拉超充站（1.5km，250kW，5个空闲）3. 星星充电站（2km，150kW，1个空闲）。建议优先选择特斯拉超充站，功率最高且空闲桩多。需要我为您规划最快路线吗？                </div>            </div>
+            <div class="turn user">
+                <div class="turn-header">
+                    <span class="icon">👤</span>
+                    <span>用户 - Turn 3</span>
+                </div>
+                <div class="turn-content">
+那就去特斯拉超充站吧，帮我规划一下最快路线，避开堵车的地方                </div>            </div>
+            <div class="turn assistant">
+                <div class="turn-header">
+                    <span class="icon">🤖</span>
+                    <span>助手 - Turn 3</span>
+                </div>
+                <div class="turn-content">
+好的，已为您规划最快路线：经京藏高速辅路，全程1.5公里约6分钟可达特斯拉超充站，已避开西二旗北路拥堵路段。当前剩余电量12%，预计到达后剩余10%左右，完全来得及充电。需要我为您调节车内温度或播放些轻松音乐吗？                </div>            </div>
+            <div class="turn user">
+                <div class="turn-header">
+                    <span class="icon">👤</span>
+                    <span>用户 - Turn 4</span>
+                </div>
+                <div class="turn-content">
+好嘞，那帮我把空调调低一点吧，有点闷热。对了，把座椅通风也打开，其他没什么用的电器都关掉省电                </div>            </div>
+            <div class="turn assistant">
+                <div class="turn-header">
+                    <span class="icon">🤖</span>
+                    <span>助手 - Turn 4</span>
+                </div>
+                <div class="turn-content">
+好的，已为您将空调调至22℃并开启座椅通风，同时关闭了后排娱乐屏幕等非必要用电设备以节省电量。当前电量剩余12%，预计6分钟后到达特斯拉超充站。需要我为您播放些轻松的音乐缓解行程焦虑吗？或者想听听关于电动车快充技巧的小贴士？                </div>            </div>
+            <div class="turn user">
+                <div class="turn-header">
+                    <span class="icon">👤</span>
+                    <span>用户 - Turn 5</span>
+                </div>
+                <div class="turn-content">
+好啊，放点轻松的音乐吧，确实有点焦虑电量。对了，你刚才说想分享快充技巧？正好路上没事，给我讲讲呗                </div>            </div>
+            <div class="turn assistant">
+                <div class="turn-header">
+                    <span class="icon">🤖</span>
+                    <span>助手 - Turn 5</span>
+                </div>
+                <div class="turn-content">
+好的，正在为您播放轻音乐歌单《午后微风》~ 关于快充技巧，正好路上和您分享几个实用小贴士：1. 尽量在电量20%-80%区间快充，这个区间充电效率最高；2. 如果经常用超充，建议每月做一次慢充平衡电池组；3. 充电时记得关闭座椅加热等大功率设备哦～需要我帮您查询到达充电站期间的天气情况吗？                </div>            </div>
+</body>
+</html>

@@ -1,0 +1,49 @@
+{
+  "schedule": {
+    "id": "cb24fa0a-cfe4-4e99-8dcd-01a0d49c16c6",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_rainy_day_commute",
+      "name": "雨天通勤",
+      "description": "强降雨天气通勤，需防积水路线规避与车窗除雾",
+      "interval": 70,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-06T08:15:32",
+    "end_time": "2025-08-06T09:25:42"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "weather_query",
+    "climate_control",
+    "window_control",
+    "music_entertainment",
+    "media_control",
+    "system_status",
+    "location_query",
+    "traffic_commute",
+    "weather",
+    "cars_ev",
+    "jokes_fun",
+    "podcasts",
+    "life_hacks"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户雨天通勤需求",
+    "导航到公司地址并调用路线规划工具，要求避开积水路段和拥堵区域",
+    "查询实时天气和路况信息，告知预计到达时间和积水风险点",
+    "调节车内空调温度并开启车窗除雾功能，确保视野清晰",
+    "调用系统状态检查工具，确认车辆各项功能正常运行",
+    "聊天气话题：讨论这场强降雨的持续时间和对通勤的影响",
+    "调用音乐娱乐工具：播放适合雨天驾驶的舒缓歌单，调节音量适中",
+    "聊汽车话题：讨论电动车在雨天行驶的注意事项和电池安全",
+    "调用路况查询工具：实时更新前方道路积水情况和绕行建议",
+    "聊生活技巧：分享雨天行车安全小贴士和车窗防雾方法",
+    "聊段子趣闻：讲一个与雨天相关的轻松笑话缓解交通压力",
+    "调用位置查询工具：确认公司附近停车场的具体位置和空位情况",
+    "聊播客话题：推荐几个适合通勤时听的雨天主题播客节目",
+    "行程即将结束时提醒用户准备下车，确认最终停车位置",
+    "提供雨天下车注意事项，如带伞和避开积水区域"
+  ]
+}
