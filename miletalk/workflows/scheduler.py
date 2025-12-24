@@ -100,7 +100,7 @@ class ScriptScheduleFactory:
         scenario = memory_schedule.scenario
 
         # 随机决定插入的标准脚本数量
-        insert_number = random.randint(0, 0)
+        insert_number = random.randint(0, 5)
 
         # 创建pre_schedule
         if scenario.pre_memories:

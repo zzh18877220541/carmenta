@@ -47,11 +47,13 @@ class AssistantAgent:
         
     def _create_chain(self, prompt: ChatPromptTemplate):
         """创建 LangChain 链"""
+        def format_time(dt):
+            if dt is None:
+                return "无"
+            return dt.strftime("%Y-%m-%d %H:%M:%S") if hasattr(dt, 'strftime') else str(dt)
+        
         return (
             {
-                "script": lambda x: json.dumps(
-                    x["script"].model_dump(mode="json")
-                ),
                 "turns": lambda x: json.dumps(
                     [turn.model_dump(mode="json") for turn in x["session"].turns]
                 ),
@@ -61,9 +63,15 @@ class AssistantAgent:
                 "memories": lambda x: json.dumps(
                     [memory.model_dump(mode="json") for memory in x["memories"]]
                 ),
-                "user_profile": lambda x: json.dumps(
-                    x["user_profile"].model_dump(mode="json")
-                ),
+                "current_stage": lambda x: x.get("current_stage") or "",
+                "stage_index": lambda x: x.get("stage_index", 0),
+                "total_stages": lambda x: x.get("total_stages", 1),
+                "start_time": lambda x: format_time(x.get("start_time")),
+                "end_time": lambda x: format_time(x.get("end_time")),
+                "scenario": lambda x: json.dumps(x.get("scenario") or {}, ensure_ascii=False),
+                "needs_user_info": lambda x: x.get("needs_user_info", False),
+                "missing_info": lambda x: x.get("missing_info") or "",
+                "has_reminder": lambda x: x.get("has_reminder", False),
             }
             | prompt
             | self.llm
@@ -78,16 +86,63 @@ class AssistantAgent:
         if raw_output:
             print(f"[{timestamp}] AssistantAgent 原始输出:\n{raw_output}")
     
-    def generate_turn(self, script: Script, session: Session, tools: List[ToolCall], memories: List[Memory], user_profile: UserProfile, turn_id: int) -> Turn:
+    def generate_turn(
+        self, 
+        script: Script, 
+        session: Session, 
+        tools: List[ToolCall], 
+        memories: List[Memory], 
+        user_profile: UserProfile, 
+        turn_id: int,
+        current_stage: str,
+        stage_index: int,
+        start_time = None,
+        end_time = None,
+        scenario: dict = None,
+        needs_user_info: bool = False,
+        missing_info: str = "",
+        has_reminder: bool = False
+    ) -> Turn:
         """
-        根据脚本、会话、记忆和用户档案生成助手发言
+        根据脚本、会话、记忆、用户档案和当前阶段生成助手发言
+        
+        Args:
+            script: 脚本对象
+            session: 会话对象
+            tools: 工具列表
+            memories: 记忆列表（由 RecallerAgent 筛选后的相关记忆）
+            user_profile: 用户档案
+            turn_id: 轮次ID
+            current_stage: 当前阶段（由 DirectorAgent 提供）
+            stage_index: 当前阶段索引
+            start_time: 剧本开始时间
+            end_time: 剧本结束时间
+            scenario: 场景信息（名称和描述）
+            needs_user_info: 是否需要向用户询问信息
+            missing_info: 缺失的信息描述
+            has_reminder: 是否有需要提醒用户的记忆
+            
+        Returns:
+            助手轮次对象
         """
+        # 打印传入的阶段信息
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        current_preview = current_stage[:50] + "..." if len(current_stage) > 50 else current_stage
+        print(f"🤖 [{timestamp}] 助手响应阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_preview}\"")
+        
         payload = {
-            "script": script,
             "session": session,
             "tools": tools,
             "memories": memories,
-            "user_profile": user_profile
+            "current_stage": current_stage,
+            "stage_index": stage_index,
+            "total_stages": len(script.stages),
+            "start_time": start_time,
+            "end_time": end_time,
+            "scenario": scenario or {},
+            "needs_user_info": needs_user_info,
+            "missing_info": missing_info,
+            "has_reminder": has_reminder,
         }
         try:
             assistant_turn_data = self.chain.invoke(payload)
@@ -98,13 +153,17 @@ class AssistantAgent:
             self._print_chain_error(exc)
             raise
 
+        # 处理 answer 可能是字符串 "true"/"false" 的情况
+        answer_val = assistant_turn_data.get("answer", False)
+        if isinstance(answer_val, str):
+            answer_val = answer_val.lower() == "true"
+        
         assistant_turn = Turn(
             id=turn_id,
             speaker="assistant",
             text=assistant_turn_data["text"],
-            query=assistant_turn_data["query"],
-            tool_call=assistant_turn_data["tool_call"],
-            end=assistant_turn_data["end"]
+            answer=answer_val,
+            tool_call=assistant_turn_data.get("tool_call"),
         )
         return assistant_turn
 
@@ -117,5 +176,6 @@ other_kwargs = {
     # }
 }
 
-llm = get_llm("CLAUDE", other_kwargs=other_kwargs)
+from miletalk.llmconfig import get_agent_model, get_agent_temperature
+llm = get_llm(get_agent_model("assistant"), temperature=get_agent_temperature("assistant"), other_kwargs=other_kwargs)
 assistant = AssistantAgent(llm)

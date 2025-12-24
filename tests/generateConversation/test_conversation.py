@@ -3,7 +3,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable, List
 
-from miletalk.agents.director import director
+from miletalk.agents.screenwriter import screenwriter
 from miletalk.core.models import Script, Conversation, Session
 from miletalk.workflows.pipeline import generate_scripts, generate_conversation
 from miletalk.resgistry import TOOLS_CUR
@@ -171,7 +171,7 @@ except Exception as e:
     raise
 
 # 获取生成的脚本
-scripts = list(director.script_queue.queue)
+scripts = list(screenwriter.script_queue.queue)
 describe_scripts(scripts)
 
 # =================================================
@@ -182,12 +182,14 @@ log_print(f"使用 {len(scripts)} 个脚本", "detail")
 log_print(f"可用工具数量: {len(TOOLS_CUR)}", "detail")
 
 try:
-    # 使用新的输出系统，同时输出到控制台和HTML，并启用记忆管理
+    # 生成对话，启用记忆管理
+    # clear_memory_on_exit=True（默认）: 对话结束或 Ctrl+C 中断时自动清空记忆
+    # clear_memory_on_exit=False: 保留记忆不清空
     conversation = generate_conversation(
         scripts, 
         TOOLS_CUR,
-        html_output_dir=OUTPUT_DIR,  # 指定HTML输出目录
-        memory_file_path=str(MEMORY_FILE)  # 启用记忆管理
+        memory_file_path=str(MEMORY_FILE),  # 启用记忆管理
+        clear_memory_on_exit=True  # 结束时自动清空记忆
     )
     log_print("✓ 对话生成完成", "success")
 except Exception as e:

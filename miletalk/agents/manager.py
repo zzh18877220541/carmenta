@@ -59,6 +59,12 @@ class ManagerAgent:
                 "assistant_turn": lambda x: json.dumps(
                     x["assistant_turn"].model_dump(mode="json")
                 ),
+                "prev_user_turn": lambda x: json.dumps(
+                    x["prev_user_turn"].model_dump(mode="json") if x.get("prev_user_turn") else None
+                ),
+                "prev_assistant_turn": lambda x: json.dumps(
+                    x["prev_assistant_turn"].model_dump(mode="json") if x.get("prev_assistant_turn") else None
+                ),
                 "memories": lambda x: json.dumps(
                     [memory.model_dump(mode="json") for memory in x["memories"]]
                 ),
@@ -69,7 +75,15 @@ class ManagerAgent:
             | self.output_parser
         )
     
-    def run(self, user_turn: Turn, assistant_turn: Turn, memories: List[Memory], timestamp: datetime) -> str:
+    def run(
+        self, 
+        user_turn: Turn, 
+        assistant_turn: Turn, 
+        memories: List[Memory], 
+        timestamp: datetime,
+        prev_user_turn: Turn = None,
+        prev_assistant_turn: Turn = None
+    ) -> str:
         """
         执行记忆管理分析
         
@@ -78,6 +92,8 @@ class ManagerAgent:
             assistant_turn: 助手的回复内容
             memories: 当前的记忆列
             timestamp: 当前时间戳
+            prev_user_turn: 上一轮用户对话（可选，用于提供上下文）
+            prev_assistant_turn: 上一轮助手对话（可选，用于提供上下文）
         返回:
             str: 记忆操作指令（多行文本）
         
@@ -88,6 +104,8 @@ class ManagerAgent:
         payload = {
             "user_turn": user_turn,
             "assistant_turn": assistant_turn,
+            "prev_user_turn": prev_user_turn,
+            "prev_assistant_turn": prev_assistant_turn,
             "memories": memories,
             "timestamp": timestamp
         }
@@ -103,6 +121,7 @@ other_kwargs = {
     # }
 }
 
-llm = get_llm("CLAUDE", other_kwargs=other_kwargs)
+from miletalk.llmconfig import get_agent_model, get_agent_temperature
+llm = get_llm(get_agent_model("manager"), temperature=get_agent_temperature("manager"), other_kwargs=other_kwargs)
 
 memagent = ManagerAgent(llm)

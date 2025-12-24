@@ -330,6 +330,22 @@ class ConsoleOutputFormatter(OutputFormatter):
         elif operation_type == 'empty':
             # 没有操作
             print(self._colorize(f"        - 没有记忆操作", "detail"))
+        
+        elif operation_type == 'expired_cleanup':
+            # 过期记忆清理
+            count = details.get('count', 0)
+            current_time = details.get('current_time')
+            date_str = current_time.strftime("%Y-%m-%d") if hasattr(current_time, 'strftime') else str(current_time)
+            print(self._colorize(f"\n      🗑️  [记忆清理] 清除 {count} 条过期记忆 (当前日期: {date_str})", "warning"))
+            
+            expired_details = details.get('details', [])
+            for mem in expired_details:
+                content_preview = mem.get('content', '')[:50]
+                if len(mem.get('content', '')) > 50:
+                    content_preview += "..."
+                invalid_at = mem.get('invalid_at', '')
+                print(self._colorize(f"        ✗ 已删除: {content_preview}", "detail"))
+                print(self._colorize(f"          过期日期: {invalid_at}", "detail"))
     
     def finalize(self):
         """完成所有输出 - 控制台不需要额外操作"""

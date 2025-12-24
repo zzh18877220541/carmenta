@@ -5,10 +5,11 @@ Presentation Layer - 表示层
 """
 
 from .formatters.console import ConsoleOutputFormatter
-from .formatters.html import HTMLOutputFormatter
+from .formatters.base import OutputFormatter, MultiOutputFormatter
 
 __all__ = [
+    "OutputFormatter",
+    "MultiOutputFormatter",
     "ConsoleOutputFormatter",
-    "HTMLOutputFormatter",
 ]
 

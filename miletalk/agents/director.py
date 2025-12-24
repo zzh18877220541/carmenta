@@ -1,31 +1,25 @@
 # src/agents/director.py
+"""
+导演智能体 - 负责判断对话阶段进度
+"""
 from __future__ import annotations
-from typing import List, Union, Optional
+from typing import List, Optional, Dict, Any
 from datetime import datetime
-import re
 import json
 from pathlib import Path
 from dotenv import load_dotenv
-from queue import Queue
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
-from langchain_core.runnables import RunnablePassthrough
+from langchain_core.exceptions import OutputParserException
 
-# 导入配置和模型
 from miletalk.llmconfig import get_llm
-from miletalk.core.models import (
-    Topic, Scenario, MemoryTopic, ScriptSchedule, Script, 
-    GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
-    TopicType
-)
+from miletalk.core.models import Script, Turn, Session
 from miletalk.core.output_patches import fix_json_output
-from miletalk.workflows.scheduler import script_schedule_factory
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 load_dotenv(dotenv_path=ENV_FILE, override=False)
 
-# 提示词文件路径
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "Director"
 
 RESET = "\033[0m"
@@ -36,6 +30,7 @@ COLORS = {
     "success": "\033[92m",
     "detail": "\033[90m",
     "warning": "\033[93m",
+    "error": "\033[91m",
 }
 
 def _colorize(text: str, tone: str) -> str:
@@ -43,216 +38,211 @@ def _colorize(text: str, tone: str) -> str:
     return f"{color}{text}{RESET if color else ''}"
 
 
-LOG_DIR = Path(__file__).resolve().parents[2] / "logs"
-LOG_DIR.mkdir(parents=True, exist_ok=True)
-LOG_FILE = LOG_DIR / "director.log"
-
-
-def _log(message: str, tone: str = "detail") -> None:
-    lines = message.splitlines() or [""]
-    colored_lines = [_colorize(line, tone) if tone else line for line in lines]
-
-    for line in colored_lines:
-        print(line)
-
-    with LOG_FILE.open("a", encoding="utf-8") as fp:
-        for raw_line in lines:
-            fp.write(f"{raw_line}\n")
-
-
 class DirectorAgent:
     """
-    导演智能体，负责生成场景脚本
+    导演智能体，负责判断对话阶段进度
+    
+    职责：
+    - 接收完整的 script、本轮对话、当前阶段
+    - 判断下一阶段应该是什么
+    - 如果当前阶段未完成，下一阶段 = 当前阶段
+    - 如果当前阶段完成了，甚至后面的阶段也完成了，跳到对应的阶段
     """
     
     def __init__(self, llm):
-
         self.llm = llm
         self.output_parser = JsonOutputParser()
-        self.script_queue = Queue()
-        self.pre_time = None
-        self.memory_topic_time = None
-
-        self.prompts = {
-            "standard": self._create_standard_prompt(),
-            "pre": self._create_pre_prompt(),
-            "memory": self._create_memory_prompt(),
-        }
-
-        _log("=" * 60, "banner")
-        _log(" 导演智能体初始化完成 ", "title")
-        _log("=" * 60, "banner")
+        self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("director.md"))
+        self.chain = self._create_chain(self.prompt)
         
-        self.chains = {
-            schedule_type: self._create_chain(prompt)
-            for schedule_type, prompt in self.prompts.items()
-        }
+        # 阶段状态管理（按 script.id 存储）
+        self._stage_states: Dict[str, Dict[str, Any]] = {}
+        
+        print(_colorize("=" * 60, "banner"))
+        print(_colorize(" 导演智能体初始化完成 ", "title"))
+        print(_colorize("=" * 60, "banner"))
 
     def _load_prompt_from_file(self, filename: str) -> str:
         """从 markdown 文件加载提示词"""
         prompt_path = PROMPTS_DIR / filename
         with open(prompt_path, 'r', encoding='utf-8') as f:
             return f.read()
-
-    def _create_standard_prompt(self) -> ChatPromptTemplate:
-        prompt_content = self._load_prompt_from_file("director_standard.md")
-        return ChatPromptTemplate.from_template(prompt_content)
-    
-
-    def _create_pre_prompt(self) -> ChatPromptTemplate:
-        prompt_content = self._load_prompt_from_file("director_pre.md")
-        return ChatPromptTemplate.from_template(prompt_content)
-
-    def _create_memory_prompt(self) -> ChatPromptTemplate:
-        prompt_content = self._load_prompt_from_file("director_memory.md")
-        return ChatPromptTemplate.from_template(prompt_content)
-    
     
     def _create_chain(self, prompt: ChatPromptTemplate):
+        """创建 LangChain 链"""
+        
+        def format_stage_turns(x):
+            """格式化当前阶段的所有对话"""
+            stage_turns = x.get("stage_turns", [])
+            if not stage_turns:
+                return "（当前阶段暂无历史对话）"
+            
+            lines = []
+            for i, turn in enumerate(stage_turns):
+                # 标注最后一轮为本轮
+                is_last = (i >= len(stage_turns) - 2)  # 最后两个 turn（user + assistant）
+                marker = " 【本轮】" if is_last else ""
+                speaker = "用户" if turn.get("speaker") == "user" else "助手"
+                text = turn.get("text", "")
+                lines.append(f"[{i+1}] {speaker}{marker}: {text}")
+            
+            return "\n".join(lines)
+        
         return (
             {
-                "scenario": lambda x: x["scenario"].model_dump_json(indent=2),
-                "all_topics": lambda x: json.dumps(
-                    [topic.model_dump() for topic in x["all_topics"]],
-                    ensure_ascii=False,
-                    indent=2
-                ),
-                "memory_topics": lambda x: json.dumps(
-                    [topic.model_dump() for topic in x["memory_topics"]],
-                    ensure_ascii=False,
-                    indent=2
-                ) or [],
-                "pre_time": lambda _: self.pre_time or "无",
-                "tool_topics": lambda x: json.dumps(
-                    [topic.model_dump() for topic in x["tool_topics"]],
-                    ensure_ascii=False,
-                    indent=2
-                ),
-                "memory_topic_time": lambda _:self.memory_topic_time or "无",
-                "insert_number": lambda x: x.get("insert_number") or "无",
+                "script": lambda x: json.dumps(x["script"], ensure_ascii=False, indent=2),
+                "stages": lambda x: json.dumps(x["stages"], ensure_ascii=False, indent=2),
+                "current_stage": lambda x: x["current_stage"],
+                "current_stage_index": lambda x: x["current_stage_index"],
+                "stage_turns": format_stage_turns,
+                "user_turn": lambda x: x["user_turn"],
+                "assistant_turn": lambda x: x["assistant_turn"],
             }
             | prompt
             | self.llm
-            | fix_json_output  # 应用输出修复
+            | fix_json_output
             | self.output_parser
         )
-
-    def run(self, all_topics: List[GeneralTopic], tool_topics: List[ToolCallTopic]):
-        """
-        执行脚本生成
-        检查传入的 schedule 类型
-        - 传入Standard_Schedule： 直接生成脚本
-        - 传入Pre_Schedule：进入记忆脚本生成流程
-        """
-        # 判断            
-        schedule = script_schedule_factory.schedule_queue.get()
-        if isinstance(schedule, PreSchedule):
-            # 记忆脚本生成流程
-            return self.run_memory_schedule(schedule, all_topics, tool_topics)
-        else: 
-            # 标准脚本生成流程
-            return self._gen_script_and_put(schedule, all_topics, tool_topics)
-
-    def run_memory_schedule(self, schedule: PreSchedule, all_topics: List[GeneralTopic], tool_topics: List[ToolCallTopic], memory_topic_time: Optional[datetime]=None):
-        """
-        记忆脚本生成流程
-        """
+    
+    def _get_script_id(self, script: Script) -> str:
+        """获取脚本的唯一标识"""
+        return script.schedule.id
+    
+    def _get_stage_state(self, script: Script) -> Dict[str, Any]:
+        """获取当前脚本的阶段状态，如果不存在则初始化"""
+        script_id = self._get_script_id(script)
         
-        # 先生成pre_script
-        self._gen_script_and_put(schedule, all_topics, tool_topics)
-
-        # 创建插入的标准脚本
-        insert_number = schedule.insert_number
-        for _ in range(insert_number):
-            self.run(all_topics, tool_topics)
-        
-        # 最后创建memory_script
-        memory_schedule = script_schedule_factory.registry.get(schedule.related_memory_schedule_id)
-        assert memory_schedule is not None, "related_id索引错误，无法找到对应的memory_schedule"
-        assert memory_schedule.id == script_schedule_factory.schedule_queue.get().id, "两种方式索引到的memory_schedule不一致"
-        self._gen_script_and_put(memory_schedule, all_topics, tool_topics)
-
-    def _gen_script_and_put(self, schedule: ScriptSchedule, all_topics: List[GeneralTopic], tool_topics: List[ToolCallTopic]):
-        try:
-            memory_topics = []
-            insert_number = None
-            memory_topic_time = self.memory_topic_time
-            type = ""
-
-            if isinstance(schedule, StandardSchedule):
-                type = "standard"
-                insert_number = schedule.insert_number
-            elif isinstance(schedule, PreSchedule):
-                type = "pre"
-                insert_number = schedule.insert_number
-                memory_topics = schedule.pre_memories
-            elif isinstance(schedule, MemorySchedule):
-                type = "memory"
-                # 记忆脚本生成后，清空 memory_topic_time
-                self.memory_topic_time = None
-
-            payload_preview = {
-                "scenario": schedule.scenario.model_dump(mode="json"),
-                "all_topics_preview": [topic.model_dump(mode="json") for topic in all_topics[:3]],
-                "tool_topics_preview": [topic.model_dump(mode="json") for topic in tool_topics[:3]],
-                "memory_topics": [topic.model_dump(mode="json") for topic in memory_topics],
-                "insert_number": insert_number,
-                "memory_topic_time": memory_topic_time.isoformat() if memory_topic_time else None,
-                "pre_time": self.pre_time.isoformat() if isinstance(self.pre_time, datetime) else self.pre_time,
+        if script_id not in self._stage_states:
+            # 初始化状态：current_stage 为第一个阶段
+            first_stage = script.stages[0] if script.stages else ""
+            self._stage_states[script_id] = {
+                "current_stage": first_stage,
+                "stage_index": 0
             }
-
-            scenario_name = getattr(schedule.scenario, "name", "未知场景")
-            _log(f"[导演] 准备生成 {type.upper()} 脚本 · 场景: {scenario_name}", "info")
-            _log("提示词输入预览(部分):", "detail")
-            _log(json.dumps(payload_preview, ensure_ascii=False, indent=2), "detail")
-
-            script_data = self.chains[type].invoke({
-                "scenario": schedule.scenario,
-                "all_topics": all_topics,
-                "tool_topics": tool_topics,
-                "memory_topics": memory_topics,
-                "insert_number": insert_number,
-                "memory_topic_time": memory_topic_time,
-                "pre_time": self.pre_time or "无",
-            })
-            _log("模型返回结果:", "detail")
-            _log(json.dumps(script_data, ensure_ascii=False, indent=2), "detail")
+        
+        return self._stage_states[script_id]
+    
+    def get_current_stage(self, script: Script) -> tuple[str, int]:
+        """获取当前阶段和索引
+        
+        Returns:
+            (current_stage, stage_index)
+        """
+        state = self._get_stage_state(script)
+        return state["current_stage"], state["stage_index"]
+    
+    def judge_next_stage(
+        self, 
+        script: Script, 
+        user_turn: Turn, 
+        assistant_turn: Turn,
+        stage_turns: List[Turn] = None
+    ) -> tuple[str, int, bool]:
+        """判断下一阶段
+        
+        Args:
+            script: 脚本对象
+            user_turn: 用户轮次
+            assistant_turn: 助手轮次
+            stage_turns: 当前阶段的所有轮次（包括本轮）
             
-            # 将解析后的数据转换为 Script 对象
-            start_time = datetime.strptime(script_data["start_time"], "%Y-%m-%d %H:%M:%S")
-            end_time = datetime.strptime(script_data["end_time"], "%Y-%m-%d %H:%M:%S")
-            memory_topic_time= datetime.strptime(script_data["memory_topic_time"], "%Y-%m-%d %H:%M:%S") if "memory_topic_time" in script_data else None
-            topics = script_data.get("topics", [])
-            stages = script_data.get("stages", [])
+        Returns:
+            (next_stage, next_stage_index, is_end)
+            - next_stage: 下一阶段内容
+            - next_stage_index: 下一阶段索引
+            - is_end: 是否结束对话
+        """
+        state = self._get_stage_state(script)
+        current_stage = state["current_stage"]
+        current_index = state["stage_index"]
+        
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        
+        # 格式化 stage_turns 为 dict 列表
+        stage_turns_data = []
+        if stage_turns:
+            stage_turns_data = [t.model_dump(mode="json") for t in stage_turns]
+        
+        # 调用 LLM 判断
+        payload = {
+            "script": script.model_dump(mode="json"),
+            "stages": script.stages,
+            "current_stage": current_stage,
+            "current_stage_index": current_index,
+            "stage_turns": stage_turns_data,
+            "user_turn": user_turn.text or "",
+            "assistant_turn": assistant_turn.text or "",
+        }
+        
+        try:
+            result = self.chain.invoke(payload)
+        except OutputParserException as exc:
+            print(f"[{timestamp}] DirectorAgent 解析失败: {exc}")
+            # 失败时保持当前阶段
+            return current_stage, current_index, False
+        except Exception as exc:
+            print(f"[{timestamp}] DirectorAgent 调用失败: {exc}")
+            return current_stage, current_index, False
+        
+        # 解析结果
+        next_stage_index = result.get("next_stage_index", current_index)
+        reason = result.get("reason", "")
+        
+        # 边界检查
+        if next_stage_index < 0:
+            next_stage_index = 0
+        if next_stage_index >= len(script.stages):
+            next_stage_index = len(script.stages) - 1
+        
+        next_stage = script.stages[next_stage_index]
+        
+        # 判断是否结束：已经是最后一个阶段且导演判断完成
+        is_last_stage = (next_stage_index == len(script.stages) - 1)
+        # 如果导演认为应该前进但已经是最后阶段，则结束
+        should_advance = result.get("should_advance", False)
+        is_end = is_last_stage and should_advance and (next_stage_index == current_index or next_stage_index > current_index)
+        
+        # 更新状态
+        script_id = self._get_script_id(script)
+        self._stage_states[script_id] = {
+            "current_stage": next_stage,
+            "stage_index": next_stage_index
+        }
+        
+        # 打印判断结果
+        stage_change = "→" if next_stage_index != current_index else "="
+        end_str = " 🏁 对话结束" if is_end else ""
+        print(f"🎬 [{timestamp}] 导演判断: [{current_index + 1}] {stage_change} [{next_stage_index + 1}]{end_str}")
+        if reason:
+            reason_preview = reason[:60] + "..." if len(reason) > 60 else reason
+            print(f"🎬 [{timestamp}] 理由: {reason_preview}")
+        
+        return next_stage, next_stage_index, is_end
+    
+    def reset_stage_state(self, script: Script = None):
+        """重置阶段状态
+        
+        Args:
+            script: 如果指定，只重置该脚本的状态；否则重置所有状态
+        """
+        if script:
+            script_id = self._get_script_id(script)
+            if script_id in self._stage_states:
+                del self._stage_states[script_id]
+        else:
+            self._stage_states.clear()
 
-            # 变量更新逻辑
-            schedule.start_time = start_time
-            schedule.end_time = end_time
-            if memory_topic_time:
-                self.memory_topic_time = memory_topic_time
-            self.pre_time = end_time
-
-            pre_script = Script(
-                schedule=schedule,
-                topics=topics,
-                stages=stages
-            )
-            
-            self.script_queue.put(pre_script)
-            print(_colorize(f"[导演] 已生成脚本并入队: {scenario_name} ({type})", "success"))
-        except Exception as e:
-            print(f"导演智能体引用PreSchedule生成记忆脚本失败: {e}")
-            raise e
 
 # 创建全局实例
-# 使用默认的 deepseek LLM
 other_kwargs = {
     "response_format": {
         "type": "json_object"
     },
-    # "reasoning": {
-    #     "effort": "low",
-    # }
 }
-llm = get_llm("DEEPSEEK", other_kwargs=other_kwargs)
+from miletalk.llmconfig import get_agent_model, get_agent_temperature
+llm = get_llm(get_agent_model("director"), temperature=get_agent_temperature("director"), other_kwargs=other_kwargs)
 director = DirectorAgent(llm)
+
+
+
+

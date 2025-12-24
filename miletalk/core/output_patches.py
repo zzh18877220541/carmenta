@@ -58,6 +58,59 @@ def fix_json_markdown_wrapper(raw_output: str) -> str:
     return output.strip()
 
 
+def fix_missing_comma(text: str) -> str:
+    """
+    修复 JSON 中缺少逗号的问题
+    
+    LLM 有时会输出缺少逗号的 JSON，例如：
+    {
+        "text": "..."
+        "answer": false
+    }
+    
+    应该是：
+    {
+        "text": "...",
+        "answer": false
+    }
+    
+    Args:
+        text: JSON 字符串
+    
+    Returns:
+        修复后的 JSON 字符串
+    """
+    # 先尝试直接解析，如果成功就不需要修复
+    try:
+        json.loads(text)
+        return text
+    except:
+        pass
+    
+    # 修复模式：在 "value" 后面、下一个 "key" 前面添加逗号
+    # 匹配：结尾引号/数字/布尔值/null/右括号 + 空白 + 开头引号
+    patterns = [
+        # "value"\n    "key" -> "value",\n    "key"
+        (r'(")\s*\n(\s*")', r'\1,\n\2'),
+        # "value"    "key" (同一行) -> "value", "key"
+        (r'(")\s+(")', r'\1, \2'),
+        # false/true/null\n    "key" -> false/true/null,\n    "key"
+        (r'(false|true|null)\s*\n(\s*")', r'\1,\n\2'),
+        # }\n    "key" -> },\n    "key"
+        (r'(\})\s*\n(\s*")', r'\1,\n\2'),
+        # ]\n    "key" -> ],\n    "key"
+        (r'(\])\s*\n(\s*")', r'\1,\n\2'),
+        # 数字\n    "key" -> 数字,\n    "key"
+        (r'(\d)\s*\n(\s*")', r'\1,\n\2'),
+    ]
+    
+    result = text
+    for pattern, replacement in patterns:
+        result = re.sub(pattern, replacement, result)
+    
+    return result
+
+
 def fix_json_output(raw_output) -> str:
     """
     综合修复 JSON 输出的各种问题
@@ -84,21 +137,28 @@ def fix_json_output(raw_output) -> str:
     # 1. 修复 markdown 代码块包装
     output = fix_json_markdown_wrapper(output)
     
-    # 2. 修复中文引号问题（"" → ""）
-    # 这可能导致 JSON 解析错误
-    output = fix_chinese_quotes_in_json(output)
+    # 2. 修复字符串值内部的引号（中文引号 "" → 「」）
+    output = fix_quotes_in_json_values(output)
+    
+    # 3. 修复字符串值内部未转义的英文引号（后备方案）
+    output = fix_unescaped_quotes_in_json(output)
+    
+    # 4. 修复缺少逗号的问题
+    output = fix_missing_comma(output)
     
     return output
 
 
-def fix_chinese_quotes_in_json(text: str) -> str:
+def fix_quotes_in_json_values(text: str) -> str:
     """
-    修复 JSON 中的中文引号问题
+    修复 JSON 字符串值内部的引号问题（中文引号和未转义的英文引号）
     
-    LLM 有时会在 JSON 字符串值中使用中文引号 "" 或 ''，
+    LLM 有时会在 JSON 字符串值中使用中文引号 "" 或未转义的英文引号，
     这会导致 JSON 解析错误。
     
-    这个函数会尝试将字符串值内部的中文引号转换为转义的英文引号。
+    这个函数会：
+    1. 先尝试直接解析，成功则返回
+    2. 如果失败，逐行处理 JSON，只修复字符串值内部的引号
     
     Args:
         text: JSON 字符串
@@ -106,9 +166,6 @@ def fix_chinese_quotes_in_json(text: str) -> str:
     Returns:
         修复后的 JSON 字符串
     """
-    # 简单处理：将中文引号替换为转义的英文引号
-    # 注意：这是一个简化的处理，可能在某些边缘情况下不完美
-    
     # 先尝试直接解析，如果成功就不需要修复
     try:
         json.loads(text)
@@ -116,33 +173,84 @@ def fix_chinese_quotes_in_json(text: str) -> str:
     except:
         pass
     
-    # 替换中文引号为转义的英文引号
-    result = []
-    in_string = False
-    i = 0
+    # 逐行处理，只修复字符串值内部的引号
+    lines = text.split('\n')
+    fixed_lines = []
     
-    # 中文双引号和单引号字符
-    chinese_double_quotes = '""'
-    chinese_single_quotes = "''''"
-    
-    while i < len(text):
-        char = text[i]
-        
-        # 检测字符串边界（英文双引号）
-        if char == '"' and (i == 0 or text[i-1] != '\\'):
-            in_string = not in_string
-            result.append(char)
-        # 在字符串内部，替换中文引号
-        elif in_string and char in chinese_double_quotes:
-            result.append('\\"')
-        elif in_string and char in chinese_single_quotes:
-            result.append("\\'")
+    for line in lines:
+        # 匹配 "key": "value" 或 "key": "value", 格式的行
+        # 注意：value 可能包含中文引号或未转义的英文引号
+        match = re.match(r'^(\s*"[^"]+"\s*:\s*")(.*)(",?\s*)$', line)
+        if match:
+            prefix = match.group(1)   # 如: '    "text": "'
+            content = match.group(2)  # 字符串值内容
+            suffix = match.group(3)   # 如: '",' 或 '"'
+            
+            # 只替换内容中的中文引号为书名号
+            content = content.replace('"', '「')
+            content = content.replace('"', '」')
+            content = content.replace(''', '『')
+            content = content.replace(''', '』')
+            
+            fixed_lines.append(prefix + content + suffix)
         else:
-            result.append(char)
-        
-        i += 1
+            fixed_lines.append(line)
     
-    return ''.join(result)
+    result = '\n'.join(fixed_lines)
+    
+    # 再次尝试解析
+    try:
+        json.loads(result)
+        return result
+    except:
+        pass
+    
+    # 如果还是失败，返回原始文本（让后续处理尝试）
+    return result
+
+
+# 保持旧函数名的兼容性
+def fix_chinese_quotes_in_json(text: str) -> str:
+    """兼容旧版本，调用新函数"""
+    return fix_quotes_in_json_values(text)
+
+
+def fix_unescaped_quotes_in_json(text: str) -> str:
+    """
+    修复 JSON 字符串值内部未转义的英文引号（使用更激进的策略）
+    
+    这是一个后备方案，当 fix_quotes_in_json_values 无法修复时使用
+    """
+    # 先尝试直接解析，如果成功就不需要修复
+    try:
+        json.loads(text)
+        return text
+    except:
+        pass
+    
+    # 更激进的策略：在 JSON 值内部，将看起来像引用的模式替换为书名号
+    # 匹配模式：在已知的 JSON 结构内，找到 "内容" 这样的子串
+    
+    lines = text.split('\n')
+    fixed_lines = []
+    
+    for line in lines:
+        # 匹配 "key": "value" 格式
+        match = re.match(r'^(\s*"[^"]+"\s*:\s*")(.*)(",?\s*)$', line)
+        if match:
+            prefix = match.group(1)
+            content = match.group(2)
+            suffix = match.group(3)
+            
+            # 在内容中，将 "xxx" 模式（短引用）替换为 「xxx」
+            # 限制长度避免误匹配整个字符串
+            content = re.sub(r'"([^"]{1,30})"', r'「\1」', content)
+            
+            fixed_lines.append(prefix + content + suffix)
+        else:
+            fixed_lines.append(line)
+    
+    return '\n'.join(fixed_lines)
 
 
 def validate_and_fix_json(raw_output: str) -> Dict[str, Any]:
@@ -176,6 +284,10 @@ def validate_and_fix_json(raw_output: str) -> Dict[str, Any]:
 # 导出的公共 API
 __all__ = [
     'fix_json_markdown_wrapper',
+    'fix_missing_comma',
+    'fix_quotes_in_json_values',
+    'fix_chinese_quotes_in_json',  # 兼容旧版
+    'fix_unescaped_quotes_in_json',
     'fix_json_output',
     'validate_and_fix_json',
 ]

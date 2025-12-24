@@ -36361,3 +36361,1191 @@
     "行程将近结束时，用户询问散场后离场路径和停车位置，调用导航/POI工具，给出最优离场路线"
   ]
 }
+============================================================
+ 导演智能体初始化完成 
+============================================================
+[导演] 准备生成 PRE 脚本 · 场景: 学校接送
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_child_school_pickup",
+    "name": "学校接送",
+    "description": "去学校接孩子，需识别校门限行时间与校门口临停提示",
+    "interval": 30,
+    "pre_memories": null
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [
+    {
+      "id": "hospital_appointment",
+      "name": "就诊预约信息",
+      "description": "用户告知就诊预约时间、科室、医生等信息",
+      "topic_type": "memory",
+      "start_time": null,
+      "end_time": null
+    }
+  ],
+  "insert_number": 0,
+  "memory_topic_time": null,
+  "pre_time": null
+}
+模型返回结果:
+{
+  "start_time": "2025-07-23 15:20:00",
+  "end_time": "2025-07-23 16:05:00",
+  "memory_topic_time": "2025-07-25 16:20:00",
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "location_query",
+    "vehicle_security",
+    "weather_query",
+    "system_status",
+    "photography",
+    "parenting",
+    "traffic_commute",
+    "music",
+    "food",
+    "pets",
+    "jokes_fun"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是去学校接孩子",
+    "导航到学校并调用路线规划工具，避开拥堵路段",
+    "查询学校周边实时路况，估算到达时间并确认是否在限行时段内",
+    "根据车内温度调节空调至舒适状态，开启儿童锁确保安全",
+    "聊亲子话题：询问孩子最近在学校的学习情况和课外活动",
+    "调用天气查询工具：确认接送时段的天气情况，提醒是否需要带伞",
+    "用户提供就诊预约信息：2025-07-25 16:20:00 在市儿童医院儿科复诊",
+    "聊交通通勤：分享学校周边临停经验，避开交警频繁巡查区域",
+    "调用音乐娱乐工具：播放孩子喜欢的儿歌或故事音频",
+    "聊美食话题：讨论接完孩子后去哪里买零食或晚餐选择",
+    "调用位置查询工具：确认学校具体校门位置和最佳临停点",
+    "聊宠物趣事：询问孩子是否想养宠物或最近动物园参观计划",
+    "调用车辆系统状态：检查车窗是否关闭，确保下车时安全",
+    "聊轻松笑话：讲一个适合孩子的趣味谜语或小故事",
+    "临近学校时提醒注意临停标志，避免违章罚款",
+    "确认到达后开启双闪，协助用户快速接送孩子上车"
+  ]
+}
+[导演] 准备生成 MEMORY 脚本 · 场景: 医院就诊
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_hospital_visit",
+    "name": "医院就诊",
+    "description": "前往医院，需选择合适门诊楼/车库入口并记录就诊信息",
+    "interval": 40,
+    "pre_memories": [
+      {
+        "id": "hospital_appointment",
+        "name": "就诊预约信息",
+        "description": "用户告知就诊预约时间、科室、医生等信息",
+        "topic_type": "memory",
+        "start_time": null,
+        "end_time": null
+      }
+    ]
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [],
+  "insert_number": null,
+  "memory_topic_time": "2025-07-25T16:20:00",
+  "pre_time": "2025-07-23T16:05:00"
+}
+============================================================
+ 导演智能体初始化完成 
+============================================================
+[导演] 准备生成 PRE 脚本 · 场景: 雨天通勤
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_rainy_day_commute",
+    "name": "雨天通勤",
+    "description": "强降雨天气通勤，需防积水路线规避与车窗除雾",
+    "interval": 70,
+    "pre_memories": null
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [
+    {
+      "id": "long_trip_plan",
+      "name": "长途出行计划",
+      "description": "用户告知长途出行目的地、预计时间、同行人员等信息",
+      "topic_type": "memory",
+      "start_time": null,
+      "end_time": null
+    }
+  ],
+  "insert_number": 0,
+  "memory_topic_time": null,
+  "pre_time": null
+}
+模型返回结果:
+{
+  "start_time": "2025-08-15 08:15:32",
+  "end_time": "2025-08-15 09:25:47",
+  "memory_topic_time": "2025-08-17 09:30:00",
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "window_control",
+    "music_entertainment",
+    "weather_query",
+    "system_status",
+    "cars_ev",
+    "traffic_commute",
+    "life_hacks",
+    "jokes_fun",
+    "milktea",
+    "long_trip_plan"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户雨天通勤目的地",
+    "调用导航工具规划路线，特别要求避开积水路段和易堵区域",
+    "查询实时路况和天气情况，预估到达时间并提醒注意行车安全",
+    "调节车内空调温度并开启车窗除雾功能，改善驾驶视野",
+    "聊汽车与电动化：讨论雨天行车注意事项和电动车涉水安全性",
+    "调用天气查询工具：询问降雨强度和持续时间，是否需要调整出行计划",
+    "用户提供长途出行计划信息：计划8月17日9:30前往杭州西湖度假3天，与家人同行",
+    "聊路况与通勤：分享雨天驾驶经验和积水路段识别技巧",
+    "调用音乐娱乐工具：播放适合雨天驾驶的放松歌单，调节车内氛围",
+    "聊生活技巧：讨论雨天车辆保养和车窗防雾小妙招",
+    "调用系统状态查询：检查车辆雨刮器工作和轮胎抓地力情况",
+    "聊段子与趣闻：分享一个关于雨天的轻松笑话缓解驾驶压力",
+    "聊奶茶偏好：询问用户雨天是否想喝热饮，推荐附近奶茶店",
+    "行程接近结束时提醒即将到达，确认具体停车位置和注意事项",
+    "到达目的地后确认行程结束，提醒带好雨具注意防雨"
+  ]
+}
+[导演] 准备生成 MEMORY 脚本 · 场景: 高速长途
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_highway_long_trip",
+    "name": "高速长途",
+    "description": "跨城高速出行，需服务区规划与限速/施工提醒",
+    "interval": 180,
+    "pre_memories": [
+      {
+        "id": "long_trip_plan",
+        "name": "长途出行计划",
+        "description": "用户告知长途出行目的地、预计时间、同行人员等信息",
+        "topic_type": "memory",
+        "start_time": null,
+        "end_time": null
+      }
+    ]
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [],
+  "insert_number": null,
+  "memory_topic_time": "2025-08-17T09:30:00",
+  "pre_time": "2025-08-15T09:25:47"
+}
+模型返回结果:
+{
+  "start_time": "2025-08-16 08:15:32",
+  "end_time": "2025-08-16 11:45:18",
+  "memory_topic_time": "2025-08-16 12:30:00",
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "weather_query",
+    "location_query",
+    "media_control",
+    "seat_adjustment",
+    "sports",
+    "music",
+    "movies",
+    "jokes_fun",
+    "travel",
+    "cars_ev",
+    "milktea"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户开始长途出行行程",
+    "memory_topic：询问用户长途出行计划的具体目的地、预计到达时间和同行人员信息",
+    "规划最优高速路线并调用导航工具，设置避开施工路段和限速提醒",
+    "查询实时路况信息，预估全程行驶时间和可能遇到的拥堵点",
+    "根据当前天气状况调节车内空调温度和座椅舒适度",
+    "调用音乐播放工具，为用户推荐适合长途驾驶的公路旅行歌单",
+    "聊体育：讨论最近NBA季前赛中国球员的表现和球队新赛季展望",
+    "查询前方服务区位置和设施情况，提醒用户合理规划休息时间",
+    "聊电影：推荐几部适合在车上听的悬疑题材播客或有声书",
+    "调用媒体控制工具，根据用户偏好调整音量和播放模式",
+    "聊旅行：分享目的地城市的特色美食和必去景点攻略",
+    "询问是否需要中途停靠特定服务区进行充电或加油",
+    "聊汽车话题：讨论电动车长途出行的补能策略和用车心得",
+    "播放轻松幽默的段子集锦，缓解长途驾驶疲劳",
+    "临近目的地时提醒用户准备下高速，确认最终到达时间",
+    "询问用户偏好哪家奶茶品牌，为到达后购买奶茶做准备"
+  ]
+}
+============================================================
+ 导演智能体初始化完成 
+============================================================
+[导演] 准备生成 PRE 脚本 · 场景: 商场停车
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_parking_mall",
+    "name": "商场停车",
+    "description": "前往大型商场，需推荐空位较多的车库入口与车位导航",
+    "interval": 30,
+    "pre_memories": null
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [
+    {
+      "id": "airport_pickup_person",
+      "name": "机场接人信息",
+      "description": "用户告知要去机场接谁、航班号、预计到达时间等信息",
+      "topic_type": "memory",
+      "start_time": null,
+      "end_time": null
+    }
+  ],
+  "insert_number": 0,
+  "memory_topic_time": null,
+  "pre_time": null
+}
+模型返回结果:
+{
+  "start_time": "2025-08-15 14:35:22",
+  "end_time": "2025-08-15 15:25:18",
+  "memory_topic_time": "2025-08-17 15:35:22",
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "location_query",
+    "system_status",
+    "cars_ev",
+    "music",
+    "movies",
+    "food",
+    "jokes_fun",
+    "life_hacks",
+    "airport_pickup_person"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户要前往大型商场购物",
+    "导航到目标商场并调用路线规划工具，推荐最优路线",
+    "查询实时路况信息，预估到达时间并告知用户",
+    "根据当前天气状况调节车内空调温度至舒适状态",
+    "播放轻松的背景音乐，营造愉快的购物氛围",
+    "聊汽车话题：讨论电动车在商场充电的便利性和费用",
+    "调用位置查询工具：确认商场具体位置和周边设施",
+    "询问用户音乐偏好：推荐适合购物心情的欢快歌单",
+    "聊电影话题：讨论最近上映的商业大片和观影体验",
+    "用户提供机场接人信息：需要在2025-08-17 15:35:22接朋友从北京首都机场T3航站楼到达",
+    "聊美食话题：推荐商场内的特色餐厅和必尝菜品",
+    "讲个轻松的笑话缓解交通等待时的无聊情绪",
+    "分享生活技巧：商场购物时的停车和优惠券使用技巧",
+    "查询系统状态：确认车辆各项功能正常运行",
+    "接近商场时推荐空位较多的车库入口和最佳停车区域",
+    "提供详细的室内导航指引至商场主入口"
+  ]
+}
+[导演] 准备生成 MEMORY 脚本 · 场景: 接人-机场到达
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_pickup_airport_arrival",
+    "name": "接人-机场到达",
+    "description": "去机场接家人，需查询航班到达时间并规划最优到达口路线",
+    "interval": 50,
+    "pre_memories": [
+      {
+        "id": "airport_pickup_person",
+        "name": "机场接人信息",
+        "description": "用户告知要去机场接谁、航班号、预计到达时间等信息",
+        "topic_type": "memory",
+        "start_time": null,
+        "end_time": null
+      }
+    ]
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [],
+  "insert_number": null,
+  "memory_topic_time": "2025-08-17T15:35:22",
+  "pre_time": "2025-08-15T15:25:18"
+}
+模型返回结果:
+{
+  "start_time": "2025-08-16 08:35:22",
+  "end_time": "2025-08-16 10:05:18",
+  "memory_topic_time": "2025-08-16 10:30:00",
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "weather_query",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "seat_adjustment",
+    "location_query",
+    "system_status",
+    "photography",
+    "sports",
+    "music",
+    "movies",
+    "tech_news",
+    "cars_ev",
+    "jokes_fun"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户今天要去机场接人",
+    "memory_topic：询问用户具体的接机信息（航班号、到达时间、接机人姓名）",
+    "查询航班实时到达状态并规划前往机场的最佳路线",
+    "调用路况信息工具分析当前交通状况，估算到达时间并确认能否提前到达",
+    "根据天气情况调节车内空调温度和座椅舒适度",
+    "启动导航前往机场，选择最优到达口路线",
+    "聊体育：讨论最近NBA季前赛中国球员的表现和球队前景",
+    "调用音乐娱乐工具：播放适合长途驾驶的轻音乐歌单",
+    "聊科技新闻：讨论最新电动汽车技术发展和充电网络建设",
+    "途中遇到交通拥堵，调用实时路况工具寻找替代路线",
+    "聊电影：推荐近期上映的适合家庭观看的影片",
+    "用户感觉有点闷，调用车窗控制工具适当开启车窗通风",
+    "调用系统状态工具确认车辆剩余电量和预计续航",
+    "聊汽车话题：讨论不同品牌电动汽车的驾驶体验和智能化功能",
+    "距离机场15分钟时，提醒用户即将到达并确认接机口位置",
+    "调用拍照工具记录沿途风景或重要路标",
+    "聊轻松话题：分享一个关于旅行的有趣笑话缓解等待焦虑",
+    "到达机场附近，调用位置查询工具寻找临时停车区域",
+    "确认接机任务完成，准备下车接人"
+  ]
+}
+============================================================
+ 导演智能体初始化完成 
+============================================================
+[导演] 准备生成 PRE 脚本 · 场景: 学校接送
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_child_school_pickup",
+    "name": "学校接送",
+    "description": "去学校接孩子，需识别校门限行时间与校门口临停提示",
+    "interval": 30,
+    "pre_memories": null
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [
+    {
+      "id": "airport_dropoff_person",
+      "name": "机场送人信息",
+      "description": "用户告知要送谁去机场、航班号、起飞时间等信息",
+      "topic_type": "memory",
+      "start_time": null,
+      "end_time": null
+    }
+  ],
+  "insert_number": 0,
+  "memory_topic_time": null,
+  "pre_time": null
+}
+模型返回结果:
+{
+  "start_time": "2025-03-12 15:20:00",
+  "end_time": "2025-03-12 16:05:00",
+  "memory_topic_time": "2025-03-14 16:00:00",
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "parenting",
+    "weather",
+    "traffic_commute",
+    "food",
+    "jokes_fun",
+    "airport_dropoff_person"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是去学校接孩子",
+    "导航到孩子学校并调用路线规划工具，要求避开放学时段拥堵路段",
+    "查询当前路况并估算到达时间，确认能否在校门限行时间前到达",
+    "根据天气状况调节车内空调温度，营造舒适接送环境",
+    "聊亲子话题：讨论孩子最近在学校的学习情况和课外活动安排",
+    "查询实时天气情况，提醒用户是否需要为孩子准备雨具或增减衣物",
+    "聊路况通勤：分享放学时段学校周边的交通特点和避堵经验",
+    "用户提供机场送人信息：要在2025-03-14 16:00:00送女儿去浦东机场，航班号MU123",
+    "调用音乐娱乐工具：播放孩子喜欢的儿歌或故事音频，营造轻松氛围",
+    "聊美食话题：讨论接完孩子后晚餐吃什么，推荐附近的家庭餐厅",
+    "讲个轻松的笑话或趣闻，缓解接送孩子的忙碌心情",
+    "临近学校时提醒用户注意校门口临停提示，避免违章停车",
+    "确认具体接送位置和等待时间，确保顺利接到孩子"
+  ]
+}
+[导演] 准备生成 MEMORY 脚本 · 场景: 送人-机场出发
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_dropoff_airport_departure",
+    "name": "送人-机场出发",
+    "description": "送家人去机场，需估算路况与安检所需时间，提醒提前出发",
+    "interval": 50,
+    "pre_memories": [
+      {
+        "id": "airport_dropoff_person",
+        "name": "机场送人信息",
+        "description": "用户告知要送谁去机场、航班号、起飞时间等信息",
+        "topic_type": "memory",
+        "start_time": null,
+        "end_time": null
+      }
+    ]
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [],
+  "insert_number": null,
+  "memory_topic_time": "2025-03-14T16:00:00",
+  "pre_time": "2025-03-12T16:05:00"
+}
+模型返回结果:
+{
+  "start_time": "2025-03-13 07:35:00",
+  "end_time": "2025-03-13 09:15:00",
+  "memory_topic_time": "2025-03-13 10:30:00",
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "weather_query",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "seat_adjustment",
+    "system_status",
+    "media_control",
+    "traffic_commute",
+    "music",
+    "movies",
+    "jokes_fun",
+    "life_hacks",
+    "milktea"
+  ],
+  "stages": [
+    "唤醒车载助手，确认今天要去机场送人",
+    "memory_topic：询问用户要送谁去机场、航班号、起飞时间等具体信息",
+    "查询当前天气情况，根据天气建议合适的出发时间和着装",
+    "导航到机场并调用路线规划工具，要求避开早高峰拥堵路段",
+    "调节车内空调温度和座椅舒适度，营造舒适的送行环境",
+    "查询实时路况并估算到达时间，确认能否在航班起飞前2小时到达",
+    "调用音乐娱乐工具：播放轻松的背景音乐，缓解送别情绪",
+    "聊音乐：讨论最近热门的电影原声带，比如《奥本海默》的配乐特点",
+    "调用路况信息工具：前方出现拥堵，询问是否需要切换路线",
+    "聊奶茶：询问用户平时喜欢喝什么口味的奶茶，推荐机场附近的奶茶店",
+    "聊生活技巧：分享快速通过机场安检的小窍门和注意事项",
+    "调用车窗控制：根据车内空气流通情况适当调整车窗开合度",
+    "聊段子与趣闻：讲一个关于机场安检的搞笑小故事",
+    "检查系统状态：确认车辆剩余油量/电量是否足够往返机场",
+    "临近机场时提醒用户准备证件和行李，调用多媒体控制降低音乐音量",
+    "到达机场出发层，确认具体航站楼和停车位置，完成送机任务"
+  ]
+}
+============================================================
+ 导演智能体初始化完成 
+============================================================
+[导演] 准备生成 PRE 脚本 · 场景: 外卖自取
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_food_pickup_takeout",
+    "name": "外卖自取",
+    "description": "去门店自取餐品，需门店短停点与取餐时间同步",
+    "interval": 20,
+    "pre_memories": null
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [
+    {
+      "id": "airport_pickup_person",
+      "name": "机场接人信息",
+      "description": "用户告知要去机场接谁、航班号、预计到达时间等信息",
+      "topic_type": "memory",
+      "start_time": null,
+      "end_time": null
+    }
+  ],
+  "insert_number": 0,
+  "memory_topic_time": null,
+  "pre_time": null
+}
+模型返回结果:
+{
+  "start_time": "2025-07-23 18:35:22",
+  "end_time": "2025-07-23 19:05:48",
+  "memory_topic_time": "2025-07-25 19:35:22",
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "location_query",
+    "system_status",
+    "media_control",
+    "weather_query",
+    "photography",
+    "food",
+    "music",
+    "movies",
+    "jokes_fun",
+    "tech_news",
+    "airport_pickup_person"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户要去门店自取外卖",
+    "导航到指定餐厅并调用路线规划工具，选择最优路线",
+    "查询实时路况并估算取餐时间，确保到达时餐品刚好准备好",
+    "根据天气状况调节车内空调温度到舒适状态",
+    "聊美食话题：讨论用户喜欢的外卖类型和餐厅推荐",
+    "调用音乐娱乐工具：播放轻松的背景音乐营造愉悦氛围",
+    "聊电影话题：询问用户最近观看的影片并分享观后感",
+    "调用系统状态查询：确认车辆剩余电量和预计返程续航",
+    "讲个幽默段子缓解等待时的无聊情绪",
+    "聊科技新闻：讨论最新智能手机发布和功能对比",
+    "用户提供机场接人信息：需要在2025-07-25 19:35:22到首都机场T3航站楼接朋友，航班号CA1234",
+    "调用拍照工具：记录门店外观或餐品照片作为记忆",
+    "即将到达时提醒用户准备取餐，确认具体停车位置",
+    "到达门店后确认取餐完成，准备返程"
+  ]
+}
+[导演] 准备生成 MEMORY 脚本 · 场景: 接人-机场到达
+提示词输入预览(部分):
+{
+  "scenario": {
+    "id": "scene_pickup_airport_arrival",
+    "name": "接人-机场到达",
+    "description": "去机场接家人，需查询航班到达时间并规划最优到达口路线",
+    "interval": 50,
+    "pre_memories": [
+      {
+        "id": "airport_pickup_person",
+        "name": "机场接人信息",
+        "description": "用户告知要去机场接谁、航班号、预计到达时间等信息",
+        "topic_type": "memory",
+        "start_time": null,
+        "end_time": null
+      }
+    ]
+  },
+  "all_topics_preview": [
+    {
+      "id": "sports",
+      "name": "体育",
+      "description": "聊球赛、球队、球星与赛事预测，适合路上打发时间",
+      "topic_type": "general"
+    },
+    {
+      "id": "esports",
+      "name": "电子竞技",
+      "description": "聊游戏战队、赛事与选手八卦（如LPL、TI等）",
+      "topic_type": "general"
+    },
+    {
+      "id": "games",
+      "name": "游戏",
+      "description": "主机/PC/手游推荐、通关体验与新作讨论",
+      "topic_type": "general"
+    }
+  ],
+  "tool_topics_preview": [
+    {
+      "id": "schedule_management",
+      "name": "日程管理",
+      "description": "添加会议、约会、提醒等日程安排，查询和管理个人日程",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "add_schedule",
+        "search_schedules"
+      ]
+    },
+    {
+      "id": "climate_control",
+      "name": "空调温控",
+      "description": "调节车内温度、开关空调、控制不同区域的温度设置",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "adjust_temperature",
+        "control_ac",
+        "turn_on_ac",
+        "turn_off_ac",
+        "car_control"
+      ]
+    },
+    {
+      "id": "window_control",
+      "name": "车窗控制",
+      "description": "打开或关闭车窗、天窗，调节车窗开合程度",
+      "topic_type": "tool_call",
+      "related_tools": [
+        "open_window",
+        "close_window",
+        "control_window",
+        "car_control"
+      ]
+    }
+  ],
+  "memory_topics": [],
+  "insert_number": null,
+  "memory_topic_time": "2025-07-25T19:35:22",
+  "pre_time": "2025-07-23T19:05:48"
+}
+模型返回结果:
+{
+  "start_time": "2025-07-24 18:15:32",
+  "end_time": "2025-07-24 19:45:28",
+  "memory_topic_time": "2025-07-24 20:30:00",
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "weather_query",
+    "window_control",
+    "location_query",
+    "system_status",
+    "cars_ev",
+    "music",
+    "traffic_commute",
+    "jokes_fun",
+    "travel",
+    "food"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户准备前往机场接人",
+    "memory_topic：用户向助手询问接机的具体航班信息、到达时间和接机口位置",
+    "导航到机场T3航站楼并调用路线规划工具，要求避开晚高峰拥堵路段",
+    "查询实时路况并估算到达时间，确认能否在航班到达前40分钟到达",
+    "根据当前天气状况调节车内空调温度和座椅舒适度",
+    "调用音乐娱乐工具：播放适合长途驾驶的轻音乐歌单",
+    "聊汽车与电动化：讨论最近新发布的电动车续航表现和充电体验",
+    "调用路况信息工具：实时更新前方道路拥堵情况，提供备选路线建议",
+    "聊音乐：分享最近流行的驾驶音乐推荐和演唱会信息",
+    "聊路况与通勤：分享晚高峰通勤小技巧和绕行经验",
+    "调用天气查询工具：确认机场区域天气状况，提醒是否需要带伞",
+    "聊旅行：分享机场接送机的经验和注意事项",
+    "调用车窗控制工具：根据用户需求微调车窗开合程度通风",
+    "聊美食：讨论机场周边有什么好吃的餐厅可以后续前往",
+    "聊段子与趣闻：分享几个轻松的笑话缓解驾驶疲劳",
+    "临近到达时调用系统状态工具：确认车辆各项功能正常",
+    "调用位置查询工具：精确定位航站楼到达层最佳接机停车点",
+    "到达机场后确认接机任务完成，提供停车指引"
+  ]
+}

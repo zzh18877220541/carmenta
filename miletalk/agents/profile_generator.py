@@ -68,6 +68,7 @@ class ProfileGeneratorAgent:
 
 
 # 创建全局实例
-llm = get_llm("DEEPSEEK")
+from miletalk.llmconfig import get_agent_model, get_agent_temperature
+llm = get_llm(get_agent_model("profile"), temperature=get_agent_temperature("profile"))
 profile_generator = ProfileGeneratorAgent(llm)
 

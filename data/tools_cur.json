@@ -13,7 +13,7 @@
   },
   {
     "name": "ask_user",
-    "description": "当你缺少足够信息来调用其他工具或回答用户请求时，使用此工具向用户提出一个澄清性问题。"
+    "description": "当你缺少足够信息来调用其他工具或回答用户请求时，使用此工具向用户提出一个问题获取足够信息。"
   },
   {
     "name": "car_control",
@@ -80,7 +80,7 @@
     "description": "当已知起点和终点的经纬度时，调用此工具来规划驾车路线。"
   },
   {
-    "name": "save_conversation_memory",
+    "name": "save_memory",
     "description": "将重要的对话保存到记忆库中，便于后续检索。通常在用户提到重要信息、评价、偏好时使用。"
   },
   {

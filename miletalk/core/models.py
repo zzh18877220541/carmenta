@@ -81,7 +81,7 @@ class Scenario(BaseModel):
 
 class ToolCall(BaseModel):
     name: str
-    description: str
+    description: Optional[str] = Field(default=None, description="工具描述（可选）")
     arguments: Optional[dict] = Field(default=None, description="工具调用参数")
     model_config = ConfigDict(extra="forbid")
 
@@ -115,6 +115,7 @@ class PreSchedule(ScriptSchedule):
     pre_memories: List[MemoryTopic] = Field(default_factory=list)
     related_memory_schedule_id: str
     insert_number: int
+    memory_topic_time: Optional[datetime] = None  # 前置记忆的事件时间
     model_config = ConfigDict(extra="forbid")
 
 ScheduleUnion = Union[StandardSchedule, MemorySchedule, PreSchedule]
