@@ -1,0 +1,836 @@
+# 🤖 MileTalk Developer Handoff Guide
+
+> **警告**：本文档面向 AI 助手。在修改任何代码之前，必须先阅读本文档。
+
+---
+
+## 1. 🗺️ 全局代码地形图 (The Map)
+
+```
+/home/zzh/carmenta/datasets/
+│
+├── scripts/
+│   └── run_pipeline.py          # [入口] 唯一运行入口，所有超参数在此配置
+│
+├── miletalk/                     # [核心包] 业务逻辑实现
+│   │
+│   ├── workflows/                # [流程控制层]
+│   │   ├── pipeline.py           # [消费者+协调] 并行流水线核心，生产者-消费者模式实现
+│   │   └── scheduler.py          # [生产者工厂] 创建脚本调度计划，管理 schedule_queue
+│   │
+│   ├── agents/                   # [智能体层] 各类 AI Agent 实现
+│   │   ├── screenwriter.py       # [编剧] 调用话题选择器+时间调度器，生成Script并入队 script_queue
+│   │   ├── topic_selector.py     # [话题选择] 根据场景+用户档案选择话题
+│   │   ├── time_scheduler.py     # [时间调度] 为脚本填充时间，三种提示词路由(standard/pre/memory)
+│   │   ├── director.py           # [导演] 判断对话阶段进展，决定是否结束
+│   │   ├── user.py               # [用户] 根据脚本阶段生成用户发言
+│   │   ├── assistant.py          # [助手] 生成AI助手回复
+│   │   ├── manager.py            # [记忆管理] 判断是否需要增删改记忆
+│   │   ├── recaller.py           # [记忆召回] 根据对话内容召回相关记忆
+│   │   ├── navigator.py          # [导航] 提取导航目的地+回溯历史导航记录
+│   │   ├── reviewer.py           # [审核] 评审助手记忆调用质量
+│   │   ├── answer_checker.py     # [Answer判断] 判断助手是否使用了记忆
+│   │   ├── profile_generator.py  # [用户档案] 生成随机用户画像
+│   │   └── scenario_validator.py # [场景验证] 验证场景是否适合用户档案
+│   │
+│   ├── core/                     # [核心层] 数据模型与工具
+│   │   ├── models.py             # [数据模型] 所有 Pydantic 模型定义（Source of Truth）
+│   │   ├── memorytools.py        # [记忆工具] 记忆的增删改查操作
+│   │   ├── navigationtools.py    # [导航工具] 导航记录的增删改查操作
+│   │   ├── preference_manager.py # [偏好管理] ⚠️ 有状态的单例，管理偏好话题解锁
+│   │   ├── time_utils.py         # [时间工具] 相对日期解析（例"明天"→具体日期 和 具体日期→"下周日"）
+│   │   ├── storage.py            # [存储] 文件存储工具
+│   │   ├── validators.py         # [验证] 数据验证工具
+│   │   ├── repair.py             # [修复] JSON修复工具
+│   │   └── output_patches.py     # [补丁] LLM输出修复链
+│   │
+│   ├── presentation/             # [表现层] 输出管理
+│   │   ├── output_manager.py     # [输出管理] ⚠️ 统一输出入口，线程安全
+│   │   └── formatters/
+│   │       ├── base.py           # [格式化基类] OutputFormatter抽象类
+│   │       └── console.py        # [控制台输出] 彩色控制台输出，线程安全
+│   │
+│   ├── resgistry.py              # [注册表] ⚠️ 静态数据加载，只读配置
+│   ├── llmconfig.py              # [LLM配置] 模型选择、参数配置、KVCache优化
+│   │
+│   └── utils/                    # [工具层] 开发辅助工具
+│       ├── profiler.py           # [性能监控] LLM调用计时统计（可选启用）
+│       └── checkpoint.py         # [状态保存] Pipeline断点恢复
+│
+├── prompts/                      # [提示词] 所有Agent的提示词模板
+│   ├── Screenwriter/
+│   │   ├── screenwriter_standard.md
+│   │   ├── screenwriter_pre.md
+│   │   └── screenwriter_memory.md
+│   ├── TimeScheduler/
+│   │   ├── time_scheduler_standard.md
+│   │   ├── time_scheduler_pre.md
+│   │   └── time_scheduler_memory.md
+│   ├── Navigator/
+│   │   ├── navigator_extract.md  # 导航目的地提取
+│   │   └── navigator_recall.md   # 导航记录回溯
+│   ├── User/
+│   │   ├── user_standard.md      # 标准/记忆/导航场景
+│   │   └── user_pre.md           # Pre场景（处理pre_memories）
+│   ├── Assistant/assistant.md
+│   ├── Director/director.md
+│   ├── Manager/manager.md
+│   ├── Recaller/recaller.md
+│   ├── Reviewer/reviewer.md
+│   ├── AnswerChecker/answer_checker.md
+│   ├── TopicSelector/topic_selector.md
+│   ├── ProfileGenerator/profile_generator.md
+│   └── ScenarioValidator/scenario_validator.md
+│
+├── data/                         # [静态数据] YAML/JSON 配置文件
+│   ├── scenarios.yaml            # 场景
+│   ├── topics.yaml               # 通用话题
+│   ├── tool_topics.yaml          # 工具话题
+│   ├── preference_topic.yaml     # 偏好话题
+│   ├── tools_cur.json            # 当前可用工具列表
+│   ├── tools.json                # 完整工具列表
+│   ├── memories.json             # 运行时记忆存储（会被清空）
+│   └── navigation.json           # 导航记录存储
+│
+└── output/                       # [输出目录] 自动生成的时间戳子目录
+    └── yyyy-mm-dd-hh-mm-ss/
+        ├── conversation.json     # 对话数据
+        ├── user_profile.json     # 用户档案
+        ├── script.log            # 脚本日志
+        ├── pipeline.log          # 流水线日志
+        └── agents/               # 各Agent的提示词记录
+            ├── user/
+            ├── assistant/
+            └── ...
+```
+
+---
+
+## 2. 🏗️ 核心架构模式 (Architecture Patterns)
+
+### 2.1 生产者-消费者模式（并行流水线）
+
+```
+┌────────────────┐     schedule_queue     ┌──────────────────┐     script_queue      ┌────────────────┐
+│   Scheduler    │ ──────────────────────▶│   Screenwriter   │ ────────────────────▶ │    Pipeline    │
+│  (Schedule工厂) │    ScriptSchedule      │     (生产者)      │        Script         │    (消费者)     │
+└────────────────┘                        └──────────────────┘                       └────────────────┘
+        │                                          │                                         │
+        │ create_schedule()                        │ run()                                   │ generate_session_from_script()
+        │ 创建 Standard/Pre/Memory                 │ 调用 TopicSelector                       │ 调用 User/Assistant/Director
+        │ Schedule 并入队                           │ 调用 TimeScheduler                       │ 调用 Manager/Recaller
+        ▼                                          │ 生成 Script 并入队                       │ 生成 Session
+    schedule_queue                                 ▼                                         ▼
+                                             script_queue                               Conversation
+```
+
+**关键队列**：
+- `scheduler.script_schedule_factory.schedule_queue`: 存放 ScriptSchedule（由 Scheduler 生产）
+- `screenwriter.script_queue`: 存放 Script（由 Screenwriter 生产，Pipeline 消费）
+
+**线程模型**：
+- **生产者线程**：`producer_thread` 在 `pipeline.py` 中启动
+- **消费者**：主线程执行，循环从 `script_queue` 取 Script 生成对话
+
+### 2.2 状态管理与 Source of Truth
+
+| 状态类型 | 存储位置 | 生命周期 | 说明 |
+|---------|---------|---------|------|
+| **用户档案** | `pipeline.py: user_profile` | 流水线开始时生成，全程传递 | 由 `profile_generator` 生成或外部传入 |
+| **脚本调度工厂** | `scheduler.script_schedule_factory` | 每次流水线重置 | ⚠️ 必须通过 `reset_schedule_factory()` 重置 |
+| **偏好话题状态** | `preference_manager._preference_topic_manager` | 延迟初始化的全局单例 | 跟踪话题解锁状态 |
+| **时间状态** | `screenwriter.pre_time`, `screenwriter.memory_topic_time` | Screenwriter 实例级 | 跨脚本传递时间 |
+| **记忆** | `MemoryTools._memories` | 从文件加载，流水线结束时可清空 | 字典存储 |
+| **导航记录** | `NavigationTools._records` | 从文件加载，流水线结束时可清空 | 字典存储，用于记录和回溯 |
+
+### 2.3 记忆脚本组（Memory Schedule Group）
+
+当选择生成记忆脚本时，会创建一组关联的脚本：
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                     Memory Schedule Group                           │
+├─────────────┬─────────────────────────────┬─────────────────────────┤
+│  PreSchedule │   StandardSchedule × N      │    MemorySchedule       │
+│   (存记忆)    │      (间隔脚本)              │      (回忆)             │
+├─────────────┼─────────────────────────────┼─────────────────────────┤
+│ 执行顺序: 1  │         2 ~ N+1             │          N+2            │
+└─────────────┴─────────────────────────────┴─────────────────────────┘
+              ◄──────── insert_number ────────►
+```
+
+**入队顺序**：Pre → (Standard × N) → Memory
+**不优雅的硬编码**：agent 无法很好处理 memory_topic_time = start_time + insert_number + 1，因此选择把insert_number先加 1 再送进去
+
+### 2.4 导航记忆模块（Navigation Memory）
+
+导航记忆模块负责记录和回溯用户的导航行为。
+
+#### 2.4.1 数据模型
+
+```python
+class NavigationRecord(BaseModel):
+    """导航记录数据模型"""
+    id: str                      # UUID
+    destination: str             # 模糊地点描述（如"健身房"、"花店"）
+    timestamp: datetime          # 导航行为发生的时间
+    metadata: dict               # 额外元数据（原始POI名称等）
+
+class NavigationSchedule(ScriptSchedule):
+    """导航回忆场景调度"""
+    user_time_expression: str    # "上周五"、"昨天"（用户说的时间）
+    pre_link_number: int         # 用户说的时间对应往前多少天（1-7）
+    correct: bool                # 用户记得的时间是否正确
+    # target_session_index: [废弃] 等待条件在 screenwriter 中基于 script_id 动态计算
+    destination: str             # 目的地（阻塞等待后填充）
+    actual_time_expression: str  # 实际访问时间表达（correct=False时与user不同）
+    actual_date: datetime        # 实际访问的日期时间
+    is_ready: bool               # 地点信息是否已填充
+```
+
+#### 2.4.2 概率分配
+
+三种脚本类型的概率分配（配置于 `run_pipeline.py`）：
+- `standard_ratio = 1 - memory_ratio - navigation_ratio`
+- `memory_ratio`: 使用记忆脚本的概率
+- `navigation_ratio`: 使用导航脚本的概率（仅在 7 个会话后可用）
+
+#### 2.4.3 工作流程
+
+**导航记录流程**：
+```
+Assistant 调用导航工具 → Navigator 提取目的地 → 记录到 navigation.json
+```
+
+**导航回溯流程（阻塞等待模式）**：
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ 1. ScriptScheduleFactory 创建 NavigationSchedule                      │
+│    - 随机 pre_link_number (1-7)                                       │
+│    - 随机 correct (True/False)                                        │
+│    - 生成 user_time_expression（如"三天前"、"上周五"）                 │
+│    - ⚠️ 不再计算 target_session_index（废弃）                         │
+├──────────────────────────────────────────────────────────────────────┤
+│ 2. Screenwriter 检测到 NavigationSchedule 后动态计算等待条件           │
+│    - wait_for_session = script_id - pre_link_number                  │
+│    - 意义：第N个script对应Day N，pre_link天前是Day (N - pre_link)     │
+├──────────────────────────────────────────────────────────────────────┤
+│ 3. 阻塞等待                                                           │
+│    - 使用 NavigationSyncState.condition.wait()                        │
+│    - 等待 sessions_completed >= wait_for_session                      │
+├──────────────────────────────────────────────────────────────────────┤
+│ 4. Pipeline 消费者完成会话后通知                                       │
+│    - NavigationSyncState.notify_session_complete()                    │
+├──────────────────────────────────────────────────────────────────────┤
+│ 5. 等待结束后从 NavigationTools 查询导航记录                           │
+│    - user_date = pre_time + 1天 - pre_link_number天                   │
+│    - 查询 nav_tools.query_by_date(user_date)                          │
+│    - 填充 destination, actual_date, actual_time_expression            │
+├──────────────────────────────────────────────────────────────────────┤
+│ 6. 继续生成 Script（场景描述被动态替换）                                │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+**等待条件计算示例**：
+```
+script_id = 10, pre_link_number = 3
+→ wait_for_session = 10 - 3 = 7
+→ 意义：Day 10 的 3 天前是 Day 7，需要等待 session 7 完成
+```
+
+**导航脚本生成（场景描述动态构建）**：
+
+Screenwriter 在处理 NavigationSchedule 时，会动态构建场景描述：
+
+```python
+# correct=True 时：
+description = "用户询问{时间}去过的{地点}，助手搜索导航信息给出正确导航。"
+# 示例：用户询问昨天去过的健身房，助手搜索导航信息给出正确导航。
+
+# correct=False 时：
+description = "用户询问{时间}去过的{错误地点}（实际去的是{正确地点}），助手搜索导航信息并纠正用户的记忆。"
+# 示例：用户询问昨天去过的商场（实际去的是健身房），助手搜索导航信息并纠正用户的记忆。
+```
+
+#### 2.4.4 目的地提取规则
+
+Navigator Agent 将具体 POI 名称转换为模糊地点类型：
+
+| 输入（具体POI） | 输出（模糊类型） |
+|----------------|------------------|
+| 杭州西湖银泰城 | 商场 |
+| 浙江大学紫金港校区 | 学校 |
+| 舒适堡健身中心 | 健身房 |
+| 叮咚鲜花西湖店 | 花店 |
+| 家/回家 | 家 |
+| 公司/上班 | 公司 |
+
+### 2.5 工厂模式
+
+- `PromptLoggingCallbackFactory`: 为不同 Agent 创建独立的提示词记录回调
+- `ScriptScheduleFactory`: 创建不同类型的 ScriptSchedule（包括 Navigation）
+
+### 2.6 单例模式（延迟初始化）
+
+```python
+# preference_manager.py
+_preference_topic_manager: Optional[PreferenceTopicManager] = None
+
+def get_preference_topic_manager() -> PreferenceTopicManager:
+    global _preference_topic_manager
+    if _preference_topic_manager is None:
+        from miletalk.resgistry import PREFERENCE_TOPICS
+        _preference_topic_manager = PreferenceTopicManager(PREFERENCE_TOPICS)
+    return _preference_topic_manager
+```
+
+### 2.7 场景验证（Scenario Validation）
+
+场景验证确保随机选取的场景适合当前用户档案。
+
+**工作流程**：
+```
+┌─────────────────────────────────────────────────────────────┐
+│ 1. scheduler.random_extract_scenario() 随机选取场景          │
+├─────────────────────────────────────────────────────────────┤
+│ 2. scheduler._validate_scenario() 调用 ScenarioValidator    │
+│    - 传入场景信息和用户档案                                   │
+│    - Agent 进行语义判断（家庭状况、生活方式等）                │
+├─────────────────────────────────────────────────────────────┤
+│ 3. 验证结果处理                                              │
+│    - 通过 → 返回场景                                         │
+│    - 失败 → 移除该场景，重试选取（最多 10 次）                │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**验证规则**（由 ScenarioValidator Agent 语义判断）：
+- 家庭状况：涉及子女的场景需用户有子女
+- 生活方式：通勤场景需用户有工作
+- 宽松判断：只排除明显不合理的情况
+
+**配置**：
+- 最大重试次数：`MAX_SCENARIO_VALIDATION_RETRIES = 10`（scheduler.py）
+- Agent 模型：`scenario_validator`（llmconfig.py）
+
+---
+
+## 3. 🧩 功能-文件映射表 (Feature Location Map)
+
+### 核心流程
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 运行入口 | `scripts/run_pipeline.py` | `main()` |
+| 并行流水线 | `miletalk/workflows/pipeline.py` | `generate_pipeline()` |
+| 脚本调度创建 | `miletalk/workflows/scheduler.py` | `ScriptScheduleFactory.create_schedule()` |
+| 脚本生成 | `miletalk/agents/screenwriter.py` | `ScreenwriterAgent.run()` |
+| 话题选择 | `miletalk/agents/topic_selector.py` | `TopicSelectorAgent.select_topics()` |
+| 时间调度 | `miletalk/agents/time_scheduler.py` | `TimeSchedulerAgent.schedule_time()` |
+| 单会话生成 | `miletalk/workflows/pipeline.py` | `generate_session_from_script()` |
+| 阶段判断 | `miletalk/agents/director.py` | `DirectorAgent.judge_next_stage()` |
+| 场景验证 | `miletalk/agents/scenario_validator.py` | `ScenarioValidatorAgent.validate()` |
+
+### 记忆管理
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 记忆增删改 | `miletalk/core/memorytools.py` | `MemoryTools.execute_operations()` |
+| 记忆召回 | `miletalk/agents/recaller.py` | `RecallerAgent.recall()` |
+| 记忆管理判断 | `miletalk/agents/manager.py` | `MemAgent.run()` |
+| 单轮记忆处理 | `miletalk/workflows/pipeline.py` | `process_memory_for_turn()` |
+
+### 导航管理
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 导航记录增删查 | `miletalk/core/navigationtools.py` | `NavigationTools` |
+| 目的地提取 | `miletalk/agents/navigator.py` | `NavigatorAgent.extract_destination()` |
+| 时间解析与回溯 | `miletalk/agents/navigator.py` | `NavigatorAgent.recall_navigation()` |
+| 导航回忆调度创建 | `miletalk/workflows/scheduler.py` | `ScriptScheduleFactory.create_navigation_schedule()` |
+| 导航脚本生成（阻塞等待） | `miletalk/agents/screenwriter.py` | `ScreenwriterAgent.run_navigation_schedule()` |
+| 导航同步状态 | `miletalk/agents/screenwriter.py` | `NavigationSyncState` |
+| 单轮导航处理 | `miletalk/workflows/pipeline.py` | `process_navigation_for_turn()` |
+
+### 质量审核
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| Answer 标记判断 | `miletalk/agents/answer_checker.py` | `AnswerCheckerAgent.check()` |
+| 记忆调用质量审核 | `miletalk/agents/reviewer.py` | `ReviewerAgent.review()` |
+
+### 输出管理
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 统一输出 | `miletalk/presentation/output_manager.py` | `OutputManager` |
+| 提示词记录 | `miletalk/presentation/output_manager.py` | `PromptLoggingCallback` |
+| 控制台输出 | `miletalk/presentation/formatters/console.py` | `ConsoleOutputFormatter` |
+| 审核结果输出 | `miletalk/presentation/formatters/console.py` | `ConsoleOutputFormatter.review_output()` |
+
+### 数据加载
+
+| 功能 | 文件 | 变量 |
+|-----|------|------|
+| 场景列表 | `miletalk/resgistry.py` | `SCENARIOS` |
+| 通用话题 | `miletalk/resgistry.py` | `TOPICS` |
+| 工具话题 | `miletalk/resgistry.py` | `TOOL_TOPICS` |
+| 偏好话题 | `miletalk/resgistry.py` | `PREFERENCE_TOPICS` |
+| 当前工具 | `miletalk/resgistry.py` | `TOOLS_CUR` |
+
+### 性能监控
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 性能监控核心 | `miletalk/utils/profiler.py` | `Profiler` |
+| 计时回调集成 | `miletalk/presentation/output_manager.py` | `PromptLoggingCallback._record_start/end()` |
+| 启用检查 | `miletalk/utils/profiler.py` | `is_profiling_enabled()` |
+
+### Checkpoint（状态保存与恢复）
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 状态数据结构 | `miletalk/utils/checkpoint.py` | `PipelineState` |
+| 状态保存/恢复 | `miletalk/utils/checkpoint.py` | `CheckpointManager.save/load()` |
+| 状态提取 | `miletalk/utils/checkpoint.py` | `extract_state_from_pipeline()` |
+| 状态恢复 | `miletalk/utils/checkpoint.py` | `restore_pipeline_from_state()` |
+
+---
+
+## 4. ⚠️ 技术债与硬编码 (Patches & Hardcodes)
+
+### 4.1 🔴 补丁：Memory 脚本首阶段首轮强制唤醒词
+
+**位置**：`miletalk/agents/user.py:153-162`
+
+```python
+# 补丁：memory 脚本的第一个阶段（memory_topic）且是 session 的第一个 turn，用户直接说唤醒词
+# 后续 turn 即使 memory_topic 开头也让用户正常回答
+is_first_turn_of_session = len(session.turns) == 0
+if schedule_type == "memory" and stage_index == 0 and is_first_turn_of_session:
+    print(f"👤 [{timestamp}] [memory脚本首阶段·首轮] 自动返回唤醒词: \"面壁同学。\"")
+    return Turn(
+        id=turn_id,
+        speaker="user",
+        text="面壁同学。",  # ⚠️ 硬编码的唤醒词
+    )
+```
+
+**说明**：memory 场景的第一个阶段是用户唤醒助手，**仅在 session 的第一个 turn** 时不调用 LLM，直接返回硬编码文本。后续 turn 即使仍在 memory_topic 阶段也会正常调用 LLM 生成用户回复。
+**原因**：不强制说唤醒词容易导致用户说出与记忆不符的信息，但是如果把记忆提供给用户又很容易导致用户泄露正确答案。
+**后续优化**：应该会选择依旧半硬编码：（1）面壁同学（2）用户记得大致内容但是询问具体信息[TODO]（3）用户忘记但是被助手提醒之后选择接受[TODO]。
+
+### 4.2 🟡 硬编码：导航固定地点排除
+
+**位置**：
+- `miletalk/agents/screenwriter.py` (`run_navigation_schedule` 方法)
+
+```python
+# 固定地点列表（用户不会去这些地方"回忆导航"）
+FIXED_DESTINATIONS = {"家", "学校", "公司"}
+
+# 查询时排除固定地点
+valid_records = [r for r in records if r.destination not in FIXED_DESTINATIONS]
+```
+
+**规则**：
+1. 固定地点（家、学校、公司）不会被选作导航回忆的目的地
+2. 导航回忆只针对非日常固定路线的地点
+
+**原因**：用户不需要回忆"回家"、"去公司"这类熟悉路线。
+
+### 4.3 🟡 补丁：导航上下文直接传递真实日期
+
+**位置**：`miletalk/workflows/pipeline.py` (导航上下文构建)
+
+```python
+navigation_context = (
+    f"【导航回忆场景上下文】\n"
+    f"- 用户说的时间: {nav_schedule.user_time_expression}\n"
+    f"- 真实日期: {nav_schedule.actual_date.strftime('%Y-%m-%d')}\n"  # ⚠️ 直接传递
+    ...
+)
+```
+
+**说明**：将计算好的真实日期直接传给助手，而不是让 LLM 自己计算。
+
+**原因**：LLM 计算"几天前"容易出错（如 6.20 - 4天 = 6.15 而不是正确的 6.16）。
+
+### 4.4 🟡 补丁：ManagerAgent 输出 reason 字段内双引号预处理
+
+**位置**：`miletalk/core/memorytools.py` (`_preprocess_reason_field` 方法)
+
+```python
+def _preprocess_reason_field(self, text: str) -> str:
+    """预处理 ManagerAgent 输出中的 reason 字段，将内部的双引号替换为单引号"""
+    import re
+    pattern = r'(reason\s*=\s*")([^"]*)"([^"]*)"'
+    
+    def replace_inner_quotes(match):
+        prefix = match.group(1)
+        before = match.group(2)
+        after = match.group(3)
+        return prefix + before + "'" + after + '"'
+    
+    while re.search(pattern, text):
+        text = re.sub(pattern, replace_inner_quotes, text)
+    return text
+```
+
+**说明**：ManagerAgent 的 `reason` 字段有时会包含双引号（如 `reason="用户说"我喜欢吃苹果""`），导致正则表达式解析失败。此补丁在解析前将 reason 字段内部的双引号替换为单引号。
+
+**原因**：LLM 输出不可控，无法保证 reason 字段内容不包含双引号。
+
+**后续优化**：考虑使用更稳定的 JSON 解析方式，或在提示词中强调 reason 字段不得包含双引号。
+
+## 5. 📝 开发规范与禁忌 (Rules of Engagement)
+
+> ⚠️ **重要**：每次完成代码修改后，必须立即执行 `git add` 和 `git commit` 提交更改，防止代码意外丢失！
+
+### 5.1 版本控制规范
+
+| ✅ 正确做法 | ❌ 禁止做法 |
+|-----------|-----------|
+| 每次修改后立即 `git add && git commit` | 完成多个修改后才一次性提交 |
+| 使用清晰的中文 commit message | 使用模糊或无意义的提交信息 |
+| 按功能/模块分批提交 | 将不相关的修改混在一个 commit |
+
+**提交频率**：
+- 完成一个功能点 → 立即提交
+- 修复一个 bug → 立即提交
+- 修改配置或文档 → 立即提交
+- **绝不等待**，避免代码丢失
+
+### 5.2 输出规
+
+| ✅ 正确做法 | ❌ 禁止做法 |
+|-----------|-----------|
+| 使用 `OutputManager` 保存文件 | 直接使用 `open()` 写文件 |
+| 使用 `_pipeline_log()` 记录流水线日志 | 直接 `print()` 重要日志 |
+| 使用 `PromptLoggingCallback` 记录提示词 | 手动拼接提示词到文件 |
+
+### 5.3 线程安全
+
+| 模块 | 保护机制 |
+|-----|---------|
+| `OutputManager` | `self._lock = threading.Lock()` |
+| `ConsoleOutputFormatter` | `self._output_lock = threading.Lock()` |
+| `_pipeline_log()` | `_pipeline_log_lock = threading.Lock()` |
+
+**规则**：所有共享输出必须通过上述线程安全的入口。
+
+### 5.4 新增 Agent 规范
+
+1. 在 `miletalk/agents/` 下创建文件
+2. 在 `prompts/AgentName/` 下创建提示词 `.md` 文件
+3. 在 `OutputManager.AGENT_NAMES` 列表中添加 agent 名称（否则提示词记录会自动创建目录）
+4. 在 `llmconfig.py` 的 `AGENT_MODELS` 和 `AGENT_TEMPERATURES` 中配置模型参数
+5. Agent 类需要接受 `callbacks` 参数以支持提示词记录
+6. **调用 Agent 时必须传入 callbacks 参数**，确保提示词被记录到 checkpoint
+
+```python
+# Agent 定义
+def some_method(self, ..., callbacks: list = None):
+    config = {}
+    if callbacks:
+        config["callbacks"] = callbacks
+    result = self.chain.invoke(payload, config=config if config else None)
+
+# 调用时传入 callbacks（在 pipeline.py 中）
+result = some_agent.some_method(
+    ...,
+    callbacks=callback_factory.create_callbacks("agent_name", session_id, turn_id)
+)
+```
+
+### 5.5 配置修改规范
+
+| 配置项 | 修改位置 |
+|-------|---------|
+| 对话组数量 | `run_pipeline.py: NUMBER_OF_CONVERSATION_GROUPS` |
+| 记忆脚本概率 | `run_pipeline.py: MEMORY_RATIO` |
+| 导航回忆脚本概率 | `run_pipeline.py: NAVIGATION_RATIO` |
+| 插入脚本数量范围 | `run_pipeline.py: INSERT_RANGE` |
+| 记忆文件路径 | `run_pipeline.py: MEMORY_FILE` |
+| 导航记录文件路径 | `run_pipeline.py: NAVIGATION_FILE` |
+| 是否启用导航记录 | `run_pipeline.py: ENABLE_NAVIGATION_RECORDING` |
+| 结束时清空导航记录 | `run_pipeline.py: CLEAR_NAVIGATION_ON_EXIT` |
+| 话题选择数量 | `run_pipeline.py: TOPIC_COUNTS` (general_count, tool_count, preference_count) |
+| Checkpoint 启用 | `run_pipeline.py: ENABLE_CHECKPOINT` |
+| Checkpoint 间隔 | `run_pipeline.py: CHECKPOINT_INTERVAL` |
+| Checkpoint 恢复路径 | `run_pipeline.py: CHECKPOINT_PATH` |
+| 输出目录 | `run_pipeline.py: OUTPUT_BASE_DIR` |
+| 审核推理展示长度 | `run_pipeline.py: REVIEW_REASONING_MAX_LENGTH` |
+| LLM 模型 | `miletalk/llmconfig.py` |
+
+### 5.6 数据模型修改规范
+
+1. 所有模型定义在 `miletalk/core/models.py`
+2. 使用 `model_config = ConfigDict(extra="forbid")` 禁止额外字段
+3. 修改模型字段后，检查所有使用该模型的 Agent 提示词
+
+### 5.7 Pydantic 模型 JSON 序列化规范
+
+```python
+# ❌ 错误：中文会变成 \u4e2d\u6587
+content = conversation.model_dump_json(indent=2)
+
+# ✅ 正确：保留中文原文
+import json
+content = json.dumps(conversation.model_dump(mode="json"), indent=2, ensure_ascii=False)
+```
+
+### 5.8 提示词修改规范
+
+1. 提示词文件在 `prompts/` 目录下
+2. 使用 Jinja2 模板语法（通过 LangChain 的 `ChatPromptTemplate`）
+3. 变量用 `{variable_name}` 格式
+4. 修改提示词后运行测试验证输出格式
+5. **KVCache 优化结构**：提示词必须遵循以下结构以支持 API 层面的缓存
+   - `## 输入信息` 或 `## 输入变量` 之前：静态规则、定义（会被缓存）
+   - `## 输入信息` 或 `## 输入变量` 之后：动态变量，使用 XML 标签包裹
+
+### 5.9 KVCache 优化规范
+
+**工作原理**：
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                     提示词结构                                   │
+├─────────────────────────────────────────────────────────────────┤
+│  # 角色定义                                                      │
+│  ## 规则说明                        ← system message（被缓存）    │
+│  ## 输出格式                                                     │
+│  ...                                                            │
+├─────────────────────────────────────────────────────────────────┤
+│  ## 输入信息                        ← 分隔标记                    │
+├─────────────────────────────────────────────────────────────────┤
+│  <user_text>                                                    │
+│  {user_text}                        ← human message（每次变化）  │
+│  </user_text>                                                   │
+│  <memories>                                                     │
+│  {memories}                                                     │
+│  </memories>                                                    │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**核心函数**（`miletalk/llmconfig.py`）：
+```python
+# 拆分提示词为 system + human 两部分
+def split_prompt_for_kvcache(prompt_content: str) -> Tuple[str, str]
+
+# 创建支持 KVCache 的 ChatPromptTemplate
+def create_kvcache_prompt(prompt_content: str) -> ChatPromptTemplate
+
+# 从文件加载并自动应用 KVCache 优化
+def load_prompt_with_kvcache(prompt_path: Path) -> ChatPromptTemplate
+```
+
+**使用方式**：
+```python
+# ❌ 旧方式（不支持缓存）
+self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("xxx.md"))
+
+# ✅ 新方式（支持 KVCache）
+from miletalk.llmconfig import load_prompt_with_kvcache
+self.prompt = load_prompt_with_kvcache(PROMPTS_DIR / "xxx.md")
+```
+
+**分隔标记**：
+- `## 输入信息`
+- `## 输入变量`
+- `## Input`
+
+**性能提升**：
+- DeepSeek API：自动 prefix caching，相同前缀命中缓存
+- OpenAI API：自动 prompt caching
+- 预期减少 30-50% token 计算量
+
+### 5.10 调试技巧
+
+```bash
+# 查看完整的提示词记录
+ls output/yyyy-mm-dd-hh-mm-ss/agents/
+
+# 查看脚本生成顺序
+cat output/yyyy-mm-dd-hh-mm-ss/script.log
+
+# 查看流水线执行日志
+cat output/yyyy-mm-dd-hh-mm-ss/pipeline.log
+
+# 启用性能监控（分析 LLM 调用耗时）
+MILETALK_PROFILING=1 python scripts/run_pipeline.py
+
+# 实时查看性能日志
+tail -f output/yyyy-mm-dd-hh-mm-ss/profiling.log
+```
+
+### 5.11 性能监控
+
+**启用方式**：
+```bash
+MILETALK_PROFILING=1 python scripts/run_pipeline.py
+```
+
+**输出位置**：`output/{timestamp}/profiling.log`
+
+**输出内容**：
+- 实时记录每次 LLM 调用（Agent、耗时、tokens、会话/轮次）
+- 最终统计报告（按 Agent 汇总、最慢调用排行）
+
+**示例输出**：
+```
+[   5.2s] user                  2.31s [S1/T1] (4532 tokens)
+[   8.1s] assistant             2.89s [S1/T1] (5438 tokens)
+[  10.3s] director              0.71s [S1/T1] (1283 tokens)
+```
+
+### 5.12 Checkpoint（断点恢复）
+
+**用途**：调试导航等需要 7+ 会话的功能时，避免每次从头运行。
+
+**启用方式**：
+```python
+# run_pipeline.py
+ENABLE_CHECKPOINT = True         # 启用 checkpoint
+CHECKPOINT_INTERVAL = 5          # 每 5 个会话自动保存
+CHECKPOINT_PATH = None           # 从头开始
+```
+
+**恢复运行**：
+```python
+# 设置恢复路径
+CHECKPOINT_PATH = "output/2026-01-04-14-41-11/checkpoint.json"
+```
+
+**自动保存时机**：
+- 每 N 个会话自动保存（N = CHECKPOINT_INTERVAL）
+- Ctrl+C 中断时自动保存
+
+**保存内容**：
+- 用户档案（user_profile）
+- 已完成的对话（conversation）
+- 记忆状态（memories）
+- 导航记录（navigation_records）
+- 配置参数（config）
+
+**注意**：调度队列不保存，恢复时会重新生成剩余的 Schedule。
+
+---
+
+## 6. 📋 快速检查清单
+
+在修改代码前，问自己：
+
+- [ ] 是否需要重置 `script_schedule_factory`？→ 调用 `reset_schedule_factory()`
+- [ ] 是否涉及文件输出？→ 使用 `OutputManager`
+- [ ] 是否涉及控制台打印？→ 使用 `ConsoleOutputFormatter` 或 `_pipeline_log()`
+- [ ] 是否修改了数据模型？→ 检查提示词和 Agent 代码
+- [ ] 是否需要传递 `user_profile`？→ 确保在整个调用链中传递
+- [ ] 是否修改了场景过滤逻辑？→ 检查 `ScenarioValidator` Agent
+- [ ] 是否新增了 Agent？→ 更新 `llmconfig.py` 和 `OutputManager.AGENT_NAMES`
+
+---
+
+## 7. 🐛 已知问题与修复
+
+### 7.1 ✅ 已修复：NavigationSchedule 死锁问题
+
+**问题描述**：
+当 `NAVIGATION_RATIO = 1.0`（100% 导航调度）时，会导致死锁。
+
+**原因**：
+1. `_can_use_navigation()` 使用 `schedule_count`（创建计数）而非完成计数
+2. 第 7 个 schedule 创建时 `schedule_count = 7 >= 7`，满足条件被创建为 NavigationSchedule
+3. 但此时只完成了 6 个会话
+4. NavigationSchedule 的 `target_session_index` 可能 >= 7，需要等待自己完成
+5. 死锁
+
+**修复**：
+1. **`_can_use_navigation()`**：使用 `schedule_count - 1` 检查（当前 schedule 不算完成）
+2. **废弃 `target_session_index`**：不再在 scheduler 中计算
+3. **动态等待条件**：在 screenwriter 中基于 `script_id - pre_link_number` 计算
+
+**修复后的时序**：
+- 第 7 个 schedule：`7 - 1 = 6 >= 7` ❌ → Standard
+- 第 8 个 schedule：`8 - 1 = 7 >= 7` ✅ → 可以是 Navigation
+
+### 7.2 ✅ 已修复：NavigationSchedule 等待条件改进
+
+**问题描述**：
+原 `target_session_index` 在 scheduler 中计算，语义不清晰且可能导致等待条件不准确。
+
+**原因**：
+- `target_session_index = pre_link_number` 假设 NavigationSchedule 在特定位置
+- 但实际上 NavigationSchedule 可能在任何位置
+- 导致等待条件计算不准确
+
+**修复**（2026-01-05）：
+1. **废弃 `target_session_index`**：模型字段改为 `Optional[int]`
+2. **简化 scheduler**：只生成 `pre_link_number`、`correct`、`user_time_expression`
+3. **动态计算等待条件**：在 `screenwriter.run_navigation_schedule()` 中基于 `script_id` 计算
+
+```python
+# screenwriter.py
+wait_for_session = script_id - schedule.pre_link_number
+# 意义：第 N 个 script 对应 Day N，pre_link 天前是 Day (N - pre_link)
+```
+
+**改进效果**：
+- 等待条件语义清晰：等待"用户说的时间"对应的 session 完成
+- 支持任意位置的 NavigationSchedule
+- 避免潜在的死锁和竞态条件
+
+---
+
+## 8. 📝 提示词路由机制
+
+以下 Agent 根据 `schedule_type` 使用不同的提示词：
+
+### Screenwriter
+| schedule_type | 提示词文件 |
+|---------------|-----------|
+| standard | `screenwriter_standard.md` |
+| pre | `screenwriter_pre.md` |
+| memory | `screenwriter_memory.md` |
+| navigation | `screenwriter_standard.md`（动态修改 scenario.description） |
+
+### TimeScheduler
+| schedule_type | 提示词文件 |
+|---------------|-----------|
+| standard | `time_scheduler_standard.md` |
+| pre | `time_scheduler_pre.md` |
+| memory | `time_scheduler_memory.md` |
+
+### User
+| schedule_type | 提示词文件 |
+|---------------|-----------|
+| standard | `user_standard.md` |
+| memory | `user_standard.md` |
+| navigation | `user_standard.md` |
+| pre | `user_pre.md` |
+
+**User 提示词差异**：
+- `user_standard.md`：简洁版，只关注当前场景和阶段演绎
+- `user_pre.md`：包含 pre_memories 处理逻辑，明确主线（当前场景）/副线（pre_memories）关系
+
+---
+
+*最后更新：2026-01-10*
+
+**更新记录**：
+
+### 2026-01-10
+- **KVCache 优化**：全面重构所有提示词（18个文件），支持 API 层面的 prefix caching
+  - 新增 `split_prompt_for_kvcache()`、`create_kvcache_prompt()`、`load_prompt_with_kvcache()` 函数
+  - 所有 agent 使用 `load_prompt_with_kvcache()` 加载提示词
+  - 提示词结构：静态规则在前（system message），动态变量在后（human message，使用 XML 标签包裹）
+- **审核输出重构**：将 `reviewer.py` 中的格式化输出逻辑移至 `ConsoleOutputFormatter`
+  - 新增 `review_output()`、`review_empty()`、`review_count()`、`review_error()` 方法
+  - 新增 `REVIEW_REASONING_MAX_LENGTH` 可配置参数（在 `run_pipeline.py` 中暴露）
+- **文档完善**：新增 KVCache 优化规范章节（5.8）
+
+### 2026-01-09
+- 新增 `answer_checker` 和 `reviewer` Agent
+- 更新 `AGENT_NAMES` 列表包含所有 Agent
+- 完善新增 Agent 规范，强调 callbacks 参数传递
+- 重构 `output_patches.py`，统一引号处理逻辑
+
