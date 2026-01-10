@@ -24,7 +24,8 @@
 │   │   ├── time_scheduler.py     # [时间调度] 为脚本填充时间，三种提示词路由(standard/pre/memory)
 │   │   ├── director.py           # [导演] 判断对话阶段进展，决定是否结束
 │   │   ├── user.py               # [用户] 根据脚本阶段生成用户发言
-│   │   ├── assistant.py          # [助手] 生成AI助手回复
+│   │   ├── assistant.py          # [助手] 生成AI助手回复，支持 Skill 系统
+│   │   ├── world_knowledge.py    # [世界知识] 为信息查询类工具生成返回值
 │   │   ├── manager.py            # [记忆管理] 判断是否需要增删改记忆
 │   │   ├── recaller.py           # [记忆召回] 根据对话内容召回相关记忆
 │   │   ├── navigator.py          # [导航] 提取导航目的地+回溯历史导航记录
@@ -33,10 +34,18 @@
 │   │   ├── profile_generator.py  # [用户档案] 生成随机用户画像
 │   │   └── scenario_validator.py # [场景验证] 验证场景是否适合用户档案
 │   │
+│   ├── skills/                   # [Skill系统] 专家技能模块
+│   │   ├── __init__.py           # Skill 系统入口
+│   │   ├── base.py               # SkillDefinition 基类
+│   │   ├── registry.py           # SkillRegistry 注册表
+│   │   └── navigation_history/   # [导航历史Skill]
+│   │       └── SKILL.md          # Skill 定义（YAML头 + Markdown SOP）
+│   │
 │   ├── core/                     # [核心层] 数据模型与工具
 │   │   ├── models.py             # [数据模型] 所有 Pydantic 模型定义（Source of Truth）
 │   │   ├── memorytools.py        # [记忆工具] 记忆的增删改查操作
 │   │   ├── navigationtools.py    # [导航工具] 导航记录的增删改查操作
+│   │   ├── assistant_tools.py    # [助手工具] 所有 assistant 可调用的工具实现
 │   │   ├── preference_manager.py # [偏好管理] ⚠️ 有状态的单例，管理偏好话题解锁
 │   │   ├── time_utils.py         # [时间工具] 相对日期解析（例"明天"→具体日期 和 具体日期→"下周日"）
 │   │   ├── storage.py            # [存储] 文件存储工具
@@ -312,6 +321,71 @@ def get_preference_topic_manager() -> PreferenceTopicManager:
 - 最大重试次数：`MAX_SCENARIO_VALIDATION_RETRIES = 10`（scheduler.py）
 - Agent 模型：`scenario_validator`（llmconfig.py）
 
+### 2.8 Skill 系统（专家技能模式）
+
+Assistant Agent 采用 **Router -> Specialist** 模式，将复杂的垂直领域逻辑封装为独立的 Skill。
+
+**架构图**：
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                    Assistant Agent (Skill System)                    │
+├─────────────────────────────────────────────────────────────────────┤
+│  用户输入: "我3天前去哪儿了"                                          │
+│      ↓                                                              │
+│  主 Agent 识别为导航历史问题                                          │
+│      ↓                                                              │
+│  调用 activate_navigation_history(query="我3天前去哪儿了")          │
+│      ↓                                                              │
+│  ┌─────────────────────────────────────────────────────────────┐   │
+│  │ [Skill: navigation_history]                                  │   │
+│  │   1. calculate_date("2026-01-10", "3天前") → "2026-01-07"   │   │
+│  │   2. query_navigation_by_date("2026-01-07") → [健身房]      │   │
+│  │   3. 生成回复                                                │   │
+│  └─────────────────────────────────────────────────────────────┘   │
+│      ↓                                                              │
+│  返回: "您3天前去了健身房"                                           │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+**Skill 目录结构**：
+```
+miletalk/skills/
+├── __init__.py
+├── base.py                    # Skill 基类
+├── registry.py                # Skill 加载与路由
+└── navigation_history/        # [导航历史 Skill]
+    ├── __init__.py
+    └── SKILL.md               # 核心定义 (YAML + Markdown SOP)
+```
+
+**Skill 定义格式**（SKILL.md）：
+```yaml
+---
+name: navigation_history
+description: 当用户询问过去去过哪里...
+tools:
+  - calculate_date
+  - query_navigation_by_date
+  - query_navigation_by_destination
+---
+
+# SOP 指令（Markdown）
+...
+```
+
+**工具分类**：
+
+| 工具类型 | 说明 | 示例 |
+|---------|------|------|
+| **基础工具** | 主 Agent 直接使用 | `car_control`, `search_poi`, `get_weather` |
+| **Skill 专用工具** | 只在 Skill 内使用 | `calculate_date`, `query_navigation_by_date` |
+| **Skill 激活器** | 路由到对应 Skill | `activate_navigation_history` |
+
+**优势**：
+1. **主提示词精简**：复杂逻辑剥离，Token 更少
+2. **上下文隔离**：Skill 执行时专注于特定任务
+3. **可扩展性**：新增 Skill 只需添加 SKILL.md
+
 ---
 
 ## 3. 🧩 功能-文件映射表 (Feature Location Map)
@@ -350,6 +424,18 @@ def get_preference_topic_manager() -> PreferenceTopicManager:
 | 导航脚本生成（阻塞等待） | `miletalk/agents/screenwriter.py` | `ScreenwriterAgent.run_navigation_schedule()` |
 | 导航同步状态 | `miletalk/agents/screenwriter.py` | `NavigationSyncState` |
 | 单轮导航处理 | `miletalk/workflows/pipeline.py` | `process_navigation_for_turn()` |
+
+### 助手工具调用与 Skill 系统
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 所有工具定义 | `miletalk/core/assistant_tools.py` | `ALL_TOOLS`, `TOOL_MAP` |
+| 工具注入 | `miletalk/core/assistant_tools.py` | `set_navigation_tools()`, `set_current_time()` |
+| Skill 基类 | `miletalk/skills/base.py` | `SkillDefinition` |
+| Skill 注册表 | `miletalk/skills/registry.py` | `SkillRegistry`, `get_skill_registry()` |
+| Skill 执行 | `miletalk/agents/assistant.py` | `AssistantAgent._run_skill()` |
+| 工具调用循环 | `miletalk/agents/assistant.py` | `AssistantAgent._run_tool_loop()` |
+| 世界知识生成 | `miletalk/agents/world_knowledge.py` | `WorldKnowledgeAgent.generate_result()` |
 
 ### 质量审核
 
@@ -818,7 +904,30 @@ wait_for_session = script_id - schedule.pre_link_number
 
 **更新记录**：
 
-### 2026-01-10
+### 2026-01-10（Skill 系统）
+- **引入 Skill 系统**：采用 Router -> Specialist 模式，将复杂逻辑封装为独立 Skill
+  - 新增 `miletalk/skills/` 目录：Skill 基础设施
+  - 新增 `miletalk/skills/base.py`：SkillDefinition 类，从 SKILL.md 加载配置
+  - 新增 `miletalk/skills/registry.py`：SkillRegistry 管理所有 Skill
+  - 新增 `miletalk/skills/navigation_history/SKILL.md`：导航历史专家 Skill
+  - 重构 `miletalk/agents/assistant.py`：支持 Skill 激活和执行
+  - 精简 `prompts/Assistant/assistant.md`：移除复杂的导航逻辑
+- **优势**：
+  - 主提示词精简（Token 更少）
+  - 上下文隔离（Skill 执行时专注特定任务）
+  - 可扩展（新增 Skill 只需添加 SKILL.md）
+- **导航工具更名**：
+  - `query_navigation` → `query_navigation_by_date`
+  - 新增 `query_navigation_by_destination`
+
+### 2026-01-10（全真实工具调用）
+- **彻底移除虚拟工具概念**：所有工具都是真实工具，会被实际执行
+  - 新增 `miletalk/agents/world_knowledge.py`：WorldKnowledgeAgent 为信息查询类工具生成返回值
+  - 重构 `miletalk/core/assistant_tools.py`：整合所有工具实现
+  - 更新 `data/tools.json` 和 `data/tools_cur.json`：添加 category 字段
+- **消除补丁 4.3**：不再需要预计算 `navigation_context`
+
+### 2026-01-10（KVCache 优化）
 - **KVCache 优化**：全面重构所有提示词（18个文件），支持 API 层面的 prefix caching
   - 新增 `split_prompt_for_kvcache()`、`create_kvcache_prompt()`、`load_prompt_with_kvcache()` 函数
   - 所有 agent 使用 `load_prompt_with_kvcache()` 加载提示词

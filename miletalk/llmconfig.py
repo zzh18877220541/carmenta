@@ -44,6 +44,7 @@ AGENT_MODELS = {
     "scenario_validator": "DEEPSEEK",  # 场景验证智能体
     "reviewer": "GEMINI3_PRO",    # 审核智能体（评审记忆调用质量）
     "answer_checker": "DEEPSEEK",     # Answer判断智能体（判断是否使用了记忆）
+    "world_knowledge": "GEMINI",    # 世界知识智能体（生成工具返回值）
 }
 
 # 快速切换：取消注释下面的行，可以一键将所有 Agent 切换到同一模型
@@ -74,6 +75,7 @@ AGENT_TEMPERATURES = {
     "scenario_validator": 0.3,  # 场景验证智能体 - 低，判断需要稳定
     "reviewer": 0.3,       # 审核智能体 - 低，评审需要稳定客观
     "answer_checker": 0.1,     # Answer判断智能体 - 极低，需要稳定一致
+    "world_knowledge": 0.7,    # 世界知识智能体 - 平衡，生成多样化的模拟数据
 }
 
 # 快速切换：取消注释下面的行，可以一键将所有 Agent 设为相同 temperature

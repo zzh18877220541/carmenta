@@ -186,6 +186,32 @@ class NavigationTools:
         )
         return self.query_by_date_range(start_date, end_date)
     
+    def query_by_destination(self, destination_keyword: str) -> List[NavigationRecord]:
+        """
+        根据目的地关键字模糊查询导航记录
+        
+        参数:
+            destination_keyword: 目的地关键字（模糊匹配）
+        
+        返回:
+            匹配的导航记录列表（按时间倒序）
+        """
+        if not self._loaded:
+            self.load_records()
+        
+        results = []
+        keyword_lower = destination_keyword.lower()
+        
+        for record in self._records.values():
+            # 模糊匹配：目的地包含关键字
+            if keyword_lower in record.destination.lower():
+                results.append(record)
+        
+        # 按时间倒序排序（最近的在前）
+        results.sort(key=lambda x: x.timestamp, reverse=True)
+        
+        return results
+    
     def get_records_count(self) -> int:
         """获取记录总数"""
         if not self._loaded:

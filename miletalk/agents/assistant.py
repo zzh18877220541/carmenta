@@ -1,98 +1,386 @@
 # src/agents/assistant.py
+"""
+助手智能体 - 支持 Skill 系统的真实工具调用
+
+架构说明：
+- Router -> Specialist 模式
+- 简单任务：直接由主 Agent 处理
+- 复杂任务：路由到专门的 Skill 处理
+"""
 from __future__ import annotations
-from typing import List, Union, Optional
+from typing import List, Optional, Dict, Any, Callable
 from datetime import datetime
-import re
 import json
 from pathlib import Path
 from dotenv import load_dotenv
-from queue import Queue
 
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import JsonOutputParser
-from langchain_core.runnables import RunnablePassthrough
 from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import HumanMessage, AIMessage, ToolMessage, SystemMessage
+from langchain_core.tools import tool
 
-
-from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
-from miletalk.core.models import (
-    ScriptSchedule, StandardSchedule, MemorySchedule, 
-    PreSchedule, Script, Turn, Session, ToolCall, Memory, UserProfile
-)
+from miletalk.llmconfig import get_llm
+from miletalk.core.models import Script, Turn, Session, ToolCall, Memory, UserProfile
 from miletalk.core.output_patches import fix_json_output
+from miletalk.core.assistant_tools import (
+    get_all_tools, 
+    set_navigation_tools,
+    set_current_time,
+    TOOL_MAP,
+    # 基础工具（非 Skill 专用）
+    car_control,
+    control_seat,
+    music_play,
+    control_media,
+    start_navigation,
+    search_poi,
+    get_weather,
+    get_system_status,
+    express_tracking,
+    ip_location,
+)
+from miletalk.skills import get_skill_registry, SkillDefinition
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 load_dotenv(dotenv_path=ENV_FILE, override=False)
 
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "Assistant"
 
+
+# ============================================================
+# 配置常量
+# ============================================================
+
+# 最大工具调用次数（防止无限循环）
+MAX_TOOL_ITERATIONS = 5
+
+# 基础工具（主 Agent 直接使用，不需要 Skill）
+BASE_TOOLS = [
+    car_control,
+    control_seat,
+    music_play,
+    control_media,
+    start_navigation,
+    search_poi,
+    get_weather,
+    get_system_status,
+    express_tracking,
+    ip_location,
+]
+
+
+# ============================================================
+# 辅助函数
+# ============================================================
+
+def _format_time(dt) -> str:
+    """格式化时间为字符串"""
+    if dt is None:
+        return "无"
+    return dt.strftime("%Y-%m-%d %H:%M:%S") if hasattr(dt, 'strftime') else str(dt)
+
+
+def _format_date_only(dt) -> str:
+    """只格式化日期部分"""
+    if dt is None:
+        return "无"
+    return dt.strftime("%Y-%m-%d") if hasattr(dt, 'strftime') else str(dt)
+
+
+def _build_context_message(payload: Dict[str, Any]) -> str:
+    """构建上下文消息内容"""
+    parts = []
+    
+    # 场景信息
+    scenario = payload.get("scenario") or {}
+    if scenario:
+        parts.append(f"<scenario>\n{json.dumps(scenario, ensure_ascii=False)}\n</scenario>")
+    
+    # 时间信息
+    parts.append(f"<start_time>\n{_format_time(payload.get('start_time'))}\n</start_time>")
+    
+    # 当前日期
+    start_time = payload.get('start_time')
+    if start_time:
+        parts.append(f"<current_date>\n{_format_date_only(start_time)}\n</current_date>")
+    
+    # 阶段信息
+    stage_index = payload.get("stage_index", 0)
+    total_stages = payload.get("total_stages", 1)
+    current_stage = payload.get("current_stage") or ""
+    parts.append(f"<current_stage>\n第 {stage_index} 个，共 {total_stages} 个\n{current_stage}\n</current_stage>")
+    
+    # 对话历史
+    turns = payload.get("turns_json") or "[]"
+    parts.append(f"<turns>\n{turns}\n</turns>")
+    
+    # 记忆
+    memories = payload.get("memories_json") or "[]"
+    parts.append(f"<memories>\n{memories}\n</memories>")
+    
+    # 记忆召回信息
+    needs_user_info = payload.get("needs_user_info", False)
+    missing_info = payload.get("missing_info") or ""
+    has_reminder = payload.get("has_reminder", False)
+    parts.append(f"<memory_recall_info>\n是否需要向用户询问信息：{needs_user_info}\n缺失的信息：{missing_info}\n是否有需要提醒的记忆：{has_reminder}\n</memory_recall_info>")
+    
+    return "\n\n".join(parts)
+
+
+# ============================================================
+# AssistantAgent 类
+# ============================================================
+
 class AssistantAgent:
     """
-    助手智能体，负责根据脚本计划生成具体对话内容
+    助手智能体 - 支持 Skill 系统
+    
+    架构：Router -> Specialist
+    - 简单任务（车控、查询等）：直接处理
+    - 复杂任务（导航历史等）：路由到对应 Skill
     """
 
-    def __init__(self, llm):
+    def __init__(self, llm, enable_skills: bool = True):
+        """
+        初始化助手智能体
         
+        Args:
+            llm: LangChain LLM 实例
+            enable_skills: 是否启用 Skill 系统（默认启用）
+        """
         self.llm = llm
-        self.output_parser = JsonOutputParser()
-        # 使用 KVCache 优化的 prompt 加载
-        self.prompt = load_prompt_with_kvcache(PROMPTS_DIR / "assistant.md")
-        self.chain = self._create_chain(self.prompt)
-
+        self.enable_skills = enable_skills
+        
+        # 加载主提示词
+        self.system_prompt = self._load_system_prompt()
+        
+        # 基础工具
+        self.base_tools = BASE_TOOLS
+        self.base_tool_map = {t.name: t for t in self.base_tools}
+        
+        # Skill 注册表
+        self.skill_registry = get_skill_registry() if enable_skills else None
+        
+        # 绑定基础工具到 LLM
+        self.llm_with_base_tools = llm.bind_tools(self.base_tools)
     
-    def _load_prompt_from_file(self, filename: str) -> str:
-        """从 markdown 文件加载提示词"""
-        prompt_path = PROMPTS_DIR / filename
+    def _load_system_prompt(self) -> str:
+        """加载系统提示词"""
+        prompt_path = PROMPTS_DIR / "assistant.md"
         with open(prompt_path, 'r', encoding='utf-8') as f:
-            return f.read()
+            content = f.read()
         
-    def _create_chain(self, prompt: ChatPromptTemplate):
-        """创建 LangChain 链"""
-        def format_time(dt):
-            if dt is None:
-                return "无"
-            return dt.strftime("%Y-%m-%d %H:%M:%S") if hasattr(dt, 'strftime') else str(dt)
+        # 提取 "## 输入变量" 之前的内容作为 system prompt
+        split_markers = ["## 输入变量", "## 输入信息", "## Input"]
+        for marker in split_markers:
+            if marker in content:
+                content = content.split(marker)[0].strip()
+                break
         
-        return (
-            {
-                "turns": lambda x: json.dumps(
-                    [turn.model_dump(mode="json") for turn in x["session"].turns], ensure_ascii=False
-                ),
-                "tools": lambda x: json.dumps(
-                    [tool.model_dump(mode="json") for tool in x["tools"]], ensure_ascii=False
-                ),
-                "memories": lambda x: json.dumps(
-                    [memory.model_dump(mode="json") for memory in x["memories"]], ensure_ascii=False
-                ),
-                "current_stage": lambda x: x.get("current_stage") or "",
-                "stage_index": lambda x: x.get("stage_index", 0),
-                "total_stages": lambda x: x.get("total_stages", 1),
-                "start_time": lambda x: format_time(x.get("start_time")),
-                "end_time": lambda x: format_time(x.get("end_time")),
-                "scenario": lambda x: json.dumps(x.get("scenario") or {}, ensure_ascii=False),
-                "needs_user_info": lambda x: x.get("needs_user_info", False),
-                "missing_info": lambda x: x.get("missing_info") or "",
-                "has_reminder": lambda x: x.get("has_reminder", False),
-                "navigation_context": lambda x: x.get("navigation_context") or "",
-            }
-            | prompt
-            | self.llm
-            | fix_json_output  # 应用输出修复
-            | self.output_parser
-        )    
+        return content
 
     def _print_chain_error(self, error: Exception):
+        """打印错误信息"""
         timestamp = datetime.now().isoformat()
         print(f"[{timestamp}] AssistantAgent 调用失败: {error}")
         raw_output = getattr(error, "llm_output", None)
         if raw_output:
             print(f"[{timestamp}] AssistantAgent 原始输出:\n{raw_output}")
     
+    def _get_tools_by_names(self, tool_names: List[str]) -> List:
+        """根据名称列表获取工具"""
+        tools = []
+        for name in tool_names:
+            if name in TOOL_MAP:
+                tools.append(TOOL_MAP[name])
+        return tools
+    
+    def _execute_tool(self, tool_call: Dict[str, Any], tool_map: Dict) -> str:
+        """执行工具调用"""
+        tool_name = tool_call.get("name")
+        tool_args = tool_call.get("args", {})
+        
+        if tool_name not in tool_map:
+            return f"错误: 未知工具 '{tool_name}'"
+        
+        tool = tool_map[tool_name]
+        try:
+            result = tool.invoke(tool_args)
+            return result
+        except Exception as e:
+            return f"工具执行错误: {str(e)}"
+    
+    def _run_tool_loop(
+        self, 
+        messages: List, 
+        llm_with_tools,
+        tool_map: Dict,
+        max_iterations: int = MAX_TOOL_ITERATIONS,
+        callbacks: list = None,
+        skill_name: str = None,
+    ) -> AIMessage:
+        """
+        执行工具调用循环
+        
+        Args:
+            messages: 消息列表
+            llm_with_tools: 绑定了工具的 LLM
+            tool_map: 工具名称到工具的映射
+            max_iterations: 最大迭代次数
+            callbacks: 回调列表
+            skill_name: Skill 名称（用于日志）
+        
+        Returns:
+            最终的 AI 消息
+        """
+        config = {"callbacks": callbacks} if callbacks else {}
+        prefix = f"[Skill:{skill_name}]" if skill_name else ""
+        
+        for iteration in range(max_iterations):
+            # 调用 LLM
+            response = llm_with_tools.invoke(messages, config=config)
+            
+            # 检查是否有工具调用
+            if not response.tool_calls:
+                return response
+            
+            # 有工具调用，执行它们
+            messages.append(response)
+            
+            for tool_call in response.tool_calls:
+                tool_name = tool_call.get("name")
+                tool_id = tool_call.get("id")
+                
+                # 打印工具调用信息
+                timestamp = datetime.now().strftime("%H:%M:%S")
+                print(f"  🔧 [{timestamp}]{prefix} 调用工具: {tool_name}({json.dumps(tool_call.get('args', {}), ensure_ascii=False)})")
+                
+                # 执行工具
+                result = self._execute_tool(tool_call, tool_map)
+                
+                # 打印工具结果
+                result_preview = result[:100] + "..." if len(result) > 100 else result
+                print(f"  📋 [{timestamp}]{prefix} 工具结果: {result_preview}")
+                
+                # 添加工具结果到消息
+                messages.append(ToolMessage(
+                    content=result,
+                    tool_call_id=tool_id,
+                    name=tool_name
+                ))
+        
+        # 达到最大迭代次数
+        print(f"⚠️  达到最大工具调用次数 ({max_iterations})，强制结束")
+        return llm_with_tools.invoke(messages, config=config)
+
+    def _run_skill(
+        self, 
+        skill: SkillDefinition,
+        user_query: str,
+        context: Dict[str, Any],
+        callbacks: list = None,
+    ) -> str:
+        """
+        执行 Skill
+        
+        Args:
+            skill: Skill 定义
+            user_query: 用户原始问题
+            context: 上下文信息（包含 current_date 等）
+            callbacks: 回调列表
+        
+        Returns:
+            Skill 执行结果
+        """
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        print(f"🚀 [{timestamp}] [Skill Activated]: {skill.name}")
+        
+        # 1. 准备该 Skill 专用的工具箱
+        skill_tools = self._get_tools_by_names(skill.tool_names)
+        skill_tool_map = {t.name: t for t in skill_tools}
+        
+        if not skill_tools:
+            return f"错误: Skill '{skill.name}' 没有可用的工具"
+        
+        # 2. 构造 Skill 专用的 Prompt
+        # 注入当前日期到指令中
+        current_date = context.get("current_date", _format_date_only(datetime.now()))
+        skill_instructions = skill.instructions.replace("{current_date}", current_date)
+        
+        # 添加当前日期信息
+        skill_instructions += f"\n\n## 当前时间\n当前日期: {current_date}"
+        
+        # 3. 构建消息
+        messages = [
+            SystemMessage(content=skill_instructions),
+            HumanMessage(content=user_query)
+        ]
+        
+        # 4. 绑定工具并执行循环
+        skill_llm = self.llm.bind_tools(skill_tools)
+        
+        response = self._run_tool_loop(
+            messages=messages,
+            llm_with_tools=skill_llm,
+            tool_map=skill_tool_map,
+            max_iterations=skill.max_iterations,
+            callbacks=callbacks,
+            skill_name=skill.name,
+        )
+        
+        return response.content
+
+    def _create_skill_activators(self, context: Dict[str, Any], callbacks: list = None) -> List:
+        """
+        创建 Skill 激活工具
+        
+        为每个注册的 Skill 创建一个激活工具，
+        LLM 可以通过调用这些工具来激活对应的 Skill。
+        
+        Args:
+            context: 上下文信息
+            callbacks: 回调列表
+        
+        Returns:
+            Skill 激活工具列表
+        """
+        if not self.skill_registry:
+            return []
+        
+        activators = []
+        
+        for skill in self.skill_registry.get_all_skills():
+            # 为每个 Skill 创建一个激活函数
+            # 使用闭包捕获 skill 和 context
+            def create_activator(s: SkillDefinition):
+                @tool
+                def activate_skill(query: str) -> str:
+                    f"""
+                    {s.description}
+                    
+                    Args:
+                        query: 用户的原始问题
+                    
+                    Returns:
+                        处理结果
+                    """
+                    return self._run_skill(s, query, context, callbacks)
+                
+                # 设置工具名称和描述
+                activate_skill.name = f"activate_{s.name}"
+                activate_skill.description = s.description
+                
+                return activate_skill
+            
+            activators.append(create_activator(skill))
+        
+        return activators
+
     def generate_turn(
         self, 
         script: Script, 
         session: Session, 
-        tools: List[ToolCall], 
+        tools: List[ToolCall],  # 保留参数兼容性
         memories: List[Memory], 
         user_profile: UserProfile, 
         turn_id: int,
@@ -104,41 +392,40 @@ class AssistantAgent:
         needs_user_info: bool = False,
         missing_info: str = "",
         has_reminder: bool = False,
-        navigation_context: str = "",
+        navigation_context: str = "",  # 已废弃
         callbacks: list = None
     ) -> Turn:
         """
         根据脚本、会话、记忆、用户档案和当前阶段生成助手发言
         
-        Args:
-            script: 脚本对象
-            session: 会话对象
-            tools: 工具列表
-            memories: 记忆列表（由 RecallerAgent 筛选后的相关记忆）
-            user_profile: 用户档案
-            turn_id: 轮次ID
-            current_stage: 当前阶段（由 DirectorAgent 提供）
-            stage_index: 当前阶段索引
-            start_time: 剧本开始时间
-            end_time: 剧本结束时间
-            scenario: 场景信息（名称和描述）
-            needs_user_info: 是否需要向用户询问信息
-            missing_info: 缺失的信息描述
-            has_reminder: 是否有需要提醒用户的记忆
-            navigation_context: 导航上下文（导航场景 stage1 时提供）
-            
-        Returns:
-            助手轮次对象
+        使用 Router -> Specialist 模式：
+        - 简单任务直接处理
+        - 复杂任务路由到对应 Skill
         """
+        # 设置当前时间
+        if start_time:
+            set_current_time(start_time)
+        
         # 打印传入的阶段信息
         timestamp = datetime.now().strftime("%H:%M:%S")
         current_preview = current_stage[:50] + "..." if len(current_stage) > 50 else current_stage
         print(f"🤖 [{timestamp}] 助手响应阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_preview}\"")
         
-        payload = {
+        # 准备数据
+        turns_json = json.dumps(
+            [turn.model_dump(mode="json") for turn in session.turns], 
+            ensure_ascii=False
+        )
+        memories_json = json.dumps(
+            [memory.model_dump(mode="json") for memory in memories], 
+            ensure_ascii=False
+        )
+        
+        # 构建上下文
+        context = {
             "session": session,
-            "tools": tools,
-            "memories": memories,
+            "turns_json": turns_json,
+            "memories_json": memories_json,
             "current_stage": current_stage,
             "stage_index": stage_index,
             "total_stages": len(script.stages),
@@ -148,15 +435,47 @@ class AssistantAgent:
             "needs_user_info": needs_user_info,
             "missing_info": missing_info,
             "has_reminder": has_reminder,
-            "navigation_context": navigation_context,
+            "current_date": _format_date_only(start_time) if start_time else _format_date_only(datetime.now()),
         }
+        
+        # 构建消息
+        context_message = _build_context_message(context)
+        
+        # 准备工具：基础工具 + Skill 激活器
+        all_tools = list(self.base_tools)
+        if self.enable_skills:
+            skill_activators = self._create_skill_activators(context, callbacks)
+            all_tools.extend(skill_activators)
+        
+        tool_map = {t.name: t for t in all_tools}
+        llm_with_all_tools = self.llm.bind_tools(all_tools)
+        
+        messages = [
+            SystemMessage(content=self.system_prompt),
+            HumanMessage(content=context_message)
+        ]
+        
         try:
-            # 构建 config，支持回调
-            config = {}
-            if callbacks:
-                config["callbacks"] = callbacks
+            # 执行工具调用循环
+            response = self._run_tool_loop(
+                messages=messages,
+                llm_with_tools=llm_with_all_tools,
+                tool_map=tool_map,
+                max_iterations=MAX_TOOL_ITERATIONS,
+                callbacks=callbacks,
+            )
             
-            assistant_turn_data = self.chain.invoke(payload, config=config if config else None)
+            # 解析响应
+            response_text = response.content
+            
+            # 尝试解析 JSON
+            try:
+                fixed_text = fix_json_output(response_text)
+                assistant_turn_data = json.loads(fixed_text)
+            except json.JSONDecodeError:
+                # 如果不是 JSON，将整个响应作为 text
+                assistant_turn_data = {"text": response_text, "tool_call": None}
+            
         except OutputParserException as exc:
             self._print_chain_error(exc)
             raise
@@ -164,13 +483,11 @@ class AssistantAgent:
             self._print_chain_error(exc)
             raise
 
-        # answer 字段由 AnswerChecker 独立判断，assistant 不再输出
-        # 处理 tool_call：可能是 dict、list[dict] 或 None
+        # 处理 tool_call
         raw_tool_call = assistant_turn_data.get("tool_call")
         tool_call_obj = None
         if raw_tool_call:
             if isinstance(raw_tool_call, list) and len(raw_tool_call) > 0:
-                # 如果是列表，取第一个
                 raw_tool_call = raw_tool_call[0]
             if isinstance(raw_tool_call, dict):
                 tool_call_obj = ToolCall(**raw_tool_call)
@@ -178,21 +495,23 @@ class AssistantAgent:
         assistant_turn = Turn(
             id=turn_id,
             speaker="assistant",
-            text=assistant_turn_data["text"],
-            answer=False,  # 默认 False，由 AnswerChecker 覆盖
+            text=assistant_turn_data.get("text", ""),
+            answer=False,
             tool_call=tool_call_obj,
         )
         return assistant_turn
 
-other_kwargs = {
-    "response_format": {
-        "type": "json_object"
-    },
-    # "reasoning": {
-    #     "effort": "low",
-    # }
-}
+
+# ============================================================
+# 模块级实例化
+# ============================================================
 
 from miletalk.llmconfig import get_agent_model, get_agent_temperature
-llm = get_llm(get_agent_model("assistant"), temperature=get_agent_temperature("assistant"), other_kwargs=other_kwargs)
-assistant = AssistantAgent(llm)
+
+llm = get_llm(
+    get_agent_model("assistant"), 
+    temperature=get_agent_temperature("assistant"),
+)
+
+# 创建支持 Skill 系统的 assistant 实例
+assistant = AssistantAgent(llm, enable_skills=True)

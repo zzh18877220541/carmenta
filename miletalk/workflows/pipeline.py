@@ -37,6 +37,7 @@ from miletalk.core.models import (
 )
 from miletalk.core.memorytools import MemoryTools
 from miletalk.core.navigationtools import NavigationTools
+from miletalk.core.assistant_tools import set_navigation_tools, set_current_time
 from miletalk.presentation.output_manager import OutputManager, PromptLoggingCallbackFactory
 from miletalk.utils.checkpoint import (
     CheckpointManager, PipelineState,
@@ -163,10 +164,18 @@ def generate_session_from_script(
 ) -> Session:
     """从脚本生成会话"""
     
+    # 注入 NavigationTools 到 assistant_tools（支持真实工具调用）
+    if navigation_tools:
+        set_navigation_tools(navigation_tools)
+    
     schedule = script.schedule
     scenario = schedule.scenario
     scenario_name = scenario.name if scenario else "未知场景"
     start_time = getattr(schedule, "start_time", None)
+    
+    # 设置当前时间（用于工具调用）
+    if start_time:
+        set_current_time(start_time)
     end_time = getattr(schedule, "end_time", None)
     schedule_type = schedule.schedule_type.value
     memory_topic_time = getattr(schedule, 'memory_topic_time', None)

@@ -1,7 +1,8 @@
 [
   {
     "name": "car_control",
-    "description": "通用车辆控制工具，统一控制空调、车窗、天窗、车锁、儿童锁、车灯等。\n\n支持的 domain（部位）：\n- 车窗/天窗: left_front_window, right_front_window, left_rear_window, right_rear_window, all_windows, skylight\n- 车锁: carlock\n- 童锁: childlock\n- 空调: airconditioner\n- 车灯: headlights（大灯）, cabin_lights（车内灯）, ambient_lights（氛围灯）\n\n支持的 action（动作）：\n- 车窗/天窗: open（打开）, close（关闭）\n- 车锁/童锁: turn_on（上锁）, turn_off（解锁）\n- 空调: turn_on（打开）, turn_off（关闭）, set_temp（调温度）, set_fan（调风量）, set_mode（调模式）\n- 车灯: turn_on（打开）, turn_off（关闭）, set_brightness（调亮度）, set_color（调颜色，仅氛围灯）\n\nparam 参数示例：\n- 车窗开一半: {\"percentage\": 50}\n- 设置温度: {\"temperature\": 23}\n- 设置风量: {\"fan_level\": 3}\n- 设置模式: {\"mode\": \"cool\"} 可选: auto/heat/cool/fan\n- 设置亮度: {\"brightness\": 80}\n- 设置颜色: {\"color\": \"blue\"}",
+    "description": "通用车辆控制工具，统一控制空调、车窗、天窗、车锁、儿童锁、车灯等。",
+    "category": "vehicle_control",
     "parameters": {
       "type": "object",
       "properties": {
@@ -21,7 +22,7 @@
         },
         "zone": {
           "type": "string",
-          "description": "空调分区（仅空调）: driver/passenger_front/passenger_rear_left/passenger_rear_right/all",
+          "description": "空调分区（仅空调）",
           "enum": ["driver", "passenger_front", "passenger_rear_left", "passenger_rear_right", "all"]
         }
       },
@@ -31,6 +32,7 @@
   {
     "name": "control_seat",
     "description": "控制座椅功能，包括加热、通风、按摩。",
+    "category": "vehicle_control",
     "parameters": {
       "type": "object",
       "properties": {
@@ -62,6 +64,7 @@
   {
     "name": "music_play",
     "description": "播放音乐。可以指定歌手、歌曲或歌单。",
+    "category": "vehicle_control",
     "parameters": {
       "type": "object",
       "properties": {
@@ -85,6 +88,7 @@
   {
     "name": "control_media",
     "description": "控制多媒体系统，包括播放控制、音量调节、音源切换。",
+    "category": "vehicle_control",
     "parameters": {
       "type": "object",
       "properties": {
@@ -109,65 +113,29 @@
     }
   },
   {
-    "name": "add_schedule",
-    "description": "添加日程安排，支持会议、约会、提醒、任务等。",
+    "name": "start_navigation",
+    "description": "启动导航到目的地。可以直接提供地点名称或经纬度。",
+    "category": "vehicle_control",
     "parameters": {
       "type": "object",
       "properties": {
-        "title": {
+        "destination": {
           "type": "string",
-          "description": "日程标题"
+          "description": "目的地（地点名称或经纬度）"
         },
-        "start_time": {
+        "route_preference": {
           "type": "string",
-          "description": "开始时间，格式: YYYY-MM-DD HH:MM"
-      },
-        "end_time": {
-          "type": "string",
-          "description": "结束时间（可选）"
-        },
-        "description": {
-          "type": "string",
-          "description": "日程描述（可选）"
-        },
-        "location": {
-          "type": "string",
-          "description": "地点（可选）"
-      },
-        "schedule_type": {
-          "type": "string",
-          "description": "日程类型",
-          "enum": ["会议", "约会", "提醒", "任务", "其他"]
+          "description": "路线偏好",
+          "enum": ["fastest", "shortest", "avoid_highway", "avoid_toll"]
         }
       },
-      "required": ["title", "start_time"]
-    }
-  },
-  {
-    "name": "search_schedules",
-    "description": "搜索日程安排，支持按日期、关键词等条件搜索。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "date": {
-          "type": "string",
-          "description": "日期，格式: YYYY-MM-DD"
-        },
-        "keyword": {
-          "type": "string",
-          "description": "关键词搜索"
-      },
-        "schedule_type": {
-          "type": "string",
-          "description": "日程类型过滤"
-        }
-      },
-      "required": []
+      "required": ["destination"]
     }
   },
   {
     "name": "search_poi",
     "description": "通过关键字搜索地点信息，获取地址和经纬度。",
+    "category": "world_knowledge",
     "parameters": {
       "type": "object",
       "properties": {
@@ -180,37 +148,15 @@
     }
   },
   {
-    "name": "start_navigation",
-    "description": "启动导航到目的地。可以直接提供经纬度，或由系统自动规划路线。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "destination": {
-          "type": "string",
-          "description": "目的地经纬度，格式: \"经度,纬度\""
-        },
-        "destination_name": {
-          "type": "string",
-          "description": "目的地名称"
-        },
-        "route_preference": {
-          "type": "string",
-          "description": "路线偏好",
-          "enum": ["fastest", "shortest", "avoid_highway", "avoid_toll"]
-        }
-      },
-      "required": ["destination", "destination_name"]
-    }
-  },
-  {
     "name": "get_weather",
-    "description": "查询天气信息，支持当前天气、未来7天预报、24小时预报。",
+    "description": "查询天气信息，支持当前天气、未来预报。",
+    "category": "world_knowledge",
     "parameters": {
       "type": "object",
       "properties": {
         "location": {
           "type": "string",
-          "description": "地区名称，如\"北京\"、\"上海浦东\""
+          "description": "地区名称，如\"北京\"、\"上海浦东\"，不填则查当前位置"
         },
         "forecast_type": {
           "type": "string",
@@ -225,84 +171,19 @@
           "maximum": 7
         }
       },
-      "required": ["location"]
-    }
-  },
-  {
-    "name": "save_memory",
-    "description": "保存记忆到记忆库，支持对话记忆、偏好记忆、导航记忆等类型。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "content": {
-          "type": "string",
-          "description": "记忆内容"
-        },
-        "memory_type": {
-          "type": "string",
-          "description": "记忆类型",
-          "enum": ["conversation", "preference", "navigation"]
-        },
-        "tags": {
-          "type": "array",
-          "description": "标签列表",
-          "items": {"type": "string"}
-        },
-        "category": {
-          "type": "string",
-          "description": "分类（偏好记忆时使用），如 temperature/music/food/driving"
-        }
-      },
-      "required": ["content", "memory_type"]
-    }
-  },
-  {
-    "name": "search_memory",
-    "description": "搜索用户的历史记忆。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "query": {
-          "type": "string",
-          "description": "搜索内容"
-        },
-        "memory_type": {
-          "type": "string",
-          "description": "记忆类型过滤",
-          "enum": ["conversation", "preference", "navigation"]
-        },
-        "limit": {
-          "type": "integer",
-          "description": "返回结果数量，默认 5",
-          "default": 5
-        }
-      },
-      "required": ["query"]
-    }
-  },
-  {
-    "name": "ask_user",
-    "description": "当缺少信息时，向用户提出澄清性问题。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "question": {
-          "type": "string",
-          "description": "要问的问题"
-        }
-      },
-      "required": ["question"]
+      "required": []
     }
   },
   {
     "name": "get_system_status",
-    "description": "获取车辆系统状态。可查询: airconditioner, headlights, cabin_lights, ambient_lights, driving_mode, speed, navigation_status, destination, windows_status, carlock_status",
+    "description": "获取车辆系统状态。",
+    "category": "world_knowledge",
     "parameters": {
       "type": "object",
       "properties": {
         "items": {
           "type": "array",
-          "description": "要查询的状态项列表",
+          "description": "要查询的状态项列表，如 airconditioner, headlights, speed, navigation_status 等",
           "items": {"type": "string"}
         }
       },
@@ -310,42 +191,9 @@
     }
   },
   {
-    "name": "take_picture",
-    "description": "拍摄照片，可以拍摄车内或车外。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "camera": {
-          "type": "string",
-          "description": "相机位置",
-          "enum": ["inside", "outside"],
-          "default": "inside"
-        }
-      },
-      "required": []
-    }
-  },
-  {
-    "name": "crop_and_resize",
-    "description": "放大镜功能，截取图像局部并放大查看细节。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "image": {
-          "type": "string",
-          "description": "图片路径或 URL"
-        },
-        "rectangle": {
-          "type": "string",
-          "description": "截取区域，格式: (x1,y1),(x2,y2)"
-        }
-      },
-      "required": ["image", "rectangle"]
-    }
-  },
-  {
     "name": "express_tracking",
     "description": "查询快递物流信息。",
+    "category": "world_knowledge",
     "parameters": {
       "type": "object",
       "properties": {
@@ -355,7 +203,7 @@
         },
         "carrier": {
           "type": "string",
-          "description": "快递公司简写（可选，不填自动识别）"
+          "description": "快递公司（可选，不填自动识别）"
         }
       },
       "required": ["tracking_number"]
@@ -364,6 +212,7 @@
   {
     "name": "ip_location",
     "description": "根据 IP 地址查询地理位置。",
+    "category": "world_knowledge",
     "parameters": {
       "type": "object",
       "properties": {
@@ -373,6 +222,55 @@
         }
       },
       "required": ["ip"]
+    }
+  },
+  {
+    "name": "calculate_date",
+    "description": "计算相对时间的具体日期。当用户提到\"3天前\"、\"上周五\"、\"昨天\"等相对时间时使用。",
+    "category": "time_navigation",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "reference_date": {
+          "type": "string",
+          "description": "参考日期（今天的日期），格式 YYYY-MM-DD"
+        },
+        "time_expression": {
+          "type": "string",
+          "description": "相对时间表达，如\"3天前\"、\"上周五\"、\"昨天\""
+        }
+      },
+      "required": ["reference_date", "time_expression"]
+    }
+  },
+  {
+    "name": "query_navigation_by_date",
+    "description": "查询指定日期的导航记录。当用户询问某天去过哪里时使用。",
+    "category": "time_navigation",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "target_date": {
+          "type": "string",
+          "description": "要查询的日期，格式 YYYY-MM-DD"
+        }
+      },
+      "required": ["target_date"]
+    }
+  },
+  {
+    "name": "query_navigation_by_destination",
+    "description": "根据目的地关键字查询导航记录。当用户询问去过某个地点的历史时使用，如\"我上次去健身房是什么时候\"。",
+    "category": "time_navigation",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "destination_keyword": {
+          "type": "string",
+          "description": "目的地关键字，如\"健身房\"、\"商场\"、\"医院\""
+        }
+      },
+      "required": ["destination_keyword"]
     }
   }
 ]
