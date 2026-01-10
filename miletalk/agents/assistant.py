@@ -55,13 +55,13 @@ class AssistantAgent:
         return (
             {
                 "turns": lambda x: json.dumps(
-                    [turn.model_dump(mode="json") for turn in x["session"].turns]
+                    [turn.model_dump(mode="json") for turn in x["session"].turns], ensure_ascii=False
                 ),
                 "tools": lambda x: json.dumps(
-                    [tool.model_dump(mode="json") for tool in x["tools"]]
+                    [tool.model_dump(mode="json") for tool in x["tools"]], ensure_ascii=False
                 ),
                 "memories": lambda x: json.dumps(
-                    [memory.model_dump(mode="json") for memory in x["memories"]]
+                    [memory.model_dump(mode="json") for memory in x["memories"]], ensure_ascii=False
                 ),
                 "current_stage": lambda x: x.get("current_stage") or "",
                 "stage_index": lambda x: x.get("stage_index", 0),
@@ -72,6 +72,7 @@ class AssistantAgent:
                 "needs_user_info": lambda x: x.get("needs_user_info", False),
                 "missing_info": lambda x: x.get("missing_info") or "",
                 "has_reminder": lambda x: x.get("has_reminder", False),
+                "navigation_context": lambda x: x.get("navigation_context") or "",
             }
             | prompt
             | self.llm
@@ -101,7 +102,9 @@ class AssistantAgent:
         scenario: dict = None,
         needs_user_info: bool = False,
         missing_info: str = "",
-        has_reminder: bool = False
+        has_reminder: bool = False,
+        navigation_context: str = "",
+        callbacks: list = None
     ) -> Turn:
         """
         根据脚本、会话、记忆、用户档案和当前阶段生成助手发言
@@ -121,6 +124,7 @@ class AssistantAgent:
             needs_user_info: 是否需要向用户询问信息
             missing_info: 缺失的信息描述
             has_reminder: 是否有需要提醒用户的记忆
+            navigation_context: 导航上下文（导航场景 stage1 时提供）
             
         Returns:
             助手轮次对象
@@ -143,9 +147,15 @@ class AssistantAgent:
             "needs_user_info": needs_user_info,
             "missing_info": missing_info,
             "has_reminder": has_reminder,
+            "navigation_context": navigation_context,
         }
         try:
-            assistant_turn_data = self.chain.invoke(payload)
+            # 构建 config，支持回调
+            config = {}
+            if callbacks:
+                config["callbacks"] = callbacks
+            
+            assistant_turn_data = self.chain.invoke(payload, config=config if config else None)
         except OutputParserException as exc:
             self._print_chain_error(exc)
             raise
@@ -153,17 +163,23 @@ class AssistantAgent:
             self._print_chain_error(exc)
             raise
 
-        # 处理 answer 可能是字符串 "true"/"false" 的情况
-        answer_val = assistant_turn_data.get("answer", False)
-        if isinstance(answer_val, str):
-            answer_val = answer_val.lower() == "true"
+        # answer 字段由 AnswerChecker 独立判断，assistant 不再输出
+        # 处理 tool_call：可能是 dict、list[dict] 或 None
+        raw_tool_call = assistant_turn_data.get("tool_call")
+        tool_call_obj = None
+        if raw_tool_call:
+            if isinstance(raw_tool_call, list) and len(raw_tool_call) > 0:
+                # 如果是列表，取第一个
+                raw_tool_call = raw_tool_call[0]
+            if isinstance(raw_tool_call, dict):
+                tool_call_obj = ToolCall(**raw_tool_call)
         
         assistant_turn = Turn(
             id=turn_id,
             speaker="assistant",
             text=assistant_turn_data["text"],
-            answer=answer_val,
-            tool_call=assistant_turn_data.get("tool_call"),
+            answer=False,  # 默认 False，由 AnswerChecker 覆盖
+            tool_call=tool_call_obj,
         )
         return assistant_turn
 

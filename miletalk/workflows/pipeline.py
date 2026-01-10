@@ -42,6 +42,24 @@ from miletalk.utils.checkpoint import (
     CheckpointManager, PipelineState,
     extract_state_from_pipeline, restore_pipeline_from_state
 )
+from miletalk.presentation.formatters.console import ConsoleOutputFormatter
+
+
+# =================================================
+# = ANSI 颜色代码
+# =================================================
+RESET = "\033[0m"
+COLOR_USER = "\033[96m"        # 青色 - 用户
+COLOR_ASSISTANT = "\033[92m"   # 绿色 - 助手
+COLOR_SESSION = "\033[95m"     # 紫色 - 会话标题
+COLOR_TURN = "\033[94m"        # 蓝色 - 轮次标记
+COLOR_DETAIL = "\033[90m"      # 灰色 - 详细信息
+COLOR_TOOL = "\033[93m"        # 黄色 - 工具调用
+COLOR_FLAG = "\033[33m"        # 橙黄色 - 标记
+COLOR_MEMORY = "\033[35m"      # 紫色 - 记忆操作
+COLOR_STAGE = "\033[36m"       # 青色 - 阶段信息
+COLOR_WARNING = "\033[93m"     # 黄色 - 警告
+COLOR_ERROR = "\033[91m"       # 红色 - 错误
 
 
 # =================================================
@@ -263,7 +281,7 @@ def generate_session_from_script(
         
         # 生成用户轮次
         if enable_console:
-            print(f"👤 [{datetime.now().strftime('%H:%M:%S')}] 用户演绎阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_stage[:60]}...\"")
+            print(f"{COLOR_USER}👤 [{datetime.now().strftime('%H:%M:%S')}] 用户演绎阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_stage[:60]}...\"{RESET}")
         
         user_turn = user.generate_turn(
             script, session, memories, user_profile, turn_id,
@@ -280,8 +298,8 @@ def generate_session_from_script(
         session.turns.append(user_turn)
         
         if enable_console:
-            print(f"\n  [👤 用户] Turn {turn_id}")
-            print(f"    {user_turn.text}")
+            print(f"\n  {COLOR_USER}[👤 用户] Turn {turn_id}{RESET}")
+            print(f"    {COLOR_USER}{user_turn.text}{RESET}")
         
         # 回忆检索
         relevant_memories, needs_user_info, missing_info, has_reminder = recaller.recall(
@@ -294,15 +312,15 @@ def generate_session_from_script(
         )
         
         if enable_console and relevant_memories:
-            print(f"🧠 [{datetime.now().strftime('%H:%M:%S')}] 回忆检索: {len(memories)} → {len(relevant_memories)} 条相关记忆")
+            print(f"{COLOR_MEMORY}🧠 [{datetime.now().strftime('%H:%M:%S')}] 回忆检索: {len(memories)} → {len(relevant_memories)} 条相关记忆{RESET}")
             for i, mem in enumerate(relevant_memories[:3], 1):
-                print(f"🧠 [{datetime.now().strftime('%H:%M:%S')}]   [{i}] {mem.content[:60]}...")
+                print(f"{COLOR_MEMORY}🧠 [{datetime.now().strftime('%H:%M:%S')}]   [{i}] {mem.content[:60]}...{RESET}")
             if has_reminder:
-                print(f"🧠 [{datetime.now().strftime('%H:%M:%S')}] ⏰ 有需要提醒用户的记忆")
+                print(f"{COLOR_MEMORY}🧠 [{datetime.now().strftime('%H:%M:%S')}] ⏰ 有需要提醒用户的记忆{RESET}")
         
         # 生成助手轮次
         if enable_console:
-            print(f"🤖 [{datetime.now().strftime('%H:%M:%S')}] 助手响应阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_stage[:60]}...\"")
+            print(f"{COLOR_ASSISTANT}🤖 [{datetime.now().strftime('%H:%M:%S')}] 助手响应阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_stage[:60]}...\"{RESET}")
         
         assistant_turn = assistant.generate_turn(
             script, session, tools, relevant_memories, user_profile, turn_id,
@@ -332,12 +350,12 @@ def generate_session_from_script(
         session.turns.append(assistant_turn)
         
         if enable_console:
-            print(f"\n  [🤖 助手] Turn {turn_id}")
-            print(f"    {assistant_turn.text}")
+            print(f"\n  {COLOR_ASSISTANT}[🤖 助手] Turn {turn_id}{RESET}")
+            print(f"    {COLOR_ASSISTANT}{assistant_turn.text}{RESET}")
             if assistant_turn.tool_call:
-                print(f"    🔧 工具: {assistant_turn.tool_call.name}")
+                print(f"    {COLOR_TOOL}🔧 工具: {assistant_turn.tool_call.name}{RESET}")
             if assistant_turn.answer:
-                print(f"    [💬 回答]")
+                print(f"    {COLOR_FLAG}[💬 回答]{RESET}")
         
         # 记录导航行为
         if enable_navigation_recording and navigation_tools and assistant_turn.tool_call:
@@ -360,11 +378,11 @@ def generate_session_from_script(
         if enable_console:
             reason = getattr(director, '_last_reason', '')[:80] if hasattr(director, '_last_reason') else ''
             if is_end:
-                print(f"🎬 [{datetime.now().strftime('%H:%M:%S')}] 导演判断: [{stage_index + 1}] → [{next_stage_index + 1}] 🏁 对话结束")
+                print(f"{COLOR_STAGE}🎬 [{datetime.now().strftime('%H:%M:%S')}] 导演判断: [{stage_index + 1}] → [{next_stage_index + 1}] 🏁 对话结束{RESET}")
             else:
-                print(f"🎬 [{datetime.now().strftime('%H:%M:%S')}] 导演判断: [{stage_index + 1}] → [{next_stage_index + 1}]")
+                print(f"{COLOR_STAGE}🎬 [{datetime.now().strftime('%H:%M:%S')}] 导演判断: [{stage_index + 1}] → [{next_stage_index + 1}]{RESET}")
             if reason:
-                print(f"🎬 [{datetime.now().strftime('%H:%M:%S')}] 理由: {reason}...")
+                print(f"{COLOR_STAGE}🎬 [{datetime.now().strftime('%H:%M:%S')}] 理由: {reason}...{RESET}")
         
         # 如果阶段变化，更新索引
         if next_stage_index != stage_index:
