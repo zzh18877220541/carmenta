@@ -1,0 +1,1169 @@
+{
+  "user_profile": {
+    "name": "张明",
+    "gender": "男",
+    "age": 38,
+    "home_address": "成都市武侯区人民南路四段30号中海名城",
+    "work_address": "成都市高新区天府三街198号腾讯大厦",
+    "frequent_places": [
+      {
+        "name": "健身中心",
+        "address": "成都市高新区天府二街建发鹭洲里三楼"
+      },
+      {
+        "name": "幼儿园",
+        "address": "成都市武侯区紫荆西路56号金苹果幼儿园"
+      },
+      {
+        "name": "父母家",
+        "address": "成都市锦江区红星路三段16号"
+      },
+      {
+        "name": "山姆会员店",
+        "address": "成都市武侯区天府大道北段1700号"
+      }
+    ],
+    "music_preference": "轻音乐和流行歌曲",
+    "driving_style": "稳健，注重安全驾驶",
+    "car_model": "宝马5系",
+    "plate_number": "川A8B6C9",
+    "metadata": {
+      "occupation": "IT公司技术总监",
+      "family_status": "已婚，有一个5岁女儿"
+    }
+  },
+  "conversation": {
+    "id": 1,
+    "sessions": [
+      {
+        "id": 1,
+        "started_at": "2024-06-15T12:28:45",
+        "turns": [
+          {
+            "id": 1,
+            "speaker": "user",
+            "text": "面壁同学，帮我找找附近有什么好吃的餐厅",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 1,
+            "speaker": "assistant",
+            "text": "好的，我来帮您找找附近的餐厅。您想吃什么口味的呢？比如川菜、粤菜、火锅还是其他？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "ask_user",
+              "description": null,
+              "arguments": {
+                "question": "您想吃什么口味的呢？比如川菜、粤菜、火锅还是其他？"
+              }
+            }
+          },
+          {
+            "id": 2,
+            "speaker": "user",
+            "text": "川菜吧，不过最好不要太辣的，我今天中午想吃点清淡一些的",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "assistant",
+            "text": "明白了，您想吃清淡一些的川菜。正在为您搜索附近口味相对清淡、停车方便的川菜餐厅...已找到几家评分不错的店，有蓉和小厨、巴蜀人家和川香雅苑，这几家都有清淡菜品可选，而且都在营业中。您看哪家比较方便，我帮您导航过去？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "search_poi",
+              "description": null,
+              "arguments": {
+                "keyword": "川菜 清淡",
+                "category": "餐厅"
+              }
+            }
+          }
+        ],
+        "summary": null
+      },
+      {
+        "id": 2,
+        "started_at": "2024-06-16T08:27:35",
+        "turns": [
+          {
+            "id": 1,
+            "speaker": "user",
+            "text": "面壁同学，现在路面结冰很厉害，车子有点打滑，怎么办？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 1,
+            "speaker": "assistant",
+            "text": "路面结冰确实很危险！我建议您立即降低车速，保持匀速行驶，避免急刹车和急转弯。您的车辆有雪地模式吗？需要我帮您开启吗？另外，如果打滑严重，建议挂低档位，利用发动机制动来控制车速。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "user",
+            "text": "好的，帮我开启雪地模式吧。我现在已经把速度降下来了，但还是感觉方向盘有点飘，是不是还需要注意什么？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "assistant",
+            "text": "正在为您开启雪地模式...已开启成功！方向盘发飘是因为轮胎抓地力不足，您要注意保持双手握稳方向盘，转向时动作要轻柔缓慢，千万别猛打方向。还有，尽量沿着前车的车辙走，那里的冰面被压实了会更安全一些。另外保持足够的车距，至少是平时的2-3倍，给自己留出足够的反应时间。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "car_control",
+              "description": null,
+              "arguments": {
+                "part": "driving_mode",
+                "action": "set",
+                "value": "snow_mode"
+              }
+            }
+          },
+          {
+            "id": 3,
+            "speaker": "user",
+            "text": "雪地模式已经开了，我想问一下，我车上有防滑链，这种情况需要装上吗？还是说雪地模式就够了？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 3,
+            "speaker": "assistant",
+            "text": "雪地模式在一般的冰雪路面已经够用了，它会调整车辆的牵引力控制和动力输出。不过如果冰层特别厚，或者您需要爬坡、长距离行驶在结冰路面，建议还是装上防滑链更保险。防滑链能大幅提升轮胎抓地力，尤其是在急刹车和上坡时效果明显。装的话记得装在驱动轮上，装好后先低速试驾一小段，确认没有异响。对了，装了防滑链后车速不要超过40公里每小时哦。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          }
+        ],
+        "summary": null
+      },
+      {
+        "id": 3,
+        "started_at": "2024-06-17T21:15:28",
+        "turns": [
+          {
+            "id": 1,
+            "speaker": "user",
+            "text": "面壁同学，我女儿突然发烧了，你帮我找一下附近最近的24小时药房，我得赶紧去买点退烧药",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 1,
+            "speaker": "assistant",
+            "text": "别着急，我马上帮您找。请问您现在在哪个位置呢？我需要知道您的位置才能找到最近的24小时药房",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "ask_user",
+              "description": null,
+              "arguments": {
+                "question": "您现在在哪个位置呢？我需要知道您的位置才能帮您找最近的24小时药房"
+              }
+            }
+          },
+          {
+            "id": 2,
+            "speaker": "user",
+            "text": "我现在在家里，中海名城这边。对了，明天晚上9点我约了四川路虎4S店试驾揽胜极光，店在成都市武侯区二环路南四段88号，你帮我记一下到时候提醒我。现在先帮我找药房，孩子烧得有点急。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "assistant",
+            "text": "好的，我已经帮您记下了明天晚上9点的试驾安排，到时会提前提醒您。现在正在为您查找中海名城附近的24小时药房...已找到，离您最近的是中海名城南门对面的康美24小时药房，距离约500米，步行5分钟就能到。另外人民路上还有一家仁和24小时药房，距离1.2公里。建议您去康美药房，最近最快。需要我为您导航过去吗？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "add_schedule",
+              "description": null,
+              "arguments": {
+                "title": "四川路虎4S店试驾揽胜极光",
+                "time": "2024-06-18 21:00:00",
+                "location": "成都市武侯区二环路南四段88号",
+                "remind_before": 30
+              }
+            }
+          },
+          {
+            "id": 3,
+            "speaker": "user",
+            "text": "好的，马上导航。孩子发烧确实不能耽搁，我把空调温度调低一点，你现在可能有点着急出汗。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 3,
+            "speaker": "assistant",
+            "text": "我帮您把空调调到24度，这个温度比较舒适。您别太着急，安全第一，马上就能到药房了。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "car_control",
+              "description": null,
+              "arguments": {
+                "part": "airconditioner",
+                "action": "set_temperature",
+                "temperature": 24
+              }
+            }
+          },
+          {
+            "id": 4,
+            "speaker": "user",
+            "text": "好的，我们这就出发。对了张明，孩子发烧的话，除了吃退烧药，还要注意多给她喝温开水，帮助散热。如果体温超过38.5度再吃退烧药，低于这个温度可以先物理降温，用温水擦拭额头、手心、脚心。另外要注意观察孩子的精神状态，如果持续高烧不退或者精神很差，就要及时去医院。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 4,
+            "speaker": "assistant",
+            "text": "非常感谢您的提醒！您说得很对，这些护理要点都很重要。38.5度是个关键温度点，低于这个温度可以先用温水擦拭物理降温，超过了再用退烧药。多喝温开水确实能帮助散热，还要注意别给孩子穿太多衣服，保持室内通风。您看起来很有经验，照顾孩子很细心。我们马上就到药房了，您可以买点美林或泰诺林，这两种儿童退烧药效果都不错。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          }
+        ],
+        "summary": null
+      },
+      {
+        "id": 4,
+        "started_at": "2024-06-18T20:23:17",
+        "turns": [
+          {
+            "id": 1,
+            "speaker": "user",
+            "text": "面壁同学。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 1,
+            "speaker": "assistant",
+            "text": "您好！我看到您明天晚上9点在四川路虎4S店有个试驾预约，试驾的是揽胜极光，地址是成都市武侯区二环路南四段88号。需要我帮您规划一下路线吗？",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "user",
+            "text": "好的，帮我规划一下吧。明天晚上9点预约，我大概提前多久出发比较合适？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "assistant",
+            "text": "正在为您规划从中海名城到四川路虎4S店的路线...已规划完成，全程约12公里，预计需要25分钟。考虑到明天晚上的路况和找停车位的时间，建议您晚上8点20左右出发比较合适，这样能提前10分钟左右到达，时间比较从容。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "start_navigation",
+              "description": null,
+              "arguments": {
+                "destination": "成都市武侯区二环路南四段88号",
+                "route_preference": "fastest"
+              }
+            }
+          },
+          {
+            "id": 3,
+            "speaker": "user",
+            "text": "对了，我其实挺好奇的，这款揽胜极光现在有没有电动或者混动版本？我开的宝马5系是燃油的，最近也在考虑下一辆车要不要换成新能源。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 3,
+            "speaker": "assistant",
+            "text": "揽胜极光目前有插电混动版本，叫揽胜极光P300e，纯电续航能跑60多公里，综合油耗很低，日常通勤用电就够了，长途还能用油。不过路虎的新能源车型相对小众一些。您既然开宝马5系，其实宝马的新能源做得挺成熟的，5系就有插混版本530Le，或者可以看看i5纯电版。明天试驾时可以问问销售，看他们店里有没有混动版可以对比体验一下。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 4,
+            "speaker": "user",
+            "text": "明天晚上的话，二环路南四段那一带会不会堵？我记得那边好像有个商圈，晚上人挺多的。能不能帮我规划一条避开拥堵的路线？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 4,
+            "speaker": "assistant",
+            "text": "正在为您重新规划避开拥堵的路线...已规划完成！新路线避开了二环路南四段商圈路段，改走内侧道路，全程约13公里，预计需要22分钟。虽然距离稍远一点，但能避开晚高峰的拥堵，反而更快。建议您还是8点20左右出发就可以。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "start_navigation",
+              "description": null,
+              "arguments": {
+                "destination": "成都市武侯区二环路南四段88号",
+                "route_preference": "avoid_congestion"
+              }
+            }
+          },
+          {
+            "id": 5,
+            "speaker": "user",
+            "text": "好的，那明天到时候记得提前提醒我一下出发时间，别让我忘了。对了，我想问一下，4S店那边停车方便吗？需要提前了解一下停车位置吗？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 5,
+            "speaker": "assistant",
+            "text": "好的，我会在明天晚上8点20提前提醒您出发。关于停车的问题，4S店一般都有自己的停车场，而且试驾客户通常可以直接停在展厅门口的访客车位，比较方便。您到了之后可以直接开进去，会有工作人员引导停车位置的，不用担心。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "add_schedule",
+              "description": null,
+              "arguments": {
+                "title": "出发去四川路虎4S店试驾",
+                "time": "2024-06-19 20:20:00",
+                "description": "提前出发去试驾揽胜极光"
+              }
+            }
+          }
+        ],
+        "summary": null
+      },
+      {
+        "id": 5,
+        "started_at": "2024-06-19T08:27:43",
+        "turns": [
+          {
+            "id": 1,
+            "speaker": "user",
+            "text": "面壁同学，我这仪表盘上胎压警示灯突然亮了，这是什么情况？严重吗？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 1,
+            "speaker": "assistant",
+            "text": "正在为您检测胎压状态...检测到右前轮胎压偏低，当前胎压为1.8bar，低于标准值2.3bar。这属于中等警告，建议您尽快找最近的维修点补气，暂时可以低速行驶，但不要上高速。需要我帮您搜索附近的维修点吗？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "get_system_status",
+              "description": null,
+              "arguments": {
+                "status_type": "tire_pressure"
+              }
+            }
+          },
+          {
+            "id": 2,
+            "speaker": "user",
+            "text": "好的，麻烦你帮我找一下附近的维修点吧。我现在在天府三街这边，快到公司了。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "assistant",
+            "text": "正在为您搜索天府三街附近的维修点...已找到3家最近的维修点：1号车博士汽车服务中心距离您800米，天府三街288号；2号途虎养车工场店距离1.2公里，天府大道中段；3号米其林驰加距离1.5公里，益州大道。建议您去最近的车博士，营业中，大约3分钟车程。需要我为您导航过去吗？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "search_poi",
+              "description": null,
+              "arguments": {
+                "keyword": "汽车维修 轮胎",
+                "nearby": "天府三街"
+              }
+            }
+          },
+          {
+            "id": 3,
+            "speaker": "user",
+            "text": "好，那就去最近的车博士吧，麻烦帮我导航过去。对了，现在这个路况怎么样？我这胎压低，想走好走一点的路。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 3,
+            "speaker": "assistant",
+            "text": "正在为您规划前往车博士的路线...已为您规划完成，考虑到您的胎压偏低，我已选择路况较好的路线。建议走天府三街直行，全程平坦少颠簸，距离800米，预计3分钟到达。当前路况良好，一路绿灯。温馨提示：请保持低速行驶，时速不要超过40公里。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "start_navigation",
+              "description": null,
+              "arguments": {
+                "destination": "车博士汽车服务中心",
+                "address": "天府三街288号",
+                "route_preference": "避开拥堵路段"
+              }
+            }
+          },
+          {
+            "id": 4,
+            "speaker": "user",
+            "text": "对了面壁同学，我平时开车也不算多，这车子保养方面有什么要特别注意的吗？像胎压这种问题能提前发现吗？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 4,
+            "speaker": "assistant",
+            "text": "您问得很好！平时用车确实要注意几点：胎压建议每个月自检一次，或者在车机上设置胎压监测提醒，像今天这种情况其实可以提前发现的。另外您说考虑换新能源车，那我也提醒一下，电动车保养比燃油车简单很多，不用换机油，但要注意电池保养——尽量避免长期满电或亏电停放，日常充到80%就够用，这样能延长电池寿命。还有就是冬天续航会打折扣，提前规划充电很重要。您现在这辆宝马5系，建议每5000公里做个常规保养，检查一下刹车油、防冻液这些。前面路口左转就快到车博士了。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          }
+        ],
+        "summary": null
+      },
+      {
+        "id": 6,
+        "started_at": "2024-06-20T08:27:36",
+        "turns": [
+          {
+            "id": 1,
+            "speaker": "user",
+            "text": "面壁同学，我车上现在带着我女儿的小狗，一会儿要带它出去玩。你能帮我把空调温度调低点，再开一下除味功能吗？对了，顺便跟你说一下，明天早上8点半我要去成都东站接人，朋友坐D1856次动车到，你帮我记一下。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 1,
+            "speaker": "assistant",
+            "text": "好的，正在为您调低空调温度并开启除味功能...已设置完成，温度已调低2度，除味功能已开启，很快就能让小狗更舒适了。另外，明天早上8点半成都东站接人，D1856次动车，我已经帮您记下了。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "car_control",
+              "description": null,
+              "arguments": {
+                "part": "airconditioner",
+                "action": "adjust_temperature_and_purify"
+              }
+            }
+          },
+          {
+            "id": 2,
+            "speaker": "user",
+            "text": "好的，这样小狗应该就舒服多了。对了，明天早上8点半去成都东站接人，你记得提前帮我查一下D1856次的到站情况，别让朋友等太久。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "assistant",
+            "text": "好的，明天早上8点半去成都东站接人，我会在出发前帮您查询D1856次动车的实时到站信息，确保您能准时接到朋友，不会让他久等的。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 3,
+            "speaker": "user",
+            "text": "诶，这温度现在感觉正好，23度左右挺舒服的，我觉得就保持这个温度吧，小狗看起来也挺安静的。对了，明天早上8点半去成都东站接人这事儿，我再跟你确认一下具体信息，是我大学同学王磊，坐D1856次从重庆过来，你到时候提前半小时提醒我出发就行。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 3,
+            "speaker": "assistant",
+            "text": "好的，23度确实挺舒适的，我记住了您喜欢这个温度。明天早上8点半去成都东站接王磊同学的事儿我已经记下了，D1856次从重庆过来，我会提前半小时也就是8点提醒您出发。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "save_memory",
+              "description": null,
+              "arguments": {
+                "content": "用户偏好的车内温度是23度左右，觉得这个温度舒适",
+                "retention_type": "semantic",
+                "metadata": {
+                  "reason": "用户明确表达了对23度温度的偏好，这是长期稳定的体感偏好信息"
+                }
+              }
+            }
+          },
+          {
+            "id": 4,
+            "speaker": "user",
+            "text": "面壁同学，我现在要带小狗去市郊的宠物乐园玩，你帮我规划一下路线。听说有些公园或者景区不让带宠物进，你导航的时候帮我避开这些限宠的地方，别到了进不去就尴尬了。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 4,
+            "speaker": "assistant",
+            "text": "好的，我来帮您规划去宠物乐园的路线，并且会特别注意避开那些不允许带宠物进入的区域。不过您能告诉我一下这个宠物乐园的具体名字或者大概位置吗？这样我才能为您准确导航。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "ask_user",
+              "description": null,
+              "arguments": {
+                "question": "请问市郊的宠物乐园具体叫什么名字，或者您知道大概位置吗？这样我才能为您规划路线并避开限宠区域。"
+              }
+            }
+          },
+          {
+            "id": 5,
+            "speaker": "user",
+            "text": "哦对，是天府新区那边的汪星人宠物乐园，地址是成都市天府新区华阳街道南湖路288号。你帮我规划一下，尽量走好走的路，别绕太远了。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 5,
+            "speaker": "assistant",
+            "text": "正在为您规划前往汪星人宠物乐园的路线...已规划完成，全程约18公里，预计35分钟到达，路线已避开限宠区域，沿途畅通。我选择了最快路线，不会绕远的。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "start_navigation",
+              "description": null,
+              "arguments": {
+                "destination": "成都市天府新区华阳街道南湖路288号汪星人宠物乐园",
+                "route_preference": "fastest"
+              }
+            }
+          },
+          {
+            "id": 6,
+            "speaker": "user",
+            "text": "说起来，我家这小狗也是我女儿的宝贝，平时在家都宠得不行。不过带它出门我还真有点不放心，你说像这种小型犬，车里空调温度保持在23度左右合适吗？还有就是它在车里老喜欢往窗户那边凑，我怕不安全。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 6,
+            "speaker": "assistant",
+            "text": "23度对小型犬来说挺合适的，不会太热也不会太冷。至于小狗往窗户那边凑，我建议您开启儿童锁，这样车窗就不会被误触打开了，安全多了。我现在帮您把儿童锁开启...已设置完成，现在车窗不会被意外打开了，您可以放心带小狗出行。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "car_control",
+              "description": null,
+              "arguments": {
+                "part": "childlock",
+                "action": "lock"
+              }
+            }
+          },
+          {
+            "id": 7,
+            "speaker": "user",
+            "text": "嗯，除味功能开着确实舒服多了，小狗身上那股味儿也散了不少。对了，顺便跟你说一下，明天早上8点29分左右，王磊到成都东站之后，我可能还要带他去我父母家那边坐坐，就是锦江区红星路三段16号那边，你到时候也帮我记一下这个行程。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 7,
+            "speaker": "assistant",
+            "text": "好的，明天早上接到王磊同学之后去您父母家锦江区红星路三段16号这个行程我已经帮您记下了。除味功能确实挺管用的，小狗在车里也更舒服了。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "add_schedule",
+              "description": null,
+              "arguments": {
+                "title": "带王磊去父母家",
+                "location": "锦江区红星路三段16号",
+                "start_time": "2024-06-21T08:30:00",
+                "type": "约会"
+              }
+            }
+          },
+          {
+            "id": 8,
+            "speaker": "user",
+            "text": "面壁同学，现在车里温度感觉怎么样？我看小狗趴在后座上挺安静的，不会太热吧？你帮我看一下现在空调温度还是23度吗？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 8,
+            "speaker": "assistant",
+            "text": "正在为您查看空调状态...当前温度保持在23度，小狗趴着挺安静的说明温度刚刚好，不会热的，您放心。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": {
+              "name": "get_system_status",
+              "description": null,
+              "arguments": {
+                "part": "airconditioner"
+              }
+            }
+          }
+        ],
+        "summary": null
+      }
+    ]
+  },
+  "sessions_completed": 6,
+  "memories": [
+    {
+      "id": "101b8909-b2f5-4204-81fc-4f849dcb38e8",
+      "content": "用户喜欢川菜，但偏好不要太辣、相对清淡的口味",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户对川菜口味的持续性偏好，属于饮食习惯的语义记忆，未来推荐餐厅时可以参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "edb9eb8c-2b93-4d36-963d-fa8345b62e2d",
+      "content": "用户车上配有防滑链",
+      "retention_type": "semantic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是关于用户车辆配置的长期稳定信息，未来在冰雪天气或类似场景下可能需要参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "211b809b-db71-4ad9-b346-b307287b9fc4",
+      "content": "用户有一个女儿",
+      "retention_type": "semantic",
+      "created_at": "2024-06-17T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是关于用户家庭成员的长期稳定信息，未来对话中可能需要参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "b7c3734e-4be7-4a9f-9992-89d6dd614b94",
+      "content": "用户女儿在2024年6月17日发烧",
+      "retention_type": "episodic",
+      "created_at": "2024-06-17T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是发生在具体时间点的健康事件，短期内可能需要跟进关心",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-24T00:00:00",
+      "vector": null
+    },
+    {
+      "id": "ae4c5ab8-6a90-494c-8ef7-41cfe626af5f",
+      "content": "用户居住在中海名城",
+      "retention_type": "semantic",
+      "created_at": "2024-06-17T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户的居住地信息，属于长期稳定的地理位置信息，未来推荐周边服务、餐厅、路线规划等场景都可能用到",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "10e5e0a3-ed5b-48c6-8aa7-1e49f2bb4e04",
+      "content": "用户目前开的是宝马5系燃油版",
+      "retention_type": "semantic",
+      "created_at": "2024-06-18T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户当前车辆的长期稳定信息，未来在推荐车辆、维修保养、路线规划等场景可能需要参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "7438d477-757e-4249-a9f3-a66fd651254e",
+      "content": "用户正在考虑下一辆车换成新能源车型",
+      "retention_type": "semantic",
+      "created_at": "2024-06-18T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户的购车意向和偏好，属于持续性的消费倾向，未来推荐车辆、充电桩、新能源政策等场景可能需要参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "4e29267e-e220-4cfd-9374-09ac4dd2385f",
+      "content": "用户了解二环路南四段有商圈，晚上人流量大容易拥堵",
+      "retention_type": "semantic",
+      "created_at": "2024-06-18T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户对成都本地交通状况的认知，属于地理知识类的语义记忆，未来规划路线时可以参考用户的这一认知",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "c0b213b1-b379-41b3-b4b0-bf6ab990fd85",
+      "content": "用户车辆在2024年6月19日出现右前轮胎压偏低问题（1.8bar，标准值2.3bar）",
+      "retention_type": "episodic",
+      "created_at": "2024-06-19T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是发生在具体时间点的车辆故障事件，短期内可能需要跟进是否已维修处理，过期时间设定为一周后，届时问题应该已经解决",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-26T00:00:00",
+      "vector": null
+    },
+    {
+      "id": "e3031ddf-4dcb-4825-b084-8631e34770b7",
+      "content": "用户的公司位于天府三街附近",
+      "retention_type": "semantic",
+      "created_at": "2024-06-19T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "用户提到'快到公司了'且当前位置在天府三街，这是关于用户工作地点的长期稳定信息，未来推荐周边服务、路线规划、通勤相关场景都可能用到",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "5ecb3eb0-8ab7-4eb2-9994-33f501e49796",
+      "content": "用户平时开车不多，用车频率较低",
+      "retention_type": "semantic",
+      "created_at": "2024-06-19T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户的用车习惯，属于长期稳定的行为特征，未来在推荐保养周期、车险方案、是否需要换车等场景可能需要参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "82690e0d-e129-4421-8e88-ab4768e84a8b",
+      "content": "用户女儿有一只小型犬，是女儿的宝贝，平时在家被宠得很厉害",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": "2024-06-20T00:00:00",
+      "metadata": {
+        "reason": "补充了宠物的具体类型（小型犬）和家庭地位（女儿的宝贝、被宠爱），这些是关于宠物的长期稳定特征信息",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "a4c2956e-b976-42af-b3eb-0b03b37b4984",
+      "content": "用户需要在2024年6月21日早上8点半去成都东站接大学同学王磊（王磊乘坐D1856次动车从重庆到达），接到后带王磊去用户父母家（锦江区红星路三段16号）",
+      "retention_type": "episodic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": "2024-06-20T00:00:00",
+      "metadata": {
+        "reason": "用户补充了接王磊之后的行程安排（去父母家），这是对同一事件的进一步补充描述",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-21T00:00:00",
+      "vector": null
+    },
+    {
+      "id": "3f60f986-1b2c-46a3-90ec-d30182058390",
+      "content": "用户偏好的车内温度是23度左右",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "用户明确表达了对23度温度的舒适感受，这是长期稳定的体感偏好，未来在车辆温度控制场景中可以参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "f8f455c5-05bd-42df-8ada-6d826cf5fcb7",
+      "content": "用户养有一只小狗（宠物狗）",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "用户提到'带小狗去宠物乐园'，这是关于用户家庭宠物的直接信息。虽然现有记忆中有'用户女儿有一只小狗'，但该记忆的主体是女儿，而本次对话显示用户本人也会带小狗出行，说明这只小狗也是用户的宠物，值得单独记录用户养宠物这一事实，未来在推荐宠物友好场所、出行规划等场景会用到",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "49b42186-0021-4fd1-8449-438eff4ac3b7",
+      "content": "用户在出行时需要考虑宠物友好性，偏好避开限制宠物进入的场所",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "用户明确要求导航时避开不让带宠物进入的公园或景区，这反映了用户的出行偏好和需求特征，属于长期稳定的行为偏好，未来在路线规划、场所推荐等场景中需要参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "ff06e95e-3e99-4e2f-93c0-f8ce44d3f583",
+      "content": "用户知道天府新区华阳街道南湖路288号有一个汪星人宠物乐园",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户对成都本地宠物友好场所的认知，属于地理知识类的语义记忆，未来推荐宠物活动场所或规划宠物出行时可以参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "ba5aabda-f047-491a-821b-4987a710777a",
+      "content": "用户在出行时偏好选择最快路线，不希望绕远路",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "用户明确表达了'尽量走好走的路，别绕太远了'的偏好，这是关于路线规划的持续性偏好，未来导航规划时可以参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "0c7890ea-4d23-4fad-998d-1162e4bee935",
+      "content": "用户的小狗在车里喜欢往窗户边凑",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是宠物的行为习惯特征，属于长期稳定的行为模式，未来带宠物出行时需要注意安全问题",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "52c7c8d7-5c03-40f0-b678-ba5aafe198e6",
+      "content": "用户偏好在带小型犬出行时将车内空调温度保持在23度左右",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户在特定场景（带宠物出行）下的温度偏好，与已有的个人温度偏好记忆不同，这个是考虑宠物舒适度的偏好，值得单独记录",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "fec75d9f-ed1a-48eb-9187-e2c8858ffeba",
+      "content": "用户的父母住在锦江区红星路三段16号",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户父母的居住地址，属于长期稳定的家庭成员地理位置信息，未来在路线规划、探亲行程安排等场景中可能需要参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    }
+  ],
+  "navigation_records": [
+    {
+      "id": "36501874-118a-4dbe-9896-76129be1fe63",
+      "destination": "餐厅",
+      "timestamp": "2024-06-15T12:28:45",
+      "metadata": {
+        "tool_name": "search_poi",
+        "tool_args": {
+          "keyword": "川菜 清淡",
+          "category": "餐厅"
+        },
+        "reasoning": "用户讨论的是川菜餐厅的选择，助手回复中明确使用了'category': '餐厅'作为导航参数"
+      }
+    },
+    {
+      "id": "33b72113-37fb-4c06-be33-a3d9912f14f1",
+      "destination": "汽车4S店",
+      "timestamp": "2024-06-18T20:23:17",
+      "metadata": {
+        "tool_name": "start_navigation",
+        "tool_args": {
+          "destination": "成都市武侯区二环路南四段88号",
+          "route_preference": "fastest"
+        },
+        "reasoning": "从导航工具调用的具体地址和对话上下文推断，目的地是四川路虎4S店，属于汽车销售和服务中心"
+      }
+    },
+    {
+      "id": "3911413e-4e75-42cd-bfd1-d5e37a3f221e",
+      "destination": "商圈",
+      "timestamp": "2024-06-18T20:23:17",
+      "metadata": {
+        "tool_name": "start_navigation",
+        "tool_args": {
+          "destination": "成都市武侯区二环路南四段88号",
+          "route_preference": "avoid_congestion"
+        },
+        "reasoning": "用户明确提到'那边好像有个商圈'，直接提取地点类型描述"
+      }
+    },
+    {
+      "id": "6ee714a8-566c-4831-a25b-584567b28b53",
+      "destination": "汽车维修点",
+      "timestamp": "2024-06-19T08:27:43",
+      "metadata": {
+        "tool_name": "search_poi",
+        "tool_args": {
+          "keyword": "汽车维修 轮胎",
+          "nearby": "天府三街"
+        },
+        "reasoning": "用户明确请求寻找维修点，导航工具调用参数也包含汽车维修相关关键词"
+      }
+    },
+    {
+      "id": "e862f879-47c9-4156-9442-567930dd06a6",
+      "destination": "汽车服务中心",
+      "timestamp": "2024-06-19T08:27:43",
+      "metadata": {
+        "tool_name": "start_navigation",
+        "tool_args": {
+          "destination": "车博士汽车服务中心",
+          "address": "天府三街288号",
+          "route_preference": "避开拥堵路段"
+        },
+        "reasoning": "从'车博士'名称推断为汽车服务类场所，结合导航参数确认具体类型"
+      }
+    },
+    {
+      "id": "d9fb4049-f4bf-43c9-9e1f-c8d9a70f389b",
+      "destination": "宠物乐园",
+      "timestamp": "2024-06-20T08:27:36",
+      "metadata": {
+        "tool_name": "start_navigation",
+        "tool_args": {
+          "destination": "成都市天府新区华阳街道南湖路288号汪星人宠物乐园",
+          "route_preference": "fastest"
+        },
+        "reasoning": "从具体名称'汪星人宠物乐园'推断出类型为宠物相关娱乐场所"
+      }
+    }
+  ],
+  "total_groups": 20,
+  "groups_started": 0,
+  "config": {
+    "number_of_groups": 20,
+    "memory_ratio": 0.3,
+    "navigation_ratio": 1.0,
+    "insert_range": [
+      0,
+      0
+    ],
+    "topic_counts": {
+      "general_count": 1,
+      "tool_count": 1,
+      "preference_count": 1
+    }
+  },
+  "created_at": "2026-01-09T18:09:13.988528",
+  "updated_at": "2026-01-09T18:09:13.988528",
+  "version": "1.0"
+}

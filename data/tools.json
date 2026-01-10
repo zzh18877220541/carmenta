@@ -1,21 +1,130 @@
 [
   {
+    "name": "car_control",
+    "description": "通用车辆控制工具，统一控制空调、车窗、天窗、车锁、儿童锁、车灯等。\n\n支持的 domain（部位）：\n- 车窗/天窗: left_front_window, right_front_window, left_rear_window, right_rear_window, all_windows, skylight\n- 车锁: carlock\n- 童锁: childlock\n- 空调: airconditioner\n- 车灯: headlights（大灯）, cabin_lights（车内灯）, ambient_lights（氛围灯）\n\n支持的 action（动作）：\n- 车窗/天窗: open（打开）, close（关闭）\n- 车锁/童锁: turn_on（上锁）, turn_off（解锁）\n- 空调: turn_on（打开）, turn_off（关闭）, set_temp（调温度）, set_fan（调风量）, set_mode（调模式）\n- 车灯: turn_on（打开）, turn_off（关闭）, set_brightness（调亮度）, set_color（调颜色，仅氛围灯）\n\nparam 参数示例：\n- 车窗开一半: {\"percentage\": 50}\n- 设置温度: {\"temperature\": 23}\n- 设置风量: {\"fan_level\": 3}\n- 设置模式: {\"mode\": \"cool\"} 可选: auto/heat/cool/fan\n- 设置亮度: {\"brightness\": 80}\n- 设置颜色: {\"color\": \"blue\"}",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "type": "string",
+          "description": "车控部位",
+          "enum": ["left_front_window", "right_front_window", "left_rear_window", "right_rear_window", "all_windows", "skylight", "carlock", "childlock", "airconditioner", "headlights", "cabin_lights", "ambient_lights"]
+        },
+        "action": {
+          "type": "string",
+          "description": "执行动作",
+          "enum": ["open", "close", "turn_on", "turn_off", "set_temp", "set_fan", "set_mode", "set_brightness", "set_color"]
+        },
+        "param": {
+          "type": "object",
+          "description": "可选参数，如 percentage, temperature, fan_level, mode, brightness, color 等"
+        },
+        "zone": {
+          "type": "string",
+          "description": "空调分区（仅空调）: driver/passenger_front/passenger_rear_left/passenger_rear_right/all",
+          "enum": ["driver", "passenger_front", "passenger_rear_left", "passenger_rear_right", "all"]
+        }
+      },
+      "required": ["domain", "action"]
+    }
+  },
+  {
+    "name": "control_seat",
+    "description": "控制座椅功能，包括加热、通风、按摩。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "string",
+          "description": "座椅位置",
+          "enum": ["driver", "passenger_front", "passenger_rear_left", "passenger_rear_right"]
+        },
+        "function": {
+          "type": "string",
+          "description": "功能类型",
+          "enum": ["heat", "ventilation", "massage"]
+        },
+        "action": {
+          "type": "string",
+          "description": "动作",
+          "enum": ["on", "off"]
+        },
+        "level": {
+          "type": "integer",
+          "description": "等级 (1-3)",
+          "minimum": 1,
+          "maximum": 3
+        }
+      },
+      "required": ["position", "function", "action"]
+    }
+  },
+  {
+    "name": "music_play",
+    "description": "播放音乐。可以指定歌手、歌曲或歌单。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "singer": {
+          "type": "string",
+          "description": "歌手名称"
+        },
+        "song": {
+          "type": "array",
+          "description": "歌曲列表",
+          "items": {"type": "string"}
+        },
+        "playlist": {
+          "type": "string",
+          "description": "歌单名称"
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "control_media",
+    "description": "控制多媒体系统，包括播放控制、音量调节、音源切换。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "操作类型",
+          "enum": ["play", "pause", "stop", "next", "previous", "volume_up", "volume_down", "volume_set", "mute", "unmute"]
+        },
+        "volume": {
+          "type": "integer",
+          "description": "音量值 (0-100)，action 为 volume_set 时使用",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "source": {
+          "type": "string",
+          "description": "音源切换",
+          "enum": ["bluetooth", "usb", "radio", "online"]
+        }
+      },
+      "required": ["action"]
+    }
+  },
+  {
     "name": "add_schedule",
-    "description": "添加日程安排，支持会议、约会、提醒、任务等各种类型的日程管理。所有日程都以\"我\"为主体记录。",
+    "description": "添加日程安排，支持会议、约会、提醒、任务等。",
     "parameters": {
       "type": "object",
       "properties": {
         "title": {
           "type": "string",
-          "description": "日程标题，例如 \"和李四开会\""
+          "description": "日程标题"
         },
         "start_time": {
           "type": "string",
-          "description": "开始时间，格式: YYYY-MM-DD HH:MM 或 YYYY-MM-DD"
-        },
+          "description": "开始时间，格式: YYYY-MM-DD HH:MM"
+      },
         "end_time": {
           "type": "string",
-          "description": "结束时间，格式: YYYY-MM-DD HH:MM 或 YYYY-MM-DD（可选）"
+          "description": "结束时间（可选）"
         },
         "description": {
           "type": "string",
@@ -24,931 +133,246 @@
         "location": {
           "type": "string",
           "description": "地点（可选）"
-        },
-        "person_name": {
-          "type": "string",
-          "description": "相关人员姓名（可选，如会议对象、约会对象等，但日程主体仍然是\"我\"）"
-        },
+      },
         "schedule_type": {
           "type": "string",
-          "description": "日程类型，可选值: 会议/约会/提醒/任务/其他（默认: 其他）"
-        },
-        "priority": {
-          "type": "string",
-          "description": "优先级，可选值: 高/中/低（默认: 中）"
+          "description": "日程类型",
+          "enum": ["会议", "约会", "提醒", "任务", "其他"]
         }
       },
-      "required": [
-        "title",
-        "start_time"
-      ]
-    }
-  },
-  {
-    "name": "adjust_temperature",
-    "description": "调节空调温度。会自动识别当前用户的座位位置，调节对应区域的温度。如果需要指定其他位置，请使用 zone 参数。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "temperature": {
-          "type": "number",
-          "description": "目标温度（摄氏度），范围：16-30",
-          "minimum": 16,
-          "maximum": 30
-        },
-        "zone": {
-          "type": "string",
-          "description": "指定空调区域（可选）。不指定则自动识别当前用户位置。可选值：driver(主驾)/passenger_front(副驾)/passenger_rear_left(后排左)/passenger_rear_right(后排右)/all(全部)",
-          "enum": [
-            "driver",
-            "passenger_front",
-            "passenger_rear_left",
-            "passenger_rear_right",
-            "all"
-          ]
-        }
-      },
-      "required": [
-        "temperature"
-      ]
-    }
-  },
-  {
-    "name": "area_to_weather",
-    "description": "地名查询天气预报，调用此API查询未来7天的天气，不支持具体时刻天气查询",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "area": {
-          "type": "string",
-          "description": "地区名称"
-        },
-        "needMoreDay": {
-          "type": "string",
-          "description": "是否需要返回7天数据中的后4天。1为返回，0为不返回。"
-        },
-        "needIndex": {
-          "type": "string",
-          "description": "是否需要返回指数数据，比如穿衣指数、紫外线指数等。1为返回，0为不返回。"
-        },
-        "need3HourForcast": {
-          "type": "string",
-          "description": "是否需要每小时数据的累积数组。由于本系统是半小时刷一次实时状态，因此实时数组最大长度为48。每天0点长度初始化为0. 1为需要 0为不"
-        },
-        "needAlarm": {
-          "type": "string",
-          "description": "是否需要天气预警。1为需要，0为不需要。"
-        },
-        "needHourData": {
-          "type": "string",
-          "description": "是否需要每小时数据的累积数组。由于本系统是半小时刷一次实时状态，因此实时数组最大长度为48。每天0点长度初始化为0."
-        }
-      },
-      "required": [
-        "area"
-      ]
-    }
-  },
-  {
-    "name": "ask_user",
-    "description": "当你缺少足够信息来调用其他工具或回答用户请求时，使用此工具向用户提出一个澄清性问题。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "question": {
-          "type": "string",
-          "description": "你需要向用户提出的具体问题。"
-        }
-      },
-      "required": [
-        "question"
-      ]
-    }
-  },
-  {
-    "name": "car_control",
-    "description": "通用车控工具，控制车窗、车锁、空调、儿童锁、车灯等。\n    \n支持的domain（部位）：\n- 车窗/天窗: left_front_window, right_front_window, left_rear_window, right_rear_window, all_windows, skylight\n- 车锁: carlock\n- 童锁: childlock  \n- 空调: airconditioner\n- 车灯: headlights（车灯）, cabin_lights（车内灯）, ambient_lights（氛围灯）\n\n支持的action（动作）：\n- 车窗、天窗: open（打开）, close（关闭）\n- 车锁、童锁: turn_on（打开）, turn_off（关闭）\n- 空调: turn_on（打开）, turn_off（关闭）, set_temp（调节温度）, set_air_quantity（调节风量）\n\nparam参数示例：\n- 车窗开一半: {\"open\": 0.5}\n- 设置温度: {\"temp\": 23.5}\n- 设置风量: {\"level\": 5}\n",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "domain": {
-          "type": "string",
-          "description": "车控的部位。可选值：left_front_window/right_front_window/left_rear_window/right_rear_window/all_windows/skylight/carlock/childlock/airconditioner/headlights/cabin_lights/ambient_lights"
-        },
-        "action": {
-          "type": "string",
-          "description": "执行的动作。可选值：open/close/turn_on/turn_off/set_temp/set_air_quantity"
-        },
-        "param": {
-          "type": "object",
-          "description": "可选参数，如开窗百分比、温度值、风量等级等"
-        }
-      },
-      "required": [
-        "domain",
-        "action"
-      ]
-    }
-  },
-  {
-    "name": "close_window",
-    "description": "关闭车窗。会自动识别当前用户的座位位置，关闭对应的车窗。如果需要指定其他位置，请使用 window_position 参数。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "window_position": {
-          "type": "string",
-          "description": "指定车窗位置（可选）。不指定则自动识别当前用户位置。可选值：left_front(左前)/right_front(右前)/left_rear(左后)/right_rear(右后)/all(全部)",
-          "enum": [
-            "left_front",
-            "right_front",
-            "left_rear",
-            "right_rear",
-            "all"
-          ]
-        }
-      },
-      "required": []
-    }
-  },
-  {
-    "name": "control_ac",
-    "description": "控制指定位置的空调温度。支持主驾、副驾、后排左、后排右或全部位置。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "position": {
-          "type": "string",
-          "description": "空调位置：driver(主驾)/passenger_front(副驾)/passenger_rear_left(后排左)/passenger_rear_right(后排右)/all(全部)",
-          "enum": [
-            "driver",
-            "passenger_front",
-            "passenger_rear_left",
-            "passenger_rear_right",
-            "all"
-          ]
-        },
-        "temperature": {
-          "type": "number",
-          "description": "目标温度（摄氏度），范围：16-30",
-          "minimum": 16,
-          "maximum": 30
-        },
-        "mode": {
-          "type": "string",
-          "description": "模式：auto(自动)/heat(制热)/cool(制冷)/fan(送风)，可选",
-          "enum": [
-            "auto",
-            "heat",
-            "cool",
-            "fan"
-          ]
-        },
-        "fan_speed": {
-          "type": "integer",
-          "description": "风速等级 (1-7)，可选",
-          "minimum": 1,
-          "maximum": 7
-        }
-      },
-      "required": [
-        "position",
-        "temperature"
-      ]
-    }
-  },
-  {
-    "name": "control_light",
-    "description": "控制车内灯光，包括氛围灯、阅读灯、顶灯等。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "position": {
-          "type": "string",
-          "description": "灯光位置：driver(主驾)/passenger_front(副驾)/passenger_rear_left(后排左)/passenger_rear_right(后排右)/all(全部)/ambient(氛围灯)",
-          "enum": [
-            "driver",
-            "passenger_front",
-            "passenger_rear_left",
-            "passenger_rear_right",
-            "all",
-            "ambient"
-          ]
-        },
-        "light_type": {
-          "type": "string",
-          "description": "灯光类型：reading(阅读灯)/roof(顶灯)/ambient(氛围灯)",
-          "enum": [
-            "reading",
-            "roof",
-            "ambient"
-          ]
-        },
-        "action": {
-          "type": "string",
-          "description": "动作：on(打开)/off(关闭)",
-          "enum": [
-            "on",
-            "off"
-          ]
-        },
-        "brightness": {
-          "type": "integer",
-          "description": "亮度 (0-100)，可选",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "color": {
-          "type": "string",
-          "description": "颜色（仅氛围灯），如：red(红)/blue(蓝)/green(绿)/purple(紫)/white(白)，可选",
-          "enum": [
-            "red",
-            "blue",
-            "green",
-            "purple",
-            "white",
-            "yellow",
-            "orange"
-          ]
-        }
-      },
-      "required": [
-        "position",
-        "light_type",
-        "action"
-      ]
-    }
-  },
-  {
-    "name": "control_media",
-    "description": "控制指定位置的多媒体系统，包括播放、暂停、切歌、选择音源等。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "position": {
-          "type": "string",
-          "description": "多媒体位置：driver(主驾)/passenger_front(副驾)/passenger_rear_left(后排左)/passenger_rear_right(后排右)/all(全部)",
-          "enum": [
-            "driver",
-            "passenger_front",
-            "passenger_rear_left",
-            "passenger_rear_right",
-            "all"
-          ]
-        },
-        "action": {
-          "type": "string",
-          "description": "操作：play(播放)/pause(暂停)/next(下一首)/previous(上一首)/stop(停止)",
-          "enum": [
-            "play",
-            "pause",
-            "next",
-            "previous",
-            "stop"
-          ]
-        },
-        "source": {
-          "type": "string",
-          "description": "音源：bluetooth(蓝牙)/usb(USB)/radio(收音机)/online(在线音乐)，可选",
-          "enum": [
-            "bluetooth",
-            "usb",
-            "radio",
-            "online"
-          ]
-        },
-        "content": {
-          "type": "string",
-          "description": "播放内容（歌曲名、电台等），可选"
-        }
-      },
-      "required": [
-        "position",
-        "action"
-      ]
-    }
-  },
-  {
-    "name": "control_seat",
-    "description": "控制座椅调节，包括加热、通风、按摩、位置调节等。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "position": {
-          "type": "string",
-          "description": "座椅位置：driver(主驾)/passenger_front(副驾)/passenger_rear_left(后排左)/passenger_rear_right(后排右)",
-          "enum": [
-            "driver",
-            "passenger_front",
-            "passenger_rear_left",
-            "passenger_rear_right"
-          ]
-        },
-        "function": {
-          "type": "string",
-          "description": "功能：heat(加热)/ventilation(通风)/massage(按摩)",
-          "enum": [
-            "heat",
-            "ventilation",
-            "massage"
-          ]
-        },
-        "action": {
-          "type": "string",
-          "description": "动作：on(打开)/off(关闭)",
-          "enum": [
-            "on",
-            "off"
-          ]
-        },
-        "level": {
-          "type": "integer",
-          "description": "等级 (1-3)，可选",
-          "minimum": 1,
-          "maximum": 3
-        }
-      },
-      "required": [
-        "position",
-        "function",
-        "action"
-      ]
-    }
-  },
-  {
-    "name": "control_volume",
-    "description": "控制指定位置的音量大小。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "position": {
-          "type": "string",
-          "description": "音量位置：driver(主驾)/passenger_front(副驾)/passenger_rear_left(后排左)/passenger_rear_right(后排右)/all(全部)",
-          "enum": [
-            "driver",
-            "passenger_front",
-            "passenger_rear_left",
-            "passenger_rear_right",
-            "all"
-          ]
-        },
-        "action": {
-          "type": "string",
-          "description": "操作：set(设置)/increase(增加)/decrease(减少)/mute(静音)/unmute(取消静音)",
-          "enum": [
-            "set",
-            "increase",
-            "decrease",
-            "mute",
-            "unmute"
-          ]
-        },
-        "volume": {
-          "type": "integer",
-          "description": "音量值 (0-100)，action为set时必填，increase/decrease时表示变化量（默认5）",
-          "minimum": 0,
-          "maximum": 100
-        }
-      },
-      "required": [
-        "position",
-        "action"
-      ]
-    }
-  },
-  {
-    "name": "control_window",
-    "description": "控制指定位置的车窗升降。支持主驾、副驾、后排左、后排右或全部车窗。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "position": {
-          "type": "string",
-          "description": "车窗位置：driver(主驾)/passenger_front(副驾)/passenger_rear_left(后排左)/passenger_rear_right(后排右)/all(全部)",
-          "enum": [
-            "driver",
-            "passenger_front",
-            "passenger_rear_left",
-            "passenger_rear_right",
-            "all"
-          ]
-        },
-        "action": {
-          "type": "string",
-          "description": "动作：open(打开)/close(关闭)",
-          "enum": [
-            "open",
-            "close"
-          ]
-        },
-        "percentage": {
-          "type": "integer",
-          "description": "开启百分比 (0-100)，可选，默认100（完全打开）或0（完全关闭）",
-          "minimum": 0,
-          "maximum": 100
-        }
-      },
-      "required": [
-        "position",
-        "action"
-      ]
-    }
-  },
-  {
-    "name": "crop_and_resize",
-    "description": "这是一个放大镜功能，截取局部图像并放大从而查看更多细节，如果你无法直接看清细节时可以调用",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "image": {
-          "type": "string",
-          "description": "输入图片本地路径或URL"
-        },
-        "rectangle": {
-          "type": "string",
-          "description": "需要截取的局部图像区域，使用左上角坐标和右下角坐标表示（原点在图像左上角、向右为x轴正方向、向下为y轴正方向），格式：(x1,y1),(x2,y2)"
-        }
-      },
-      "required": [
-        "image",
-        "rectangle"
-      ]
-    }
-  },
-  {
-    "name": "express_tracking",
-    "description": "全国快递物流查询-快递查询接口",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "no": {
-          "type": "string",
-          "description": "快递单号 【顺丰和丰网请输入单号:收件人或寄件人手机号后四位。例如：123456789:1234】"
-        },
-        "type": {
-          "type": "string",
-          "description": "快递公司字母简写：不知道可不填95%能自动识别，填写查询速度会更快"
-        }
-      },
-      "required": [
-        "no"
-      ]
-    }
-  },
-  {
-    "name": "get_city_weather",
-    "description": "根据城市的行政区划代码(adcode)，查询该城市当前的天气情况。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "city": {
-          "type": "string",
-          "description": "城市的行政区划代码(adcode)，例如北京市的adcode是 \"110000\""
-        }
-      },
-      "required": [
-        "city"
-      ]
-    }
-  },
-  {
-    "name": "get_system_status",
-    "description": "获取系统状态，用于决定下一步操作。\n    \n注意：\n- 如果用户明确指令（如\"打开空调\"），不需要调用此工具，直接执行即可\n- 只有在不确定当前状态时才调用（如：不知道空调是否打开）\n\n可查询的状态项（item）：\n- 空调: airconditioner\n- 车灯: headlights, cabin_lights, ambient_lights\n- 驾驶模式: driving_mode\n- 车速: speed\n- 导航状态: navigation_status\n- 目的地: destination\n- 车窗状态: windows_status\n- 车锁状态: carlock_status\n",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "item": {
-          "type": "array",
-          "description": "要查询的状态项列表，如:[\"airconditioner\", \"cabin_lights\"]",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "item"
-      ]
-    }
-  },
-  {
-    "name": "ip_location",
-    "description": "根据用户的IP地址，定位其大致的地理位置信息。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "ip": {
-          "type": "string",
-          "description": "需要搜索的IP地址，例如 \"114.247.50.2\""
-        },
-        "type": {
-          "type": "string",
-          "description": "IP类型，可选值为 '4' (ipv4) 或 '6' (ipv6)。默认为'4'"
-        }
-      },
-      "required": [
-        "ip"
-      ]
-    }
-  },
-  {
-    "name": "music_play",
-    "description": "播放音乐。可以指定歌手或歌曲列表。如果singer和song都不明确，建议先调用ask_user或search_memory获取用户偏好。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "singer": {
-          "type": "string",
-          "description": "歌手名称，如：周杰伦、Taylor Swift。可选"
-        },
-        "song": {
-          "type": "array",
-          "description": "歌曲列表，可以是一首或多首歌曲。可选",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": []
-    }
-  },
-  {
-    "name": "open_window",
-    "description": "打开车窗。会自动识别当前用户的座位位置，打开对应的车窗。如果需要指定其他位置，请使用 window_position 参数。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "window_position": {
-          "type": "string",
-          "description": "指定车窗位置（可选）。不指定则自动识别当前用户位置。可选值：left_front(左前)/right_front(右前)/left_rear(左后)/right_rear(右后)/all(全部)",
-          "enum": [
-            "left_front",
-            "right_front",
-            "left_rear",
-            "right_rear",
-            "all"
-          ]
-        },
-        "percentage": {
-          "type": "integer",
-          "description": "开启百分比 (0-100)，默认100（完全打开）",
-          "minimum": 0,
-          "maximum": 100
-        }
-      },
-      "required": []
-    }
-  },
-  {
-    "name": "path_planning",
-    "description": "当已知起点和终点的经纬度时，调用此工具来规划驾车路线。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "origin": {
-          "type": "string",
-          "description": "路线规划的起点经纬度，格式为 \"经度,纬度\""
-        },
-        "destination": {
-          "type": "string",
-          "description": "路线规划的目的地经纬度，格式为 \"经度,纬度\""
-        }
-      },
-      "required": [
-        "origin",
-        "destination"
-      ]
-    }
-  },
-  {
-    "name": "save_conversation_memory",
-    "description": "将重要的对话保存到记忆库中，便于后续检索。通常在用户提到重要信息、评价、偏好时使用。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "user_message": {
-          "type": "string",
-          "description": "用户的消息内容"
-        },
-        "assistant_message": {
-          "type": "string",
-          "description": "助手的回复内容"
-        },
-        "tags": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "标签列表，例如 [\"咖啡\", \"三里屯\", \"美食\"]"
-        },
-        "face_id": {
-          "type": "string",
-          "description": "用户的face_id（自动传入）"
-        }
-      },
-      "required": [
-        "user_message",
-        "assistant_message"
-      ]
-    }
-  },
-  {
-    "name": "save_navigation_memory",
-    "description": "将导航历史保存到记忆库中，记录用户去过的地方、原因等信息。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "destination": {
-          "type": "string",
-          "description": "目的地名称"
-        },
-        "address": {
-          "type": "string",
-          "description": "地址"
-        },
-        "context": {
-          "type": "string",
-          "description": "导航场景或原因，例如 \"和朋友喝咖啡\"、\"参加会议\""
-        },
-        "latitude": {
-          "type": "number",
-          "description": "纬度（可选）"
-        },
-        "longitude": {
-          "type": "number",
-          "description": "经度（可选）"
-        },
-        "tags": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "标签列表，例如 [\"咖啡\", \"美食\", \"会议\"]"
-        },
-        "face_id": {
-          "type": "string",
-          "description": "用户的face_id（自动传入）"
-        }
-      },
-      "required": [
-        "destination",
-        "address",
-        "context"
-      ]
-    }
-  },
-  {
-    "name": "save_preference",
-    "description": "保存用户偏好到向量数据库。\n\n用于记录用户的个人喜好、习惯、偏好设置等非结构化记忆。\n\n使用场景：\n- 第一人称：\"我最喜欢25度的空调温度\" → 为当前用户保存\n- 第三人称：\"张三最喜欢听周杰伦的歌\" → 为张三保存（需提供person_name）\n\n参数说明：\n- preference_text: 偏好的完整描述（必填）\n- category: 偏好类别，如 temperature(温度), music(音乐), food(美食), driving(驾驶习惯)等\n- person_name: 第三人称时提供，如\"张三\"、\"李四\"（可选）\n- tags: 标签列表，用于分类和检索，如 [\"空调\", \"温度\", \"舒适\"]\n\n注意：\n1. preference_text应该是完整的、可理解的句子\n2. 如果是\"我\"的偏好，不需要提供person_name，会自动使用当前face_id\n3. 如果是\"张三\"等第三人称，必须提供person_name参数\n4. category帮助后续快速检索特定类型的偏好\n5. tags支持多标签，便于灵活检索",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "preference_text": {
-          "type": "string",
-          "description": "偏好的完整描述，如\"我最喜欢25度的空调温度\"或\"张三最喜欢听周杰伦的歌\""
-        },
-        "category": {
-          "type": "string",
-          "description": "偏好类别：temperature/music/food/driving/seat/light等"
-        },
-        "person_name": {
-          "type": "string",
-          "description": "第三人称时提供人名，如\"张三\"、\"李四\"。如果是\"我\"的偏好，不需要提供此参数"
-        },
-        "tags": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "标签列表，如 [\"空调\", \"温度\", \"舒适\"]"
-        }
-      },
-      "required": [
-        "preference_text",
-        "category"
-      ]
-    }
-  },
-  {
-    "name": "search_memory",
-    "description": "搜索用户的历史记忆，支持查询当前用户或指定人物的记忆。\n\n使用场景：\n- 第一人称：\"我最喜欢的歌是什么\" -> 不传 person_name，自动查询当前用户\n- 第三人称：\"张三最喜欢什么歌\" -> 传 person_name='张三'，查询张三的记忆",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "query": {
-          "type": "string",
-          "description": "要搜索的记忆内容，例如 \"最喜欢的歌\"、\"上周去过哪里\""
-        },
-        "memory_type": {
-          "type": "string",
-          "description": "记忆类型过滤，可选值: conversation/navigation/preference。不提供则搜索全部类型"
-        },
-        "person_name": {
-          "type": "string",
-          "description": "第三人称查询时提供人名，如\"张三\"。第一人称查询时不需要提供"
-        },
-        "limit": {
-          "type": "integer",
-          "description": "返回结果数量，默认为5"
-        }
-      },
-      "required": [
-        "query"
-      ]
-    }
-  },
-  {
-    "name": "search_poi",
-    "description": "通过文本关键字获取地点信息，例如地址和经纬度。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "keywords": {
-          "type": "string",
-          "description": "要搜索的地点关键字，例如 \"北京大学\""
-        }
-      },
-      "required": [
-        "keywords"
-      ]
+      "required": ["title", "start_time"]
     }
   },
   {
     "name": "search_schedules",
-    "description": "搜索日程安排，支持按日期、人员、类型、状态、优先级、关键词等多种条件搜索。",
+    "description": "搜索日程安排，支持按日期、关键词等条件搜索。",
     "parameters": {
       "type": "object",
       "properties": {
         "date": {
           "type": "string",
-          "description": "日期，格式: YYYY-MM-DD（可选）"
-        },
-        "person_name": {
-          "type": "string",
-          "description": "相关人员姓名（可选）"
-        },
-        "schedule_type": {
-          "type": "string",
-          "description": "日程类型，可选值: 会议/约会/提醒/任务/其他（可选）"
-        },
-        "status": {
-          "type": "string",
-          "description": "状态，可选值: 待办/进行中/已完成/已取消（可选）"
-        },
-        "priority": {
-          "type": "string",
-          "description": "优先级，可选值: 高/中/低（可选）"
+          "description": "日期，格式: YYYY-MM-DD"
         },
         "keyword": {
           "type": "string",
-          "description": "关键词搜索标题和描述（可选）"
+          "description": "关键词搜索"
+      },
+        "schedule_type": {
+          "type": "string",
+          "description": "日程类型过滤"
         }
       },
       "required": []
     }
   },
   {
-    "name": "sqlite_read_query_faceid",
-    "description": "执行SQLite查询语句（只读），支持face_id占位符自动替换。\n\n使用方法：\n1. 在SQL中需要使用当前说话人person_id的地方，使用 :FACE_ID 占位符\n2. 工具会自动通过face_id查询对应的person_id并替换占位符\n3. 如果face_id对应的person不存在，会返回错误提示\n\n示例SQL：\n- \"SELECT name FROM persons WHERE person_id = :FACE_ID\"\n- \"SELECT * FROM person_relationships WHERE subject_id = :FACE_ID\"\n- \"SELECT l.name FROM person_location_links pll JOIN locations l ON pll.poi_id=l.poi_id WHERE pll.person_id = :FACE_ID\"\n\n注意：SQL必须是单行，不能包含换行符",
+    "name": "search_poi",
+    "description": "通过关键字搜索地点信息，获取地址和经纬度。",
     "parameters": {
       "type": "object",
       "properties": {
-        "sql": {
+        "keywords": {
           "type": "string",
-          "description": "SQL查询语句，可使用 :FACE_ID 占位符表示当前说话人的person_id"
-        },
-        "face_id": {
-          "type": "string",
-          "description": "当前说话人的face_id（人脸识别ID）"
+          "description": "地点关键字，如\"北京大学\"、\"最近的加油站\""
         }
       },
-      "required": [
-        "sql",
-        "face_id"
-      ]
-    }
-  },
-  {
-    "name": "sqlite_write_query_faceid",
-    "description": "执行SQLite写入语句（INSERT/UPDATE/DELETE），支持face_id占位符自动替换。\n\n使用方法：\n1. 在SQL中需要使用当前说话人person_id的地方，使用 :FACE_ID 占位符\n2. 工具会自动通过face_id查询对应的person_id并替换占位符\n3. 如果face_id对应的person不存在，会返回错误提示\n\n示例SQL：\n- \"INSERT INTO person_relationships (subject_id, object_id, relationship_type) VALUES (:FACE_ID, 5, '朋友')\"\n- \"UPDATE person_location_links SET poi_id=10 WHERE person_id = :FACE_ID AND location_type='家'\"\n- \"DELETE FROM person_relationships WHERE subject_id = :FACE_ID AND object_id = 5\"\n\n注意：SQL必须是单行，不能包含换行符",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "sql": {
-          "type": "string",
-          "description": "SQL写入语句（INSERT/UPDATE/DELETE），可使用 :FACE_ID 占位符"
-        },
-        "face_id": {
-          "type": "string",
-          "description": "当前说话人的face_id（人脸识别ID）"
-        }
-      },
-      "required": [
-        "sql",
-        "face_id"
-      ]
+      "required": ["keywords"]
     }
   },
   {
     "name": "start_navigation",
-    "description": "当你已经获得了明确的目的地名称和经纬度，并且用户的意图是开始导航时，调用此最终工具来启动车载导航。",
+    "description": "启动导航到目的地。可以直接提供经纬度，或由系统自动规划路线。",
     "parameters": {
       "type": "object",
       "properties": {
-        "endpoint": {
+        "destination": {
           "type": "string",
-          "description": "导航目的地的经纬度，格式为 \"经度,纬度\""
+          "description": "目的地经纬度，格式: \"经度,纬度\""
         },
-        "end_name": {
+        "destination_name": {
           "type": "string",
-          "description": "导航目的地的人类可读名称"
+          "description": "目的地名称"
+        },
+        "route_preference": {
+          "type": "string",
+          "description": "路线偏好",
+          "enum": ["fastest", "shortest", "avoid_highway", "avoid_toll"]
         }
       },
-      "required": [
-        "endpoint",
-        "end_name"
-      ]
+      "required": ["destination", "destination_name"]
+    }
+  },
+  {
+    "name": "get_weather",
+    "description": "查询天气信息，支持当前天气、未来7天预报、24小时预报。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "location": {
+          "type": "string",
+          "description": "地区名称，如\"北京\"、\"上海浦东\""
+        },
+        "forecast_type": {
+          "type": "string",
+          "description": "预报类型",
+          "enum": ["current", "daily", "hourly"],
+          "default": "current"
+        },
+        "days": {
+          "type": "integer",
+          "description": "预报天数（daily 类型时使用），最大 7 天",
+          "minimum": 1,
+          "maximum": 7
+        }
+      },
+      "required": ["location"]
+    }
+  },
+  {
+    "name": "save_memory",
+    "description": "保存记忆到记忆库，支持对话记忆、偏好记忆、导航记忆等类型。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "记忆内容"
+        },
+        "memory_type": {
+          "type": "string",
+          "description": "记忆类型",
+          "enum": ["conversation", "preference", "navigation"]
+        },
+        "tags": {
+          "type": "array",
+          "description": "标签列表",
+          "items": {"type": "string"}
+        },
+        "category": {
+          "type": "string",
+          "description": "分类（偏好记忆时使用），如 temperature/music/food/driving"
+        }
+      },
+      "required": ["content", "memory_type"]
+    }
+  },
+  {
+    "name": "search_memory",
+    "description": "搜索用户的历史记忆。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "搜索内容"
+        },
+        "memory_type": {
+          "type": "string",
+          "description": "记忆类型过滤",
+          "enum": ["conversation", "preference", "navigation"]
+        },
+        "limit": {
+          "type": "integer",
+          "description": "返回结果数量，默认 5",
+          "default": 5
+        }
+      },
+      "required": ["query"]
+    }
+  },
+  {
+    "name": "ask_user",
+    "description": "当缺少信息时，向用户提出澄清性问题。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "description": "要问的问题"
+        }
+      },
+      "required": ["question"]
+    }
+  },
+  {
+    "name": "get_system_status",
+    "description": "获取车辆系统状态。可查询: airconditioner, headlights, cabin_lights, ambient_lights, driving_mode, speed, navigation_status, destination, windows_status, carlock_status",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "description": "要查询的状态项列表",
+          "items": {"type": "string"}
+        }
+      },
+      "required": ["items"]
     }
   },
   {
     "name": "take_picture",
-    "description": "拍照并获得照片文件。可以拍摄车内或车外照片。",
+    "description": "拍摄照片，可以拍摄车内或车外。",
     "parameters": {
       "type": "object",
       "properties": {
         "camera": {
           "type": "string",
-          "description": "相机位置。可选值：Inside（车内，默认）, Outside（车外）。如果用户提到\"车前面\"、\"外面\"等，使用Outside",
-          "enum": [
-            "Inside",
-            "Outside"
-          ]
+          "description": "相机位置",
+          "enum": ["inside", "outside"],
+          "default": "inside"
         }
       },
       "required": []
     }
   },
   {
-    "name": "turn_off_ac",
-    "description": "关闭空调。会自动识别当前用户的座位位置，关闭对应区域的空调。",
+    "name": "crop_and_resize",
+    "description": "放大镜功能，截取图像局部并放大查看细节。",
     "parameters": {
       "type": "object",
       "properties": {
-        "zone": {
+        "image": {
           "type": "string",
-          "description": "指定空调区域（可选）。不指定则自动识别当前用户位置。可选值：driver(主驾)/passenger_front(副驾)/passenger_rear_left(后排左)/passenger_rear_right(后排右)/all(全部)",
-          "enum": [
-            "driver",
-            "passenger_front",
-            "passenger_rear_left",
-            "passenger_rear_right",
-            "all"
-          ]
-        }
-      },
-      "required": []
-    }
-  },
-  {
-    "name": "turn_on_ac",
-    "description": "打开空调。会自动识别当前用户的座位位置，打开对应区域的空调。",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "zone": {
-          "type": "string",
-          "description": "指定空调区域（可选）。不指定则自动识别当前用户位置。可选值：driver(主驾)/passenger_front(副驾)/passenger_rear_left(后排左)/passenger_rear_right(后排右)/all(全部)",
-          "enum": [
-            "driver",
-            "passenger_front",
-            "passenger_rear_left",
-            "passenger_rear_right",
-            "all"
-          ]
+          "description": "图片路径或 URL"
         },
-        "temperature": {
-          "type": "number",
-          "description": "目标温度（摄氏度，可选），范围：16-30",
-          "minimum": 16,
-          "maximum": 30
+        "rectangle": {
+          "type": "string",
+          "description": "截取区域，格式: (x1,y1),(x2,y2)"
         }
       },
-      "required": []
+      "required": ["image", "rectangle"]
     }
   },
   {
-    "name": "weather_hour24",
-    "description": "查询24小时预报，调用此API查询24小时内具体时间的天气",
+    "name": "express_tracking",
+    "description": "查询快递物流信息。",
     "parameters": {
       "type": "object",
       "properties": {
-        "area": {
+        "tracking_number": {
           "type": "string",
-          "description": "地区名称"
+          "description": "快递单号"
+        },
+        "carrier": {
+          "type": "string",
+          "description": "快递公司简写（可选，不填自动识别）"
         }
       },
-      "required": [
-        "area"
-      ]
+      "required": ["tracking_number"]
+    }
+  },
+  {
+    "name": "ip_location",
+    "description": "根据 IP 地址查询地理位置。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "ip": {
+          "type": "string",
+          "description": "IP 地址"
+        }
+      },
+      "required": ["ip"]
     }
   }
 ]

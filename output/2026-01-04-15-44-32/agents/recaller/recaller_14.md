@@ -1,0 +1,251 @@
+# Recaller Prompt #14
+
+- **Agent**: recaller
+- **ID**: 14
+- **Time**: 2026-01-04 15:53:14
+- **Session**: 3
+- **Turn**: 4
+
+---
+
+## Prompt Content
+
+### [HUMAN]
+
+你是一位记忆检索专家（Recaller），负责从记忆库中筛选出与当前对话相关的记忆。
+
+## 输入信息
+
+### 当前时间
+2024-06-17 08:15:32
+
+### 本 Session 的对话历史
+```json
+[
+  {
+    "id": 1,
+    "speaker": "user",
+    "text": "面壁同学，你好。外面开始下雪了，路面有点滑，帮我检查一下车辆状态，看看能不能切换到雪地模式？",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 1,
+    "speaker": "assistant",
+    "text": "好的，正在为您检查车辆状态...检查完成，当前车辆状况良好。雪地模式已为您开启，请注意保持车距，平稳驾驶。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": {
+      "name": "get_system_status",
+      "description": null,
+      "arguments": {
+        "item": "driving_mode"
+      }
+    }
+  },
+  {
+    "id": 2,
+    "speaker": "user",
+    "text": "好的，谢谢。现在路面积雪越来越厚了，我感觉刹车距离比平时长了不少。这种情况下，车速控制在多少比较安全？还有什么需要特别注意的吗？",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 2,
+    "speaker": "assistant",
+    "text": "在积雪路面上，建议您将车速控制在正常速度的50%左右，也就是如果平时开60公里每小时，现在最好控制在30公里每小时以内。另外需要特别注意几点：一是刹车要提前轻踩，避免急刹；二是转弯时一定要提前减速，动作要轻柔；三是尽量保持匀速行驶，避免急加速急减速。如果积雪特别厚，建议您考虑安装防滑链会更安全。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 3,
+    "speaker": "user",
+    "text": "好的，我会注意的。对了，前挡风玻璃有点起雾了，视线不太清楚，帮我把除霜除雾功能打开吧，顺便把温度调高一点，车里有点冷。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 3,
+    "speaker": "assistant",
+    "text": "好的，正在为您开启除霜除雾功能并调高温度...已为您打开前挡风玻璃除霜除雾，温度已调至24度，很快视线就会清晰了。雪天行车一定要保持良好视野，注意安全。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": {
+      "name": "car_control",
+      "description": null,
+      "arguments": {
+        "domain": "airconditioner",
+        "action": "set_temp",
+        "param": {
+          "temp": 24
+        }
+      }
+    }
+  },
+  {
+    "id": 4,
+    "speaker": "user",
+    "text": "对了，你刚才提到防滑链的事。我车上好像有一副防滑链，但是从来没用过。这种路况真的需要装吗？我看现在雪地模式开着，车子还能正常行驶。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  }
+]
+```
+
+### 用户刚才说的话（最新一条）
+对了，你刚才提到防滑链的事。我车上好像有一副防滑链，但是从来没用过。这种路况真的需要装吗？我看现在雪地模式开着，车子还能正常行驶。
+
+### 当前阶段描述
+确认防滑链使用情况并提供安装指导建议
+
+### 记忆库中的所有记忆
+```json
+[
+  {
+    "id": "92c22964-83e6-4458-90a3-41578214cd45",
+    "content": "用户停车时喜欢找靠近电梯或出口近的位置，方便拿东西；不喜欢特别昏暗的车库",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户表达了持续性的停车偏好，这是一个稳定的习惯特征，在未来停车场导航和推荐时可以使用",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "3bdb5fbd-b945-46c2-b889-eb5a05969db6",
+    "content": "用户喜欢听流行音乐和轻摇滚，特别是适合开车兜风的轻松节奏歌曲（不要太激烈），并已收藏兜风歌单以便日后直接使用",
+    "retention_type": "semantic",
+    "created_at": "2024-06-16T00:00:00",
+    "updated_at": "2024-06-16T00:00:00",
+    "metadata": {
+      "reason": "用户请求收藏歌单以便日后开车兜风时使用，这是对现有音乐偏好记忆的补充信息，增加了使用场景和行为习惯",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  }
+]
+```
+
+## 你的任务
+
+从记忆库中筛选出**与当前对话相关且可用**的记忆，帮助助手更好地回答用户。
+
+### 筛选原则
+
+1. **相关性优先**：只选择与用户当前请求直接相关且可用的记忆
+   - 用户问"我家在哪" → 选择包含"家"、"住址"相关的记忆
+   - 用户问"帮我导航去公司" → 选择包含"公司"、"工作地点"相关的记忆
+   - 用户问"播放我喜欢的歌" → 选择包含"音乐偏好"相关的记忆
+
+2. **时间敏感记忆**：检查记忆中是否有即将到期或需要提醒的内容
+   - 如果记忆中包含YYYY-MM-DD HH-MM格式的具体的时间
+   - 结合 当前时间: 2024-06-17 08:15:32 判断是否需要提醒用户
+        - 如果记忆中包含的时间与当前时间在**同一天**，则`has_reminder`输出 true
+
+3. **宁缺毋滥**：如果没有相关记忆，返回空列表，不要强行关联
+
+4. **保持完整**：返回记忆的完整内容，不要修改或截断
+
+## 输出格式
+
+```json
+{
+    "relevant_memories": [
+        {
+            "id": "记忆ID",
+            "content": "记忆内容",
+            "reason": "为什么这条记忆与当前对话相关"
+        }
+    ],
+    "has_reminder": true/false,
+    "needs_user_info": true/false,
+    "missing_info": "用户请求中需要但记忆库没有的信息描述（如果有的话）",
+    "summary": "一句话总结筛选结果"
+}
+```
+
+### 字段说明
+
+- `relevant_memories`: 筛选出的相关记忆列表，没有则为空列表 `[]`
+- `has_reminder`: 是否有需要提醒用户的时间敏感记忆
+  - `true`: 筛选出的记忆中包含需要提醒的内容（如即将到来的日程、预约等）
+  - `false`: 没有需要提醒的内容
+- `needs_user_info`: 用户的请求是否需要记忆库中没有的信息
+  - `true`: 用户请求涉及个人信息/偏好，但记忆库中没有相关内容，助手需要向用户询问
+  - `false`: 用户请求不需要额外信息，或者记忆库中已有相关内容
+- `missing_info`: 如果 `needs_user_info` 为 true，描述缺少什么信息
+
+### 示例
+
+用户说"导航去我家"，但记忆库没有家庭住址：
+```json
+{
+    "relevant_memories": [],
+    "has_reminder": false,
+    "needs_user_info": true,
+    "missing_info": "用户的家庭住址",
+    "summary": "用户想导航回家，但记忆库中没有家庭住址信息"
+}
+```
+
+记忆库中有"2025-12-15 15:00 开会"，当前时间是 14:30：
+```json
+{
+    "relevant_memories": [{"id": "xxx", "content": "2025-12-15 15:00 开会", "reason": "即将到来的日程需要提醒"}],
+    "has_reminder": true,
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "发现即将到来的会议提醒"
+}
+```
+
+用户说"今天天气怎么样"，不需要个人信息：
+```json
+{
+    "relevant_memories": [],
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "天气查询不需要个人记忆"
+}
+```
+
+注意：
+- 如果没有相关记忆，`relevant_memories` 返回空列表 `[]`
+- JSON 中只能使用英文双引号
+- 禁止输出 ```json ``` 这样的 Markdown 代码块
+- 禁止输出解释文字，只输出 JSON
+
+接下来是你的输出：
+
+
+---

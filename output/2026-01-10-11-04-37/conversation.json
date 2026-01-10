@@ -1,0 +1,128 @@
+{
+  "id": 1,
+  "sessions": [
+    {
+      "id": 1,
+      "started_at": "2024-06-15T17:42:35",
+      "turns": [
+        {
+          "id": 1,
+          "speaker": "user",
+          "text": "面壁同学，带我回家",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 1,
+          "speaker": "assistant",
+          "text": "好的，请问您家的地址是？",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": {
+            "name": "ask_user",
+            "description": null,
+            "arguments": {
+              "question": "您的家庭住址是哪里呢？"
+            }
+          }
+        },
+        {
+          "id": 2,
+          "speaker": "user",
+          "text": "西湖区文三路369号，绿城西溪诚园",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 2,
+          "speaker": "assistant",
+          "text": "好的，正在为您规划回家的路线...已规划完成，根据晚高峰情况为您选择了少红绿灯路线，全程约25分钟，现在出发正合适。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": {
+            "name": "start_navigation",
+            "description": null,
+            "arguments": {
+              "destination": "西湖区文三路369号绿城西溪诚园",
+              "route_preference": "少红绿灯"
+            }
+          }
+        },
+        {
+          "id": 3,
+          "speaker": "user",
+          "text": "对了，路上放点音乐吧，来点轻松的流行音乐，下班了想放松一下",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 3,
+          "speaker": "assistant",
+          "text": "好的，正在为您播放轻松的流行音乐...已开始播放，希望能让您放松心情。对了，您平时下班路上比较喜欢听哪些歌手或者歌单呢？我可以帮您记住，以后回家路上直接播放。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": {
+            "name": "music_play",
+            "description": null,
+            "arguments": {
+              "genre": "轻松流行",
+              "mood": "放松"
+            }
+          }
+        },
+        {
+          "id": 4,
+          "speaker": "user",
+          "text": "嗯，我平时比较喜欢周杰伦、林俊杰这些，还有一些欧美流行歌曲，偶尔也听听电音。对了，有没有那种适合开车的歌单推荐？",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 4,
+          "speaker": "assistant",
+          "text": "好的，我记住了您的音乐偏好。为您推荐几个适合开车的歌单：「驾车节奏」收录了节奏感强的流行歌曲，「欧美公路」有很多经典的欧美驾驶音乐，还有「电音驾驶」适合想要提神的时候听。我先为您播放一个综合驾车歌单，里面有周杰伦、林俊杰的热门歌曲，还混合了一些欧美流行和电音，您听听看喜不喜欢？",
+          "query": false,
+          "answer": true,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": {
+            "name": "music_play",
+            "description": null,
+            "arguments": {
+              "playlist": "驾车歌单",
+              "artists": "周杰伦,林俊杰",
+              "genre": "流行,欧美流行,电音"
+            }
+          }
+        }
+      ],
+      "summary": null
+    }
+  ]
+}

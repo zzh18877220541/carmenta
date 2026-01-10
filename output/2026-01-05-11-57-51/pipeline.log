@@ -1,0 +1,27 @@
+
+💾 [Checkpoint] 检测到已有 checkpoint: /home/zzh/carmenta/datasets/output/2026-01-04-15-44-32/checkpoint.json
+✓ [Checkpoint] 成功恢复! 已完成 0 个会话
+  将从会话 1 继续...
+💾 [Checkpoint] 自动保存: 每 1 个会话
+=====================
+   并行流水线对话生成   
+=====================
+
+📋 计划生成 10 个对话组（并行模式）
+🛠️  可用工具: 33 个
+🧠 记忆管理: 已启用
+🧭 导航记录: 已启用
+💾 Checkpoint: 已启用
+
+[步骤 1] 使用恢复的用户档案: 张明远
+🧭 导航记录文件: /home/zzh/carmenta/datasets/data/navigation.json
+
+[步骤 2] 启动并行生成...
+--------------------------------------------------
+
+
+⚠️  [中断] 检测到 Ctrl+C，正在清理...
+💾 [Checkpoint] 已保存中断点: /home/zzh/carmenta/datasets/output/2026-01-04-15-44-32/checkpoint.json
+
+🧹 [清理] 已清空 0 条记忆
+👋 [退出] 对话已中断

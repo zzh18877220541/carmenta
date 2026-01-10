@@ -1,0 +1,33 @@
+{
+  "name": "张静",
+  "gender": "女",
+  "age": 32,
+  "home_address": "杭州市西湖区文三路199号中兴公寓",
+  "work_address": "杭州市滨江区网商路699号阿里巴巴园区",
+  "frequent_places": [
+    {
+      "name": "瑜伽馆",
+      "address": "杭州市西湖区黄龙体育中心活力广场"
+    },
+    {
+      "name": "万象城",
+      "address": "杭州市江干区富春路701号"
+    },
+    {
+      "name": "父母家",
+      "address": "杭州市拱墅区莫干山路518号"
+    },
+    {
+      "name": "幼儿园",
+      "address": "杭州市西湖区文一西路幼儿园"
+    }
+  ],
+  "music_preference": "轻音乐和流行歌曲",
+  "driving_style": "平稳谨慎，注重安全",
+  "car_model": "宝马3系",
+  "plate_number": "浙A5F8K2",
+  "metadata": {
+    "occupation": "互联网公司UI设计师",
+    "family_status": "已婚，有一个4岁女儿"
+  }
+}

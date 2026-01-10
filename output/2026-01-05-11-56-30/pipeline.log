@@ -1,0 +1,44 @@
+
+💾 [Checkpoint] 检测到已有 checkpoint: /home/zzh/carmenta/datasets/output/2026-01-04-15-44-32/checkpoint.json
+✓ [Checkpoint] 成功恢复! 已完成 0 个会话
+  将从会话 1 继续...
+💾 [Checkpoint] 自动保存: 每 1 个会话
+=====================
+   并行流水线对话生成   
+=====================
+
+📋 计划生成 10 个对话组（并行模式）
+🛠️  可用工具: 33 个
+🧠 记忆管理: 已启用
+🧭 导航记录: 已启用
+💾 Checkpoint: 已启用
+
+[步骤 1] 使用恢复的用户档案: 张明远
+🧭 导航记录文件: /home/zzh/carmenta/datasets/data/navigation.json
+
+[步骤 2] 启动并行生成...
+--------------------------------------------------
+
+❌ 脚本生成错误: unexpected indent (topic_selector.py, line 88)
+
+--------------------------------------------------
+
+⚠️ 生产者线程发生错误: unexpected indent (topic_selector.py, line 88)
+
+================
+   生成完成   
+================
+
+📊 统计信息:
+  用户档案: 张明远
+  会话数量: 0
+  总轮次数: 0
+
+💾 输出文件:
+  对话: /home/zzh/carmenta/datasets/output/2026-01-05-11-56-30/conversation.json
+  用户档案: /home/zzh/carmenta/datasets/output/2026-01-05-11-56-30/user_profile.json
+  脚本日志: /home/zzh/carmenta/datasets/output/2026-01-05-11-56-30/script.log
+  输出目录: /home/zzh/carmenta/datasets/output/2026-01-05-11-56-30
+  Checkpoint: /home/zzh/carmenta/datasets/output/2026-01-04-15-44-32/checkpoint.json
+
+🧹 [清理] 已清空 0 条记忆

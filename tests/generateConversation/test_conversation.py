@@ -4,8 +4,9 @@ from pathlib import Path
 from typing import Iterable, List
 
 from miletalk.agents.screenwriter import screenwriter
-from miletalk.core.models import Script, Conversation, Session
-from miletalk.workflows.pipeline import generate_scripts, generate_conversation
+from miletalk.agents.profile_generator import profile_generator
+from miletalk.core.models import Script, Conversation, Session, UserProfile
+from miletalk.workflows.pipeline import generate_scripts, generate_conversation, generate_pipeline
 from miletalk.resgistry import TOOLS_CUR
 
 RESET = "\033[0m"
@@ -146,8 +147,59 @@ def save_conversation_to_json(conversation: Conversation, output_dir: Path) -> P
     return conversation_file
 
 
+def describe_user_profile(profile: UserProfile) -> None:
+    """完整描述用户档案（输出所有字段）"""
+    log_print("\n" + "=" * 50, "accent")
+    log_print("👤 用户档案详情", "title")
+    log_print("=" * 50, "accent")
+    
+    # 基本信息
+    log_print("\n【基本信息】", "info")
+    log_print(f"  姓名: {profile.name}", "detail")
+    log_print(f"  性别: {profile.gender}", "detail")
+    log_print(f"  年龄: {profile.age if profile.age else '未设置'}", "detail")
+    
+    # 地址信息
+    log_print("\n【地址信息】", "info")
+    log_print(f"  家庭住址: {profile.home_address}", "detail")
+    log_print(f"  工作地址: {profile.work_address if profile.work_address else '未设置'}", "detail")
+    
+    # 常去地点
+    log_print("\n【常去地点】", "info")
+    if profile.frequent_places:
+        for i, place in enumerate(profile.frequent_places, 1):
+            name = place.get('name', '未知')
+            address = place.get('address', '未知')
+            log_print(f"  {i}. {name}", "detail")
+            log_print(f"     地址: {address}", "detail")
+    else:
+        log_print("  (无)", "detail")
+    
+    # 偏好信息
+    log_print("\n【偏好信息】", "info")
+    log_print(f"  音乐偏好: {profile.music_preference if profile.music_preference else '未设置'}", "detail")
+    log_print(f"  驾驶风格: {profile.driving_style if profile.driving_style else '未设置'}", "detail")
+    
+    # 车辆信息
+    log_print("\n【车辆信息】", "info")
+    log_print(f"  车型: {profile.car_model if profile.car_model else '未设置'}", "detail")
+    log_print(f"  车牌号: {profile.plate_number if profile.plate_number else '未设置'}", "detail")
+    
+    # 其他信息（metadata）
+    log_print("\n【其他信息】", "info")
+    if profile.metadata:
+        for key, value in profile.metadata.items():
+            # 将 key 转换为更友好的显示格式
+            display_key = key.replace('_', ' ').title()
+            log_print(f"  {display_key}: {value}", "detail")
+    else:
+        log_print("  (无)", "detail")
+    
+    log_print("\n" + "=" * 50 + "\n", "accent")
+
+
 # =================================================
-# = 主测试流程
+# = 主测试流程（流水线模式）
 # =================================================
 
 BASE_DIR = Path(__file__).resolve().parents[0]
@@ -155,60 +207,76 @@ OUTPUT_DIR = BASE_DIR / "output_conversation"
 MEMORY_FILE = Path(__file__).resolve().parents[2] / "data" / "test_memories.json"
 
 # 配置参数
-SCRIPT_COUNT = 1  # 生成脚本数量
+SCRIPT_COUNT = 10  # 生成脚本数量（10+ sessions 用于测试完整用户周期）
 
-banner("对话生成测试")
+banner("完整用户周期对话生成测试（流水线模式）")
 
 # =================================================
-# = 步骤 1: 生成脚本
+# = 步骤 1: 生成用户档案（首先生成，供后续所有步骤使用）
 # =================================================
-log_print(f"\n[步骤 1/3] 准备生成 {SCRIPT_COUNT} 条脚本...", "info")
+log_print(f"\n[步骤 1/3] 生成用户档案...", "info")
 try:
-    generate_scripts(SCRIPT_COUNT)
-    log_print("✓ 脚本生成完成", "success")
+    user_profile = profile_generator.generate_profile()
+    log_print(f"✓ 用户档案生成完成: {user_profile.name}", "success")
+    describe_user_profile(user_profile)
 except Exception as e:
-    log_print(f"✗ 脚本生成失败: {e}", "error")
+    log_print(f"✗ 用户档案生成失败: {e}", "error")
     raise
 
-# 获取生成的脚本
-scripts = list(screenwriter.script_queue.queue)
-describe_scripts(scripts)
+# =================================================
+# = 步骤 2: 流水线生成（脚本生成 + 对话生成交替进行）
+# =================================================
+log_print(f"\n[步骤 2/3] 开始流水线生成（{SCRIPT_COUNT} 个会话）...", "info")
+log_print(f"  模式: 每生成一个脚本立即处理对话，无需等待所有脚本生成完成", "detail")
+log_print(f"  可用工具数量: {len(TOOLS_CUR)}", "detail")
+log_print(f"  用户档案: {user_profile.name}", "detail")
 
-# =================================================
-# = 步骤 2: 生成对话
-# =================================================
-log_print(f"\n[步骤 2/3] 开始生成对话...", "info")
-log_print(f"使用 {len(scripts)} 个脚本", "detail")
-log_print(f"可用工具数量: {len(TOOLS_CUR)}", "detail")
+# 会话完成回调
+def on_session_done(session: Session, session_id: int):
+    log_print(f"  ✓ 会话 #{session_id} 完成，共 {len(session.turns)} 轮对话", "success")
 
 try:
-    # 生成对话，启用记忆管理
-    # clear_memory_on_exit=True（默认）: 对话结束或 Ctrl+C 中断时自动清空记忆
-    # clear_memory_on_exit=False: 保留记忆不清空
-    conversation = generate_conversation(
-        scripts, 
-        TOOLS_CUR,
-        memory_file_path=str(MEMORY_FILE),  # 启用记忆管理
-        clear_memory_on_exit=True  # 结束时自动清空记忆
+    # 使用流水线模式生成
+    # silent_script_generation=True 静默脚本生成过程（不输出编剧和时间调度信息）
+    conversation = generate_pipeline(
+        number_of_scripts=SCRIPT_COUNT,
+        tools=TOOLS_CUR,
+        user_profile=user_profile,
+        memory_file_path=str(MEMORY_FILE),
+        clear_memory_on_exit=True,
+        silent_script_generation=True,  # 静默脚本生成
+        on_session_complete=on_session_done,  # 每个会话完成时回调
     )
-    log_print("✓ 对话生成完成", "success")
+    log_print("✓ 流水线生成完成", "success")
 except Exception as e:
-    log_print(f"✗ 对话生成失败: {e}", "error")
+    log_print(f"✗ 生成失败: {e}", "error")
     raise
 
 # 描述生成的对话
 describe_conversation(conversation)
 
 # =================================================
-# = 步骤 3: 保存到文件
+# = 步骤 3: 保存结果
 # =================================================
-log_print(f"\n[步骤 3/3] 保存对话到文件...", "info")
+log_print(f"\n[步骤 3/3] 保存结果...", "info")
+
+# 保存对话
 try:
     conversation_file = save_conversation_to_json(conversation, OUTPUT_DIR)
     log_print(f"✓ 对话已保存到: {conversation_file}", "success")
     log_print(f"  文件大小: {conversation_file.stat().st_size / 1024:.2f} KB", "detail")
 except Exception as e:
-    log_print(f"✗ 保存失败: {e}", "error")
+    log_print(f"✗ 对话保存失败: {e}", "error")
+    raise
+
+# 保存用户档案
+try:
+    profile_file = OUTPUT_DIR / f"user_profile_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+    with profile_file.open("w", encoding="utf-8") as f:
+        json.dump(user_profile.model_dump(mode="json"), f, ensure_ascii=False, indent=2)
+    log_print(f"✓ 用户档案已保存到: {profile_file}", "success")
+except Exception as e:
+    log_print(f"✗ 用户档案保存失败: {e}", "error")
     raise
 
 # =================================================
@@ -216,9 +284,10 @@ except Exception as e:
 # =================================================
 log_print("")
 banner("测试完成")
-log_print(f"脚本数量: {len(scripts)}", "info")
+log_print(f"用户档案: {user_profile.name}", "info")
 log_print(f"会话数量: {len(conversation.sessions)}", "info")
 log_print(f"总轮次数: {sum(len(s.turns) for s in conversation.sessions)}", "info")
-log_print(f"输出文件: {conversation_file}", "success")
+log_print(f"对话输出文件: {conversation_file}", "success")
+log_print(f"用户档案文件: {profile_file}", "success")
 log_print(f"记忆文件: {MEMORY_FILE}", "info")
 log_print(f"日志文件: {LOG_FILE}", "detail")

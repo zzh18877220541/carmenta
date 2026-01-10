@@ -1,0 +1,37 @@
+{
+  "name": "张文博",
+  "gender": "男",
+  "age": 38,
+  "home_address": "杭州市西湖区文一西路75号杭州数字娱乐产业园",
+  "work_address": "杭州市滨江区网商路699号阿里中心",
+  "frequent_places": [
+    {
+      "name": "游泳馆",
+      "address": "杭州市西湖区黄龙体育中心游泳跳水馆"
+    },
+    {
+      "name": "儿子幼儿园",
+      "address": "杭州市西湖区文二路学军幼儿园"
+    },
+    {
+      "name": "岳母家",
+      "address": "杭州市拱墅区莫干山路1418号"
+    },
+    {
+      "name": "书店",
+      "address": "杭州市西湖区学院路28号杭州书房"
+    },
+    {
+      "name": "羽毛球馆",
+      "address": "杭州市西湖区天目山路398号天行国际羽毛球馆"
+    }
+  ],
+  "music_preference": "摇滚和独立音乐",
+  "driving_style": "稳健，偶尔会在高速上提速",
+  "car_model": "沃尔沃XC60",
+  "plate_number": "浙A8K7L9",
+  "metadata": {
+    "occupation": "软件架构师",
+    "family_status": "已婚，有一个4岁儿子"
+  }
+}

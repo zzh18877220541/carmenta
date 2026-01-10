@@ -1,0 +1,37 @@
+
+💾 [Checkpoint] 检测到已有 checkpoint: /home/zzh/carmenta/datasets/output/2026-01-04-15-44-32/checkpoint.json
+⚠️ [Checkpoint] 恢复失败: 7 validation errors for Conversation
+sessions.0.script
+  Field required [type=missing, input_value={'id': 1, 'started_at': '...o'}}}], 'summary': None}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.11/v/missing
+sessions.1.script
+  Field required [type=missing, input_value={'id': 2, 'started_at': '...'}}}], 'summary': None}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.11/v/missing
+sessions.2.script
+  Field required [type=missing, input_value={'id': 3, 'started_at': '...None}], 'summary': None}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.11/v/missing
+sessions.3.script
+  Field required [type=missing, input_value={'id': 4, 'started_at': '...'}}}], 'summary': None}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.11/v/missing
+sessions.4.script
+  Field required [type=missing, input_value={'id': 5, 'started_at': '...'}}}], 'summary': None}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.11/v/missing
+sessions.5.script
+  Field required [type=missing, input_value={'id': 6, 'started_at': '...s'}}}], 'summary': None}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.11/v/missing
+sessions.6.script
+  Field required [type=missing, input_value={'id': 7, 'started_at': '...l'}}}], 'summary': None}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.11/v/missing
+  将从头开始...
+💾 [Checkpoint] 自动保存: 每 1 个会话
+=====================
+   并行流水线对话生成   
+=====================
+
+📋 计划生成 10 个对话组（并行模式）
+🛠️  可用工具: 33 个
+🧠 记忆管理: 已启用
+🧭 导航记录: 已启用
+💾 Checkpoint: 已启用
+
+[步骤 1] 生成用户档案...

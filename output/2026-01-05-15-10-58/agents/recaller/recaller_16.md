@@ -1,0 +1,299 @@
+# Recaller Prompt #16
+
+- **Agent**: recaller
+- **ID**: 16
+- **Time**: 2026-01-05 15:19:06
+- **Session**: 11
+- **Turn**: 1
+
+---
+
+## Prompt Content
+
+### [HUMAN]
+
+你是一位记忆检索专家（Recaller），负责从记忆库中筛选出与当前对话相关的记忆。
+
+## 输入信息
+
+### 当前时间
+2024-06-23 08:41:27
+
+### 本 Session 的对话历史
+```json
+[
+  {
+    "id": 1,
+    "speaker": "user",
+    "text": "面壁同学，我想问一下，昨天我去过哪个充电站来着？",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  }
+]
+```
+
+### 用户刚才说的话（最新一条）
+面壁同学，我想问一下，昨天我去过哪个充电站来着？
+
+### 当前阶段描述
+唤醒车载助手，确认用户需要查找昨天去过的充电站
+
+### 记忆库中的所有记忆
+```json
+[
+  {
+    "id": "c07c8df3-589e-482e-b6cf-0ef1dfe3b7ac",
+    "content": "用户驾驶理想L9车型，车身较大，在一些老停车场停车比较费劲，对停车位宽敞度有较高要求",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": "2024-06-20T00:00:00",
+    "metadata": {
+      "reason": "用户补充了关于理想L9车身大、在老停车场停车困难的信息，这是对车辆使用特征的重要补充，有助于未来提供停车场推荐和导航服务",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "395163e1-6f59-4ad0-bd85-a1a02dffaadb",
+    "content": "用户不喜欢有大货车的路段，认为大货车行驶速度慢令人烦躁，偏好导航时避开大货车较多的路段",
+    "retention_type": "semantic",
+    "created_at": "2024-06-16T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户的导航路线偏好是持续性的语义记忆，对未来提供导航服务有重要参考价值",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "c097ddb2-a223-49ad-a1a8-e7e689070814",
+    "content": "用户有儿子",
+    "retention_type": "semantic",
+    "created_at": "2024-06-17T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户的家庭成员信息是重要的语义记忆，有助于未来提供更个性化的服务",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "458cb21c-5f4a-457c-bd95-f60272449555",
+    "content": "用户喜欢城西宠物乐园（西溪路288号），认为适合带孩子去",
+    "retention_type": "semantic",
+    "created_at": "2024-06-17T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户对特定地点的偏好是持续性的语义记忆，对未来推荐类似场所有参考价值",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "f8174d85-c5aa-426a-a6c0-2ecca9bc3fcc",
+    "content": "文一西路在2024年6月中旬正在修路施工，交通拥堵严重，用户偏好导航时避开该路段",
+    "retention_type": "semantic",
+    "created_at": "2024-06-17T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户明确提出文一西路修路堵车的情况和避开该路段的偏好，这是持续性的导航偏好信息，与现有记忆395163e1（避开大货车路段）类似，都是用户的路线规划偏好，具有未来使用价值",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "1f2e05ad-1d83-4d7a-847a-6fcfdfa65514",
+    "content": "用户儿子一直想养狗，用户计划带儿子去宠物公园观察和熟悉狗狗",
+    "retention_type": "semantic",
+    "created_at": "2024-06-17T00:00:00",
+    "updated_at": "2024-06-18T00:00:00",
+    "metadata": {
+      "reason": "用户提供了更具体的信息，说明儿子想养的是狗，并且用户有带儿子去宠物公园熟悉狗狗的计划，这是对原有语义记忆的补充和细化",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "0567b9dc-9587-4f63-b311-b71a52eb08eb",
+    "content": "用户担心工作太忙无法照顾宠物",
+    "retention_type": "semantic",
+    "created_at": "2024-06-17T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户的生活状态和顾虑是重要的语义记忆，有助于未来提供符合其实际情况的宠物饲养建议",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "c464149d-4067-4634-b77a-57620a9cdd26",
+    "content": "用户偏好导航时避开古翠路，因为该路段交通拥堵严重",
+    "retention_type": "semantic",
+    "created_at": "2024-06-18T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户明确提出古翠路堵车严重并要求避开该路段，这是持续性的导航偏好信息，与现有记忆395163e1和f8174d85类似，都是用户的路线规划偏好，具有未来使用价值",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "a7331a1f-5986-4a95-8c6d-402f24c61f3a",
+    "content": "用户习惯晚上回家充电，第二天早上电池就充满了",
+    "retention_type": "semantic",
+    "created_at": "2024-06-20T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户的充电习惯是持续性的行为模式，属于语义记忆，对未来提供充电建议和电池管理服务有参考价值",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "02995b46-f94a-4367-9117-58572a7978a1",
+    "content": "用户最近感觉腰部酸痛，怀疑可能与长时间开车久坐有关",
+    "retention_type": "episodic",
+    "created_at": "2024-06-21T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户提到最近腰部酸痛的健康状况，这是一个发生在特定时间段的身体不适事件，属于情节记忆，结合用户即将去医院复查的情况，这条记忆有助于未来跟进用户的健康状况",
+      "time_normalized": false
+    },
+    "invalid_at": "2024-07-21T00:00:00",
+    "vector": null
+  },
+  {
+    "id": "63aea62d-c810-425b-93d3-1d3bebfe2111",
+    "content": "用户偏好导航时避开施工路段和容易堵车的地方，宁可绕路也不愿意堵车，注重出行效率",
+    "retention_type": "semantic",
+    "created_at": "2024-06-21T00:00:00",
+    "updated_at": "2024-06-21T00:00:00",
+    "metadata": {
+      "reason": "用户进一步强调了注重出行效率、最烦堵车的特点,这是对昨天添加的避开施工路段偏好的补充和强化,更全面地描述了用户的导航偏好",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "f3711905-b034-4348-b501-60e08f8ff725",
+    "content": "用户平时上班会尽量避开文一西路和古翠路，偏好通过教工路转莫干山路或走天目山路绕行，认为这些路线在早高峰时更节省时间且路况稳定",
+    "retention_type": "semantic",
+    "created_at": "2024-06-22T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户明确说明平时上班会避开文一西路和古翠路，并认可助手推荐的教工路转莫干山路和天目山路等绕行方案，这是持续性的通勤路线偏好，是对现有记忆f8174d85和c464149d的补充和细化，增加了具体的绕行路线选择，对未来导航规划有重要参考价值",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  }
+]
+```
+
+## 你的任务
+
+从记忆库中筛选出**与当前对话相关且可用**的记忆，帮助助手更好地回答用户。
+
+### 筛选原则
+
+1. **相关性优先**：只选择与用户当前请求直接相关且可用的记忆
+   - 用户问"我家在哪" → 选择包含"家"、"住址"相关的记忆
+   - 用户问"帮我导航去公司" → 选择包含"公司"、"工作地点"相关的记忆
+   - 用户问"播放我喜欢的歌" → 选择包含"音乐偏好"相关的记忆
+
+2. **时间敏感记忆**：检查记忆中是否有即将到期或需要提醒的内容
+   - 如果记忆中包含YYYY-MM-DD HH-MM格式的具体的时间
+   - 结合 当前时间: 2024-06-23 08:41:27 判断是否需要提醒用户
+        - 如果记忆中包含的时间与当前时间在**同一天**，则`has_reminder`输出 true
+
+3. **宁缺毋滥**：如果没有相关记忆，返回空列表，不要强行关联
+
+4. **保持完整**：返回记忆的完整内容，不要修改或截断
+
+## 输出格式
+
+```json
+{
+    "relevant_memories": [
+        {
+            "id": "记忆ID",
+            "content": "记忆内容",
+            "reason": "为什么这条记忆与当前对话相关"
+        }
+    ],
+    "has_reminder": true/false,
+    "needs_user_info": true/false,
+    "missing_info": "用户请求中需要但记忆库没有的信息描述（如果有的话）",
+    "summary": "一句话总结筛选结果"
+}
+```
+
+### 字段说明
+
+- `relevant_memories`: 筛选出的相关记忆列表，没有则为空列表 `[]`
+- `has_reminder`: 是否有需要提醒用户的时间敏感记忆
+  - `true`: 筛选出的记忆中包含需要提醒的内容（如即将到来的日程、预约等）
+  - `false`: 没有需要提醒的内容
+- `needs_user_info`: 用户的请求是否需要记忆库中没有的信息
+  - `true`: 用户请求涉及个人信息/偏好，但记忆库中没有相关内容，助手需要向用户询问
+  - `false`: 用户请求不需要额外信息，或者记忆库中已有相关内容
+- `missing_info`: 如果 `needs_user_info` 为 true，描述缺少什么信息
+
+### 示例
+
+用户说"导航去我家"，但记忆库没有家庭住址：
+```json
+{
+    "relevant_memories": [],
+    "has_reminder": false,
+    "needs_user_info": true,
+    "missing_info": "用户的家庭住址",
+    "summary": "用户想导航回家，但记忆库中没有家庭住址信息"
+}
+```
+
+记忆库中有"2025-12-15 15:00 开会"，当前时间是 14:30：
+```json
+{
+    "relevant_memories": [{"id": "xxx", "content": "2025-12-15 15:00 开会", "reason": "即将到来的日程需要提醒"}],
+    "has_reminder": true,
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "发现即将到来的会议提醒"
+}
+```
+
+用户说"今天天气怎么样"，不需要个人信息：
+```json
+{
+    "relevant_memories": [],
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "天气查询不需要个人记忆"
+}
+```
+
+注意：
+- 如果没有相关记忆，`relevant_memories` 返回空列表 `[]`
+- JSON 中只能使用英文双引号
+- 禁止输出 ```json ``` 这样的 Markdown 代码块
+- 禁止输出解释文字，只输出 JSON
+
+接下来是你的输出：
+
+
+---

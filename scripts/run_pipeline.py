@@ -64,7 +64,7 @@ CHECKPOINT_INTERVAL = 1          # 自动保存间隔（每 N 个会话）
 CHECKPOINT_PATH = None #str(PROJECT_ROOT / "output" / "2026-01-04-15-44-32" / "checkpoint.json")
 
 # 审核配置
-REVIEW_REASONING_MAX_LENGTH = 100  # 审核推理文字显示的最大长度
+REVIEW_REASONING_MAX_LENGTH = 1000  # 审核推理文字显示的最大长度
 
 # 输出配置
 ENABLE_CONSOLE = True

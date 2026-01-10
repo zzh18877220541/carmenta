@@ -1,0 +1,301 @@
+# Recaller Prompt #13
+
+- **Agent**: recaller
+- **ID**: 13
+- **Time**: 2025-12-30 18:57:26
+- **Session**: 2
+- **Turn**: 2
+
+---
+
+## Prompt Content
+
+### [HUMAN]
+
+你是一位记忆检索专家（Recaller），负责从记忆库中筛选出与当前对话相关的记忆。
+
+## 输入信息
+
+### 当前时间
+2024-06-16 08:42:17
+
+### 本 Session 的对话历史
+```json
+[
+  {
+    "id": 1,
+    "speaker": "user",
+    "text": "面壁同学，我需要送孩子去培训班。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 1,
+    "speaker": "assistant",
+    "text": "好的，没问题。请问培训班的具体名称或地址是什么？我这就为您规划最佳路线。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": {
+      "name": "ask_user",
+      "description": null,
+      "arguments": {
+        "question": "好的，面壁同学这就为您规划路线。请问孩子培训班的具体名称或地址是什么？"
+      }
+    }
+  },
+  {
+    "id": 2,
+    "speaker": "user",
+    "text": "是杭州市西湖区文二西路123号的小天才少儿艺术中心。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  }
+]
+```
+
+### 用户刚才说的话（最新一条）
+是杭州市西湖区文二西路123号的小天才少儿艺术中心。
+
+### 当前阶段描述
+唤醒车载助手，确认用户要送孩子去培训班并获取目的地信息
+
+### 记忆库中的所有记忆
+```json
+[
+  {
+    "id": "8836d26d-3eca-4211-b8e0-fb81ea80de83",
+    "content": "用户养了一只金毛犬，中等体型，约30公斤",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户宠物的基本信息，属于长期稳定的事实特征",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "1a9afc01-157a-44ba-bb92-dadaa39e9263",
+    "content": "2024年6月18日早上8点半，用户预约了杭州宠物医院的王医生，带金毛做体检",
+    "retention_type": "episodic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "具体时间点的单次事件安排",
+      "time_normalized": false
+    },
+    "invalid_at": "2024-06-18T00:00:00",
+    "vector": null
+  },
+  {
+    "id": "eb176a85-8d59-4f50-9de7-70142e733410",
+    "content": "用户的金毛犬毛多且怕热",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "关于宠物的长期稳定特征，有助于未来提供更好的温度调节建议",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "70576145-7a56-4a01-b465-f3bc573d7541",
+    "content": "用户的金毛平时喜欢去西溪湿地玩",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户宠物的活动偏好，属于长期稳定的习惯特征，未来可用于提供相关建议",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "40be4fab-645a-405a-a410-d2517e2cbd53",
+    "content": "用户的金毛在车里有时会紧张（紧张时车内可能有异味），听舒缓音乐能让它放松，适当开窗通风也能让它更舒服",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": "2024-06-15T00:00:00",
+    "metadata": {
+      "reason": "补充金毛紧张时的表现（产生异味）和新的应对方法（开窗通风），丰富宠物行为特征和应对策略",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "f4b6d970-150b-4d81-9cca-ad5c65bc1bf7",
+    "content": "用户关心自动驾驶技术对带宠物（金毛）长途出行的帮助",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户对自动驾驶与宠物出行结合的关注点，属于持续性的兴趣偏好，未来可用于提供相关功能推荐",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "b4720f72-9355-445e-8db7-9ab29ee5c6d7",
+    "content": "用户关注智能温控技术在带宠物出行场景中的应用",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户对智能温控技术特别是宠物出行场景的关注，属于持续性的兴趣偏好，未来可用于提供相关功能推荐",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "5430110c-7362-4fba-bd3e-ef93b6400ef5",
+    "content": "用户认为金毛这种长毛犬的理想车内温度是18到22度之间，20度是比较合适的温度",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户对金毛犬车内温度的具体偏好设定，属于持续性的温度管理知识，未来带金毛出行时可以直接应用",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "8832ed05-358c-42a0-a54f-a5872bdda941",
+    "content": "用户计划带金毛去周边自驾游，偏好风景好且宠物友好的地方",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户关于带宠物旅行的偏好和计划意向，属于持续性的出行偏好，未来可用于提供相关路线和目的地推荐",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "0637f044-b2e6-45d4-97f1-4380fd0da114",
+    "content": "用户有孩子需要送去培训班",
+    "retention_type": "semantic",
+    "created_at": "2024-06-16T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户家庭成员信息和日常出行需求，属于长期稳定的事实特征，未来可用于提供相关路线规划和时间安排建议",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  }
+]
+```
+
+## 你的任务
+
+从记忆库中筛选出**与当前对话相关且可用**的记忆，帮助助手更好地回答用户。
+
+### 筛选原则
+
+1. **相关性优先**：只选择与用户当前请求直接相关且可用的记忆
+   - 用户问"我家在哪" → 选择包含"家"、"住址"相关的记忆
+   - 用户问"帮我导航去公司" → 选择包含"公司"、"工作地点"相关的记忆
+   - 用户问"播放我喜欢的歌" → 选择包含"音乐偏好"相关的记忆
+
+2. **时间敏感记忆**：检查记忆中是否有即将到期或需要提醒的内容
+   - 如果记忆中包含YYYY-MM-DD HH-MM格式的具体的时间
+   - 结合 当前时间: 2024-06-16 08:42:17 判断是否需要提醒用户
+        - 如果记忆中包含的时间与当前时间在同一天，则`has_reminder`输出 true
+
+3. **宁缺毋滥**：如果没有相关记忆，返回空列表，不要强行关联
+
+4. **保持完整**：返回记忆的完整内容，不要修改或截断
+
+## 输出格式
+
+```json
+{
+    "relevant_memories": [
+        {
+            "id": "记忆ID",
+            "content": "记忆内容",
+            "reason": "为什么这条记忆与当前对话相关"
+        }
+    ],
+    "has_reminder": true/false,
+    "needs_user_info": true/false,
+    "missing_info": "用户请求中需要但记忆库没有的信息描述（如果有的话）",
+    "summary": "一句话总结筛选结果"
+}
+```
+
+### 字段说明
+
+- `relevant_memories`: 筛选出的相关记忆列表，没有则为空列表 `[]`
+- `has_reminder`: 是否有需要提醒用户的时间敏感记忆
+  - `true`: 筛选出的记忆中包含需要提醒的内容（如即将到来的日程、预约等）
+  - `false`: 没有需要提醒的内容
+- `needs_user_info`: 用户的请求是否需要记忆库中没有的信息
+  - `true`: 用户请求涉及个人信息/偏好，但记忆库中没有相关内容，助手需要向用户询问
+  - `false`: 用户请求不需要额外信息，或者记忆库中已有相关内容
+- `missing_info`: 如果 `needs_user_info` 为 true，描述缺少什么信息
+
+### 示例
+
+用户说"导航去我家"，但记忆库没有家庭住址：
+```json
+{
+    "relevant_memories": [],
+    "has_reminder": false,
+    "needs_user_info": true,
+    "missing_info": "用户的家庭住址",
+    "summary": "用户想导航回家，但记忆库中没有家庭住址信息"
+}
+```
+
+记忆库中有"2025-12-15 15:00 开会"，当前时间是 14:30：
+```json
+{
+    "relevant_memories": [{"id": "xxx", "content": "2025-12-15 15:00 开会", "reason": "即将到来的日程需要提醒"}],
+    "has_reminder": true,
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "发现即将到来的会议提醒"
+}
+```
+
+用户说"今天天气怎么样"，不需要个人信息：
+```json
+{
+    "relevant_memories": [],
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "天气查询不需要个人记忆"
+}
+```
+
+注意：
+- 如果没有相关记忆，`relevant_memories` 返回空列表 `[]`
+- JSON 中只能使用英文双引号
+- 禁止输出 ```json ``` 这样的 Markdown 代码块
+- 禁止输出解释文字，只输出 JSON
+
+接下来是你的输出：
+
+
+---

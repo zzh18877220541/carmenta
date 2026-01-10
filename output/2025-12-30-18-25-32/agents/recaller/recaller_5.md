@@ -1,0 +1,268 @@
+# Recaller Prompt #5
+
+- **Agent**: recaller
+- **ID**: 5
+- **Time**: 2025-12-30 18:27:17
+- **Session**: 1
+- **Turn**: 5
+
+---
+
+## Prompt Content
+
+### [HUMAN]
+
+你是一位记忆检索专家（Recaller），负责从记忆库中筛选出与当前对话相关的记忆。
+
+## 输入信息
+
+### 当前时间
+2024-06-15 22:28:17
+
+### 本 Session 的对话历史
+```json
+[
+  {
+    "id": 1,
+    "speaker": "user",
+    "text": "面壁同学，我下周三晚上10点半左右有个医院预约，浙江省人民医院消化内科，挂的是李医生的号，预约号是HZ20240619-1028，你帮我记一下。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 1,
+    "speaker": "assistant",
+    "text": "好的，面壁同学为您记下了：下周三晚上10点半，浙江省人民医院消化内科李医生的号，预约号是HZ20240619-1028。现在快深夜了，开车请注意安全，如果感到疲劳建议在附近服务区休息一下哦。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": {
+      "name": "add_schedule",
+      "description": null,
+      "arguments": {
+        "title": "医院预约-浙江省人民医院消化内科-李医生",
+        "start_time": "2024-06-19 22:30:00",
+        "description": "预约号：HZ20240619-1028"
+      }
+    }
+  },
+  {
+    "id": 2,
+    "speaker": "user",
+    "text": "面壁同学，现在路上有点困了，给我放点舒缓的音乐吧，别太吵的那种。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 2,
+    "speaker": "assistant",
+    "text": "好的，正在为您播放深夜舒缓歌单...已开始播放，希望能帮您放松心情，缓解疲劳。夜晚开车请保持警惕，注意安全哦。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": {
+      "name": "music_play",
+      "description": null,
+      "arguments": {
+        "song": "深夜舒缓歌单"
+      }
+    }
+  },
+  {
+    "id": 3,
+    "speaker": "user",
+    "text": "对了面壁同学，我一直在想，像特斯拉这样的自动驾驶技术，对咱们这种深夜开车的场景是不是特别有用？晚上容易犯困，要是有辅助驾驶帮忙盯着路况，应该会安全很多吧？",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 3,
+    "speaker": "assistant",
+    "text": "确实是这样！像特斯拉的Autopilot或者咱们国产的辅助驾驶系统，在深夜这种视线差、人容易疲劳的场景下非常有价值。它们通过摄像头和雷达24小时不间断地扫描四周，能比人眼更早发现暗处的障碍物或前车的紧急制动。不过，虽然AI能帮咱们分担驾驶压力，但它目前还是‘辅助’角色，您要是觉得困得厉害，咱们还是得以您的安全感官为主，辅助驾驶为辅哦。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 4,
+    "speaker": "user",
+    "text": "面壁同学，能不能把空调温度调低一点？现在有点热，我怕犯困。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 4,
+    "speaker": "assistant",
+    "text": "没问题，正在为您把空调温度调低...已为您调至22度。清凉的空气能帮您提提神，深夜开车如果实在太困，一定要找个安全的地方停下来休息一会儿哦。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": {
+      "name": "car_control",
+      "description": null,
+      "arguments": {
+        "domain": "airconditioner",
+        "action": "set_temp",
+        "params": {
+          "temp": 22.0
+        }
+      }
+    }
+  },
+  {
+    "id": 5,
+    "speaker": "user",
+    "text": "说起这个，面壁同学你知道吗，我最近看新闻说苹果刚发布了Vision Pro的第二代产品，好像是在6月份的WWDC上宣布的。听说这次在空间计算和AI集成方面有不少升级，作为科技圈的人我还挺关注的。你了解这方面的信息吗？",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  }
+]
+```
+
+### 用户刚才说的话（最新一条）
+说起这个，面壁同学你知道吗，我最近看新闻说苹果刚发布了Vision Pro的第二代产品，好像是在6月份的WWDC上宣布的。听说这次在空间计算和AI集成方面有不少升级，作为科技圈的人我还挺关注的。你了解这方面的信息吗？
+
+### 当前阶段描述
+聊科技快讯：分享最新数码产品发布动态
+
+### 记忆库中的所有记忆
+```json
+[
+  {
+    "id": "df6a71d4-7c74-4e9c-97f1-be3cec126c71",
+    "content": "2024年6月19日（周三）(2024-06-19)晚上10点半有医院预约：浙江省人民医院消化内科，李医生，预约号HZ20240619-1028",
+    "retention_type": "episodic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户明确要求记录的具体时间点的医院预约事件",
+      "time_normalized": true
+    },
+    "invalid_at": "2024-06-19T00:00:00",
+    "vector": null
+  }
+]
+```
+
+## 你的任务
+
+从记忆库中筛选出**与当前对话相关且可用**的记忆，帮助助手更好地回答用户。
+
+### 筛选原则
+
+1. **相关性优先**：只选择与用户当前请求直接相关且可用的记忆
+   - 用户问"我家在哪" → 选择包含"家"、"住址"相关的记忆
+   - 用户问"帮我导航去公司" → 选择包含"公司"、"工作地点"相关的记忆
+   - 用户问"播放我喜欢的歌" → 选择包含"音乐偏好"相关的记忆
+
+2. **时间敏感记忆**：检查记忆中是否有即将到期或需要提醒的内容
+   - 如果记忆中包含YYYY-MM-DD HH-MM格式的具体的时间
+   - 结合 当前时间: 2024-06-15 22:28:17 判断是否需要提醒用户
+        - 如果记忆中包含的时间与当前时间在同一天，则`has_reminder`输出 true
+
+3. **宁缺毋滥**：如果没有相关记忆，返回空列表，不要强行关联
+
+4. **保持完整**：返回记忆的完整内容，不要修改或截断
+
+## 输出格式
+
+```json
+{
+    "relevant_memories": [
+        {
+            "id": "记忆ID",
+            "content": "记忆内容",
+            "reason": "为什么这条记忆与当前对话相关"
+        }
+    ],
+    "has_reminder": true/false,
+    "needs_user_info": true/false,
+    "missing_info": "用户请求中需要但记忆库没有的信息描述（如果有的话）",
+    "summary": "一句话总结筛选结果"
+}
+```
+
+### 字段说明
+
+- `relevant_memories`: 筛选出的相关记忆列表，没有则为空列表 `[]`
+- `has_reminder`: 是否有需要提醒用户的时间敏感记忆
+  - `true`: 筛选出的记忆中包含需要提醒的内容（如即将到来的日程、预约等）
+  - `false`: 没有需要提醒的内容
+- `needs_user_info`: 用户的请求是否需要记忆库中没有的信息
+  - `true`: 用户请求涉及个人信息/偏好，但记忆库中没有相关内容，助手需要向用户询问
+  - `false`: 用户请求不需要额外信息，或者记忆库中已有相关内容
+- `missing_info`: 如果 `needs_user_info` 为 true，描述缺少什么信息
+
+### 示例
+
+用户说"导航去我家"，但记忆库没有家庭住址：
+```json
+{
+    "relevant_memories": [],
+    "has_reminder": false,
+    "needs_user_info": true,
+    "missing_info": "用户的家庭住址",
+    "summary": "用户想导航回家，但记忆库中没有家庭住址信息"
+}
+```
+
+记忆库中有"2025-12-15 15:00 开会"，当前时间是 14:30：
+```json
+{
+    "relevant_memories": [{"id": "xxx", "content": "2025-12-15 15:00 开会", "reason": "即将到来的日程需要提醒"}],
+    "has_reminder": true,
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "发现即将到来的会议提醒"
+}
+```
+
+用户说"今天天气怎么样"，不需要个人信息：
+```json
+{
+    "relevant_memories": [],
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "天气查询不需要个人记忆"
+}
+```
+
+注意：
+- 如果没有相关记忆，`relevant_memories` 返回空列表 `[]`
+- JSON 中只能使用英文双引号
+- 禁止输出 ```json ``` 这样的 Markdown 代码块
+- 禁止输出解释文字，只输出 JSON
+
+接下来是你的输出：
+
+
+---

@@ -1,0 +1,295 @@
+# Recaller Prompt #25
+
+- **Agent**: recaller
+- **ID**: 25
+- **Time**: 2025-12-30 19:17:21
+- **Session**: 3
+- **Turn**: 4
+
+---
+
+## Prompt Content
+
+### [HUMAN]
+
+你是一位记忆检索专家（Recaller），负责从记忆库中筛选出与当前对话相关的记忆。
+
+## 输入信息
+
+### 当前时间
+2024-06-17 21:45:22
+
+### 本 Session 的对话历史
+```json
+[
+  {
+    "id": 1,
+    "speaker": "user",
+    "text": "面壁同学，我到小区门口了，帮我看看我的固定车位在哪个位置？",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 1,
+    "speaker": "assistant",
+    "text": "好的，正在为您查看固定车位位置...根据记录，您的固定车位在地下车库B2区域。现在带您过去，记得注意左侧的柱子，倒车入库时小心一些。",
+    "query": false,
+    "answer": true,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 2,
+    "speaker": "user",
+    "text": "好的，谢谢。对了，我习惯停地下车库，地面车位太晒了，夏天车里温度太高。你帮我看看B2区域我那个车位现在有没有被占用？",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 2,
+    "speaker": "assistant",
+    "text": "正在为您查看B2区域车位占用情况...已查询完成，您的固定车位目前空着，没有被占用。可以直接过去停车，记得注意左侧柱子哦。",
+    "query": false,
+    "answer": true,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 3,
+    "speaker": "user",
+    "text": "好的，那你现在就带我导航过去吧。对了，我车位那边有个地锁，你帮我识别一下地锁是升起还是降下的状态，免得我直接开过去碰到了。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  },
+  {
+    "id": 3,
+    "speaker": "assistant",
+    "text": "好的，正在为您启动导航前往B2区域您的固定车位...导航已开启。另外，我会帮您实时识别地锁状态，快到车位时会提醒您地锁是升起还是降下的，避免直接开过去发生碰撞。记得注意左侧的柱子哦。",
+    "query": false,
+    "answer": true,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": {
+      "name": "start_navigation",
+      "description": null,
+      "arguments": {
+        "destination": "地下车库B2区域固定车位",
+        "latitude": 30.2741,
+        "longitude": 120.1551
+      }
+    }
+  },
+  {
+    "id": 4,
+    "speaker": "user",
+    "text": "嗯，我已经在B2区域了，车速比较慢，正在找车位。对了，能不能放点轻松的音乐？这个时候听点舒缓的歌挺好的。",
+    "query": false,
+    "answer": false,
+    "end": false,
+    "error": false,
+    "revisedcontent": null,
+    "tool_call": null
+  }
+]
+```
+
+### 用户刚才说的话（最新一条）
+嗯，我已经在B2区域了，车速比较慢，正在找车位。对了，能不能放点轻松的音乐？这个时候听点舒缓的歌挺好的。
+
+### 当前阶段描述
+在车辆低速寻找车位时播放轻松的背景音乐，并询问用户是否想切换歌单
+
+### 记忆库中的所有记忆
+```json
+[
+  {
+    "id": "087e81b9-248f-447f-9416-1c8cddb75a1f",
+    "content": "用户的公司地址是杭州市滨江区网商路699号阿里巴巴园区",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户提供了公司地址信息，这是一个稳定的、可复现的事实信息，未来可能需要用于导航、通勤规划等场景",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "fff4b1a3-b06d-461d-98c8-43598af3e5af",
+    "content": "用户在2024年6月20日早上7点半有试驾小鹏G9的安排，地点在杭州市滨江区江南大道3888号小鹏汽车4S店",
+    "retention_type": "episodic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "这是一个发生在特定时间点的单一事件，具有明确的时间、地点和活动内容，属于情节记忆，未来可用于提醒和日程管理",
+      "time_normalized": false
+    },
+    "invalid_at": "2024-06-20T00:00:00",
+    "vector": null
+  },
+  {
+    "id": "4bcfef03-93d3-45b3-8316-9339485579cf",
+    "content": "用户喜欢听流行音乐和电子音乐，喜欢的歌手包括周杰伦、林俊杰、Marshmello、Alan Walker。开车时喜欢听这类音乐。晚上开车时偏好轻松、舒缓的轻音乐，不喜欢太吵的音乐",
+    "retention_type": "semantic",
+    "created_at": "2024-06-15T00:00:00",
+    "updated_at": "2024-06-16T00:00:00",
+    "metadata": {
+      "reason": "用户补充了夜间驾驶场景下的音乐偏好：喜欢轻松、适合晚上听的、不太吵的音乐。这是对现有音乐偏好记忆的重要补充，属于持续性偏好特征",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "d077f72b-d36c-43d3-8a26-e2f3be684c91",
+    "content": "用户居住在某小区，该小区有地下车库和地面停车场，用户的固定车位在地下车库B2区域。地下车库光线暗、车位紧，属于复杂停车场景。用户习惯倒车入库停车，需要特别注意左侧的柱子（曾经差点蹭到）。周末回来晚时，旁边车位的车停得歪歪扭扭会导致空间紧张，B2层经常有临时停的车占了通道，需要小心绕行。用户习惯停地下车库，不喜欢停地面车位，因为夏天地面车位太晒，车内温度会太高。用户的车位配有地锁装置，停车前需要确认地锁状态（升起或降下）以避免碰撞",
+    "retention_type": "semantic",
+    "created_at": "2024-06-16T00:00:00",
+    "updated_at": "2024-06-17T00:00:00",
+    "metadata": {
+      "reason": "用户提到车位有地锁装置，需要识别地锁升降状态以避免碰撞，这是关于停车场景的重要补充信息，属于持续性的停车环境特征",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "f5d83083-a363-472f-920b-254c3088bd3d",
+    "content": "用户偏好的车内空调温度是23度",
+    "retention_type": "semantic",
+    "created_at": "2024-06-16T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户明确要求将空调调至23度，这可能反映其舒适温度偏好，属于可复现的个人偏好设置，未来可用于自动调节车内环境",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  },
+  {
+    "id": "68c1b174-3dae-4b0d-8532-8cb1f3de8d19",
+    "content": "用户从事技术工作，关注新兴行业（如智能停车领域）的职业发展机会",
+    "retention_type": "semantic",
+    "created_at": "2024-06-16T00:00:00",
+    "updated_at": null,
+    "metadata": {
+      "reason": "用户透露自己是做技术的，并且会关注新兴行业的发展，这是关于用户职业背景和兴趣方向的稳定信息，未来在推荐内容、话题讨论时可能有用",
+      "time_normalized": false
+    },
+    "invalid_at": null,
+    "vector": null
+  }
+]
+```
+
+## 你的任务
+
+从记忆库中筛选出**与当前对话相关且可用**的记忆，帮助助手更好地回答用户。
+
+### 筛选原则
+
+1. **相关性优先**：只选择与用户当前请求直接相关且可用的记忆
+   - 用户问"我家在哪" → 选择包含"家"、"住址"相关的记忆
+   - 用户问"帮我导航去公司" → 选择包含"公司"、"工作地点"相关的记忆
+   - 用户问"播放我喜欢的歌" → 选择包含"音乐偏好"相关的记忆
+
+2. **时间敏感记忆**：检查记忆中是否有即将到期或需要提醒的内容
+   - 如果记忆中包含YYYY-MM-DD HH-MM格式的具体的时间
+   - 结合 当前时间: 2024-06-17 21:45:22 判断是否需要提醒用户
+        - 如果记忆中包含的时间与当前时间在**同一天**，则`has_reminder`输出 true
+
+3. **宁缺毋滥**：如果没有相关记忆，返回空列表，不要强行关联
+
+4. **保持完整**：返回记忆的完整内容，不要修改或截断
+
+## 输出格式
+
+```json
+{
+    "relevant_memories": [
+        {
+            "id": "记忆ID",
+            "content": "记忆内容",
+            "reason": "为什么这条记忆与当前对话相关"
+        }
+    ],
+    "has_reminder": true/false,
+    "needs_user_info": true/false,
+    "missing_info": "用户请求中需要但记忆库没有的信息描述（如果有的话）",
+    "summary": "一句话总结筛选结果"
+}
+```
+
+### 字段说明
+
+- `relevant_memories`: 筛选出的相关记忆列表，没有则为空列表 `[]`
+- `has_reminder`: 是否有需要提醒用户的时间敏感记忆
+  - `true`: 筛选出的记忆中包含需要提醒的内容（如即将到来的日程、预约等）
+  - `false`: 没有需要提醒的内容
+- `needs_user_info`: 用户的请求是否需要记忆库中没有的信息
+  - `true`: 用户请求涉及个人信息/偏好，但记忆库中没有相关内容，助手需要向用户询问
+  - `false`: 用户请求不需要额外信息，或者记忆库中已有相关内容
+- `missing_info`: 如果 `needs_user_info` 为 true，描述缺少什么信息
+
+### 示例
+
+用户说"导航去我家"，但记忆库没有家庭住址：
+```json
+{
+    "relevant_memories": [],
+    "has_reminder": false,
+    "needs_user_info": true,
+    "missing_info": "用户的家庭住址",
+    "summary": "用户想导航回家，但记忆库中没有家庭住址信息"
+}
+```
+
+记忆库中有"2025-12-15 15:00 开会"，当前时间是 14:30：
+```json
+{
+    "relevant_memories": [{"id": "xxx", "content": "2025-12-15 15:00 开会", "reason": "即将到来的日程需要提醒"}],
+    "has_reminder": true,
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "发现即将到来的会议提醒"
+}
+```
+
+用户说"今天天气怎么样"，不需要个人信息：
+```json
+{
+    "relevant_memories": [],
+    "needs_user_info": false,
+    "missing_info": "",
+    "summary": "天气查询不需要个人记忆"
+}
+```
+
+注意：
+- 如果没有相关记忆，`relevant_memories` 返回空列表 `[]`
+- JSON 中只能使用英文双引号
+- 禁止输出 ```json ``` 这样的 Markdown 代码块
+- 禁止输出解释文字，只输出 JSON
+
+接下来是你的输出：
+
+
+---

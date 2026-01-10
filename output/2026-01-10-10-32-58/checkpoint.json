@@ -1,0 +1,148 @@
+{
+  "user_profile": {
+    "name": "张静",
+    "gender": "女",
+    "age": 32,
+    "home_address": "杭州市西湖区文三路199号中兴公寓",
+    "work_address": "杭州市滨江区网商路699号阿里巴巴园区",
+    "frequent_places": [
+      {
+        "name": "瑜伽馆",
+        "address": "杭州市西湖区黄龙体育中心活力广场"
+      },
+      {
+        "name": "万象城",
+        "address": "杭州市江干区富春路701号"
+      },
+      {
+        "name": "父母家",
+        "address": "杭州市拱墅区莫干山路518号"
+      },
+      {
+        "name": "幼儿园",
+        "address": "杭州市西湖区文一西路幼儿园"
+      }
+    ],
+    "music_preference": "轻音乐和流行歌曲",
+    "driving_style": "平稳谨慎，注重安全",
+    "car_model": "宝马3系",
+    "plate_number": "浙A5F8K2",
+    "metadata": {
+      "occupation": "互联网公司UI设计师",
+      "family_status": "已婚，有一个4岁女儿"
+    }
+  },
+  "conversation": {
+    "id": 1,
+    "sessions": []
+  },
+  "sessions_completed": 0,
+  "memories": [
+    {
+      "id": "6bdc7874-6868-4f1e-bb57-f9e4e3753c67",
+      "content": "用户偏好在路线规划时避开高架和隧道，认为这些路段在上下班时间特别容易拥堵",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": "2026-01-09T18:37:53.252066",
+      "metadata": {
+        "reason": "这是用户的一个持续性导航偏好，不限于某个具体时间点，会在未来多次路线规划中使用。虽然助手调用了save_memory工具，但记忆系统需要独立保存此偏好信息",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "aa17ba3e-0552-4e44-852f-172f92f8e6c1",
+      "content": "浙江省人民医院停车比较紧张，特别是上午就诊高峰期，地下车库入口在朝晖路那边相对好停，建议提前半小时到达",
+      "retention_type": "semantic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": "2026-01-09T18:37:53.252099",
+      "metadata": {
+        "reason": "这是关于浙江省人民医院停车情况的知识性信息，属于可复用的地点特征，未来如果再去该医院可以参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "c783a7c1-e0fe-41ca-a7a6-465c74850d3b",
+      "content": "用户偏好在路线规划时不走高速，选择普通道路",
+      "retention_type": "semantic",
+      "created_at": "2024-06-18T00:00:00",
+      "updated_at": "2026-01-09T18:37:53.252121",
+      "metadata": {
+        "reason": "这是用户的一个持续性导航偏好，类似于已有的避开高架隧道偏好，属于可在未来多次路线规划中使用的语义记忆。虽然助手调用了导航工具，但记忆系统需要独立保存此偏好信息",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "bdd84460-524b-46ff-9f8f-062836195b19",
+      "content": "用户有一个儿子，今年9岁，上三年级，对航天非常感兴趣，学校科学课正在学习神舟飞船，梦想长大后当航天员；最近数学成绩有所下滑，做题时容易粗心大意",
+      "retention_type": "semantic",
+      "created_at": "2024-06-18T00:00:00",
+      "updated_at": "2024-06-18T00:00:00",
+      "metadata": {
+        "reason": "补充儿子的学习状况信息，数学粗心是一个持续性的学习特征，未来在教育建议和学习辅导方面有参考价值",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "09efc4a9-4fea-4ffa-b30f-568a8cddd1f7",
+      "content": "用户计划在2024年6月22日2024年6月22日（周六）带儿子去浙江省科技馆参观航天航空展区",
+      "retention_type": "episodic",
+      "created_at": "2024-06-18T00:00:00",
+      "updated_at": "2024-06-18T00:00:00",
+      "metadata": {
+        "reason": "用户明确确定了具体日期（这周六）和地点（省科技馆），需要更新之前模糊的周末计划为具体的行程安排",
+        "time_normalized": true
+      },
+      "invalid_at": "2024-06-23T00:00:00",
+      "vector": null
+    },
+    {
+      "id": "84296d93-6857-4398-8e43-5a6bfdba039e",
+      "content": "用户预约在2024年6月16日上午10点，在滨江区宝马4S店试驾新款X3",
+      "retention_type": "episodic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是一个发生在具体时间点的单一事件，属于情节记忆。虽然助手调用了save_memory工具，但记忆系统需要独立保存此预约信息，以便在未来提供相关提醒和服务",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-16T00:00:00",
+      "vector": null
+    }
+  ],
+  "navigation_records": [
+    {
+      "id": "2f78b83e-ae6c-445e-ba13-6a4bbafc5d43",
+      "destination": "萧山机场T3航站楼",
+      "timestamp": "2024-06-18T07:35:24",
+      "metadata": {
+        "session_id": 4,
+        "turn_id": 2
+      }
+    },
+    {
+      "id": "7285821d-503a-4874-a851-10ec04a45f80",
+      "destination": "滨江区宝马4S店",
+      "timestamp": "2024-06-16T07:52:18",
+      "metadata": {
+        "session_id": 2,
+        "turn_id": 3
+      }
+    }
+  ],
+  "total_groups": 20,
+  "groups_started": 0,
+  "config": {
+    "interrupted": true
+  },
+  "created_at": "2026-01-10T10:34:32.446297",
+  "updated_at": "2026-01-10T10:34:32.446297",
+  "version": "1.0"
+}
