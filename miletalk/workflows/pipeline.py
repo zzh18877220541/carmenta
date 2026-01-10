@@ -20,7 +20,7 @@ from pathlib import Path
 from queue import Queue, Empty
 from typing import List, Dict, Any, Optional, Tuple, Callable
 
-from miletalk.agents.screenwriter import screenwriter
+from miletalk.agents.screenwriter import screenwriter, NavigationSyncState
 from miletalk.agents.director import director
 from miletalk.agents.assistant import assistant
 from miletalk.agents.user import user
@@ -56,45 +56,6 @@ class PipelineResult:
     user_profile: UserProfile
     sessions_completed: int
     was_interrupted: bool = False
-
-
-# =================================================
-# = 导航同步状态
-# =================================================
-
-@dataclass
-class NavigationSyncState:
-    """导航调度的同步状态，用于跨线程通信"""
-    navigation_tools: Optional[NavigationTools] = None
-    completed_sessions: Dict[int, Session] = None  # session_id -> Session
-    lock: threading.Lock = None
-    
-    def __post_init__(self):
-        if self.completed_sessions is None:
-            self.completed_sessions = {}
-        if self.lock is None:
-            self.lock = threading.Lock()
-    
-    def add_completed_session(self, session_id: int, session: Session):
-        """添加已完成的会话"""
-        with self.lock:
-            self.completed_sessions[session_id] = session
-    
-    def get_session(self, session_id: int) -> Optional[Session]:
-        """获取已完成的会话"""
-        with self.lock:
-            return self.completed_sessions.get(session_id)
-    
-    def wait_for_session(self, target_session_id: int, timeout: float = 300) -> Optional[Session]:
-        """等待指定会话完成"""
-        import time
-        start_time = time.time()
-        while time.time() - start_time < timeout:
-            session = self.get_session(target_session_id)
-            if session is not None:
-                return session
-            time.sleep(0.5)
-        return None
 
 
 # =================================================
@@ -663,8 +624,8 @@ def generate_pipeline(
                 conversation.sessions.append(session)
                 sessions_completed = session_id
                 
-                # 更新导航同步状态
-                navigation_sync_state.add_completed_session(session_id, session)
+                # 通知导航同步状态会话已完成
+                navigation_sync_state.notify_session_complete()
                 
                 # 调用 Reviewer
                 if session_id >= 1:
