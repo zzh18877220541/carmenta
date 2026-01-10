@@ -46,23 +46,6 @@ from miletalk.presentation.formatters.console import ConsoleOutputFormatter
 
 
 # =================================================
-# = ANSI 颜色代码
-# =================================================
-RESET = "\033[0m"
-COLOR_USER = "\033[96m"        # 青色 - 用户
-COLOR_ASSISTANT = "\033[92m"   # 绿色 - 助手
-COLOR_SESSION = "\033[95m"     # 紫色 - 会话标题
-COLOR_TURN = "\033[94m"        # 蓝色 - 轮次标记
-COLOR_DETAIL = "\033[90m"      # 灰色 - 详细信息
-COLOR_TOOL = "\033[93m"        # 黄色 - 工具调用
-COLOR_FLAG = "\033[33m"        # 橙黄色 - 标记
-COLOR_MEMORY = "\033[35m"      # 紫色 - 记忆操作
-COLOR_STAGE = "\033[36m"       # 青色 - 阶段信息
-COLOR_WARNING = "\033[93m"     # 黄色 - 警告
-COLOR_ERROR = "\033[91m"       # 红色 - 错误
-
-
-# =================================================
 # = 类型定义
 # =================================================
 
@@ -142,18 +125,20 @@ def process_memory_for_turn(
     timestamp: datetime,
     prev_user_turn: Turn = None,
     prev_assistant_turn: Turn = None,
-    enable_console: bool = True,
+    formatter: Optional[ConsoleOutputFormatter] = None,
     callbacks: list = None,
 ) -> None:
     """处理单轮对话的记忆管理"""
     try:
         current_memories = list(memory_tools._memories.values())
         
-        if enable_console:
-            print(f"      🧠 [记忆管理] 分析对话...")
-            print(f"        用户: {(user_turn.text or '')[:80]}...")
-            print(f"        助手: {(assistant_turn.text or '')[:80]}...")
-            print(f"        当前记忆数: {len(current_memories)}")
+        # 使用 formatter 输出记忆管理开始
+        if formatter:
+            formatter.memory_operation('start', {
+                'user_text': user_turn.text or '',
+                'assistant_text': assistant_turn.text or '',
+                'memory_count': len(current_memories),
+            })
         
         # 调用 ManagerAgent
         manager_output = memagent.run(
@@ -166,47 +151,53 @@ def process_memory_for_turn(
             callbacks=callbacks,
         )
         
-        if enable_console:
+        # 使用 formatter 输出管理器结果
+        if formatter:
             output_str = json.dumps(manager_output, ensure_ascii=False, indent=0) if isinstance(manager_output, dict) else str(manager_output)
-            print(f"      🧠 [记忆管理] 管理器输出:\n        {output_str[:500]}")
+            formatter.memory_operation('manager_output', {'output': output_str[:500]})
         
         # 执行记忆操作
         operations = manager_output.get("operations", []) if isinstance(manager_output, dict) else []
         success, failure, details = memory_tools.execute_operations(operations, reference_date=timestamp)
         
-        if enable_console:
-            print(f"      🧠 [记忆管理] 执行结果: {len(details)} 个操作 (成功: {success}, 失败: {failure})")
+        # 使用 formatter 输出执行结果
+        if formatter:
+            formatter.memory_operation('result', {
+                'success': success,
+                'failure': failure,
+                'total': len(details),
+            })
             for detail in details:
                 action = detail.get('action', 'unknown')
                 if action == 'add':
-                    print(f"        ✓ 添加记忆: {detail.get('content', '')[:60]} ({detail.get('retention_type', '')})")
-                    print(f"          原因: {detail.get('reason', '')[:80]}")
+                    formatter.memory_operation('add', detail)
                 elif action == 'update':
-                    print(f"        ✓ 更新记忆: {detail.get('memory_id', '')[:20]} - {detail.get('content', '')[:40]}...")
-                    print(f"          原因: {detail.get('reason', '')[:80]}")
+                    formatter.memory_operation('update', detail)
                 elif action == 'delete':
-                    print(f"        ✓ 删除记忆: {detail.get('memory_id', '')}")
-                    print(f"          原因: {detail.get('reason', '')[:80]}")
+                    formatter.memory_operation('delete', detail)
                 elif action == 'noop':
-                    print(f"        - 无操作: {detail.get('reason', '')[:100]}")
+                    formatter.memory_operation('noop', detail)
                 elif action == 'error':
-                    print(f"        ✗ 错误: {detail.get('error', '')}")
+                    formatter.memory_operation('error', detail)
+                else:
+                    formatter.memory_operation('unknown', {'action': action})
         
     except Exception as e:
-        if enable_console:
-            print(f"      ⚠️ [记忆管理] 处理失败: {e}")
+        if formatter:
+            formatter.memory_operation('error', {'error': str(e)})
         traceback.print_exc()
 
 
 def generate_session_from_script(
     script: Script,
     session_id: int,
+    total_sessions: int,
     tools: List[ToolCall],
     memory_tools: Optional[MemoryTools],
     navigation_tools: Optional[NavigationTools],
     user_profile: UserProfile,
     callback_factory: Optional[PromptLoggingCallbackFactory],
-    enable_console: bool = True,
+    formatter: Optional[ConsoleOutputFormatter] = None,
     enable_navigation_recording: bool = True,
 ) -> Session:
     """从脚本生成会话"""
@@ -217,13 +208,18 @@ def generate_session_from_script(
     start_time = getattr(schedule, "start_time", None)
     end_time = getattr(schedule, "end_time", None)
     schedule_type = schedule.schedule_type.value
+    memory_topic_time = getattr(schedule, 'memory_topic_time', None)
     
-    if enable_console:
-        print(f"\n{'='*60}")
-        print(f"  📋 会话 {session_id}: {scenario_name}")
-        print(f"  ⏰ 时间: {start_time} → {end_time}" if start_time else "")
-        print(f"  📝 类型: {schedule_type}")
-        print(f"{'='*60}")
+    # 使用 formatter 输出会话开始
+    if formatter:
+        formatter.session_start(
+            session_id=session_id,
+            total_sessions=total_sessions,
+            scenario_name=scenario_name,
+            start_time=start_time,
+            end_time=end_time,
+            memory_topic_time=memory_topic_time,
+        )
     
     # 创建会话对象
     session = Session(
@@ -280,9 +276,6 @@ def generate_session_from_script(
         answer_checker_callbacks = [callback_factory.create("answer_checker", session_id=session_id, turn_id=turn_id)] if callback_factory and callback_factory.enabled else None
         
         # 生成用户轮次
-        if enable_console:
-            print(f"{COLOR_USER}👤 [{datetime.now().strftime('%H:%M:%S')}] 用户演绎阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_stage[:60]}...\"{RESET}")
-        
         user_turn = user.generate_turn(
             script, session, memories, user_profile, turn_id,
             current_stage=current_stage,
@@ -297,9 +290,9 @@ def generate_session_from_script(
         )
         session.turns.append(user_turn)
         
-        if enable_console:
-            print(f"\n  {COLOR_USER}[👤 用户] Turn {turn_id}{RESET}")
-            print(f"    {COLOR_USER}{user_turn.text}{RESET}")
+        # 使用 formatter 输出用户轮次
+        if formatter:
+            formatter.turn_output(user_turn, turn_id)
         
         # 回忆检索
         relevant_memories, needs_user_info, missing_info, has_reminder = recaller.recall(
@@ -311,16 +304,7 @@ def generate_session_from_script(
             callbacks=recaller_callbacks
         )
         
-        if enable_console and relevant_memories:
-            print(f"{COLOR_MEMORY}🧠 [{datetime.now().strftime('%H:%M:%S')}] 回忆检索: {len(memories)} → {len(relevant_memories)} 条相关记忆{RESET}")
-            for i, mem in enumerate(relevant_memories[:3], 1):
-                print(f"{COLOR_MEMORY}🧠 [{datetime.now().strftime('%H:%M:%S')}]   [{i}] {mem.content[:60]}...{RESET}")
-            if has_reminder:
-                print(f"{COLOR_MEMORY}🧠 [{datetime.now().strftime('%H:%M:%S')}] ⏰ 有需要提醒用户的记忆{RESET}")
-        
         # 生成助手轮次
-        if enable_console:
-            print(f"{COLOR_ASSISTANT}🤖 [{datetime.now().strftime('%H:%M:%S')}] 助手响应阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_stage[:60]}...\"{RESET}")
         
         assistant_turn = assistant.generate_turn(
             script, session, tools, relevant_memories, user_profile, turn_id,
@@ -349,13 +333,9 @@ def generate_session_from_script(
         
         session.turns.append(assistant_turn)
         
-        if enable_console:
-            print(f"\n  {COLOR_ASSISTANT}[🤖 助手] Turn {turn_id}{RESET}")
-            print(f"    {COLOR_ASSISTANT}{assistant_turn.text}{RESET}")
-            if assistant_turn.tool_call:
-                print(f"    {COLOR_TOOL}🔧 工具: {assistant_turn.tool_call.name}{RESET}")
-            if assistant_turn.answer:
-                print(f"    {COLOR_FLAG}[💬 回答]{RESET}")
+        # 使用 formatter 输出助手轮次
+        if formatter:
+            formatter.turn_output(assistant_turn, turn_id)
         
         # 记录导航行为
         if enable_navigation_recording and navigation_tools and assistant_turn.tool_call:
@@ -375,14 +355,6 @@ def generate_session_from_script(
             script, user_turn, assistant_turn, stage_turns=stage_turns, callbacks=director_callbacks
         )
         
-        if enable_console:
-            reason = getattr(director, '_last_reason', '')[:80] if hasattr(director, '_last_reason') else ''
-            if is_end:
-                print(f"{COLOR_STAGE}🎬 [{datetime.now().strftime('%H:%M:%S')}] 导演判断: [{stage_index + 1}] → [{next_stage_index + 1}] 🏁 对话结束{RESET}")
-            else:
-                print(f"{COLOR_STAGE}🎬 [{datetime.now().strftime('%H:%M:%S')}] 导演判断: [{stage_index + 1}] → [{next_stage_index + 1}]{RESET}")
-            if reason:
-                print(f"{COLOR_STAGE}🎬 [{datetime.now().strftime('%H:%M:%S')}] 理由: {reason}...{RESET}")
         
         # 如果阶段变化，更新索引
         if next_stage_index != stage_index:
@@ -395,7 +367,7 @@ def generate_session_from_script(
                 memory_tools, user_turn, assistant_turn, current_timestamp,
                 prev_user_turn=prev_user_turn,
                 prev_assistant_turn=prev_assistant_turn,
-                enable_console=enable_console,
+                formatter=formatter,
                 callbacks=manager_callbacks,
             )
         
@@ -406,18 +378,21 @@ def generate_session_from_script(
         
         # 检查是否结束
         if is_end:
-            if enable_console:
-                print(f"\n  ✓ 会话结束")
             break
+    
+    # 会话结束
+    if formatter:
+        formatter.session_end()
     
     # 清除过期记忆
     if memory_tools is not None and end_time is not None:
         expired_count, expired_details = memory_tools.clear_expired_memories(end_time)
-        if expired_count > 0 and enable_console:
-            print(f"\n      🗑️  [记忆清理] 清除 {expired_count} 条过期记忆 (当前日期: {end_time.date()})")
-            for detail in expired_details[:3]:
-                print(f"        ✗ 已删除: {detail.get('content', '')[:60]}")
-                print(f"          过期日期: {detail.get('invalid_at', '')}")
+        if expired_count > 0 and formatter:
+            formatter.memory_operation('expired_cleanup', {
+                'count': expired_count,
+                'current_time': end_time,
+                'details': expired_details[:3],
+            })
     
     return session
 
@@ -481,6 +456,9 @@ def generate_pipeline(
     sessions_completed = 0
     start_session_id = 1
     
+    # 创建控制台格式化器
+    formatter = ConsoleOutputFormatter() if enable_console else None
+    
     # 创建回调工厂
     callback_factory = PromptLoggingCallbackFactory(output_manager) if output_manager else None
     
@@ -510,26 +488,20 @@ def generate_pipeline(
             print(f"📂 [Checkpoint] 从会话 {start_session_id} 继续")
     else:
         # 生成用户档案
-        if enable_console:
-            print(f"\n[步骤 1] 生成用户档案...")
-        
         profile_callbacks = [callback_factory.create("profile_generator", session_id=0)] if callback_factory and callback_factory.enabled else None
         user_profile = profile_generator.generate_profile(callbacks=profile_callbacks)
         
-        if enable_console:
-            print(f"👤 用户档案: {user_profile.name}, {user_profile.age}岁, {user_profile.gender}")
+        # 使用 formatter 显示用户档案
+        if formatter:
+            formatter.user_profile_display(user_profile)
         
         # 初始化记忆工具
         if memory_file_path:
             memory_tools = MemoryTools(memory_file_path)
-            if enable_console:
-                print(f"🧠 [初始化] 记忆管理已启用")
         
         # 初始化导航工具
         if navigation_file_path:
             navigation_tools = NavigationTools(navigation_file_path)
-            if enable_console:
-                print(f"🧭 [初始化] 导航记录已启用")
     
     # 保存用户档案
     if output_manager and user_profile:
@@ -556,15 +528,11 @@ def generate_pipeline(
     # 清理函数
     def cleanup_memory():
         if memory_tools is not None and clear_memory_on_exit:
-            count = memory_tools.clear_all_memories()
-            if enable_console:
-                print(f"\n🧹 [清理] 已清空 {count} 条记忆")
+            memory_tools.clear_all_memories()
     
     def cleanup_navigation():
         if navigation_tools is not None and clear_navigation_on_exit:
-            count = navigation_tools.clear_all_records()
-            if enable_console:
-                print(f"🧹 [清理] 已清空 {count} 条导航记录")
+            navigation_tools.clear_all_records()
     
     def save_checkpoint_on_interrupt():
         if checkpoint_manager and enable_checkpoint:
@@ -707,12 +675,13 @@ def generate_pipeline(
                 session = generate_session_from_script(
                     script=script,
                     session_id=session_id,
+                    total_sessions=number_of_groups,
                     tools=tools,
                     memory_tools=memory_tools,
                     navigation_tools=navigation_tools,
                     user_profile=user_profile,
                     callback_factory=callback_factory,
-                    enable_console=enable_console,
+                    formatter=formatter,
                     enable_navigation_recording=enable_navigation_recording,
                 )
                 
@@ -738,8 +707,6 @@ def generate_pipeline(
                         if enable_console:
                             print(f"📋 [审核] 调用失败: {e}")
                 
-                if enable_console:
-                    print(f"\n✅ 会话 {session_id} 完成: {len(session.turns)} 轮对话")
                 
                 # 保存对话
                 if output_manager:
@@ -772,10 +739,9 @@ def generate_pipeline(
                 traceback.print_exc()
                 continue
         
-        if enable_console:
-            print(f"\n{'='*60}")
-            print(f"  ✨ 流水线完成！共生成 {sessions_completed} 个会话")
-            print(f"{'='*60}")
+        # 使用 formatter 输出完成信息
+        if formatter:
+            formatter.conversation_complete(sessions_completed)
         
     finally:
         # 恢复信号处理
