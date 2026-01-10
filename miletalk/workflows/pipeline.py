@@ -605,45 +605,20 @@ def generate_pipeline(
             if interrupted:
                 break
             try:
+                # 创建调度
                 script_schedule_factory.create_schedule()
-                schedule = script_schedule_factory.schedule_queue.get_nowait()
                 
-                # 根据类型调用不同的方法
-                schedule_type = schedule.schedule_type
-                
-                if schedule_type == ScheduleType.STANDARD:
-                    screenwriter.run(
-                        TOPICS, TOOL_TOPICS,
-                        callback_factory=callback_factory,
-                        script_id=script_counter[0] + 1,
-                        on_script_generated=on_script_generated,
-                        user_profile=user_profile,
-                        navigation_sync_state=navigation_sync_state,
-                        topic_counts=topic_counts,
-                    )
-                elif schedule_type == ScheduleType.PRE:
-                    screenwriter.run_memory_schedule(
-                        schedule, TOPICS, TOOL_TOPICS,
-                        callback_factory=callback_factory,
-                        script_id=script_counter[0] + 1,
-                        on_script_generated=on_script_generated,
-                        user_profile=user_profile,
-                        navigation_sync_state=navigation_sync_state,
-                        topic_counts=topic_counts,
-                    )
-                elif schedule_type == ScheduleType.MEMORY:
-                    # Memory schedule 由 pre schedule 组驱动
-                    pass
-                elif schedule_type == ScheduleType.NAVIGATION:
-                    screenwriter.run_navigation_schedule(
-                        schedule, TOPICS, TOOL_TOPICS,
-                        callback_factory=callback_factory,
-                        script_id=script_counter[0] + 1,
-                        on_script_generated=on_script_generated,
-                        user_profile=user_profile,
-                        navigation_sync_state=navigation_sync_state,
-                        topic_counts=topic_counts,
-                    )
+                # 让 screenwriter.run() 自己从队列取调度
+                # screenwriter.run() 内部会调用 schedule_queue.get() 并根据类型分发
+                screenwriter.run(
+                    TOPICS, TOOL_TOPICS,
+                    callback_factory=callback_factory,
+                    script_id=script_counter[0] + 1,
+                    on_script_generated=on_script_generated,
+                    user_profile=user_profile,
+                    navigation_sync_state=navigation_sync_state,
+                    topic_counts=topic_counts,
+                )
                     
             except Empty:
                 pass
