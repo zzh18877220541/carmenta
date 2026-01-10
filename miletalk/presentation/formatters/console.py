@@ -2,10 +2,12 @@
 Console Output Formatter - 控制台输出格式化器
 
 提供彩色的控制台输出，特别高亮显示"我的思考"部分
+线程安全实现，支持并行生成
 """
 
 from .base import OutputFormatter
 from miletalk.core.models import Turn, UserProfile
+import threading
 
 
 class ConsoleOutputFormatter(OutputFormatter):
@@ -16,7 +18,11 @@ class ConsoleOutputFormatter(OutputFormatter):
     - 特别高亮"我的思考"部分（洋红色）
     - 清晰的会话和轮次分隔
     - 显示标记和工具调用信息
+    - 线程安全，支持并行生成
     """
+    
+    # 类级别的输出锁，确保所有实例共享
+    _output_lock = threading.Lock()
     
     # ANSI 颜色代码
     RESET = "\033[0m"
@@ -52,88 +58,91 @@ class ConsoleOutputFormatter(OutputFormatter):
         return f"{color}{text}{self.RESET}"
     
     def user_profile_display(self, user_profile: UserProfile):
-        """显示用户档案"""
-        divider = "═" * 70
-        print(self._colorize(f"\n{divider}", "divider"))
-        print(self._colorize("  👤 用户档案", "session"))
-        print(self._colorize(divider, "divider"))
-        
-        # 基本信息
-        print(self._colorize(f"  姓名: {user_profile.name} | 性别: {user_profile.gender}", "user"))
-        if user_profile.age:
-            print(self._colorize(f"  年龄: {user_profile.age}岁", "detail"))
-        
-        # 地址信息
-        print(self._colorize(f"  🏠 家庭住址: {user_profile.home_address}", "user"))
-        if user_profile.work_address:
-            print(self._colorize(f"  💼 工作地址: {user_profile.work_address}", "detail"))
-        
-        # 常去地点
-        if user_profile.frequent_places:
-            print(self._colorize(f"  📍 常去地点:", "detail"))
-            for place in user_profile.frequent_places:
-                print(self._colorize(f"    • {place.get('name', '未知')}: {place.get('address', '未知')}", "detail"))
-        
-        # 偏好信息
-        if user_profile.music_preference:
-            print(self._colorize(f"  🎵 音乐偏好: {user_profile.music_preference}", "detail"))
-        if user_profile.driving_style:
-            print(self._colorize(f"  🚗 驾驶风格: {user_profile.driving_style}", "detail"))
-        
-        # 车辆信息
-        if user_profile.car_model:
-            print(self._colorize(f"  🚙 车型: {user_profile.car_model}", "detail"))
-        if user_profile.plate_number:
-            print(self._colorize(f"  🔢 车牌: {user_profile.plate_number}", "detail"))
-        
-        # 其他信息
-        if user_profile.metadata:
-            for key, value in user_profile.metadata.items():
-                print(self._colorize(f"  • {key}: {value}", "detail"))
-        
-        print(self._colorize(divider, "divider"))
+        """显示用户档案（线程安全）"""
+        with self._output_lock:
+            divider = "═" * 70
+            print(self._colorize(f"\n{divider}", "divider"))
+            print(self._colorize("  👤 用户档案", "session"))
+            print(self._colorize(divider, "divider"))
+            
+            # 基本信息
+            print(self._colorize(f"  姓名: {user_profile.name} | 性别: {user_profile.gender}", "user"))
+            if user_profile.age:
+                print(self._colorize(f"  年龄: {user_profile.age}岁", "detail"))
+            
+            # 地址信息
+            print(self._colorize(f"  🏠 家庭住址: {user_profile.home_address}", "user"))
+            if user_profile.work_address:
+                print(self._colorize(f"  💼 工作地址: {user_profile.work_address}", "detail"))
+            
+            # 常去地点
+            if user_profile.frequent_places:
+                print(self._colorize(f"  📍 常去地点:", "detail"))
+                for place in user_profile.frequent_places:
+                    print(self._colorize(f"    • {place.get('name', '未知')}: {place.get('address', '未知')}", "detail"))
+            
+            # 偏好信息
+            if user_profile.music_preference:
+                print(self._colorize(f"  🎵 音乐偏好: {user_profile.music_preference}", "detail"))
+            if user_profile.driving_style:
+                print(self._colorize(f"  🚗 驾驶风格: {user_profile.driving_style}", "detail"))
+            
+            # 车辆信息
+            if user_profile.car_model:
+                print(self._colorize(f"  🚙 车型: {user_profile.car_model}", "detail"))
+            if user_profile.plate_number:
+                print(self._colorize(f"  🔢 车牌: {user_profile.plate_number}", "detail"))
+            
+            # 其他信息
+            if user_profile.metadata:
+                for key, value in user_profile.metadata.items():
+                    print(self._colorize(f"  • {key}: {value}", "detail"))
+            
+            print(self._colorize(divider, "divider"))
     
     def session_start(self, session_id: int, total_sessions: int, scenario_name: str, 
                       start_time=None, end_time=None, memory_topic_time=None):
-        """会话开始 - 打印会话头部"""
-        divider = "═" * 70
-        print(self._colorize(f"\n{divider}", "divider"))
-        header = f"  📋 会话 {session_id}/{total_sessions} - {scenario_name}"
-        print(self._colorize(header, "session"))
-        
-        # 打印时间信息
-        if start_time:
-            time_str = start_time.strftime("%Y-%m-%d %H:%M:%S") if hasattr(start_time, 'strftime') else str(start_time)
-            print(self._colorize(f"  ⏰ 开始时间: {time_str}", "detail"))
-        if end_time:
-            time_str = end_time.strftime("%Y-%m-%d %H:%M:%S") if hasattr(end_time, 'strftime') else str(end_time)
-            print(self._colorize(f"  ⏰ 结束时间: {time_str}", "detail"))
-        if memory_topic_time:
-            time_str = memory_topic_time.strftime("%Y-%m-%d %H:%M:%S") if hasattr(memory_topic_time, 'strftime') else str(memory_topic_time)
-            print(self._colorize(f"  🧠 记忆话题时间: {time_str}", "detail"))
-        
-        print(self._colorize(divider, "divider"))
+        """会话开始 - 打印会话头部（线程安全）"""
+        with self._output_lock:
+            divider = "═" * 70
+            print(self._colorize(f"\n{divider}", "divider"))
+            header = f"  📋 会话 {session_id}/{total_sessions} - {scenario_name}"
+            print(self._colorize(header, "session"))
+            
+            # 打印时间信息
+            if start_time:
+                time_str = start_time.strftime("%Y-%m-%d %H:%M:%S") if hasattr(start_time, 'strftime') else str(start_time)
+                print(self._colorize(f"  ⏰ 开始时间: {time_str}", "detail"))
+            if end_time:
+                time_str = end_time.strftime("%Y-%m-%d %H:%M:%S") if hasattr(end_time, 'strftime') else str(end_time)
+                print(self._colorize(f"  ⏰ 结束时间: {time_str}", "detail"))
+            if memory_topic_time:
+                time_str = memory_topic_time.strftime("%Y-%m-%d %H:%M:%S") if hasattr(memory_topic_time, 'strftime') else str(memory_topic_time)
+                print(self._colorize(f"  🧠 记忆话题时间: {time_str}", "detail"))
+            
+            print(self._colorize(divider, "divider"))
     
     def turn_output(self, turn: Turn, turn_id: int):
-        """输出单个对话轮次"""
-        # 确定说话者信息
-        if turn.speaker == "user":
-            speaker_label = "👤 用户"
-            color_key = "user"
-        else:
-            speaker_label = "🤖 助手"
-            color_key = "assistant"
-        
-        # 打印说话者和轮次标题
-        header = f"\n  [{speaker_label}] Turn {turn_id}"
-        print(self._colorize(header, color_key))
-        
-        # 打印对话内容，特别处理"我的思考"部分
-        if turn.text:
-            self._print_text_with_thinking(turn.text, color_key)
-        
-        # 打印标记和工具调用
-        self._print_flags_and_tools(turn)
+        """输出单个对话轮次（线程安全）"""
+        with self._output_lock:
+            # 确定说话者信息
+            if turn.speaker == "user":
+                speaker_label = "👤 用户"
+                color_key = "user"
+            else:
+                speaker_label = "🤖 助手"
+                color_key = "assistant"
+            
+            # 打印说话者和轮次标题
+            header = f"\n  [{speaker_label}] Turn {turn_id}"
+            print(self._colorize(header, color_key))
+            
+            # 打印对话内容，特别处理"我的思考"部分
+            if turn.text:
+                self._print_text_with_thinking(turn.text, color_key)
+            
+            # 打印标记和工具调用
+            self._print_flags_and_tools(turn)
     
     def _print_text_with_thinking(self, text: str, base_color: str):
         """打印文本，解析JSON格式的思考过程并用不同颜色高亮
@@ -236,22 +245,29 @@ class ConsoleOutputFormatter(OutputFormatter):
             print(self._colorize(flags_text, "flag"))
     
     def session_end(self):
-        """会话结束"""
-        print(self._colorize("\n  ✓ 会话结束", "detail"))
+        """会话结束（线程安全）"""
+        with self._output_lock:
+            print(self._colorize("\n  ✓ 会话结束", "detail"))
     
     def conversation_complete(self, total_sessions: int):
-        """对话完成 - 打印总结"""
-        print(self._colorize("\n" + "═" * 70, "divider"))
-        print(self._colorize(f"  ✓ 对话生成完成！共 {total_sessions} 个会话", "session"))
-        print(self._colorize("═" * 70 + "\n", "divider"))
+        """对话完成 - 打印总结（线程安全）"""
+        with self._output_lock:
+            print(self._colorize("\n" + "═" * 70, "divider"))
+            print(self._colorize(f"  ✓ 对话生成完成！共 {total_sessions} 个会话", "session"))
+            print(self._colorize("═" * 70 + "\n", "divider"))
     
     def memory_operation(self, operation_type: str, details: dict):
-        """输出记忆操作
+        """输出记忆操作（线程安全）
         
         Args:
             operation_type: 操作类型 ('add', 'update', 'delete', 'noop', 'error')
             details: 操作详情字典
         """
+        with self._output_lock:
+            self._memory_operation_impl(operation_type, details)
+    
+    def _memory_operation_impl(self, operation_type: str, details: dict):
+        """记忆操作的实际实现（不加锁，由调用者负责）"""
         if operation_type == 'start':
             # 记忆管理开始
             print(self._colorize("      🧠 [记忆管理] 分析对话...", "memory"))
@@ -346,6 +362,143 @@ class ConsoleOutputFormatter(OutputFormatter):
                 invalid_at = mem.get('invalid_at', '')
                 print(self._colorize(f"        ✗ 已删除: {content_preview}", "detail"))
                 print(self._colorize(f"          过期日期: {invalid_at}", "detail"))
+    
+    def review_output(self, result: dict, reasoning_max_length: int = 100):
+        """输出审核结果（线程安全）
+        
+        Args:
+            result: 审核结果字典
+            reasoning_max_length: 推理文字显示的最大长度
+        """
+        with self._output_lock:
+            self._review_output_impl(result, reasoning_max_length)
+    
+    def _review_output_impl(self, result: dict, reasoning_max_length: int):
+        """审核结果输出的实际实现（不加锁，由调用者负责）"""
+        from datetime import datetime
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        
+        print(self._colorize(f"\n{'='*60}", "session"))
+        print(self._colorize(f"  📋 [{timestamp}] 审核结果详情", "session"))
+        print(self._colorize(f"{'='*60}", "session"))
+        
+        # 打印每条评审
+        reviews = result.get("reviews", [])
+        for review in reviews:
+            pair_id = review.get("pair_id", "?")
+            user_q = review.get("user_question", "")[:50]
+            assistant_a = review.get("assistant_answer", "")[:80]
+            overall_score = review.get("overall_score", 0)
+            
+            # 评分颜色
+            if overall_score >= 4:
+                score_color = "assistant"  # 绿色
+                score_emoji = "🟢"
+            elif overall_score >= 3:
+                score_color = "warning"  # 黄色
+                score_emoji = "🟡"
+            else:
+                score_color = "error"  # 红色
+                score_emoji = "🔴"
+            
+            print(self._colorize(f"\n  ── 对话对 #{pair_id} ──", "turn"))
+            print(self._colorize(f"  👤 用户: {user_q}...", "detail"))
+            print(self._colorize(f"  🤖 助手: {assistant_a}...", "detail"))
+            print(self._colorize(f"  {score_emoji} 评分: {overall_score}/5", score_color))
+            
+            # 记忆调用正确性
+            correct = review.get("memory_usage_correct", {})
+            correct_score = "✓" if correct.get("score") else "✗"
+            used_memories = correct.get("used_memories", [])
+            issues = correct.get("issues", [])
+            
+            print(self._colorize(f"  📚 记忆正确性: {correct_score}", "turn"))
+            if used_memories:
+                for mem in used_memories[:3]:
+                    mem_preview = mem[:60] if len(mem) > 60 else mem
+                    print(self._colorize(f"     - {mem_preview}...", "detail"))
+            if issues:
+                for issue in issues:
+                    print(self._colorize(f"     ⚠️  {issue}", "warning"))
+            
+            # 记忆调用合理性
+            reasonable = review.get("memory_usage_reasonable", {})
+            reasonable_score = "✓" if reasonable.get("score") else "✗"
+            reasoning = reasonable.get("reasoning", "")
+            missed = reasonable.get("missed_memories", [])
+            unnecessary = reasonable.get("unnecessary_memories", [])
+            
+            print(self._colorize(f"  🎯 记忆合理性: {reasonable_score}", "turn"))
+            if reasoning:
+                reasoning_preview = reasoning[:reasoning_max_length]
+                if len(reasoning) > reasoning_max_length:
+                    reasoning_preview += "..."
+                print(self._colorize(f"     💭 推理: {reasoning_preview}", "detail"))
+            if missed:
+                print(self._colorize(f"     ❌ 遗漏: {', '.join(missed[:3])}", "warning"))
+            if unnecessary:
+                print(self._colorize(f"     ❌ 多余: {', '.join(unnecessary[:3])}", "warning"))
+            
+            # 建议
+            suggestions = review.get("suggestions", [])
+            if suggestions:
+                print(self._colorize(f"  💡 建议:", "turn"))
+                for sug in suggestions[:2]:
+                    print(self._colorize(f"     - {sug}", "detail"))
+        
+        # 打印总结
+        summary = result.get("session_summary", {})
+        if summary:
+            print(self._colorize(f"\n  ── 总结 ──", "turn"))
+            avg_score = summary.get("average_score")
+            if avg_score is not None:
+                if avg_score >= 4:
+                    score_emoji = "🟢"
+                    score_color = "assistant"
+                elif avg_score >= 3:
+                    score_emoji = "🟡"
+                    score_color = "warning"
+                else:
+                    score_emoji = "🔴"
+                    score_color = "error"
+                print(self._colorize(f"  {score_emoji} 平均分: {avg_score:.1f}/5", score_color))
+            
+            common_issues = summary.get("common_issues", [])
+            if common_issues:
+                print(self._colorize(f"  ⚠️  常见问题: {', '.join(common_issues)}", "warning"))
+            
+            assessment = summary.get("overall_assessment", "")
+            if assessment:
+                assessment_preview = assessment[:150]
+                if len(assessment) > 150:
+                    assessment_preview += "..."
+                print(self._colorize(f"  📝 总体评价: {assessment_preview}", "detail"))
+        
+        print(self._colorize(f"{'='*60}\n", "session"))
+    
+    def review_empty(self, session_id: int = None):
+        """输出无需审核的提示（线程安全）"""
+        with self._output_lock:
+            from datetime import datetime
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            session_info = f" (Session {session_id})" if session_id else ""
+            print(self._colorize(f"📋 [{timestamp}] 审核{session_info}: 本 session 没有需要评审的回复 (answer=True)", "detail"))
+    
+    def review_count(self, count: int, session_id: int = None):
+        """输出待审核数量（线程安全）"""
+        with self._output_lock:
+            from datetime import datetime
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            session_info = f" (Session {session_id})" if session_id else ""
+            print(self._colorize(f"📋 [{timestamp}] 审核{session_info}: 发现 {count} 条需要评审的回复", "turn"))
+    
+    def review_error(self, error: str, session_id: int = None):
+        """输出审核错误（线程安全）"""
+        with self._output_lock:
+            from datetime import datetime
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            session_info = f" (Session {session_id})" if session_id else ""
+            print(self._colorize(f"📋 [{timestamp}] 审核{session_info} 失败: {error}", "error"))
     
     def finalize(self):
         """完成所有输出 - 控制台不需要额外操作"""

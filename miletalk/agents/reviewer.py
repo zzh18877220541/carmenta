@@ -15,7 +15,7 @@
     - 总体评价和建议
 """
 from __future__ import annotations
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, TYPE_CHECKING
 from datetime import datetime
 import json
 from pathlib import Path
@@ -32,25 +32,13 @@ from miletalk.core.models import (
 )
 from miletalk.core.output_patches import fix_json_output
 
+if TYPE_CHECKING:
+    from miletalk.presentation.formatters.console import ConsoleOutputFormatter
+
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 load_dotenv(dotenv_path=ENV_FILE, override=False)
 
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "Reviewer"
-
-RESET = "\033[0m"
-COLORS = {
-    "banner": "\033[95m",
-    "title": "\033[94m",
-    "info": "\033[96m",
-    "success": "\033[92m",
-    "detail": "\033[90m",
-    "warning": "\033[93m",
-    "error": "\033[91m",
-}
-
-def _colorize(text: str, tone: str) -> str:
-    color = COLORS.get(tone, "")
-    return f"{color}{text}{RESET if color else ''}"
 
 
 class ReviewerAgent:
@@ -68,10 +56,6 @@ class ReviewerAgent:
         self.output_parser = JsonOutputParser()
         self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("reviewer.md"))
         self.chain = self._create_chain(self.prompt)
-        
-        print(_colorize("=" * 60, "banner"))
-        print(_colorize(" 审核智能体初始化完成 ", "title"))
-        print(_colorize("=" * 60, "banner"))
 
     def _load_prompt_from_file(self, filename: str) -> str:
         """从 markdown 文件加载提示词"""
@@ -187,84 +171,6 @@ class ReviewerAgent:
         
         return history
     
-    def _print_review_details(self, result: Dict[str, Any], timestamp: str) -> None:
-        """打印详细的审核结果，包括思维链"""
-        print(_colorize(f"\n{'='*60}", "banner"))
-        print(_colorize(f"  📋 [{timestamp}] 审核结果详情", "title"))
-        print(_colorize(f"{'='*60}", "banner"))
-        
-        # 打印每条评审
-        reviews = result.get("reviews", [])
-        for review in reviews:
-            pair_id = review.get("pair_id", "?")
-            user_q = review.get("user_question", "")[:50]
-            assistant_a = review.get("assistant_answer", "")[:80]
-            overall_score = review.get("overall_score", "?")
-            
-            # 评分颜色
-            score_color = "success" if overall_score >= 4 else "warning" if overall_score >= 3 else "error"
-            score_emoji = "🟢" if overall_score >= 4 else "🟡" if overall_score >= 3 else "🔴"
-            
-            print(_colorize(f"\n  ── 对话对 #{pair_id} ──", "info"))
-            print(_colorize(f"  👤 用户: {user_q}...", "detail"))
-            print(_colorize(f"  🤖 助手: {assistant_a}...", "detail"))
-            print(_colorize(f"  {score_emoji} 评分: {overall_score}/5", score_color))
-            
-            # 记忆调用正确性
-            correct = review.get("memory_usage_correct", {})
-            correct_score = "✓" if correct.get("score") else "✗"
-            used_memories = correct.get("used_memories", [])
-            issues = correct.get("issues", [])
-            
-            print(_colorize(f"  📚 记忆正确性: {correct_score}", "info"))
-            if used_memories:
-                for mem in used_memories[:3]:
-                    print(_colorize(f"     - {mem[:60]}...", "detail"))
-            if issues:
-                for issue in issues:
-                    print(_colorize(f"     ⚠️  {issue}", "warning"))
-            
-            # 记忆调用合理性
-            reasonable = review.get("memory_usage_reasonable", {})
-            reasonable_score = "✓" if reasonable.get("score") else "✗"
-            reasoning = reasonable.get("reasoning", "")
-            missed = reasonable.get("missed_memories", [])
-            unnecessary = reasonable.get("unnecessary_memories", [])
-            
-            print(_colorize(f"  🎯 记忆合理性: {reasonable_score}", "info"))
-            if reasoning:
-                print(_colorize(f"     💭 推理: {reasoning[:100]}...", "detail"))
-            if missed:
-                print(_colorize(f"     ❌ 遗漏: {', '.join(missed[:3])}", "warning"))
-            if unnecessary:
-                print(_colorize(f"     ❌ 多余: {', '.join(unnecessary[:3])}", "warning"))
-            
-            # 建议
-            suggestions = review.get("suggestions", [])
-            if suggestions:
-                print(_colorize(f"  💡 建议:", "info"))
-                for sug in suggestions[:2]:
-                    print(_colorize(f"     - {sug}", "detail"))
-        
-        # 打印总结
-        summary = result.get("session_summary", {})
-        if summary:
-            print(_colorize(f"\n  ── 总结 ──", "info"))
-            avg_score = summary.get("average_score")
-            if avg_score is not None:
-                score_emoji = "🟢" if avg_score >= 4 else "🟡" if avg_score >= 3 else "🔴"
-                print(_colorize(f"  {score_emoji} 平均分: {avg_score:.1f}/5", "success" if avg_score >= 4 else "warning"))
-            
-            common_issues = summary.get("common_issues", [])
-            if common_issues:
-                print(_colorize(f"  ⚠️  常见问题: {', '.join(common_issues)}", "warning"))
-            
-            assessment = summary.get("overall_assessment", "")
-            if assessment:
-                print(_colorize(f"  📝 总体评价: {assessment[:150]}...", "detail"))
-        
-        print(_colorize(f"{'='*60}\n", "banner"))
-    
     def _build_navigation_context(self, session: Session, navigation_records: List = None) -> str:
         """构建导航场景上下文（仅在导航场景时）"""
         if not session.script:
@@ -302,6 +208,8 @@ class ReviewerAgent:
         memories: List[Memory],
         navigation_records: List = None,
         callbacks: list = None,
+        formatter: Optional["ConsoleOutputFormatter"] = None,
+        reasoning_max_length: int = 100,
     ) -> Dict[str, Any]:
         """
         审核一个 session 中的助手回复
@@ -313,17 +221,20 @@ class ReviewerAgent:
             memories: 当前记忆库
             navigation_records: 导航记录（可选，用于导航场景）
             callbacks: LangChain 回调
+            formatter: 控制台格式化器（可选，用于输出结果）
+            reasoning_max_length: 推理文字显示的最大长度
             
         Returns:
             审核结果字典，包含每条回复的评审和总体评价
         """
-        timestamp = datetime.now().strftime("%H:%M:%S")
+        session_id = session.id if session else None
         
         # 提取需要评审的回复
         answer_turns = self._extract_answer_turns(session)
         
         if not answer_turns:
-            print(f"📋 [{timestamp}] 审核: 本 session 没有需要评审的回复 (answer=True)")
+            if formatter:
+                formatter.review_empty(session_id=session_id)
             return {
                 "reviews": [],
                 "session_summary": {
@@ -334,7 +245,8 @@ class ReviewerAgent:
                 }
             }
         
-        print(f"📋 [{timestamp}] 审核: 发现 {len(answer_turns)} 条需要评审的回复")
+        if formatter:
+            formatter.review_count(len(answer_turns), session_id=session_id)
         
         # 构建上下文
         conversation_history = self._build_conversation_history(conversation, session)
@@ -371,13 +283,15 @@ class ReviewerAgent:
             
             result = self.chain.invoke(payload, config=config if config else None)
             
-            # 打印详细的审核结果
-            self._print_review_details(result, timestamp)
+            # 通过 formatter 输出详细审核结果
+            if formatter:
+                formatter.review_output(result, reasoning_max_length=reasoning_max_length)
             
             return result
             
         except OutputParserException as exc:
-            print(f"📋 [{timestamp}] 审核解析失败: {exc}")
+            if formatter:
+                formatter.review_error(f"解析失败: {exc}", session_id=session_id)
             return {
                 "reviews": [],
                 "session_summary": {
@@ -389,7 +303,8 @@ class ReviewerAgent:
                 "error": str(exc)
             }
         except Exception as exc:
-            print(f"📋 [{timestamp}] 审核调用失败: {exc}")
+            if formatter:
+                formatter.review_error(f"调用失败: {exc}", session_id=session_id)
             return {
                 "reviews": [],
                 "session_summary": {

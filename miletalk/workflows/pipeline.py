@@ -380,6 +380,7 @@ def generate_pipeline(
     checkpoint_path: Optional[str] = None,
     checkpoint_interval: int = 5,
     enable_checkpoint: bool = True,
+    review_reasoning_max_length: int = 100,
 ) -> Tuple[Conversation, UserProfile]:
     """
     并行流水线主入口
@@ -402,6 +403,7 @@ def generate_pipeline(
         checkpoint_path: checkpoint 恢复路径
         checkpoint_interval: checkpoint 保存间隔
         enable_checkpoint: 是否启用 checkpoint
+        review_reasoning_max_length: 审核推理文字显示的最大长度
     
     Returns:
         (Conversation, UserProfile) 元组
@@ -638,10 +640,12 @@ def generate_pipeline(
                             memories=list(memory_tools._memories.values()) if memory_tools else [],
                             navigation_records=list(navigation_tools._records.values()) if navigation_tools else [],
                             callbacks=reviewer_callbacks,
+                            formatter=formatter,
+                            reasoning_max_length=review_reasoning_max_length,
                         )
                     except Exception as e:
-                        if enable_console:
-                            print(f"📋 [审核] 调用失败: {e}")
+                        if formatter:
+                            formatter.review_error(str(e), session_id=session_id)
                 
                 
                 # 保存对话
