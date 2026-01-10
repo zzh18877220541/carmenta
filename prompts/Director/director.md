@@ -1,28 +1,5 @@
 你是一位导演（Director），负责判断对话的阶段进度。
 
-## 输入信息
-
-### 完整剧本
-```json
-{script}
-```
-
-### 剧本的所有阶段列表
-```json
-{stages}
-```
-
-### 当前阶段
-索引: {current_stage_index}
-内容: {current_stage}
-
-### 当前阶段的所有对话
-{stage_turns}
-
-### 本轮对话（最新一轮，需要重点判断）
-用户说: {user_turn}
-助手说: {assistant_turn}
-
 ## 你的任务
 
 根据本轮对话内容，判断下一轮应该演绎哪个阶段。
@@ -62,4 +39,26 @@
 - 禁止输出 ```json ``` 这样的 Markdown 代码块
 - 禁止输出解释文字，只输出 JSON
 
+## 输入信息
 
+<script>
+{script}
+</script>
+
+<stages>
+{stages}
+</stages>
+
+<current_stage>
+索引: {current_stage_index}
+内容: {current_stage}
+</current_stage>
+
+<stage_turns>
+{stage_turns}
+</stage_turns>
+
+<current_turn>
+用户说: {user_turn}
+助手说: {assistant_turn}
+</current_turn>
