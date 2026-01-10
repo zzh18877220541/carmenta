@@ -158,12 +158,13 @@ def extract_and_replace_relative_dates(text: str, reference_date: datetime) -> T
             })
     
     # 相对星期模式（按优先级排序，长的先匹配）
+    # 注意：使用负向后瞻 (?<!（) 排除括号内的周几（如"2024年6月14日（周五）"中的周五）
     patterns = [
         (r"下下(?:个)?(?:周|星期|礼拜)([一二三四五六日天1234567])", 2),
         (r"下(?:个)?(?:周|星期|礼拜)([一二三四五六日天1234567])", 1),
         (r"上(?:个)?(?:周|星期|礼拜)([一二三四五六日天1234567])", -1),
         (r"这(?:个)?(?:周|星期|礼拜)([一二三四五六日天1234567])", 0),
-        (r"(?:周|星期|礼拜)([一二三四五六日天1234567])", 0),
+        (r"(?<!（)(?:周|星期|礼拜)([一二三四五六日天1234567])", 0),  # 排除括号内的周几
     ]
     
     for pattern, week_offset in patterns:
@@ -257,7 +258,7 @@ def format_relative_weekday(target_date: datetime, reference_date: datetime) -> 
         return "后天"
     elif days_diff <= days_to_sunday:
         # 本周
-        return weekday_name
+        return f"这{weekday_name}"
     elif days_diff <= days_to_sunday + 7:
         # 下周
         return f"下{weekday_name}"
@@ -311,36 +312,4 @@ def normalize_memory_time(content: str, reference_date: datetime) -> Tuple[str, 
     modified = len(replacements) > 0
     return new_content, modified, replacements
 
-
-# ============================================================
-# 测试代码
-# ============================================================
-
-if __name__ == "__main__":
-    # 测试
-    reference = datetime(2024, 6, 12)  # 假设今天是2024年6月12日（周三）
-    print(f"参考日期: {reference.strftime('%Y-%m-%d')} ({get_weekday_name(reference)})")
-    print("=" * 60)
-    
-    test_cases = [
-        "下周五下午3点去机场接人",
-        "周四帮我预约一下",
-        "这周六去看电影",
-        "下下周一开会",
-        "上周五那个事情怎么样了",
-        "明天下午有空吗",
-        "后天记得买菜",
-        "大后天是我生日",
-        "星期天去公园",
-        "下个礼拜二见面",
-    ]
-    
-    for text in test_cases:
-        new_text, modified, records = normalize_memory_time(text, reference)
-        print(f"原文: {text}")
-        print(f"转换: {new_text}")
-        if records:
-            for r in records:
-                print(f"  [{r['original']}] -> [{r['replaced']}]")
-        print()
 

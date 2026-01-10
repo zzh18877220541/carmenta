@@ -1,54 +1,231 @@
 # src/workflows/scheduler.py
 import random
 from datetime import datetime, timedelta
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Any, Literal
 from queue import Queue
 from miletalk.core.models import (
     ScriptSchedule, Topic, Scenario, MemoryTopic,
-    ScheduleUnion, StandardSchedule, MemorySchedule, PreSchedule
+    ScheduleUnion, StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule
 )
 from miletalk.resgistry import SCENARIOS
+
+
+# 可用的时间表达模板（pre_link_number: 时间表达）
+NAVIGATION_TIME_EXPRESSIONS = {
+    1: ["昨天"],
+    2: ["前天"],
+    3: ["大前天", "三天前"],
+    4: ["四天前"],
+    5: ["五天前"],
+    6: ["六天前"],
+    7: ["上周"],
+}
+
+
+# 场景验证最大重试次数
+MAX_SCENARIO_VALIDATION_RETRIES = 10
+
 
 class ScriptScheduleFactory:
     """
     负责根据场景库和话题库，创建有序的脚本执行计划。
+    
+    使用原地修改模式：通过 reset() 方法重置状态，而非创建新实例。
+    这样无论如何导入或缓存该实例，都能获得最新状态。
+    
+    三种脚本类型的概率分配：
+    - standard: 1 - memory_ratio - navigation_ratio
+    - memory: memory_ratio
+    - navigation: navigation_ratio（仅在 schedule_count >= min_sessions_before 时可用）
     """
     def __init__(self, scenarios: List[Scenario]):
+        """
+        Args:
+            scenarios: 场景列表（保存为原始数据，每次 reset 时重新过滤）
+        """
+        self._all_scenarios = scenarios  # 保存原始场景列表
+        self._init_state()  # 使用默认参数初始化
+    
+    def _init_state(
+        self,
+        memory_ratio: float = 0.5,
+        navigation_ratio: float = 0.1,
+        insert_range: tuple = (1, 1),
+        user_profile: Any = None,
+    ) -> None:
+        """初始化/重置内部状态
+        
+        Args:
+            memory_ratio: 使用记忆脚本的概率（0.0-1.0），默认 0.5
+            navigation_ratio: 使用导航脚本的概率（0.0-1.0），默认 0.1
+            insert_range: 插入标准脚本数量的范围 (min, max)，默认 (1, 1)
+            user_profile: 用户档案，用于场景验证
+        """
+        # 清空队列和注册表
         self.schedule_queue = Queue()
         self.registry: Dict[str, ScheduleUnion] = {}
+        
+        # 保存配置
+        self.memory_ratio = memory_ratio
+        self.navigation_ratio = navigation_ratio
+        self.insert_range = insert_range
+        self.user_profile = user_profile  # 保存用户档案，用于场景验证
+        
+        # 计数器：已创建的 schedule 数量（用于判断 navigation 是否可用）
+        self.schedule_count = 0
 
-        # 预先将场景分类
-        self.memory_scenarios:List[Scenario] = []
-        self.standard_scenarios:List[Scenario] = []
-        for s in scenarios:
-            if s.pre_memories:
+        # 预先将场景分类（使用副本，避免修改影响下次 reset）
+        self.memory_scenarios: List[Scenario] = []
+        self.standard_scenarios: List[Scenario] = []
+        self.navigation_scenario: Optional[Scenario] = None
+        
+        for s in self._all_scenarios:
+            if getattr(s, 'is_navigation', False):
+                self.navigation_scenario = s
+            elif s.pre_memories:
                 self.memory_scenarios.append(s)
             else:
                 self.standard_scenarios.append(s)
+        
+        # 获取 navigation 场景的最小会话数要求
+        self.nav_min_sessions = getattr(self.navigation_scenario, 'min_sessions_before', 7) if self.navigation_scenario else 7
     
+    def reset(
+        self,
+        memory_ratio: float = 0.5,
+        navigation_ratio: float = 0.1,
+        insert_range: tuple = (1, 1),
+        user_profile: Any = None,
+    ) -> "ScriptScheduleFactory":
+        """原地重置工厂状态
+        
+        Args:
+            memory_ratio: 使用记忆脚本的概率（0.0-1.0）
+            navigation_ratio: 使用导航脚本的概率（0.0-1.0）
+            insert_range: 插入标准脚本数量的范围 (min, max)
+            user_profile: 用户档案，用于过滤不适合的场景
+        
+        Returns:
+            self，支持链式调用
+        """
+        self._init_state(
+            memory_ratio=memory_ratio,
+            navigation_ratio=navigation_ratio,
+            insert_range=insert_range,
+            user_profile=user_profile,
+        )
+        return self
+    
+    def _validate_scenario(self, scenario: Scenario) -> bool:
+        """使用 ScenarioValidator Agent 验证场景是否适合用户
+        
+        Args:
+            scenario: 待验证的场景
+            
+        Returns:
+            bool: 场景是否适合用户
+        """
+        if self.user_profile is None:
+            return True  # 没有用户档案时不验证
+        
+        # 延迟导入避免循环依赖
+        from miletalk.agents.scenario_validator import scenario_validator
+        
+        is_valid, reason = scenario_validator.validate(
+            scenario=scenario,
+            user_profile=self.user_profile,
+        )
+        
+        if not is_valid:
+            print(f"📋 [场景验证] 场景「{scenario.name}」不适合当前用户: {reason}")
+        
+        return is_valid
+
     def random_extract_scenario(self, use_memory: bool) -> Scenario:
-        """随机抽取一个场景"""
+        """随机抽取一个场景，并验证是否适合用户
+        
+        如果验证失败会重试，最多重试 MAX_SCENARIO_VALIDATION_RETRIES 次
+        """
         if use_memory:
-            scenario = random.choice(self.memory_scenarios)
-            self.memory_scenarios.remove(scenario)
-            return scenario
+            # 记忆场景：从列表中随机选取并移除，带验证
+            for _ in range(MAX_SCENARIO_VALIDATION_RETRIES):
+                if not self.memory_scenarios:
+                    raise ValueError("没有可用的记忆场景")
+                scenario = random.choice(self.memory_scenarios)
+                if self._validate_scenario(scenario):
+                    self.memory_scenarios.remove(scenario)
+                    return scenario
+                # 验证失败，从候选列表中移除该场景，继续尝试
+                self.memory_scenarios.remove(scenario)
+            raise ValueError(f"找不到适合用户的记忆场景（已尝试 {MAX_SCENARIO_VALIDATION_RETRIES} 次）")
         else:
-            return random.choice(self.standard_scenarios)
+            # 标准场景：排除 navigation 场景，带验证
+            available = [s for s in self.standard_scenarios if not getattr(s, 'is_navigation', False)]
+            for _ in range(MAX_SCENARIO_VALIDATION_RETRIES):
+                if not available:
+                    raise ValueError("没有可用的标准场景")
+                scenario = random.choice(available)
+                if self._validate_scenario(scenario):
+                    return scenario
+                # 验证失败，从候选列表中移除该场景，继续尝试
+                available.remove(scenario)
+            raise ValueError(f"找不到适合用户的标准场景（已尝试 {MAX_SCENARIO_VALIDATION_RETRIES} 次）")
+    
+    def _can_use_navigation(self) -> bool:
+        """检查是否可以使用 navigation 场景
+        
+        条件：schedule_count > nav_min_sessions
+        即需要至少 nav_min_sessions + 1 个 schedule 才能创建导航场景
+        这样可以确保导航场景有足够的历史会话可以回溯
+        """
+        return (
+            self.navigation_scenario is not None 
+            and self.schedule_count > self.nav_min_sessions
+        )
     
     def create_schedule(self):
-        use_memory = random.choice([True])  # 增加标准脚本比例
-        if use_memory == True:
-            # TODO: 检查是否还有可用的memory_scenarios，但是以后不会这么写
-            if not self.memory_scenarios:
-                standard_schedule = self.create_standard_schedule()
-                self.schedule_queue.put(standard_schedule)
-                self.registry[standard_schedule.id] = standard_schedule
-            else:
-                self.create_memory_schedule_group()
+        """
+        创建调度，根据概率选择类型
+        
+        概率分配逻辑：
+        1. 先判断 navigation 是否可用（需要 schedule_count >= min_sessions_before）
+        2. 如果可用，三种类型共享 100% 概率
+        3. 如果不可用，memory 和 standard 共享 100% 概率
+        """
+        self.schedule_count += 1
+        
+        # 判断是否可以使用 navigation
+        can_nav = self._can_use_navigation()
+        
+        # 随机决定类型
+        rand = random.random()
+        
+        if can_nav:
+            # 三种类型：navigation / memory / standard
+            if rand < self.navigation_ratio:
+                # 使用 navigation
+                nav_schedule = self.create_navigation_schedule()
+                self.schedule_queue.put(nav_schedule)
+                self.registry[nav_schedule.id] = nav_schedule
+                return
+            elif rand < self.navigation_ratio + self.memory_ratio:
+                # 使用 memory
+                if self.memory_scenarios:
+                    self.create_memory_schedule_group()
+                    return
         else:
-            standard_schedule = self.create_standard_schedule()
-            self.schedule_queue.put(standard_schedule)
-            self.registry[standard_schedule.id] = standard_schedule
+            # 只有 memory 和 standard
+            # 重新计算概率：memory_ratio / (memory_ratio + standard_ratio)
+            adjusted_memory_ratio = self.memory_ratio / (1 - self.navigation_ratio) if (1 - self.navigation_ratio) > 0 else self.memory_ratio
+            if rand < adjusted_memory_ratio:
+                if self.memory_scenarios:
+                    self.create_memory_schedule_group()
+                    return
+        
+        # 默认使用 standard
+        standard_schedule = self.create_standard_schedule()
+        self.schedule_queue.put(standard_schedule)
+        self.registry[standard_schedule.id] = standard_schedule
 
     def create_standard_schedule(self, insert_number: Optional[int]=None) -> StandardSchedule:
         """
@@ -100,7 +277,7 @@ class ScriptScheduleFactory:
         scenario = memory_schedule.scenario
 
         # 随机决定插入的标准脚本数量
-        insert_number = random.randint(0, 5)
+        insert_number = random.randint(self.insert_range[0], self.insert_range[1])
 
         # 创建pre_schedule
         if scenario.pre_memories:
@@ -128,7 +305,58 @@ class ScriptScheduleFactory:
         self.schedule_queue.put(memory_schedule)
         self.registry[memory_schedule.id] = memory_schedule
 
-# 全局实例
-script_schedule_factory = ScriptScheduleFactory(
-    scenarios=SCENARIOS
-)
+    def create_navigation_schedule(self) -> NavigationSchedule:
+        """
+        创建导航回忆场景调度
+        
+        核心逻辑：用户不会记错地点，只会记错时间
+        - correct=True: 用户说的时间和地点都正确
+        - correct=False: 用户说的地点正确，但时间记错了
+        
+        工作流程：
+        1. 随机选择一个 pre_link_number（1-7，用户说的时间）
+        2. 随机决定 correct 属性
+        3. 生成 user_time_expression（用户说出的时间）
+        4. 创建 NavigationSchedule（destination 等信息留空，等待阻塞填充）
+        
+        ⚠️ 等待条件在 screenwriter 中基于 script_id 动态计算：
+           wait_for_session = script_id - pre_link_number
+        
+        Returns:
+            NavigationSchedule 对象（is_ready=False，需要阻塞等待填充）
+        """
+        # 随机选择 pre_link_number（1-7天前）
+        pre_link_number = random.randint(1, 7)
+        
+        # 随机决定 correct
+        correct = random.choice([True, False])
+        
+        # 生成 user_time_expression（用户说出的时间）
+        expressions = NAVIGATION_TIME_EXPRESSIONS.get(pre_link_number, [f"{pre_link_number}天前"])
+        user_time_expression = random.choice(expressions)
+        
+        # 创建 NavigationSchedule
+        # 注意：target_session_index 已废弃，等待条件在 screenwriter 中基于 script_id 计算
+        schedule = NavigationSchedule(
+            scenario=self.navigation_scenario,
+            user_time_expression=user_time_expression,
+            pre_link_number=pre_link_number,
+            correct=correct,
+            # 以下信息留空，等待阻塞填充
+            destination=None,
+            actual_time_expression=None,
+            actual_date=None,
+            is_ready=False,
+            start_time=None,
+            end_time=None,
+        )
+        
+        print(f"🧭 [导航调度] 创建: pre_link={pre_link_number}, correct={correct}")
+        print(f"🧭 [导航调度] 用户说的时间: {user_time_expression}")
+        
+        return schedule
+
+
+# 全局唯一实例
+# 注意：使用 reset() 方法重置状态，不要创建新实例
+script_schedule_factory = ScriptScheduleFactory(scenarios=SCENARIOS)

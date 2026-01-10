@@ -14,7 +14,7 @@ from langchain_core.runnables import RunnablePassthrough
 from langchain_core.exceptions import OutputParserException
 
 
-from miletalk.llmconfig import get_llm
+from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     ScriptSchedule, StandardSchedule, MemorySchedule, 
     PreSchedule, Script, Turn, Session, ToolCall, Memory, UserProfile
@@ -35,7 +35,8 @@ class AssistantAgent:
         
         self.llm = llm
         self.output_parser = JsonOutputParser()
-        self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("assistant.md"))
+        # 使用 KVCache 优化的 prompt 加载
+        self.prompt = load_prompt_with_kvcache(PROMPTS_DIR / "assistant.md")
         self.chain = self._create_chain(self.prompt)
 
     

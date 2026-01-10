@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.llmconfig import get_llm
+from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import UserProfile
 from miletalk.core.output_patches import fix_json_output
 
@@ -33,7 +33,8 @@ class ProfileGeneratorAgent:
         """
         self.llm = llm
         self.output_parser = JsonOutputParser()
-        self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("profile_generator.md"))
+        # 使用 KVCache 优化的 prompt 加载
+        self.prompt = load_prompt_with_kvcache(PROMPTS_DIR / "profile_generator.md")
         self.chain = self._create_chain(self.prompt)
     
     def _load_prompt_from_file(self, filename: str) -> str:
@@ -51,15 +52,23 @@ class ProfileGeneratorAgent:
             | self.output_parser
         )
     
-    def generate_profile(self) -> UserProfile:
+    def generate_profile(self, callbacks: list = None) -> UserProfile:
         """
         生成用户档案
+        
+        Args:
+            callbacks: LangChain 回调列表（可选）
         
         返回:
             UserProfile: 生成的用户档案对象
         """
+        # 构建 config，支持回调
+        config = {}
+        if callbacks:
+            config["callbacks"] = callbacks
+        
         # 调用 LLM 生成档案
-        profile_data = self.chain.invoke({})
+        profile_data = self.chain.invoke({}, config=config if config else None)
         
         # 创建 UserProfile 对象
         profile = UserProfile(**profile_data)

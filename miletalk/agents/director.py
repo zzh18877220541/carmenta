@@ -13,7 +13,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.llmconfig import get_llm
+from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import Script, Turn, Session
 from miletalk.core.output_patches import fix_json_output
 
@@ -52,7 +52,8 @@ class DirectorAgent:
     def __init__(self, llm):
         self.llm = llm
         self.output_parser = JsonOutputParser()
-        self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("director.md"))
+        # 使用 KVCache 优化的 prompt 加载
+        self.prompt = load_prompt_with_kvcache(PROMPTS_DIR / "director.md")
         self.chain = self._create_chain(self.prompt)
         
         # 阶段状态管理（按 script.id 存储）
@@ -136,7 +137,8 @@ class DirectorAgent:
         script: Script, 
         user_turn: Turn, 
         assistant_turn: Turn,
-        stage_turns: List[Turn] = None
+        stage_turns: List[Turn] = None,
+        callbacks: list = None
     ) -> tuple[str, int, bool]:
         """判断下一阶段
         
@@ -175,7 +177,12 @@ class DirectorAgent:
         }
         
         try:
-            result = self.chain.invoke(payload)
+            # 构建 config，支持回调
+            config = {}
+            if callbacks:
+                config["callbacks"] = callbacks
+            
+            result = self.chain.invoke(payload, config=config if config else None)
         except OutputParserException as exc:
             print(f"[{timestamp}] DirectorAgent 解析失败: {exc}")
             # 失败时保持当前阶段

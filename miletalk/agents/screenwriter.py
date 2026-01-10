@@ -1,27 +1,37 @@
 # src/agents/screenwriter.py
 """
 编剧智能体 - 负责生成场景脚本
+
+重构后的流程：
+1. 话题选择器（TopicSelectorAgent）选择话题
+2. 编剧根据已选话题生成对话阶段（stages）
+3. 时间调度器填充时间
 """
 from __future__ import annotations
-from typing import List, Optional
-from datetime import datetime
+from typing import List, Optional, TYPE_CHECKING
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 from dotenv import load_dotenv
 from queue import Queue
+import threading
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
 # 导入配置和模型
-from miletalk.llmconfig import get_llm
+from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     Topic, Scenario, MemoryTopic, ScriptSchedule, Script, 
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
-    TopicType
+    NavigationSchedule, TopicType, PreferenceTopic
 )
 from miletalk.core.output_patches import fix_json_output
-from miletalk.workflows.scheduler import script_schedule_factory
+from miletalk.workflows import scheduler
+from miletalk.core.preference_manager import get_preference_topic_manager
+
+if TYPE_CHECKING:
+    from miletalk.core.navigationtools import NavigationTools
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 load_dotenv(dotenv_path=ENV_FILE, override=False)
@@ -48,11 +58,11 @@ LOG_DIR = Path(__file__).resolve().parents[2] / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = LOG_DIR / "screenwriter.log"
 
-
 def _log(message: str, tone: str = "detail") -> None:
     lines = message.splitlines() or [""]
     colored_lines = [_colorize(line, tone) if tone else line for line in lines]
 
+    # 只有在非静默模式下才输出到控制台
     for line in colored_lines:
         print(line)
 
@@ -61,12 +71,32 @@ def _log(message: str, tone: str = "detail") -> None:
             fp.write(f"{raw_line}\n")
 
 
+class NavigationSyncState:
+    """
+    导航同步状态 - 用于生产者（Screenwriter）和消费者（Pipeline）之间的同步
+    
+    当 Screenwriter 遇到 NavigationSchedule 时，需要等待足够的会话完成后才能获取导航记录。
+    """
+    
+    def __init__(self, navigation_tools: Optional["NavigationTools"] = None):
+        self.sessions_completed = 0
+        self.condition = threading.Condition()
+        self.navigation_tools = navigation_tools
+    
+    def notify_session_complete(self):
+        """通知一个会话已完成"""
+        with self.condition:
+            self.sessions_completed += 1
+            self.condition.notify_all()
+
+
 class ScreenwriterAgent:
     """
     编剧智能体，负责生成场景脚本
     
     职责：
-    - 根据场景和话题生成对话流程（stages）和涉及的话题（topics）
+    - 调用话题选择器选择话题
+    - 根据已选话题生成对话流程（stages）
     - 时间填充由 TimeSchedulerAgent 负责
     """
     
@@ -100,25 +130,25 @@ class ScreenwriterAgent:
         with open(prompt_path, 'r', encoding='utf-8') as f:
             return f.read()
 
-    def _create_standard_prompt(self) -> ChatPromptTemplate:
-        prompt_content = self._load_prompt_from_file("screenwriter_standard.md")
-        return ChatPromptTemplate.from_template(prompt_content)
+    def _create_standard_prompt(self):
+        """创建标准场景提示词（使用 KVCache 优化）"""
+        return load_prompt_with_kvcache(PROMPTS_DIR / "screenwriter_standard.md")
     
-    def _create_pre_prompt(self) -> ChatPromptTemplate:
-        prompt_content = self._load_prompt_from_file("screenwriter_pre.md")
-        return ChatPromptTemplate.from_template(prompt_content)
+    def _create_pre_prompt(self):
+        """创建前置记忆场景提示词（使用 KVCache 优化）"""
+        return load_prompt_with_kvcache(PROMPTS_DIR / "screenwriter_pre.md")
 
-    def _create_memory_prompt(self) -> ChatPromptTemplate:
-        prompt_content = self._load_prompt_from_file("screenwriter_memory.md")
-        return ChatPromptTemplate.from_template(prompt_content)
+    def _create_memory_prompt(self):
+        """创建记忆触发场景提示词（使用 KVCache 优化）"""
+        return load_prompt_with_kvcache(PROMPTS_DIR / "screenwriter_memory.md")
     
     def _create_chain(self, prompt: ChatPromptTemplate):
-        """创建 LangChain 链 - 只处理内容生成，不处理时间"""
+        """创建 LangChain 链 - 接收已选择的话题"""
         return (
             {
                 "scenario": lambda x: x["scenario"].model_dump_json(indent=2),
-                "all_topics": lambda x: json.dumps(
-                    [topic.model_dump() for topic in x["all_topics"]],
+                "selected_topics": lambda x: json.dumps(
+                    x["selected_topics"],
                     ensure_ascii=False,
                     indent=2
                 ),
@@ -127,11 +157,6 @@ class ScreenwriterAgent:
                     ensure_ascii=False,
                     indent=2
                 ) if x.get("memory_topics") else "[]",
-                "tool_topics": lambda x: json.dumps(
-                    [topic.model_dump() for topic in x["tool_topics"]],
-                    ensure_ascii=False,
-                    indent=2
-                ),
             }
             | prompt
             | self.llm
@@ -139,50 +164,374 @@ class ScreenwriterAgent:
             | self.output_parser
         )
 
-    def run(self, all_topics: List[GeneralTopic], tool_topics: List[ToolCallTopic]):
+    def _days_to_expression(self, days: int) -> str:
+        """将天数差转换为时间表达式
+        
+        Args:
+            days: 往前数的天数（1=昨天, 2=前天, ...）
+            
+        Returns:
+            时间表达式字符串
+        """
+        expressions = {
+            1: "昨天",
+            2: "前天",
+            3: "大前天",
+            4: "四天前",
+            5: "五天前",
+            6: "六天前",
+            7: "上周",
+        }
+        return expressions.get(days, f"{days}天前")
+
+    def run(
+        self, 
+        all_topics: List[GeneralTopic], 
+        tool_topics: List[ToolCallTopic], 
+        callback_factory=None, 
+        script_id: int = None, 
+        on_script_generated: callable = None, 
+        user_profile=None,
+        navigation_sync_state: Optional["NavigationSyncState"] = None,
+        topic_counts: dict = None,
+    ):
         """
         执行脚本生成
-        检查传入的 schedule 类型
-        - 传入Standard_Schedule： 直接生成脚本
-        - 传入Pre_Schedule：进入记忆脚本生成流程
+        
+        Args:
+            all_topics: 所有通用话题列表
+            tool_topics: 所有工具话题列表
+            callback_factory: 回调工厂，用于为每个 agent 创建独立的回调
+            script_id: 脚本ID，用于回调记录
+            on_script_generated: 脚本生成后的回调函数，签名为 (script: Script) -> None
+            user_profile: 用户档案，用于话题选择
+            navigation_sync_state: 导航同步状态（用于 NavigationSchedule 阻塞等待）
+            topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
         """
-        schedule = script_schedule_factory.schedule_queue.get()
-        if isinstance(schedule, PreSchedule):
+        # 延迟导入避免循环依赖
+        from miletalk.agents.topic_selector import topic_selector
+        from miletalk.resgistry import PREFERENCE_TOPICS
+        
+        schedule = scheduler.script_schedule_factory.schedule_queue.get()
+        
+        if isinstance(schedule, NavigationSchedule):
+            # 导航回忆脚本：需要阻塞等待
+            return self.run_navigation_schedule(
+                schedule, all_topics, tool_topics, 
+                callback_factory=callback_factory, 
+                script_id=script_id, 
+                on_script_generated=on_script_generated, 
+                user_profile=user_profile,
+                navigation_sync_state=navigation_sync_state,
+                topic_counts=topic_counts,
+            )
+        elif isinstance(schedule, PreSchedule):
             # 记忆脚本生成流程
-            return self.run_memory_schedule(schedule, all_topics, tool_topics)
+            return self.run_memory_schedule(
+                schedule, all_topics, tool_topics, 
+                callback_factory=callback_factory, 
+                script_id=script_id, 
+                on_script_generated=on_script_generated, 
+                user_profile=user_profile,
+                navigation_sync_state=navigation_sync_state,
+                topic_counts=topic_counts,
+            )
         else: 
             # 标准脚本生成流程
-            return self._gen_script_and_put(schedule, all_topics, tool_topics)
+            return self._gen_script_and_put(
+                schedule, all_topics, tool_topics, 
+                callback_factory=callback_factory, 
+                script_id=script_id, 
+                on_script_generated=on_script_generated, 
+                user_profile=user_profile,
+                topic_counts=topic_counts,
+            )
 
-    def run_memory_schedule(self, schedule: PreSchedule, all_topics: List[GeneralTopic], tool_topics: List[ToolCallTopic]):
+    def run_memory_schedule(
+        self, 
+        schedule: PreSchedule, 
+        all_topics: List[GeneralTopic], 
+        tool_topics: List[ToolCallTopic], 
+        callback_factory=None, 
+        script_id: int = None, 
+        on_script_generated: callable = None, 
+        user_profile=None,
+        navigation_sync_state: Optional["NavigationSyncState"] = None,
+        topic_counts: dict = None,
+    ):
         """
         记忆脚本生成流程
+        
+        Args:
+            schedule: PreSchedule 对象
+            all_topics: 所有通用话题列表
+            tool_topics: 所有工具话题列表
+            user_profile: 用户档案，用于话题选择
+            callback_factory: 回调工厂，用于为每个 agent 创建独立的回调
+            script_id: 脚本ID，用于回调记录
+            on_script_generated: 脚本生成后的回调函数，签名为 (script: Script) -> None
+            navigation_sync_state: 导航同步状态（用于递归调用时传递）
+            topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
         """
         # 先生成 pre_script
-        self._gen_script_and_put(schedule, all_topics, tool_topics)
+        self._gen_script_and_put(schedule, all_topics, tool_topics, callback_factory=callback_factory, script_id=script_id, on_script_generated=on_script_generated, user_profile=user_profile, topic_counts=topic_counts)
 
         # 创建插入的标准脚本
         insert_number = schedule.insert_number
         for _ in range(insert_number):
-            self.run(all_topics, tool_topics)
+            self.run(all_topics, tool_topics, callback_factory=callback_factory, script_id=script_id, on_script_generated=on_script_generated, user_profile=user_profile, navigation_sync_state=navigation_sync_state, topic_counts=topic_counts)
         
         # 最后创建 memory_script
-        memory_schedule = script_schedule_factory.registry.get(schedule.related_memory_schedule_id)
+        memory_schedule = scheduler.script_schedule_factory.registry.get(schedule.related_memory_schedule_id)
         assert memory_schedule is not None, "related_id索引错误，无法找到对应的memory_schedule"
-        assert memory_schedule.id == script_schedule_factory.schedule_queue.get().id, "两种方式索引到的memory_schedule不一致"
-        self._gen_script_and_put(memory_schedule, all_topics, tool_topics)
+        assert memory_schedule.id == scheduler.script_schedule_factory.schedule_queue.get().id, "两种方式索引到的memory_schedule不一致"
+        self._gen_script_and_put(memory_schedule, all_topics, tool_topics, callback_factory=callback_factory, script_id=script_id, on_script_generated=on_script_generated, user_profile=user_profile, topic_counts=topic_counts)
 
-    def _gen_script_and_put(self, schedule: ScriptSchedule, all_topics: List[GeneralTopic], tool_topics: List[ToolCallTopic]):
-        """生成脚本并放入队列"""
+    def run_navigation_schedule(
+        self,
+        schedule: NavigationSchedule,
+        all_topics: List[GeneralTopic],
+        tool_topics: List[ToolCallTopic],
+        callback_factory=None,
+        script_id: int = None,
+        on_script_generated: callable = None,
+        user_profile=None,
+        navigation_sync_state: Optional["NavigationSyncState"] = None,
+        topic_counts: dict = None,
+    ):
+        """
+        导航回忆脚本生成流程（带阻塞等待）
+        
+        工作流程：
+        1. 阻塞等待直到 target_session_index 个会话完成
+        2. 从 NavigationTools 获取导航记录填充 schedule
+        3. 生成 Script
+        
+        Args:
+            schedule: NavigationSchedule 对象
+            all_topics: 所有通用话题列表
+            tool_topics: 所有工具话题列表
+            callback_factory: 回调工厂
+            script_id: 脚本ID（用于计算等待条件）
+            on_script_generated: 脚本生成后的回调函数
+            user_profile: 用户档案
+            navigation_sync_state: 导航同步状态（必须提供）
+            topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
+        """
+        if navigation_sync_state is None:
+            _log(f"[编剧] ⚠️  NavigationSchedule 需要 navigation_sync_state，跳过", "warning")
+            return
+        
+        if script_id is None:
+            _log(f"[编剧] ⚠️  NavigationSchedule 需要 script_id，跳过", "warning")
+            return
+        
+        # ========== 动态计算等待条件 ==========
+        # 当前 script 是第 script_id 个（从1开始）
+        # "pre_link_number 天前"对应第 (script_id - pre_link_number) 个 session
+        # 需要等待该 session 完成才能查询导航记录
+        wait_for_session = script_id - schedule.pre_link_number
+        
+        # 安全检查：至少等待 1 个 session
+        if wait_for_session < 1:
+            _log(f"[编剧] ⚠️  计算的等待会话数 {wait_for_session} < 1，调整为 1", "warning")
+            wait_for_session = 1
+        
+        current_completed = navigation_sync_state.sessions_completed
+        _log(f"[编剧] 🧭 导航脚本 (script_id={script_id}, pre_link={schedule.pre_link_number})", "info")
+        _log(f"[编剧] 🧭 等待条件: sessions_completed >= {wait_for_session} (当前: {current_completed})", "info")
+        
+        # ========== 阻塞等待 ==========
+        with navigation_sync_state.condition:
+            while navigation_sync_state.sessions_completed < wait_for_session:
+                navigation_sync_state.condition.wait(timeout=30.0)  # 静默等待
+        
+        _log(f"[编剧] 🧭 等待结束，已完成 {navigation_sync_state.sessions_completed} 个会话", "success")
+        
+        # ========== 从导航记录获取导航信息 ==========
+        # 核心逻辑：用户不会记错地点，只会记错时间
+        # - correct=True: 用户说的时间和地点都正确
+        # - correct=False: 用户说的地点正确，但时间记错了
+        
+        nav_tools = navigation_sync_state.navigation_tools
+        if nav_tools is None:
+            _log(f"[编剧] ⚠️  NavigationTools 未初始化，使用占位符", "warning")
+            schedule.destination = "某地点"
+            schedule.actual_time_expression = schedule.user_time_expression
+            schedule.is_ready = True
+        else:
+            import random
+            
+            # 固定地点（用户不会记错这些地方的时间）
+            FIXED_DESTINATIONS = {"家", "学校", "公司"}
+            
+            # 获取参考时间（pre_time后一天的日期）
+            reference_time = self.pre_time + timedelta(days=1)
+            if reference_time is None:
+                all_records = list(nav_tools._records.values())
+                if all_records:
+                    all_records.sort(key=lambda r: r.timestamp, reverse=True)
+                    reference_time = all_records[0].timestamp + timedelta(days=1)
+                else:
+                    reference_time = datetime.now()
+            
+            # 用户说的日期
+            user_date = reference_time - timedelta(days=schedule.pre_link_number)
+            _log(f"[编剧] 🧭 参考时间: {reference_time.strftime('%Y-%m-%d')}, 用户说的日期: {user_date.strftime('%Y-%m-%d')}", "info")
+            
+            # 查询用户说的日期的导航记录
+            user_date_records = nav_tools.query_by_date(user_date)
+            valid_records = [r for r in user_date_records if r.destination not in FIXED_DESTINATIONS]
+            
+            if valid_records:
+                # 选择一个目的地
+                target_record = random.choice(valid_records)
+                destination = target_record.destination
+                
+                if schedule.correct:
+                    # correct=True: 用户说的时间正确
+                    schedule.destination = destination
+                    schedule.actual_time_expression = schedule.user_time_expression
+                    schedule.actual_date = target_record.timestamp
+                    _log(f"[编剧] 🧭 [正确] 地点: {destination}, 时间: {schedule.user_time_expression}", "success")
+                else:
+                    # correct=False: 用户记错了时间
+                    # 需要找到这个地点在其他时间的记录
+                    schedule.destination = destination
+                    
+                    # 查找该地点的所有记录
+                    all_records = list(nav_tools._records.values())
+                    same_dest_records = [
+                        r for r in all_records 
+                        if r.destination == destination and r.timestamp.date() != user_date.date()
+                    ]
+                    
+                    if same_dest_records:
+                        # 找到距离用户说的时间最近的记录
+                        same_dest_records.sort(key=lambda r: abs((r.timestamp - user_date).total_seconds()))
+                        actual_record = same_dest_records[0]
+                        schedule.actual_date = actual_record.timestamp
+                        
+                        # 计算实际时间表达
+                        days_diff = (reference_time.date() - actual_record.timestamp.date()).days
+                        schedule.actual_time_expression = self._days_to_expression(days_diff)
+                        
+                        _log(f"[编剧] 🧭 [错误] 地点: {destination}", "warning")
+                        _log(f"[编剧] 🧭 [错误] 用户说: {schedule.user_time_expression}, 实际: {schedule.actual_time_expression}", "warning")
+                    else:
+                        # 没有其他时间的记录，强制 correct=True
+                        schedule.correct = True
+                        schedule.actual_time_expression = schedule.user_time_expression
+                        schedule.actual_date = target_record.timestamp
+                        _log(f"[编剧] 🧭 该地点只有一条记录，强制 correct=True", "warning")
+            else:
+                # 用户说的日期没有有效记录，尝试邻近日期
+                _log(f"[编剧] ⚠️  {user_date.strftime('%Y-%m-%d')} 没有有效记录，尝试邻近日期", "warning")
+                
+                nearby_records = nav_tools.query_around_date(user_date, days_before=3, days_after=3)
+                valid_nearby = [r for r in nearby_records if r.destination not in FIXED_DESTINATIONS]
+                
+                if valid_nearby:
+                    target_record = random.choice(valid_nearby)
+                    schedule.destination = target_record.destination
+                    schedule.actual_date = target_record.timestamp
+                    
+                    # 计算实际时间表达
+                    days_diff = (reference_time.date() - target_record.timestamp.date()).days
+                    schedule.actual_time_expression = self._days_to_expression(days_diff)
+                    
+                    # 因为用户说的日期不对，强制 correct=False
+                    schedule.correct = False
+                    _log(f"[编剧] 🧭 使用邻近记录: {schedule.destination}, 实际: {schedule.actual_time_expression}", "success")
+                else:
+                    _log(f"[编剧] ⚠️  没有可用的导航记录，使用占位符", "warning")
+                    schedule.destination = "某地点"
+                    schedule.actual_time_expression = schedule.user_time_expression
+                    schedule.correct = True
+        
+        schedule.is_ready = True
+        
+        # ========== 生成 Script ==========
+        self._gen_script_and_put(
+            schedule, all_topics, tool_topics,
+            callback_factory=callback_factory,
+            script_id=script_id,
+            on_script_generated=on_script_generated,
+            user_profile=user_profile,
+            topic_counts=topic_counts,
+        )
+
+    def _gen_script_and_put(self, schedule: ScriptSchedule, all_topics: List[GeneralTopic], tool_topics: List[ToolCallTopic], callback_factory=None, script_id: int = None, on_script_generated: callable = None, user_profile=None, topic_counts: dict = None):
+        """生成脚本并放入队列
+        
+        Args:
+            schedule: 脚本调度对象
+            all_topics: 所有通用话题列表
+            tool_topics: 所有工具话题列表
+            callback_factory: 回调工厂，用于为每个 agent 创建独立的回调
+            script_id: 脚本ID，用于回调记录
+            on_script_generated: 脚本生成后的回调函数，签名为 (script: Script) -> None
+            user_profile: 用户档案，用于话题选择
+            topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
+        """
         # 延迟导入避免循环依赖
         from miletalk.agents.time_scheduler import time_scheduler
+        from miletalk.agents.topic_selector import topic_selector
+        from miletalk.resgistry import PREFERENCE_TOPICS
         
         try:
             memory_topics = []
             insert_number = None
             schedule_type = ""
+            
+            # 用于传递给 LLM 的场景（可能被修改）
+            scenario_for_llm = schedule.scenario
 
-            if isinstance(schedule, StandardSchedule):
+            if isinstance(schedule, NavigationSchedule):
+                schedule_type = "navigation"
+                # 导航脚本：替换场景描述中的占位符
+                user_time = schedule.user_time_expression
+                destination = schedule.destination or "某地点"
+                
+                # 构建三种时间表达形式，避免 user agent 产生幻觉
+                # 1. 相对表达：六天前（用户主观认为的时间）
+                # 2. 周表达：上周六
+                # 3. 标准日期：2024年01月03日
+                # 注意：这里是用户说的时间，不是实际去过的时间
+                from miletalk.core.time_utils import format_relative_weekday
+                # 参考日期（预计会话发生时间）
+                ref_date = self.pre_time + timedelta(days=1) if self.pre_time else datetime.now()
+                # 用户说的日期（基于 pre_link_number 计算）
+                user_date = ref_date - timedelta(days=schedule.pre_link_number)
+                week_expression = format_relative_weekday(user_date, ref_date)
+                date_str = user_date.strftime("%Y年%m月%d日")
+                # 三种形式：六天前（上周六，2024年01月03日）
+                time_full_expression = f"{user_time}（{week_expression}，{date_str}）"
+                
+                # 从模板替换占位符
+                # 模板格式: "用户要求去[用户说的时间]去过的[用户说的地方]，助手基于导航历史进行导航。"
+                nav_description = schedule.scenario.description or ""
+                nav_description = nav_description.replace("[用户说的时间]", time_full_expression)
+                nav_description = nav_description.replace("[用户说的地方]", destination)
+                
+                # 创建修改后的场景副本
+                scenario_for_llm = Scenario(
+                    id=schedule.scenario.id,
+                    name=schedule.scenario.name,
+                    description=nav_description,
+                    pre_memories=schedule.scenario.pre_memories,
+                    interval=schedule.scenario.interval,
+                    requires_children=getattr(schedule.scenario, 'requires_children', False),
+                    is_navigation=getattr(schedule.scenario, 'is_navigation', False),
+                    min_sessions_before=getattr(schedule.scenario, 'min_sessions_before', 7),
+                )
+                
+                # ⚠️ 重要：将替换后的 scenario 更新到 schedule，确保 Script 中的 scenario 也是替换后的
+                schedule.scenario = scenario_for_llm
+                
+                _log(f"[编剧] 🧭 导航场景描述: {nav_description}", "info")
+                
+            elif isinstance(schedule, StandardSchedule):
                 schedule_type = "standard"
                 insert_number = schedule.insert_number
             elif isinstance(schedule, PreSchedule):
@@ -195,62 +544,123 @@ class ScreenwriterAgent:
             scenario_name = getattr(schedule.scenario, "name", "未知场景")
             _log(f"[编剧] 准备生成 {schedule_type.upper()} 脚本 · 场景: {scenario_name}", "info")
 
-            # ========== 第一步：调用 LLM 生成内容（topics, stages） ==========
+            # ========== 第一步：调用话题选择器选择话题 ==========
+            _log("[编剧] 调用话题选择器...", "detail")
+            # 为 topic_selector 创建独立回调
+            topic_selector_callbacks = [callback_factory.create("topic_selector", script_id=script_id)] if callback_factory and callback_factory.enabled else None
+            
+            # 解析话题选择数量配置
+            topic_counts = topic_counts or {}
+            general_count = topic_counts.get("general_count", 5)
+            tool_count = topic_counts.get("tool_count", 5)
+            preference_count = topic_counts.get("preference_count", 1)
+            
+            selected = topic_selector.select_topics(
+                scenario=scenario_for_llm,
+                general_topics=all_topics,
+                tool_topics=tool_topics,
+                preference_topics=PREFERENCE_TOPICS,
+                user_profile=user_profile,
+                callbacks=topic_selector_callbacks,
+                general_count=general_count,
+                tool_count=tool_count,
+                preference_count=preference_count,
+            )
+            
+            # 构建已选话题的描述（用于传给 LLM）
+            selected_topics_desc = []
+            for topic in selected.general_topics:
+                selected_topics_desc.append({
+                    "id": topic.id,
+                    "name": topic.name,
+                    "description": topic.description,
+                    "type": "general"
+                })
+            for topic in selected.tool_topics:
+                selected_topics_desc.append({
+                    "id": topic.id,
+                    "name": topic.name,
+                    "description": topic.description,
+                    "type": "tool_call"
+                })
+            for topic in selected.preference_topics:
+                topic_type = topic.topic_type.value if hasattr(topic.topic_type, 'value') else str(topic.topic_type)
+                selected_topics_desc.append({
+                    "id": topic.id,
+                    "name": topic.name,
+                    "description": topic.description,
+                    "type": topic_type
+                })
+            
+            _log(f"[编剧] 已选话题: {len(selected_topics_desc)} 个", "detail")
+
+            # ========== 第二步：调用 LLM 生成 stages ==========
             payload = {
-                "scenario": schedule.scenario,
-                "all_topics": all_topics,
-                "tool_topics": tool_topics,
+                "scenario": scenario_for_llm,
+                "selected_topics": selected_topics_desc,
                 "memory_topics": memory_topics,
             }
             
             _log("提示词输入预览(部分):", "detail")
             _log(json.dumps({
-                "scenario": schedule.scenario.model_dump(mode="json"),
-                "all_topics_count": len(all_topics),
-                "tool_topics_count": len(tool_topics),
+                "scenario": scenario_for_llm.model_dump(mode="json"),
+                "selected_topics_count": len(selected_topics_desc),
                 "memory_topics": [topic.model_dump(mode="json") for topic in memory_topics],
             }, ensure_ascii=False, indent=2), "detail")
 
-            script_data = self.chains[schedule_type].invoke(payload)
+            # 构建 config，为 screenwriter 创建独立回调
+            screenwriter_callbacks = [callback_factory.create("screenwriter", script_id=script_id)] if callback_factory and callback_factory.enabled else None
+            config = {}
+            if screenwriter_callbacks:
+                config["callbacks"] = screenwriter_callbacks
+            
+            # navigation 使用 standard 提示词
+            chain_key = "standard" if schedule_type == "navigation" else schedule_type
+            script_data = self.chains[chain_key].invoke(payload, config=config if config else None)
             
             _log("编剧返回结果:", "detail")
             _log(json.dumps(script_data, ensure_ascii=False, indent=2), "detail")
             
-            topics = script_data.get("topics", [])
+            # 话题从选择器获取，stages 从 LLM 获取
+            topics = selected.raw_topic_ids
             stages = script_data.get("stages", [])
 
-            # ========== 第二步：调用 TimeScheduler 填充时间 ==========
+            # ========== 第三步：处理偏好话题解锁 ==========
+            get_preference_topic_manager().process_script_topics(topics)
+
+            # ========== 第四步：调用 TimeScheduler 填充时间 ==========
+            # 为 time_scheduler 创建独立回调
+            time_scheduler_callbacks = [callback_factory.create("time_scheduler", script_id=script_id)] if callback_factory and callback_factory.enabled else None
+            # navigation 使用 standard 时间调度
+            time_schedule_type = "standard" if schedule_type == "navigation" else schedule_type
             time_result = time_scheduler.schedule_time(
                 scenario=schedule.scenario,
-                schedule_type=schedule_type,
+                schedule_type=time_schedule_type,
                 pre_time=self.pre_time,
                 stages_count=len(stages),
                 insert_number=insert_number,
                 memory_topic_time=self.memory_topic_time if schedule_type == "memory" else None,
+                callbacks=time_scheduler_callbacks,
             )
             
             start_time = time_result["start_time"]
             end_time = time_result["end_time"]
             result_memory_topic_time = time_result.get("memory_topic_time")
 
-            # ========== 第三步：更新状态 ==========
+            # ========== 第五步：更新状态 ==========
             schedule.start_time = start_time
             schedule.end_time = end_time
             self.pre_time = end_time
             
             # memory_topic_time 传递逻辑
             if schedule_type == "pre" and result_memory_topic_time:
-                # Pre 脚本产生 memory_topic_time
-                # 1. 存入 schedule，供 User agent 使用正确的时间
                 schedule.memory_topic_time = result_memory_topic_time
-                # 2. 存入 self，供后续 Memory 脚本使用
                 self.memory_topic_time = result_memory_topic_time
             elif schedule_type == "memory":
-                # Memory 脚本使用并消费 memory_topic_time
                 schedule.memory_topic_time = self.memory_topic_time
                 self.memory_topic_time = None
 
-            # ========== 第四步：创建 Script 对象并入队 ==========
+            # ========== 第六步：创建 Script 对象并入队 ==========
             script = Script(
                 schedule=schedule,
                 topics=topics,
@@ -259,6 +669,10 @@ class ScreenwriterAgent:
             
             self.script_queue.put(script)
             print(_colorize(f"[编剧] 已生成脚本并入队: {scenario_name} ({schedule_type})", "success"))
+            
+            # 调用回调函数记录脚本
+            if on_script_generated:
+                on_script_generated(script)
             
         except Exception as e:
             print(f"编剧智能体生成脚本失败: {e}")

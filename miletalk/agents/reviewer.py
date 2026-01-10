@@ -25,7 +25,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.llmconfig import get_llm
+from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     Memory, UserProfile, Session, Turn, Conversation,
     NavigationSchedule, ScheduleType
@@ -54,7 +54,8 @@ class ReviewerAgent:
     def __init__(self, llm):
         self.llm = llm
         self.output_parser = JsonOutputParser()
-        self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("reviewer.md"))
+        # 使用 KVCache 优化的 prompt 加载
+        self.prompt = load_prompt_with_kvcache(PROMPTS_DIR / "reviewer.md")
         self.chain = self._create_chain(self.prompt)
 
     def _load_prompt_from_file(self, filename: str) -> str:

@@ -13,9 +13,9 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.llmconfig import get_llm
+from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
-    Script, Turn, Session, ToolCall, Memory, UserProfile
+    Script, Turn, Session, Memory, UserProfile
 )
 from miletalk.core.output_patches import fix_json_output
 from miletalk.core.time_utils import format_datetime_with_relative_weekday
@@ -31,13 +31,27 @@ class UserAgent:
     用户智能体，负责根据脚本计划生成具体对话内容
     
     阶段管理由 DirectorAgent 负责，UserAgent 只负责根据传入的阶段生成对话
+    
+    提示词路由：
+    - standard/memory/navigation → user_standard.md
+    - pre → user_pre.md
     """
 
     def __init__(self, llm):
         self.llm = llm
         self.output_parser = JsonOutputParser()
-        self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("user.md"))
-        self.chain = self._create_chain(self.prompt)
+        
+        # 加载两种提示词（使用 KVCache 优化）
+        self.prompts = {
+            "standard": load_prompt_with_kvcache(PROMPTS_DIR / "user_standard.md"),
+            "pre": load_prompt_with_kvcache(PROMPTS_DIR / "user_pre.md"),
+        }
+        
+        # 创建对应的 chain
+        self.chains = {
+            schedule_type: self._create_chain(prompt)
+            for schedule_type, prompt in self.prompts.items()
+        }
     
     def _load_prompt_from_file(self, filename: str) -> str:
         """从 markdown 文件加载提示词"""
@@ -74,13 +88,10 @@ class UserAgent:
         return (
             {
                 "turns": lambda x: json.dumps(
-                    [turn.model_dump(mode="json") for turn in x["session"].turns]
-                ),
-                "tools": lambda x: json.dumps(
-                    [tool.model_dump(mode="json") for tool in x["tools"]]
+                    [turn.model_dump(mode="json") for turn in x["session"].turns], ensure_ascii=False
                 ),
                 "user_profile": lambda x: json.dumps(
-                    x["user_profile"].model_dump(mode="json")
+                    x["user_profile"].model_dump(mode="json"), ensure_ascii=False
                 ),
                 "current_stage": lambda x: x.get("current_stage") or "",
                 "stage_index": lambda x: x.get("stage_index", 0),
@@ -109,7 +120,6 @@ class UserAgent:
         self, 
         script: Script, 
         session: Session, 
-        tools: List[ToolCall], 
         memories: List[Memory], 
         user_profile: UserProfile, 
         turn_id: int,
@@ -120,7 +130,8 @@ class UserAgent:
         scenario: dict = None,
         schedule_type: str = None,
         memory_topic_time = None,
-        pre_memories: list = None
+        pre_memories: list = None,
+        callbacks: list = None
     ) -> Turn:
         """
         根据脚本、会话、记忆、用户档案和当前阶段生成用户发言
@@ -149,9 +160,19 @@ class UserAgent:
         current_preview = current_stage[:50] + "..." if len(current_stage) > 50 else current_stage
         print(f"👤 [{timestamp}] 用户演绎阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_preview}\"")
         
+        # 补丁：memory 脚本的第一个阶段（memory_topic）且是 session 的第一个 turn，用户直接说唤醒词
+        # 后续 turn 即使 memory_topic 开头也让用户正常回答
+        is_first_turn_of_session = len(session.turns) == 0
+        if schedule_type == "memory" and stage_index == 0 and is_first_turn_of_session:
+            print(f"👤 [{timestamp}] [memory脚本首阶段·首轮] 自动返回唤醒词: \"面壁同学。\"")
+            return Turn(
+                id=turn_id,
+                speaker="user",
+                text="面壁同学。",
+            )
+        
         payload = {
             "session": session,
-            "tools": tools,
             "user_profile": user_profile,
             "current_stage": current_stage,
             "stage_index": stage_index,
@@ -165,7 +186,14 @@ class UserAgent:
         }
         
         try:
-            user_turn_data = self.chain.invoke(payload)
+            # 构建 config，支持回调
+            config = {}
+            if callbacks:
+                config["callbacks"] = callbacks
+            
+            # 根据 schedule_type 选择 chain（pre 用 pre，其他都用 standard）
+            chain_key = "pre" if schedule_type == "pre" else "standard"
+            user_turn_data = self.chains[chain_key].invoke(payload, config=config if config else None)
         except OutputParserException as exc:
             self._print_chain_error(exc)
             raise

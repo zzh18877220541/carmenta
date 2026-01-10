@@ -303,6 +303,34 @@ class MemoryTools:
         
         return '\n'.join(memory_strs)
     
+    def _parse_date_field(self, value: Any) -> Optional[datetime]:
+        """
+        解析日期字段，将字符串转换为 datetime 对象
+        
+        参数:
+            value: 日期值，可能是 str, datetime, 或 None
+        
+        返回:
+            datetime 对象或 None
+        """
+        if value is None or value == 'null' or value == 'None':
+            return None
+        if isinstance(value, datetime):
+            return value
+        if isinstance(value, str):
+            try:
+                # 尝试多种日期格式
+                for fmt in ['%Y-%m-%d', '%Y-%m-%d %H:%M:%S', '%Y/%m/%d']:
+                    try:
+                        return datetime.strptime(value, fmt)
+                    except ValueError:
+                        continue
+                # 尝试 ISO 格式
+                return datetime.fromisoformat(value)
+            except (ValueError, TypeError):
+                return None
+        return None
+    
     def execute_operations(self, operations: str, reference_date: Optional[datetime] = None) -> Tuple[int, int, List[Dict[str, Any]]]:
         """
         批量执行记忆操作
@@ -332,9 +360,9 @@ class MemoryTools:
                         content=op['content'],
                         retention_type=op['retention_type'],
                         reason=op.get('reason', ''),
-                        created_at=op.get('created_at'),
-                        updated_at=op.get('updated_at'),
-                        invalid_at=op.get('invalid_at'),
+                        created_at=self._parse_date_field(op.get('created_at')),
+                        updated_at=self._parse_date_field(op.get('updated_at')),
+                        invalid_at=self._parse_date_field(op.get('invalid_at')),
                         reference_date=ref_date
                     )
                     success_count += 1
@@ -353,7 +381,7 @@ class MemoryTools:
                         content=op['content'],
                         retention_type=op['retention_type'],
                         reason=op.get('reason', ''),
-                        updated_at=op.get('updated_at'),
+                        updated_at=self._parse_date_field(op.get('updated_at')),
                         reference_date=ref_date
                     )
                     if result:
@@ -437,6 +465,47 @@ class MemoryTools:
         except Exception as e:
             return None
     
+    def _escape_inner_quotes(self, output: str) -> str:
+        """
+        预处理：将字段值内部的双引号替换为单引号
+        
+        例如：reason="用户提到"我在家""  →  reason="用户提到'我在家'"
+        
+        原理：找到 =" 开头的字段值，把其中的内嵌双引号替换成单引号
+        """
+        result = []
+        i = 0
+        while i < len(output):
+            # 检查是否是字段开始模式：字段名="
+            if i + 1 < len(output) and output[i] == '=' and output[i + 1] == '"':
+                result.append('="')
+                i += 2
+                # 现在在字段值内部，收集直到找到真正的结束引号
+                # 结束引号的标志：" 后面紧跟 , 或 ) 或空白+, 或空白+)
+                field_content = []
+                while i < len(output):
+                    if output[i] == '"':
+                        # 检查这是否是真正的结束引号
+                        rest = output[i+1:].lstrip()
+                        if rest.startswith(',') or rest.startswith(')') or not rest:
+                            # 是结束引号
+                            break
+                        else:
+                            # 是内嵌引号，替换成单引号
+                            field_content.append("'")
+                            i += 1
+                    else:
+                        field_content.append(output[i])
+                        i += 1
+                result.append(''.join(field_content))
+                if i < len(output):
+                    result.append(output[i])  # 添加结束引号
+                    i += 1
+            else:
+                result.append(output[i])
+                i += 1
+        return ''.join(result)
+    
     def parse_manager_output(self, output: str) -> List[Dict[str, Any]]:
         """
         解析ManagerAgent的输出指令
@@ -452,6 +521,9 @@ class MemoryTools:
         # 先将整个输出合并为单行（处理跨行的情况）
         # 移除多余的空白和换行
         normalized_output = ' '.join(output.strip().split())
+        
+        # 预处理：将字段值内部的双引号替换为单引号
+        normalized_output = self._escape_inner_quotes(normalized_output)
         
         # 使用更灵活的正则表达式来提取操作
         # 支持跨行和各种格式变体

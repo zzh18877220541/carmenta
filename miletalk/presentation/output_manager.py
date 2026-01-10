@@ -1,0 +1,648 @@
+"""
+Output Manager - 统一输出管理器
+
+负责管理所有输出文件，与主逻辑完全解耦。
+
+输出目录结构：
+    output/yyyy-mm-dd-hh-mm-ss/
+    ├── conversation.json     # 对话数据
+    ├── user_profile.json     # 用户档案
+    ├── script.log            # 脚本日志
+    └── agents/               # Agent 提示词
+        ├── user/
+        │   └── user_1.md
+        ├── assistant/
+        │   └── assistant_1.md
+        └── ...
+"""
+
+from __future__ import annotations
+from pathlib import Path
+from datetime import datetime
+from typing import Optional, Dict, Any, Union
+import threading
+import json
+
+
+class OutputManager:
+    """统一输出管理器
+    
+    负责：
+    - 创建带时间戳的输出目录
+    - 保存对话和用户档案
+    - 记录 Agent 提示词
+    - 记录脚本日志
+    
+    所有方法都是线程安全的。
+    
+    Usage:
+        output_mgr = OutputManager(base_dir="output")
+        output_mgr.save_conversation(conversation)
+        output_mgr.save_user_profile(user_profile)
+        output_mgr.log_agent_prompt("user", 1, "prompt content")
+        output_mgr.log_script(script)
+    """
+    
+    # Agent 名称列表（用于创建目录）
+    AGENT_NAMES = [
+        "user",
+        "assistant", 
+        "screenwriter",
+        "director",
+        "recaller",
+        "manager",
+        "profile_generator",
+        "time_scheduler",
+        "topic_selector",
+        "navigator",
+        "scenario_validator",
+        "answer_checker",
+        "reviewer",
+    ]
+    
+    def __init__(
+        self,
+        base_dir: Union[str, Path] = "output",
+        timestamp: Optional[str] = None,
+        create_dirs: bool = True,
+    ):
+        """初始化输出管理器
+        
+        Args:
+            base_dir: 输出基础目录
+            timestamp: 自定义时间戳，格式 "yyyy-mm-dd-hh-mm-ss"。如果为 None，自动生成
+            create_dirs: 是否立即创建目录结构
+        """
+        self._lock = threading.Lock()
+        self._base_dir = Path(base_dir)
+        
+        # 生成时间戳
+        if timestamp is None:
+            self._timestamp = datetime.now().strftime("%Y-%m-%d-%H-%M-%S")
+        else:
+            self._timestamp = timestamp
+        
+        # 输出根目录
+        self._output_dir = self._base_dir / self._timestamp
+        
+        # Agent 提示词计数器
+        self._agent_counters: Dict[str, int] = {name: 0 for name in self.AGENT_NAMES}
+        
+        # 创建目录结构
+        if create_dirs:
+            self._create_directories()
+    
+    @property
+    def output_dir(self) -> Path:
+        """获取输出目录路径"""
+        return self._output_dir
+    
+    @property
+    def timestamp(self) -> str:
+        """获取时间戳"""
+        return self._timestamp
+    
+    @property
+    def conversation_file(self) -> Path:
+        """对话文件路径"""
+        return self._output_dir / "conversation.json"
+    
+    @property
+    def user_profile_file(self) -> Path:
+        """用户档案文件路径"""
+        return self._output_dir / "user_profile.json"
+    
+    @property
+    def script_log_file(self) -> Path:
+        """脚本日志文件路径"""
+        return self._output_dir / "script.log"
+    
+    @property
+    def agents_dir(self) -> Path:
+        """Agent 提示词目录"""
+        return self._output_dir / "agents"
+    
+    def _create_directories(self) -> None:
+        """创建输出目录结构"""
+        # 创建主输出目录
+        self._output_dir.mkdir(parents=True, exist_ok=True)
+        
+        # 创建 agents 目录及子目录
+        agents_dir = self.agents_dir
+        agents_dir.mkdir(exist_ok=True)
+        
+        for agent_name in self.AGENT_NAMES:
+            (agents_dir / agent_name).mkdir(exist_ok=True)
+    
+    def save_conversation(self, conversation) -> Path:
+        """保存对话到 JSON 文件
+        
+        Args:
+            conversation: Conversation 对象
+            
+        Returns:
+            保存的文件路径
+        """
+        with self._lock:
+            file_path = self.conversation_file
+            with file_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(conversation.model_dump(mode="json"), indent=2, ensure_ascii=False))
+            return file_path
+    
+    def save_user_profile(self, user_profile) -> Path:
+        """保存用户档案到 JSON 文件
+        
+        Args:
+            user_profile: UserProfile 对象
+            
+        Returns:
+            保存的文件路径
+        """
+        with self._lock:
+            file_path = self.user_profile_file
+            with file_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(user_profile.model_dump(mode="json"), indent=2, ensure_ascii=False))
+            return file_path
+    
+    def log_agent_prompt(
+        self,
+        agent_name: str,
+        prompt_content: str,
+        prompt_id: Optional[int] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> Path:
+        """记录 Agent 提示词到 Markdown 文件
+        
+        Args:
+            agent_name: Agent 名称（如 "user", "assistant" 等）
+            prompt_content: 提示词内容
+            prompt_id: 提示词 ID。如果为 None，自动递增
+            metadata: 额外的元数据（会写入文件头部）
+            
+        Returns:
+            保存的文件路径
+        """
+        with self._lock:
+            # 验证 agent 名称
+            if agent_name not in self.AGENT_NAMES:
+                # 动态添加新的 agent 类型
+                self.AGENT_NAMES.append(agent_name)
+                self._agent_counters[agent_name] = 0
+                (self.agents_dir / agent_name).mkdir(exist_ok=True)
+            
+            # 递增计数器
+            if prompt_id is None:
+                self._agent_counters[agent_name] += 1
+                prompt_id = self._agent_counters[agent_name]
+            
+            # 构建文件路径
+            file_name = f"{agent_name}_{prompt_id}.md"
+            file_path = self.agents_dir / agent_name / file_name
+            
+            # 构建文件内容
+            content_lines = []
+            
+            # 添加元数据头部
+            content_lines.append(f"# {agent_name.title()} Prompt #{prompt_id}")
+            content_lines.append("")
+            content_lines.append(f"- **Agent**: {agent_name}")
+            content_lines.append(f"- **ID**: {prompt_id}")
+            content_lines.append(f"- **Time**: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+            
+            if metadata:
+                for key, value in metadata.items():
+                    content_lines.append(f"- **{key}**: {value}")
+            
+            content_lines.append("")
+            content_lines.append("---")
+            content_lines.append("")
+            content_lines.append("## Prompt Content")
+            content_lines.append("")
+            content_lines.append(prompt_content)
+            
+            # 写入文件
+            with file_path.open("w", encoding="utf-8") as f:
+                f.write("\n".join(content_lines))
+            
+            return file_path
+    
+    def log_script(
+        self,
+        script,
+        script_id: Optional[int] = None,
+        include_stages: bool = True,
+    ) -> None:
+        """记录脚本到日志文件
+        
+        Args:
+            script: Script 对象
+            script_id: 脚本 ID（用于标识）
+            include_stages: 是否包含详细的 stages 信息
+        """
+        with self._lock:
+            with self.script_log_file.open("a", encoding="utf-8") as f:
+                # 分隔线
+                f.write("\n" + "=" * 80 + "\n")
+                
+                # 基本信息
+                if script_id is not None:
+                    f.write(f"Script #{script_id}\n")
+                f.write(f"Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+                
+                # Scenario 在 schedule 中
+                schedule = getattr(script, 'schedule', None)
+                if schedule:
+                    scenario = getattr(schedule, 'scenario', None)
+                    f.write(f"Scenario: {scenario.name if scenario else 'N/A'}\n")
+                    
+                    # 时间信息
+                    if hasattr(schedule, 'start_time') and schedule.start_time:
+                        f.write(f"Start Time: {schedule.start_time}\n")
+                    if hasattr(schedule, 'end_time') and schedule.end_time:
+                        f.write(f"End Time: {schedule.end_time}\n")
+                
+                # Topics
+                if hasattr(script, 'topics') and script.topics:
+                    f.write(f"Topics: {', '.join(script.topics)}\n")
+                
+                f.write("-" * 40 + "\n")
+                
+                # Stages 详情
+                if include_stages and hasattr(script, 'stages') and script.stages:
+                    f.write("Stages:\n")
+                    for i, stage in enumerate(script.stages, 1):
+                        # stage 可能是字符串或字典对象
+                        if isinstance(stage, str):
+                            f.write(f"\n  [{i}] {stage}\n")
+                        elif isinstance(stage, dict):
+                            f.write(f"\n  [{i}] {stage.get('topic_name', 'N/A')}\n")
+                            if 'topic_id' in stage:
+                                f.write(f"      ID: {stage['topic_id']}\n")
+                            if 'description' in stage:
+                                f.write(f"      Description: {stage['description']}\n")
+                            if 'goal' in stage:
+                                f.write(f"      Goal: {stage['goal']}\n")
+                        else:
+                            # 尝试作为对象访问
+                            f.write(f"\n  [{i}] {getattr(stage, 'topic_name', str(stage))}\n")
+                            if hasattr(stage, 'topic_id'):
+                                f.write(f"      ID: {stage.topic_id}\n")
+                            if hasattr(stage, 'description'):
+                                f.write(f"      Description: {stage.description}\n")
+                            if hasattr(stage, 'goal') and stage.goal:
+                                f.write(f"      Goal: {stage.goal}\n")
+                
+                f.write("\n")
+    
+    def log_raw(self, content: str, filename: str = "debug.log") -> None:
+        """记录原始内容到指定文件
+        
+        Args:
+            content: 要记录的内容
+            filename: 文件名
+        """
+        with self._lock:
+            file_path = self._output_dir / filename
+            with file_path.open("a", encoding="utf-8") as f:
+                f.write(content)
+                f.write("\n")
+    
+    def get_summary(self) -> Dict[str, Any]:
+        """获取输出摘要
+        
+        Returns:
+            包含输出统计的字典
+        """
+        summary = {
+            "output_dir": str(self._output_dir),
+            "timestamp": self._timestamp,
+            "files": {
+                "conversation": self.conversation_file.exists(),
+                "user_profile": self.user_profile_file.exists(),
+                "script_log": self.script_log_file.exists(),
+            },
+            "agent_prompt_counts": dict(self._agent_counters),
+        }
+        return summary
+    
+    def __repr__(self) -> str:
+        return f"OutputManager(output_dir={self._output_dir})"
+
+
+# =================================================
+# = Agent 提示词记录钩子
+# =================================================
+class AgentPromptLogger:
+    """Agent 提示词记录器
+    
+    作为中间层，让 Agent 可以通过简单的 API 记录提示词，
+    而不需要直接依赖 OutputManager。
+    
+    Usage:
+        # 在 pipeline 初始化时设置
+        prompt_logger = AgentPromptLogger(output_manager)
+        
+        # 在 agent 中使用
+        prompt_logger.log("user", prompt_content, session_id=1, turn_id=3)
+    """
+    
+    def __init__(self, output_manager: Optional[OutputManager] = None):
+        """初始化
+        
+        Args:
+            output_manager: 输出管理器。如果为 None，则不记录任何内容
+        """
+        self._output_manager = output_manager
+    
+    @property
+    def enabled(self) -> bool:
+        """是否启用记录"""
+        return self._output_manager is not None
+    
+    def set_output_manager(self, output_manager: OutputManager) -> None:
+        """设置输出管理器"""
+        self._output_manager = output_manager
+    
+    def log(
+        self,
+        agent_name: str,
+        prompt_content: str,
+        session_id: Optional[int] = None,
+        turn_id: Optional[int] = None,
+        **extra_metadata,
+    ) -> Optional[Path]:
+        """记录 Agent 提示词
+        
+        Args:
+            agent_name: Agent 名称
+            prompt_content: 提示词内容
+            session_id: 会话 ID
+            turn_id: 轮次 ID
+            **extra_metadata: 额外的元数据
+            
+        Returns:
+            保存的文件路径，如果未启用则返回 None
+        """
+        if not self.enabled:
+            return None
+        
+        metadata = {}
+        if session_id is not None:
+            metadata["Session"] = session_id
+        if turn_id is not None:
+            metadata["Turn"] = turn_id
+        metadata.update(extra_metadata)
+        
+        return self._output_manager.log_agent_prompt(
+            agent_name=agent_name,
+            prompt_content=prompt_content,
+            metadata=metadata if metadata else None,
+        )
+
+
+# 全局提示词记录器（默认未启用）
+_global_prompt_logger = AgentPromptLogger(None)
+
+
+def get_prompt_logger() -> AgentPromptLogger:
+    """获取全局提示词记录器"""
+    return _global_prompt_logger
+
+
+def set_prompt_logger(logger: AgentPromptLogger) -> None:
+    """设置全局提示词记录器"""
+    global _global_prompt_logger
+    _global_prompt_logger = logger
+
+
+# =================================================
+# = LangChain 回调 - 自动捕获提示词
+# =================================================
+try:
+    from langchain_core.callbacks import BaseCallbackHandler
+    from langchain_core.messages import BaseMessage
+    from typing import List as TypingList
+    
+    class PromptLoggingCallback(BaseCallbackHandler):
+        """LangChain 回调处理器 - 自动捕获并记录发送给 LLM 的提示词
+        
+        同时支持性能监控（如果启用了 MILETALK_PROFILING）
+        
+        Usage:
+            output_manager = OutputManager(base_dir="output")
+            callback = PromptLoggingCallback(output_manager, agent_name="user")
+            
+            # 在 chain 调用时使用
+            result = chain.invoke(payload, config={"callbacks": [callback]})
+        """
+        
+        def __init__(
+            self, 
+            output_manager: OutputManager,
+            agent_name: str,
+            session_id: Optional[int] = None,
+            turn_id: Optional[int] = None,
+            extra_metadata: Optional[Dict[str, Any]] = None,
+        ):
+            """初始化回调处理器
+            
+            Args:
+                output_manager: 输出管理器
+                agent_name: Agent 名称
+                session_id: 会话 ID（可选）
+                turn_id: 轮次 ID（可选）
+                extra_metadata: 额外元数据（可选）
+            """
+            super().__init__()
+            self.output_manager = output_manager
+            self.agent_name = agent_name
+            self.session_id = session_id
+            self.turn_id = turn_id
+            self.extra_metadata = extra_metadata or {}
+            
+            # 性能监控支持（延迟导入避免循环依赖）
+            self._profiler = None
+            self._profiling_enabled = False
+            try:
+                from miletalk.utils.profiler import is_profiling_enabled, get_profiler
+                if is_profiling_enabled():
+                    self._profiling_enabled = True
+                    self._profiler = get_profiler()
+            except ImportError:
+                pass
+        
+        def on_llm_start(self, serialized: Dict[str, Any], prompts, **kwargs) -> None:
+            """LLM 调用开始 - 记录性能（普通 LLM）"""
+            self._record_start(kwargs)
+        
+        def on_llm_end(self, response, **kwargs) -> None:
+            """LLM 调用结束 - 记录性能"""
+            self._record_end(response, kwargs)
+        
+        def _record_start(self, kwargs) -> None:
+            """记录调用开始（内部方法）"""
+            if self._profiling_enabled and self._profiler:
+                run_id = str(kwargs.get("run_id", id(self)))
+                self._profiler.record_start(
+                    run_id=run_id,
+                    agent=self.agent_name,
+                    session_id=self.session_id,
+                    turn_id=self.turn_id,
+                )
+        
+        def _record_end(self, response, kwargs) -> None:
+            """记录调用结束（内部方法）"""
+            if self._profiling_enabled and self._profiler:
+                run_id = str(kwargs.get("run_id", id(self)))
+                tokens = 0
+                if hasattr(response, 'llm_output') and response.llm_output:
+                    usage = response.llm_output.get('token_usage', {})
+                    tokens = usage.get('total_tokens', 0)
+                self._profiler.record_end(run_id=run_id, tokens=tokens)
+        
+        def on_chat_model_start(
+            self,
+            serialized: Dict[str, Any],
+            messages: TypingList[TypingList[BaseMessage]],
+            **kwargs,
+        ) -> None:
+            """当 Chat 模型开始调用时触发
+            
+            这是捕获提示词的最佳时机，因为 messages 包含了完整的渲染后提示词。
+            同时记录性能（开始时间）。
+            """
+            # 记录性能（开始）
+            self._record_start(kwargs)
+            
+            if not self.output_manager:
+                return
+            
+            # 格式化消息为可读文本
+            prompt_content = self._format_messages(messages)
+            
+            # 构建元数据
+            metadata = {}
+            if self.session_id is not None:
+                metadata["Session"] = self.session_id
+            if self.turn_id is not None:
+                metadata["Turn"] = self.turn_id
+            metadata.update(self.extra_metadata)
+            
+            # 记录提示词
+            self.output_manager.log_agent_prompt(
+                agent_name=self.agent_name,
+                prompt_content=prompt_content,
+                metadata=metadata if metadata else None,
+            )
+        
+        def _format_messages(self, messages: TypingList[TypingList[BaseMessage]]) -> str:
+            """将 LangChain 消息格式化为可读文本
+            
+            Args:
+                messages: LangChain 消息列表（通常是嵌套列表）
+                
+            Returns:
+                格式化后的文本
+            """
+            lines = []
+            
+            for batch in messages:
+                for msg in batch:
+                    role = msg.type.upper()  # 'human', 'ai', 'system' 等
+                    content = msg.content
+                    
+                    lines.append(f"### [{role}]")
+                    lines.append("")
+                    lines.append(content)
+                    lines.append("")
+                    lines.append("---")
+                    lines.append("")
+            
+            return "\n".join(lines)
+        
+        def update_context(
+            self,
+            session_id: Optional[int] = None,
+            turn_id: Optional[int] = None,
+            **extra_metadata,
+        ) -> "PromptLoggingCallback":
+            """更新上下文信息（返回新实例，不修改原实例）
+            
+            Args:
+                session_id: 新的会话 ID
+                turn_id: 新的轮次 ID
+                **extra_metadata: 额外的元数据
+                
+            Returns:
+                新的 PromptLoggingCallback 实例
+            """
+            new_metadata = dict(self.extra_metadata)
+            new_metadata.update(extra_metadata)
+            
+            return PromptLoggingCallback(
+                output_manager=self.output_manager,
+                agent_name=self.agent_name,
+                session_id=session_id if session_id is not None else self.session_id,
+                turn_id=turn_id if turn_id is not None else self.turn_id,
+                extra_metadata=new_metadata,
+            )
+
+
+    class PromptLoggingCallbackFactory:
+        """提示词记录回调工厂
+        
+        用于创建不同 agent 的回调实例，统一管理 OutputManager。
+        
+        Usage:
+            factory = PromptLoggingCallbackFactory(output_manager)
+            user_callback = factory.create("user", session_id=1, turn_id=1)
+            assistant_callback = factory.create("assistant", session_id=1, turn_id=1)
+        """
+        
+        def __init__(self, output_manager: Optional[OutputManager] = None):
+            """初始化工厂
+            
+            Args:
+                output_manager: 输出管理器。如果为 None，创建的回调将不记录任何内容
+            """
+            self.output_manager = output_manager
+        
+        @property
+        def enabled(self) -> bool:
+            """是否启用（有输出管理器）"""
+            return self.output_manager is not None
+        
+        def create(
+            self,
+            agent_name: str,
+            session_id: Optional[int] = None,
+            turn_id: Optional[int] = None,
+            **extra_metadata,
+        ) -> Optional[PromptLoggingCallback]:
+            """创建指定 agent 的回调实例
+            
+            Args:
+                agent_name: Agent 名称
+                session_id: 会话 ID
+                turn_id: 轮次 ID
+                **extra_metadata: 额外元数据
+                
+            Returns:
+                PromptLoggingCallback 实例，如果未启用则返回 None
+            """
+            if not self.enabled:
+                return None
+            
+            return PromptLoggingCallback(
+                output_manager=self.output_manager,
+                agent_name=agent_name,
+                session_id=session_id,
+                turn_id=turn_id,
+                extra_metadata=extra_metadata if extra_metadata else None,
+            )
+
+except ImportError:
+    # 如果 langchain 未安装，提供空实现
+    PromptLoggingCallback = None  # type: ignore
+    PromptLoggingCallbackFactory = None  # type: ignore
+

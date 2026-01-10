@@ -13,7 +13,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.llmconfig import get_llm
+from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import Memory
 from miletalk.core.output_patches import fix_json_output
 
@@ -51,7 +51,8 @@ class RecallerAgent:
     def __init__(self, llm):
         self.llm = llm
         self.output_parser = JsonOutputParser()
-        self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("recaller.md"))
+        # 使用 KVCache 优化的 prompt 加载
+        self.prompt = load_prompt_with_kvcache(PROMPTS_DIR / "recaller.md")
         self.chain = self._create_chain(self.prompt)
         
         print(_colorize("=" * 60, "banner"))
@@ -99,7 +100,8 @@ class RecallerAgent:
         current_stage: str,
         memories: List[Memory],
         conversation_history: List = None,
-        current_time = None
+        current_time = None,
+        callbacks: list = None
     ) -> tuple[List[Memory], bool, str, bool]:
         """
         根据当前对话上下文筛选相关记忆
@@ -129,7 +131,12 @@ class RecallerAgent:
         }
         
         try:
-            result = self.chain.invoke(payload)
+            # 构建 config，支持回调
+            config = {}
+            if callbacks:
+                config["callbacks"] = callbacks
+            
+            result = self.chain.invoke(payload, config=config if config else None)
         except OutputParserException as exc:
             print(f"[{timestamp}] RecallerAgent 解析失败: {exc}")
             # 失败时返回所有记忆（降级处理）
