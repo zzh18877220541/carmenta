@@ -212,17 +212,6 @@ def generate_session_from_script(
     if schedule_type == "memory" and scenario.pre_memories:
         memory_topic = ", ".join([m.description for m in scenario.pre_memories])
     
-    # 构建导航上下文（如果是导航场景）
-    navigation_context = ""
-    if schedule_type == "navigation" and isinstance(schedule, NavigationSchedule):
-        navigation_context = f"""
-目的地: {schedule.destination or '未知'}
-用户说的时间: {schedule.user_time_expression}
-用户记忆是否正确: {'是' if schedule.correct else '否'}
-"""
-        if not schedule.correct:
-            navigation_context += f"实际时间: {schedule.actual_time_expression}\n"
-    
     # 对话生成循环
     turn_id = 1
     stage_start_turn_index = 0
@@ -275,7 +264,7 @@ def generate_session_from_script(
         
         # 生成助手轮次
         
-        assistant_turn = assistant.generate_turn(
+        assistant_turn, navigation_tool_results = assistant.generate_turn(
             script, session, relevant_memories, user_profile, turn_id,
             current_stage=current_stage,
             stage_index=stage_index,
@@ -289,14 +278,14 @@ def generate_session_from_script(
             formatter=formatter,
         )
         
-        # Answer Checker - 判断是否使用了记忆
+        # Answer Checker - 判断是否使用了记忆或导航工具结果
         session_context = [{"speaker": t.speaker, "text": t.text} for t in session.turns]
         is_answer = answer_checker.check(
             recalled_memories=relevant_memories,
             user_text=user_turn.text or "",
             assistant_text=assistant_turn.text or "",
             session_context=session_context,
-            navigation_context=navigation_context,
+            navigation_tool_results=navigation_tool_results,
             callbacks=answer_checker_callbacks,
         )
         assistant_turn.answer = is_answer

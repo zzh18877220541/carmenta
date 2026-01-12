@@ -230,6 +230,48 @@ class AssistantAgent:
         except Exception as e:
             return f"工具执行错误: {str(e)}"
     
+    # 导航相关工具名称
+    NAVIGATION_TOOLS = {"query_navigation_by_date", "query_navigation_by_destination"}
+    
+    def _extract_navigation_tool_results(self, tool_results: List[Dict]) -> List[Dict]:
+        """
+        从工具调用结果中提取导航相关的结果
+        
+        包括：
+        - 直接调用的导航工具结果
+        - Skill 内部调用的导航工具结果（从 Skill 返回值中解析）
+        
+        Args:
+            tool_results: 工具调用结果列表
+            
+        Returns:
+            导航工具调用结果列表
+        """
+        navigation_results = []
+        
+        for result in tool_results:
+            tool_name = result.get("name", "")
+            
+            # 直接的导航工具调用
+            if tool_name in self.NAVIGATION_TOOLS:
+                navigation_results.append(result)
+            
+            # Skill 激活器的返回值（包含嵌套的工具结果）
+            elif tool_name.startswith("activate_"):
+                try:
+                    # 尝试解析 Skill 返回的 JSON
+                    skill_output = json.loads(result.get("result", "{}"))
+                    nested_results = skill_output.get("tool_results", [])
+                    
+                    # 从嵌套结果中提取导航工具
+                    for nested in nested_results:
+                        if nested.get("name") in self.NAVIGATION_TOOLS:
+                            navigation_results.append(nested)
+                except (json.JSONDecodeError, TypeError):
+                    pass
+        
+        return navigation_results
+    
     def _run_tool_loop(
         self, 
         messages: List, 
@@ -239,6 +281,7 @@ class AssistantAgent:
         callbacks: list = None,
         skill_name: str = None,
         formatter = None,
+        tool_results_collector: List[Dict] = None,
     ) -> AIMessage:
         """
         执行工具调用循环
@@ -251,6 +294,7 @@ class AssistantAgent:
             callbacks: 回调列表
             skill_name: Skill 名称（用于日志）
             formatter: 输出格式化器
+            tool_results_collector: 可选的列表，用于收集工具调用结果
         
         Returns:
             最终的 AI 消息
@@ -291,6 +335,14 @@ class AssistantAgent:
                     timestamp = datetime.now().strftime("%H:%M:%S")
                     result_preview = result[:100] + "..." if len(result) > 100 else result
                     print(f"  📋 [{timestamp}]{prefix} 工具结果: {result_preview}")
+                
+                # 收集工具调用结果（如果提供了收集器）
+                if tool_results_collector is not None:
+                    tool_results_collector.append({
+                        "name": tool_name,
+                        "args": tool_args,
+                        "result": result,
+                    })
                 
                 # 添加工具结果到消息
                 messages.append(ToolMessage(
@@ -351,6 +403,8 @@ class AssistantAgent:
         # 4. 绑定工具并执行循环
         skill_llm = self.llm.bind_tools(skill_tools)
         
+        # 收集工具调用结果（Skill 内部也需要收集，以便传递给父级）
+        skill_tool_results = []
         response = self._run_tool_loop(
             messages=messages,
             llm_with_tools=skill_llm,
@@ -359,9 +413,15 @@ class AssistantAgent:
             callbacks=callbacks,
             skill_name=skill.name,
             formatter=formatter,
+            tool_results_collector=skill_tool_results,
         )
         
-        return response.content
+        # 返回响应内容和工具调用结果（以 JSON 格式编码）
+        result = {
+            "response": response.content,
+            "tool_results": skill_tool_results,
+        }
+        return json.dumps(result, ensure_ascii=False)
 
     def _create_skill_activators(self, context: Dict[str, Any], callbacks: list = None, formatter = None) -> List:
         """
@@ -423,7 +483,6 @@ class AssistantAgent:
         needs_user_info: bool = False,
         missing_info: str = "",
         has_reminder: bool = False,
-        navigation_context: str = "",  # 已废弃
         callbacks: list = None,
         formatter = None,
     ) -> Turn:
@@ -487,6 +546,9 @@ class AssistantAgent:
             HumanMessage(content=context_message)
         ]
         
+        # 收集工具调用结果（用于 answer_checker 判断导航信息使用）
+        tool_results_collector = []
+        
         try:
             # 执行工具调用循环
             response = self._run_tool_loop(
@@ -496,6 +558,7 @@ class AssistantAgent:
                 max_iterations=MAX_TOOL_ITERATIONS,
                 callbacks=callbacks,
                 formatter=formatter,
+                tool_results_collector=tool_results_collector,
             )
             
             # 解析响应
@@ -532,7 +595,11 @@ class AssistantAgent:
             answer=False,
             tool_call=tool_call_obj,
         )
-        return assistant_turn
+        
+        # 处理 Skill 返回的嵌套工具结果
+        all_tool_results = self._extract_navigation_tool_results(tool_results_collector)
+        
+        return assistant_turn, all_tool_results
 
 
 # ============================================================
