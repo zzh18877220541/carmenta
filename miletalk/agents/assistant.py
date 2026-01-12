@@ -482,7 +482,7 @@ class AssistantAgent:
             activators.append(activator)
         
         return activators
-
+    
     def generate_turn(
         self, 
         script: Script, 
@@ -599,13 +599,26 @@ class AssistantAgent:
             raise
 
         # 处理 tool_call
-        raw_tool_call = assistant_turn_data.get("tool_call")
+        # 优先从实际执行的工具调用中提取（真实工具调用系统）
         tool_call_obj = None
-        if raw_tool_call:
-            if isinstance(raw_tool_call, list) and len(raw_tool_call) > 0:
-                raw_tool_call = raw_tool_call[0]
-            if isinstance(raw_tool_call, dict):
-                tool_call_obj = ToolCall(**raw_tool_call)
+        
+        # 查找 start_navigation 调用（用于记录导航行为）
+        for tool_result in tool_results_collector:
+            if tool_result.get("name") == "start_navigation":
+                tool_call_obj = ToolCall(
+                    name="start_navigation",
+                    arguments=tool_result.get("args", {})
+                )
+                break  # 使用第一个 start_navigation 调用
+        
+        # 如果没有 start_navigation，尝试从响应文本解析（兼容旧逻辑）
+        if not tool_call_obj:
+            raw_tool_call = assistant_turn_data.get("tool_call")
+            if raw_tool_call:
+                if isinstance(raw_tool_call, list) and len(raw_tool_call) > 0:
+                    raw_tool_call = raw_tool_call[0]
+                if isinstance(raw_tool_call, dict):
+                    tool_call_obj = ToolCall(**raw_tool_call)
         
         assistant_turn = Turn(
             id=turn_id,
