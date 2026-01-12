@@ -11,15 +11,13 @@ from __future__ import annotations
 from typing import List, Optional, Dict, Any, Callable
 from datetime import datetime
 import json
-from pathlib import Path
-from dotenv import load_dotenv
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage, AIMessage, ToolMessage, SystemMessage
 from langchain_core.tools import tool
 
-from miletalk.llmconfig import get_llm
+from miletalk.config import get_llm, get_prompts_dir
 from miletalk.core.models import Script, Turn, Session, ToolCall, Memory, UserProfile
 from miletalk.core.output_patches import fix_json_output
 from miletalk.core.tools import (
@@ -31,10 +29,7 @@ from miletalk.core.tools import (
 )
 from miletalk.skills import get_skill_registry, SkillDefinition
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
-
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "Assistant"
+PROMPTS_DIR = get_prompts_dir("Assistant")
 
 
 # ============================================================
@@ -616,7 +611,7 @@ class AssistantAgent:
 # 模块级实例化
 # ============================================================
 
-from miletalk.llmconfig import get_agent_model, get_agent_temperature
+from miletalk.config import get_agent_model, get_agent_temperature
 
 llm = get_llm(
     get_agent_model("assistant"), 

@@ -11,12 +11,13 @@ from __future__ import annotations
 from typing import List, Optional, Dict, Any
 from dataclasses import dataclass
 import json
-from pathlib import Path
-from dotenv import load_dotenv
 
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.llmconfig import get_llm, get_agent_model, get_agent_temperature, load_prompt_with_kvcache
+from miletalk.config import (
+    get_llm, get_agent_model, get_agent_temperature, load_prompt_with_kvcache,
+    get_prompts_dir, colorize, get_verbose_scheduler
+)
 from miletalk.core.models import (
     Scenario, GeneralTopic, ToolCallTopic, PreferenceTopic, 
     PreferenceRecallTopic, TopicType, UserProfile
@@ -24,35 +25,13 @@ from miletalk.core.models import (
 from miletalk.core.output_patches import fix_json_output
 from miletalk.core.preference_manager import get_preference_topic_manager
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
+PROMPTS_DIR = get_prompts_dir("TopicSelector")
 
-# 提示词目录
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "TopicSelector"
-
-# 日志颜色
-RESET = "\033[0m"
-COLORS = {
-    "banner": "\033[95m",
-    "title": "\033[94m",
-    "info": "\033[96m",
-    "success": "\033[92m",
-    "detail": "\033[90m",
-    "warning": "\033[93m",
-}
-
-# 静默模式
-_SILENT_MODE = False
-
-def set_silent_mode(silent: bool = True):
-    global _SILENT_MODE
-    _SILENT_MODE = silent
 
 def _log(message: str, tone: str = "detail") -> None:
-    if _SILENT_MODE:
-        return
-    color = COLORS.get(tone, "")
-    print(f"{color}{message}{RESET if color else ''}")
+    """输出日志（受 verbose_scheduler 开关控制）"""
+    if get_verbose_scheduler():
+        print(colorize(message, tone))
 
 
 @dataclass

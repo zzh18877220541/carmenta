@@ -9,16 +9,11 @@ from __future__ import annotations
 from typing import Dict, Any, Optional
 from datetime import datetime
 import json
-from pathlib import Path
-from dotenv import load_dotenv
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.llmconfig import get_llm, get_agent_model, get_agent_temperature
-
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
+from miletalk.config import get_llm, get_agent_model, get_agent_temperature
 
 
 # ============================================================

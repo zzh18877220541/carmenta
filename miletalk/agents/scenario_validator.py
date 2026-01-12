@@ -9,20 +9,14 @@
 from __future__ import annotations
 from typing import Optional
 import json
-from pathlib import Path
-from dotenv import load_dotenv
 
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.llmconfig import get_llm, get_agent_model, get_agent_temperature, load_prompt_with_kvcache
+from miletalk.config import get_llm, get_agent_model, get_agent_temperature, load_prompt_with_kvcache, get_prompts_dir
 from miletalk.core.models import Scenario, UserProfile
 from miletalk.core.output_patches import fix_json_output
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
-
-# 提示词目录
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "ScenarioValidator"
+PROMPTS_DIR = get_prompts_dir("ScenarioValidator")
 
 
 class ScenarioValidatorAgent:

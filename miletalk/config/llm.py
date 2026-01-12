@@ -9,8 +9,6 @@ LangChain 核心概念：
 """
 
 from __future__ import annotations
-from pathlib import Path
-from dotenv import load_dotenv
 import os
 import re
 from typing import Tuple
@@ -20,8 +18,8 @@ from typing import Tuple
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 
-ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
+# 使用 settings 中的环境变量加载（避免重复）
+from miletalk.config.settings import ENV_FILE
 
 
 # ============================================================

@@ -9,33 +9,16 @@ from __future__ import annotations
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 import json
-from pathlib import Path
-from dotenv import load_dotenv
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
+from miletalk.config import get_llm, load_prompt_with_kvcache, get_prompts_dir, colorize
 from miletalk.core.models import Memory, Turn
 from miletalk.core.output_patches import fix_json_output
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
-
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "AnswerChecker"
-
-RESET = "\033[0m"
-COLORS = {
-    "info": "\033[96m",
-    "success": "\033[92m",
-    "detail": "\033[90m",
-    "warning": "\033[93m",
-}
-
-def _colorize(text: str, tone: str) -> str:
-    color = COLORS.get(tone, "")
-    return f"{color}{text}{RESET if color else ''}"
+PROMPTS_DIR = get_prompts_dir("AnswerChecker")
 
 
 class AnswerCheckerAgent:
@@ -55,7 +38,7 @@ class AnswerCheckerAgent:
         self.prompt = load_prompt_with_kvcache(PROMPTS_DIR / "answer_checker.md")
         self.chain = self._create_chain(self.prompt)
         
-        print(_colorize("✓ Answer 判断智能体初始化完成 (KVCache)", "success"))
+        print(colorize("✓ Answer 判断智能体初始化完成 (KVCache)", "success"))
     
     def _create_chain(self, prompt: ChatPromptTemplate):
         """创建 LangChain 链"""
@@ -180,6 +163,6 @@ other_kwargs = {
     },
 }
 
-from miletalk.llmconfig import get_agent_model, get_agent_temperature
+from miletalk.config import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("answer_checker"), temperature=get_agent_temperature("answer_checker"), other_kwargs=other_kwargs)
 answer_checker = AnswerCheckerAgent(llm)

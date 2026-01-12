@@ -6,36 +6,16 @@ from __future__ import annotations
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 import json
-from pathlib import Path
-from dotenv import load_dotenv
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
+from miletalk.config import get_llm, load_prompt_with_kvcache, get_prompts_dir, colorize
 from miletalk.core.models import Script, Turn, Session
 from miletalk.core.output_patches import fix_json_output
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
-
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "Director"
-
-RESET = "\033[0m"
-COLORS = {
-    "banner": "\033[95m",
-    "title": "\033[94m",
-    "info": "\033[96m",
-    "success": "\033[92m",
-    "detail": "\033[90m",
-    "warning": "\033[93m",
-    "error": "\033[91m",
-}
-
-def _colorize(text: str, tone: str) -> str:
-    color = COLORS.get(tone, "")
-    return f"{color}{text}{RESET if color else ''}"
+PROMPTS_DIR = get_prompts_dir("Director")
 
 
 class DirectorAgent:
@@ -59,9 +39,9 @@ class DirectorAgent:
         # 阶段状态管理（按 script.id 存储）
         self._stage_states: Dict[str, Dict[str, Any]] = {}
         
-        print(_colorize("=" * 60, "banner"))
-        print(_colorize(" 导演智能体初始化完成 ", "title"))
-        print(_colorize("=" * 60, "banner"))
+        print(colorize("=" * 60, "banner"))
+        print(colorize(" 导演智能体初始化完成 ", "title"))
+        print(colorize("=" * 60, "banner"))
 
     def _load_prompt_from_file(self, filename: str) -> str:
         """从 markdown 文件加载提示词"""
@@ -246,7 +226,7 @@ other_kwargs = {
         "type": "json_object"
     },
 }
-from miletalk.llmconfig import get_agent_model, get_agent_temperature
+from miletalk.config import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("director"), temperature=get_agent_temperature("director"), other_kwargs=other_kwargs)
 director = DirectorAgent(llm)
 

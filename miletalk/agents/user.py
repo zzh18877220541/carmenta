@@ -6,24 +6,19 @@ from __future__ import annotations
 from typing import List, Optional
 from datetime import datetime
 import json
-from pathlib import Path
-from dotenv import load_dotenv
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
+from miletalk.config import get_llm, load_prompt_with_kvcache, get_prompts_dir
 from miletalk.core.models import (
     Script, Turn, Session, Memory, UserProfile
 )
 from miletalk.core.output_patches import fix_json_output
 from miletalk.core.time_utils import format_datetime_with_relative_weekday
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
-
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "User"
+PROMPTS_DIR = get_prompts_dir("User")
 
 
 class UserAgent:
@@ -215,6 +210,6 @@ other_kwargs = {
         "type": "json_object"
     },
 }
-from miletalk.llmconfig import get_agent_model, get_agent_temperature
+from miletalk.config import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("user"), temperature=get_agent_temperature("user"), other_kwargs=other_kwargs)
 user = UserAgent(llm=llm)

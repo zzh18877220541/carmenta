@@ -5,22 +5,17 @@ ManagerAgent - 记忆管理智能体
 
 from __future__ import annotations
 from typing import Any, Dict, List
-from pathlib import Path
-from dotenv import load_dotenv
 from datetime import datetime
+import json
+
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
+from miletalk.config import get_llm, load_prompt_with_kvcache, get_prompts_dir
 from miletalk.core.models import Turn, Memory
 from miletalk.core.output_patches import fix_json_output
 
-import json
-
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
-
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "Manager"
+PROMPTS_DIR = get_prompts_dir("Manager")
 
 
 class ManagerAgent:
@@ -140,7 +135,7 @@ other_kwargs = {
     },
 }
 
-from miletalk.llmconfig import get_agent_model, get_agent_temperature
+from miletalk.config import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("manager"), temperature=get_agent_temperature("manager"), other_kwargs=other_kwargs)
 
 memagent = ManagerAgent(llm)

@@ -23,6 +23,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from miletalk.workflows.pipeline import generate_pipeline, PipelineResult
 from miletalk.presentation.output_manager import OutputManager
 from miletalk.utils.profiler import is_profiling_enabled, get_profiler
+from miletalk.config import set_verbose_scheduler
 
 
 # =================================================
@@ -67,6 +68,7 @@ REVIEW_REASONING_MAX_LENGTH = 1000  # 审核推理文字显示的最大长度
 
 # 输出配置
 ENABLE_CONSOLE = True
+VERBOSE_SCHEDULER = False  # 是否输出调度器详细信息（编剧、话题选择、时间调度）
 OUTPUT_BASE_DIR = PROJECT_ROOT / "output"  # 输出基础目录，实际输出会在时间戳子目录中
 
 
@@ -74,6 +76,9 @@ OUTPUT_BASE_DIR = PROJECT_ROOT / "output"  # 输出基础目录，实际输出�
 # = 主函数
 # =================================================
 def main():
+    # 设置调度器详细输出开关
+    set_verbose_scheduler(VERBOSE_SCHEDULER)
+    
     # 创建输出管理器（自动生成时间戳目录）
     output_manager = OutputManager(base_dir=OUTPUT_BASE_DIR)
     

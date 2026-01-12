@@ -3,20 +3,15 @@ ProfileGenerator Agent - 用户档案生成智能体
 """
 
 from __future__ import annotations
-from pathlib import Path
-from dotenv import load_dotenv
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
+from miletalk.config import get_llm, load_prompt_with_kvcache, get_prompts_dir
 from miletalk.core.models import UserProfile
 from miletalk.core.output_patches import fix_json_output
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
-
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "ProfileGenerator"
+PROMPTS_DIR = get_prompts_dir("ProfileGenerator")
 
 
 class ProfileGeneratorAgent:
@@ -77,7 +72,7 @@ class ProfileGeneratorAgent:
 
 
 # 创建全局实例
-from miletalk.llmconfig import get_agent_model, get_agent_temperature
+from miletalk.config import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("profile"), temperature=get_agent_temperature("profile"))
 profile_generator = ProfileGeneratorAgent(llm)
 

@@ -6,34 +6,20 @@ from __future__ import annotations
 from typing import Optional, Dict
 from datetime import datetime
 import json
-from pathlib import Path
-from dotenv import load_dotenv
 
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
+from miletalk.config import get_llm, load_prompt_with_kvcache, get_prompts_dir, colorize, get_verbose_scheduler
 from miletalk.core.models import Scenario
 from miletalk.core.output_patches import fix_json_output
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
+PROMPTS_DIR = get_prompts_dir("TimeScheduler")
 
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "TimeScheduler"
 
-RESET = "\033[0m"
-COLORS = {
-    "banner": "\033[95m",
-    "title": "\033[94m",
-    "info": "\033[96m",
-    "success": "\033[92m",
-    "detail": "\033[90m",
-    "warning": "\033[93m",
-    "error": "\033[91m",
-}
-
-def _colorize(text: str, tone: str) -> str:
-    color = COLORS.get(tone, "")
-    return f"{color}{text}{RESET if color else ''}"
+def _log(message: str, tone: str = "detail") -> None:
+    """输出日志（受 verbose_scheduler 开关控制）"""
+    if get_verbose_scheduler():
+        print(colorize(message, tone))
 
 
 class TimeSchedulerAgent:
@@ -62,9 +48,9 @@ class TimeSchedulerAgent:
             "memory": self._create_chain_for_type("memory"),
         }
         
-        print(_colorize("=" * 60, "banner"))
-        print(_colorize(" 时间调度智能体初始化完成 ", "title"))
-        print(_colorize("=" * 60, "banner"))
+        _log("=" * 60, "banner")
+        _log(" 时间调度智能体初始化完成 ", "title")
+        _log("=" * 60, "banner")
 
     def _load_prompt_from_file(self, filename: str) -> str:
         """从 markdown 文件加载提示词"""
@@ -142,7 +128,7 @@ class TimeSchedulerAgent:
             }
         """
         timestamp = datetime.now().strftime("%H:%M:%S")
-        print(f"⏰ [{timestamp}] 时间调度: {schedule_type.upper()} · {scenario.name}")
+        _log(f"⏰ [{timestamp}] 时间调度: {schedule_type.upper()} · {scenario.name}", "info")
         
         # 根据类型路由到对应的 chain
         if schedule_type not in self.chains:
@@ -168,7 +154,7 @@ class TimeSchedulerAgent:
             
             result = chain.invoke(payload, config=config if config else None)
         except Exception as exc:
-            print(f"⏰ [{timestamp}] 时间调度失败: {exc}")
+            _log(f"⏰ [{timestamp}] 时间调度失败: {exc}", "error")
             raise
         
         # 解析时间字符串为 datetime 对象
@@ -184,11 +170,10 @@ class TimeSchedulerAgent:
             result_memory_topic_time = memory_topic_time
         
         # 打印结果
-        print(f"⏰ [{timestamp}] 生成时间: {start_time.strftime('%m-%d %H:%M')} → {end_time.strftime('%m-%d %H:%M')}", end="")
+        time_msg = f"⏰ [{timestamp}] 生成时间: {start_time.strftime('%m-%d %H:%M')} → {end_time.strftime('%m-%d %H:%M')}"
         if result_memory_topic_time:
-            print(f" | 记忆事件: {result_memory_topic_time.strftime('%m-%d %H:%M')}")
-        else:
-            print()
+            time_msg += f" | 记忆事件: {result_memory_topic_time.strftime('%m-%d %H:%M')}"
+        _log(time_msg, "info")
         
         return {
             "start_time": start_time,
@@ -204,6 +189,6 @@ other_kwargs = {
     },
 }
 
-from miletalk.llmconfig import get_agent_model, get_agent_temperature
+from miletalk.config import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("time_scheduler"), temperature=get_agent_temperature("time_scheduler"), other_kwargs=other_kwargs)
 time_scheduler = TimeSchedulerAgent(llm)

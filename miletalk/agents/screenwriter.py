@@ -11,8 +11,6 @@ from __future__ import annotations
 from typing import List, Optional, TYPE_CHECKING
 from datetime import datetime, timedelta
 import json
-from pathlib import Path
-from dotenv import load_dotenv
 from queue import Queue
 import threading
 
@@ -20,7 +18,10 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
 # 导入配置和模型
-from miletalk.llmconfig import get_llm, load_prompt_with_kvcache
+from miletalk.config import (
+    get_llm, load_prompt_with_kvcache, get_prompts_dir, 
+    LOGS_DIR, colorize, get_verbose_scheduler
+)
 from miletalk.core.models import (
     Topic, Scenario, MemoryTopic, ScriptSchedule, Script, 
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
@@ -33,39 +34,20 @@ from miletalk.core.preference_manager import get_preference_topic_manager
 if TYPE_CHECKING:
     from miletalk.core.navigationtools import NavigationTools
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=ENV_FILE, override=False)
+PROMPTS_DIR = get_prompts_dir("Screenwriter")
+LOG_FILE = LOGS_DIR / "screenwriter.log"
 
-# 提示词文件路径
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "Screenwriter"
-
-RESET = "\033[0m"
-COLORS = {
-    "banner": "\033[95m",
-    "title": "\033[94m",
-    "info": "\033[96m",
-    "success": "\033[92m",
-    "detail": "\033[90m",
-    "warning": "\033[93m",
-}
-
-def _colorize(text: str, tone: str) -> str:
-    color = COLORS.get(tone, "")
-    return f"{color}{text}{RESET if color else ''}"
-
-
-LOG_DIR = Path(__file__).resolve().parents[2] / "logs"
-LOG_DIR.mkdir(parents=True, exist_ok=True)
-LOG_FILE = LOG_DIR / "screenwriter.log"
 
 def _log(message: str, tone: str = "detail") -> None:
+    """输出日志（控制台受 verbose_scheduler 开关控制，日志文件始终写入）"""
     lines = message.splitlines() or [""]
-    colored_lines = [_colorize(line, tone) if tone else line for line in lines]
+    
+    # 只有在 verbose 模式下才输出到控制台
+    if get_verbose_scheduler():
+        for line in lines:
+            print(colorize(line, tone))
 
-    # 只有在非静默模式下才输出到控制台
-    for line in colored_lines:
-        print(line)
-
+    # 日志文件始终写入
     with LOG_FILE.open("a", encoding="utf-8") as fp:
         for raw_line in lines:
             fp.write(f"{raw_line}\n")
@@ -668,14 +650,14 @@ class ScreenwriterAgent:
             )
             
             self.script_queue.put(script)
-            print(_colorize(f"[编剧] 已生成脚本并入队: {scenario_name} ({schedule_type})", "success"))
+            _log(f"[编剧] 已生成脚本并入队: {scenario_name} ({schedule_type})", "success")
             
             # 调用回调函数记录脚本
             if on_script_generated:
                 on_script_generated(script)
             
         except Exception as e:
-            print(f"编剧智能体生成脚本失败: {e}")
+            _log(f"编剧智能体生成脚本失败: {e}", "warning")
             raise e
 
 
@@ -685,6 +667,6 @@ other_kwargs = {
         "type": "json_object"
     },
 }
-from miletalk.llmconfig import get_agent_model, get_agent_temperature
+from miletalk.config import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("screenwriter"), temperature=get_agent_temperature("screenwriter"), other_kwargs=other_kwargs)
 screenwriter = ScreenwriterAgent(llm)
