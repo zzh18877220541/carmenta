@@ -1,0 +1,171 @@
+"""
+全局配置模块
+
+所有配置常量集中在此文件，包括：
+- 路径配置
+- 颜色配置
+- LLM 模型配置
+- 流水线配置
+- 运行时开关
+"""
+from pathlib import Path
+from dotenv import load_dotenv
+
+
+# ============================================================
+# 路径配置
+# ============================================================
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ENV_FILE = PROJECT_ROOT / ".env"
+PROMPTS_DIR = PROJECT_ROOT / "prompts"
+LOGS_DIR = PROJECT_ROOT / "logs"
+DATA_DIR = PROJECT_ROOT / "data"
+OUTPUT_DIR = PROJECT_ROOT / "output"
+
+# 确保日志目录存在
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
+
+# 加载环境变量（全局只加载一次）
+load_dotenv(dotenv_path=ENV_FILE, override=False)
+
+
+def get_prompts_dir(agent_name: str) -> Path:
+    """获取指定智能体的提示词目录"""
+    return PROMPTS_DIR / agent_name
+
+
+# ============================================================
+# 颜色配置
+# ============================================================
+
+RESET = "\033[0m"
+COLORS = {
+    "banner": "\033[95m",     # 紫色 - 横幅
+    "title": "\033[94m",      # 蓝色 - 标题
+    "info": "\033[96m",       # 青色 - 信息
+    "success": "\033[92m",    # 绿色 - 成功
+    "detail": "\033[90m",     # 灰色 - 详情
+    "warning": "\033[93m",    # 黄色 - 警告
+    "error": "\033[91m",      # 红色 - 错误
+    "assistant": "\033[92m",  # 绿色 - 助手
+    "user": "\033[93m",       # 黄色 - 用户
+    "tool_call": "\033[38;5;208m",   # 橙色 - 工具调用
+    "tool_result": "\033[94m",       # 蓝色 - 工具结果
+}
+
+
+def colorize(text: str, tone: str) -> str:
+    """为文本添加颜色"""
+    color = COLORS.get(tone, "")
+    return f"{color}{text}{RESET if color else ''}"
+
+
+# ============================================================
+# LLM 模型配置
+# ============================================================
+
+# 每个 Agent 使用的模型
+AGENT_MODELS = {
+    "user": "CLAUDE",
+    "assistant": "CLAUDE",
+    "director": "GEMINI",
+    "screenwriter": "DEEPSEEK",
+    "topic_selector": "DEEPSEEK",
+    "time_scheduler": "DEEPSEEK",
+    "manager": "CLAUDE",
+    "recaller": "CLAUDE",
+    "profile": "DEEPSEEK",
+    "navigator": "DEEPSEEK",
+    "scenario_validator": "DEEPSEEK",
+    "reviewer": "GEMINI3_PRO",
+    "answer_checker": "DEEPSEEK",
+    "world_knowledge": "GEMINI",
+}
+
+# 每个 Agent 的 Temperature
+AGENT_TEMPERATURES = {
+    "user": 0.8,
+    "assistant": 0.7,
+    "director": 0.3,
+    "screenwriter": 0.7,
+    "topic_selector": 0.7,
+    "time_scheduler": 0.5,
+    "manager": 0.3,
+    "recaller": 0.3,
+    "profile": 0.7,
+    "navigator": 0.3,
+    "scenario_validator": 0.3,
+    "reviewer": 0.3,
+    "answer_checker": 0.1,
+    "world_knowledge": 0.7,
+}
+
+
+def get_agent_model(agent_name: str) -> str:
+    """获取指定 Agent 应使用的模型 provider"""
+    return AGENT_MODELS.get(agent_name, "DEEPSEEK")
+
+
+def get_agent_temperature(agent_name: str) -> float:
+    """获取指定 Agent 应使用的 temperature"""
+    return AGENT_TEMPERATURES.get(agent_name, 0.7)
+
+
+# ============================================================
+# 流水线配置
+# ============================================================
+
+# 对话组数量
+NUMBER_OF_GROUPS = 20
+
+# 脚本类型概率
+MEMORY_RATIO = 0.3       # 记忆脚本概率
+NAVIGATION_RATIO = 0.4   # 导航脚本概率（7个会话后可用）
+INSERT_RANGE = (0, 0)    # 记忆组中插入的标准脚本数量
+
+# 记忆管理
+MEMORY_FILE = str(DATA_DIR / "memories.json")
+CLEAR_MEMORY_ON_EXIT = True
+
+# 导航记录
+NAVIGATION_FILE = str(DATA_DIR / "navigation.json")
+ENABLE_NAVIGATION_RECORDING = True
+CLEAR_NAVIGATION_ON_EXIT = True
+
+# 话题选择
+TOPIC_COUNTS = {
+    "general_count": 1,
+    "tool_count": 1,
+    "preference_count": 1,
+}
+
+# Checkpoint
+ENABLE_CHECKPOINT = True
+CHECKPOINT_INTERVAL = 1
+CHECKPOINT_PATH = None
+
+# 审核
+REVIEW_REASONING_MAX_LENGTH = 1000
+
+# 输出
+ENABLE_CONSOLE = True
+OUTPUT_BASE_DIR = OUTPUT_DIR
+
+
+# ============================================================
+# 运行时开关
+# ============================================================
+
+_verbose_scheduler: bool = False
+
+
+def set_verbose_scheduler(enabled: bool):
+    """设置是否输出调度器详细信息（编剧、话题选择、时间调度）"""
+    global _verbose_scheduler
+    _verbose_scheduler = enabled
+
+
+def get_verbose_scheduler() -> bool:
+    """获取调度器详细输出开关状态"""
+    return _verbose_scheduler

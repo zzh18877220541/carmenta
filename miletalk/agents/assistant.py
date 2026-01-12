@@ -17,7 +17,8 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage, AIMessage, ToolMessage, SystemMessage
 from langchain_core.tools import tool
 
-from miletalk.config import get_llm, get_prompts_dir
+from miletalk.config import get_prompts_dir
+from miletalk.llm import get_llm
 from miletalk.core.models import Script, Turn, Session, ToolCall, Memory, UserProfile
 from miletalk.core.output_patches import fix_json_output
 from miletalk.core.tools import (

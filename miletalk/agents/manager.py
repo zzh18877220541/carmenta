@@ -11,7 +11,8 @@ import json
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.config import get_llm, load_prompt_with_kvcache, get_prompts_dir
+from miletalk.config import get_prompts_dir
+from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import Turn, Memory
 from miletalk.core.output_patches import fix_json_output
 

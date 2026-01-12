@@ -13,7 +13,8 @@ import json
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.config import get_llm, get_agent_model, get_agent_temperature
+from miletalk.config import get_agent_model, get_agent_temperature
+from miletalk.llm import get_llm
 
 
 # ============================================================

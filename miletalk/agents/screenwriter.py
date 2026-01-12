@@ -19,9 +19,9 @@ from langchain_core.output_parsers import JsonOutputParser
 
 # 导入配置和模型
 from miletalk.config import (
-    get_llm, load_prompt_with_kvcache, get_prompts_dir, 
-    LOGS_DIR, colorize, get_verbose_scheduler
+    get_prompts_dir, LOGS_DIR, colorize, get_verbose_scheduler
 )
+from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     Topic, Scenario, MemoryTopic, ScriptSchedule, Script, 
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
