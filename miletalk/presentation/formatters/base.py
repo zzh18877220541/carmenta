@@ -103,6 +103,17 @@ class OutputFormatter(ABC):
         """
         pass
     
+    def thought_output(self, text: str, prefix: str = ""):
+        """输出 AI 预告文本（可选实现）
+        
+        在调用工具之前输出 AI 说的话
+        
+        Args:
+            text: AI 的预告文本
+            prefix: 前缀
+        """
+        pass
+    
     def tool_call_output(self, tool_name: str, tool_args: dict, prefix: str = ""):
         """输出工具调用信息（可选实现）
         
@@ -179,6 +190,11 @@ class MultiOutputFormatter(OutputFormatter):
         """所有格式化器的记忆操作"""
         for formatter in self.formatters:
             formatter.memory_operation(operation_type, details)
+    
+    def thought_output(self, text: str, prefix: str = ""):
+        """所有格式化器的 AI 预告输出"""
+        for formatter in self.formatters:
+            formatter.thought_output(text, prefix)
     
     def tool_call_output(self, tool_name: str, tool_args: dict, prefix: str = ""):
         """所有格式化器的工具调用输出"""

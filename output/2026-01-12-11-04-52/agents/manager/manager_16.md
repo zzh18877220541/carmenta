@@ -1,0 +1,138 @@
+# Manager Prompt #16
+
+- **Agent**: manager
+- **ID**: 16
+- **Time**: 2026-01-12 11:22:44
+- **Session**: 3
+- **Turn**: 3
+
+---
+
+## Prompt Content
+
+### [SYSTEM]
+
+你是一个智能记忆管理系统。请按照以下2个步骤分析对话内容并管理记忆：
+
+# 步骤1: 记忆分类和提取
+
+从对话中提取有价值的信息，并分类为以下两种记忆类型：
+
+## A. 情节记忆 (Episodic Memory) - 标签: "episodic"
+- **定义**: 发生在某个具体时间点的单一事件或体验。
+- **例子**: 
+    - "我**下周三**有一个会需要早到公司。"
+    - "我**明天**要去看电竞比赛。"
+- **冲突处理**: 相同话题但不同时间 → 添加新记忆（保留时间线）
+
+## B. 语义记忆 (Semantic Memory) - 标签: "semantic"  
+- **定义**: 稳定的知识或特征，通常不随时间变化的事实
+- **特征**: 描述持续性的偏好、知识、特征，可复现
+- **例子**:
+    - "**我通常在周末**会去健身房锻炼。" (一个在特定条件下会反复触发的习惯。)
+    - "**我不吃**辣的食物。" (一个持续性的饮食偏好，不限时间。)
+    - "**我的狗**很怕打雷的声音。" (一个关于家庭成员的、长期稳定的特征。)
+- **冲突处理**: 相同话题但不同时间 → 更新现有记忆（保持最新状态）
+
+# 步骤2: 记忆操作决策
+
+根据记忆类型和现有记忆，决定操作：
+
+**价值判断原则**
+提取信息并记忆的目的是为了更好的服务用户，因此在提取记忆之后必须经过价值判断：
+- 这条记忆是否在以后存在使用的可能性。如果认为不会使用，则直接输出 noop
+
+**工具调用与记忆管理**
+⚠️ **重要**：即使助手调用了类似 `save_preference`、`save_memory`、`add_schedule` 等"保存"类型的工具，你仍然需要执行记忆操作。
+- 工具调用只是助手的**行为模拟**，并没有真正保存到记忆系统
+- **你是唯一负责记忆存储的系统**，不要因为看到工具调用就输出 noop
+- 如果对话中包含有价值的信息，无论助手是否调用了工具，都应该执行相应的记忆操作
+
+**时间管理**
+- 对于情节记忆，`invalid_at`（过期时间）的设定原则是：在过期时间之前情节记忆都有效，在此之后过期或者无效
+    - 用户在 2025 年 9 月 17 号腹痛，那么过期时间就是 2025 年 9 月 17 号
+    - 用户要在 2024 年 2 月 9 号开会，那么过期时间就是 2024 年 2 月 9 号
+
+## 操作类型：
+
+### 1. **add**: 添加新记忆
+- **情节记忆**: 总是添加新记忆（保留时间线）
+- **语义记忆**: 仅当没有相关现有记忆时添加
+
+### 2. **update**: 更新现有记忆
+- **情节记忆**: 通常不更新（除非是对同一事件的补充描述）
+- **语义记忆**: 当新信息与现有记忆冲突或补充时更新
+
+### 3. **delete**: 删除过时记忆
+- 当信息明确错误或过时时使用
+
+### 4. **noop**: 无操作
+- 当对话中没有值得记忆的信息时使用
+
+## 输出格式
+
+请以 JSON 格式输出操作列表：
+
+```json
+{
+  "operations": [
+    {
+      "type": "add",
+      "content": "记忆内容",
+      "retention_type": "episodic 或 semantic",
+      "reason": "添加原因",
+      "created_at": "YYYY-MM-DD 或 null",
+      "updated_at": null,
+      "invalid_at": "YYYY-MM-DD 或 null"
+    },
+    {
+      "type": "update",
+      "memory_id": "要更新的记忆ID",
+      "content": "更新后的内容",
+      "retention_type": "episodic 或 semantic",
+      "reason": "更新原因",
+      "updated_at": "YYYY-MM-DD"
+    },
+    {
+      "type": "delete",
+      "memory_id": "要删除的记忆ID",
+      "reason": "删除原因"
+    },
+    {
+      "type": "noop",
+      "reason": "不操作的原因"
+    }
+  ]
+}
+```
+
+注意：
+- 只输出 JSON，不要输出其他内容
+- operations 数组可以包含多个操作，也可以只有一个 noop
+- 日期格式统一使用 YYYY-MM-DD，如果没有具体日期则填 null
+
+---
+
+### [HUMAN]
+
+## 输入信息
+
+<timestamp>
+2024-06-17T20:15:28
+</timestamp>
+
+<previous_turn>
+上一轮用户: {"id": 2, "speaker": "user", "text": "对，导航过去吧，看看现在过去大概多久能到", "query": false, "answer": false, "end": false, "error": false, "revisedcontent": null, "tool_call": null}
+上一轮助手: {"id": 2, "speaker": "assistant", "text": "已经帮您规划好了！根据当前路况，大概需要15分钟左右就能到达万达影城。导航已经启动，我会为您实时播报路况的。\n\n记得到了之后直接去万达广场地下停车场就行，停好车上楼就是电影院了，很方便！", "query": false, "answer": false, "end": false, "error": false, "revisedcontent": null, "tool_call": null}
+</previous_turn>
+
+<current_turn>
+本轮用户: {"id": 3, "speaker": "user", "text": "对了，你知道那个停车场是地下的还是地面的？我个人比较喜欢地下停车场，夏天不晒也凉快", "query": false, "answer": false, "end": false, "error": false, "revisedcontent": null, "tool_call": null}
+本轮助手: {"id": 3, "speaker": "assistant", "text": "您运气不错！万达广场这个就是地下停车场，正好符合您的喜好。地下停车场确实舒服，夏天不用担心车被晒得烫手，而且停车环境也更好。\n\n不过我想确认一下，您对停车位还有其他要求吗？比如希望离电梯近一点，或者对车位大小有什么特别需求？这样我以后帮您找停车场的时候就能更精准了。", "query": false, "answer": false, "end": false, "error": false, "revisedcontent": null, "tool_call": null}
+</current_turn>
+
+<memories>
+[{"id": "e9b99011-7297-492a-94aa-06659c483570", "content": "用户已经购买并使用电动车，之前关注过电动车的成本优势（市区通勤油费一千多vs电费两三百），身边有多位同事也已换电动车", "retention_type": "semantic", "created_at": "2024-06-15T00:00:00", "updated_at": "2024-06-16T00:00:00", "metadata": {"reason": "用户已经从考虑购买电动车变为实际使用电动车，需要更新记忆以反映当前状态", "time_normalized": false}, "invalid_at": null, "vector": null}, {"id": "489092f2-fe0c-40f1-a6d7-70f9615fa6ad", "content": "用户开的是电动车，在杭州工作，公司位于滨江区网商路附近", "retention_type": "semantic", "created_at": "2024-06-16T00:00:00", "updated_at": "2024-06-16T00:00:00", "metadata": {"reason": "用户提到「刚从公司出来」且位置在滨江区网商路，这是关于用户工作地点的稳定信息，应该更新到现有的位置记忆中", "time_normalized": false}, "invalid_at": null, "vector": null}, {"id": "0bcf1769-828d-4051-b284-4719e27b0bb4", "content": "用户偏好使用充电功率高的快充桩", "retention_type": "semantic", "created_at": "2024-06-16T00:00:00", "updated_at": null, "metadata": {"reason": "用户明确表达了对高功率快充桩的偏好（「充电功率高一点的」），这是一个可复现的使用偏好，未来在推荐充电站时可以参考", "time_normalized": false}, "invalid_at": null, "vector": null}, {"id": "f7b8571c-fc43-4850-b681-46cfe9cdd994", "content": "用户对电动车有电量焦虑，担心充电站不可用而白跑一趟", "retention_type": "semantic", "created_at": "2024-06-16T00:00:00", "updated_at": null, "metadata": {"reason": "用户表达了对电动车使用的真实感受：平时开着爽但偶尔有电量焦虑，这是一个持续性的心理特征，可以帮助未来更好地理解用户需求并提供针对性建议（如提前提醒充电、推荐可靠充电站等）", "time_normalized": false}, "invalid_at": null, "vector": null}, {"id": "d705d84e-ac97-475e-8321-6249ac4ba57e", "content": "用户平时在公司和家里的充电桩充电，基本够用", "retention_type": "semantic", "created_at": "2024-06-16T00:00:00", "updated_at": null, "metadata": {"reason": "这是用户的常规充电习惯，是一个稳定的行为模式，对未来了解用户充电需求有价值", "time_normalized": false}, "invalid_at": null, "vector": null}, {"id": "f286f34f-a474-4491-b295-7644c1579dcb", "content": "用户父母住在杭州拱墅区", "retention_type": "semantic", "created_at": "2024-06-16T00:00:00", "updated_at": null, "metadata": {"reason": "这是关于用户家庭成员居住地的稳定信息，未来可用于路线规划和充电提醒", "time_normalized": false}, "invalid_at": null, "vector": null}, {"id": "b15f7697-d895-46d8-8de0-f15fb3f946d2", "content": "用户家住在杭州西湖区文三路附近，离公司约十几公里", "retention_type": "semantic", "created_at": "2024-06-16T00:00:00", "updated_at": null, "metadata": {"reason": "这是关于用户居住地的稳定信息，对未来路线规划、充电站推荐等场景有价值", "time_normalized": false}, "invalid_at": null, "vector": null}, {"id": "0ad4a5e4-6371-4f3d-9e0d-1f739e6b0da7", "content": "用户有保护电池的充电习惯，平时充电一般充到80%就停止，不会充满", "retention_type": "semantic", "created_at": "2024-06-16T00:00:00", "updated_at": null, "metadata": {"reason": "这是用户的一个持续性充电偏好和习惯，未来在充电建议和电池管理方面可以参考", "time_normalized": false}, "invalid_at": null, "vector": null}, {"id": "b930857d-514e-4daa-98bf-d4f4e3e54fa1", "content": "用户在2024年6月16日计划将电动车充电至90%，并打算在2024年6月17日2024年6月10日（周一）到公司后使用公司充电桩补充电量", "retention_type": "episodic", "created_at": "2024-06-16T00:00:00", "updated_at": null, "metadata": {"reason": "这是用户对本次充电和明天充电的具体计划，是发生在特定时间点的事件安排", "time_normalized": true}, "invalid_at": "2024-06-17T00:00:00", "vector": null}, {"id": "f2f9d30d-9a43-4a74-875c-8b3af6180bd9", "content": "用户的工作时间包括2024年6月10日（周一），需要到公司上班", "retention_type": "semantic", "created_at": "2024-06-16T00:00:00", "updated_at": null, "metadata": {"reason": "用户提到「明天周一还得来公司」，这反映了用户的工作安排模式，是一个持续性的工作特征", "time_normalized": true}, "invalid_at": null, "vector": null}]
+</memories>
+
+---

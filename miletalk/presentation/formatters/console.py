@@ -292,6 +292,20 @@ class ConsoleOutputFormatter(OutputFormatter):
         with self._output_lock:
             print(self._colorize("\n  ✓ 会话结束", "detail"))
     
+    def thought_output(self, text: str, prefix: str = ""):
+        """输出 AI 预告文本（线程安全）
+        
+        在调用工具之前输出 AI 说的话
+        
+        Args:
+            text: AI 的预告文本
+            prefix: 前缀
+        """
+        from datetime import datetime
+        with self._output_lock:
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            print(self._colorize(f"    💬 [{timestamp}]{prefix} {text}", "assistant"))
+    
     def tool_call_output(self, tool_name: str, tool_args: dict, prefix: str = ""):
         """输出工具调用信息（线程安全）
         
