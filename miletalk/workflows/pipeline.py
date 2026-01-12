@@ -534,6 +534,13 @@ def generate_pipeline(
         user_profile=user_profile,
     )
     
+    # 如果从 checkpoint 恢复，设置已完成的 schedule 计数
+    # 这样导航脚本的触发条件 (schedule_count > 7) 才能正确判断
+    if sessions_completed > 0:
+        script_schedule_factory.schedule_count = sessions_completed
+        if enable_console:
+            print(f"📂 [Checkpoint] 恢复 schedule_count = {sessions_completed}")
+    
     # 脚本队列
     script_queue = Queue()
     script_counter = [start_session_id - 1]  # 使用列表以便在闭包中修改

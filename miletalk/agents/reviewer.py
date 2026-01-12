@@ -322,6 +322,7 @@ other_kwargs = {
 }
 
 from miletalk.config import get_agent_model, get_agent_temperature
-llm = get_llm(get_agent_model("reviewer"), temperature=get_agent_temperature("reviewer"), other_kwargs=other_kwargs)
+# Reviewer 需要更大的 max_tokens，因为推理模型会消耗大量 reasoning_tokens
+llm = get_llm(get_agent_model("reviewer"), temperature=get_agent_temperature("reviewer"), max_tokens=65536, other_kwargs=other_kwargs)
 reviewer = ReviewerAgent(llm)
 

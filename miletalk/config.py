@@ -121,7 +121,7 @@ NUMBER_OF_GROUPS = 20
 
 # 脚本类型概率
 MEMORY_RATIO = 0.3       # 记忆脚本概率
-NAVIGATION_RATIO = 0.4   # 导航脚本概率（7个会话后可用）
+NAVIGATION_RATIO = 1.0   # 导航脚本概率（7个会话后可用）
 INSERT_RANGE = (0, 0)    # 记忆组中插入的标准脚本数量
 
 # 记忆管理
@@ -143,7 +143,7 @@ TOPIC_COUNTS = {
 # Checkpoint
 ENABLE_CHECKPOINT = True
 CHECKPOINT_INTERVAL = 1
-CHECKPOINT_PATH = None
+CHECKPOINT_PATH = "/home/zzh/carmenta/datasets/output/2026-01-12-16-03-18/checkpoint.json"
 
 # 审核
 REVIEW_REASONING_MAX_LENGTH = 1000
