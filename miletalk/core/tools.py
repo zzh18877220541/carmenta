@@ -172,13 +172,28 @@ def _parse_days_ago_or_later(text: str, reference_date: datetime) -> Optional[da
 @tool
 def car_control(domain: str, action: str, param: Optional[Dict] = None, zone: Optional[str] = None) -> str:
     """
-    通用车辆控制工具，统一控制空调、车窗、天窗、车锁、儿童锁、车灯等。
+    通用车辆控制工具，控制车辆各种设备和功能。
+    
+    支持的 domain（车控部位）：
+    - 车窗: left_front_window, right_front_window, left_rear_window, right_rear_window
+    - 天窗: sunroof
+    - 车门/锁: door_lock, child_lock
+    - 车灯: headlights, fog_lights, interior_lights, hazard_lights
+    - 空调: airconditioner
+    - 后视镜: left_mirror, right_mirror
+    - 雨刷: wipers
+    - 安全辅助: radar_warning, lane_assist, auto_hold, parking_sensor
+    - 驾驶模式: drive_mode (param: {"mode": "eco|sport|comfort|snow"})
+    
+    支持的 action（动作）：
+    - 开关类: turn_on, turn_off, open, close, lock, unlock
+    - 调节类: set_temp, set_level, adjust
     
     Args:
-        domain: 车控部位，如 left_front_window, airconditioner, headlights 等
-        action: 执行动作，如 open, close, turn_on, turn_off, set_temp 等
-        param: 可选参数，如 {"temperature": 23}, {"percentage": 50} 等
-        zone: 空调分区（仅空调使用），如 driver, all 等
+        domain: 车控部位（见上方列表）
+        action: 执行动作（见上方列表）
+        param: 可选参数，如 {"temperature": 23}, {"level": 3} 等
+        zone: 空调分区（仅空调使用），如 driver, passenger, rear, all
     
     Returns:
         执行结果
