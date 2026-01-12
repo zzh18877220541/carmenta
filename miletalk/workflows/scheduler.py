@@ -36,7 +36,7 @@ class ScriptScheduleFactory:
     三种脚本类型的概率分配：
     - standard: 1 - memory_ratio - navigation_ratio
     - memory: memory_ratio
-    - navigation: navigation_ratio（仅在 schedule_count >= min_sessions_before 时可用）
+    - navigation: navigation_ratio（仅在 sessions_completed >= min_sessions_before 时可用）
     """
     def __init__(self, scenarios: List[Scenario]):
         """
@@ -52,6 +52,7 @@ class ScriptScheduleFactory:
         navigation_ratio: float = 0.1,
         insert_range: tuple = (1, 1),
         user_profile: Any = None,
+        navigation_sync_state: Any = None,
     ) -> None:
         """初始化/重置内部状态
         
@@ -60,6 +61,7 @@ class ScriptScheduleFactory:
             navigation_ratio: 使用导航脚本的概率（0.0-1.0），默认 0.1
             insert_range: 插入标准脚本数量的范围 (min, max)，默认 (1, 1)
             user_profile: 用户档案，用于场景验证
+            navigation_sync_state: 导航同步状态，用于获取已完成的 session 数
         """
         # 清空队列和注册表
         self.schedule_queue = Queue()
@@ -70,9 +72,7 @@ class ScriptScheduleFactory:
         self.navigation_ratio = navigation_ratio
         self.insert_range = insert_range
         self.user_profile = user_profile  # 保存用户档案，用于场景验证
-        
-        # 计数器：已创建的 schedule 数量（用于判断 navigation 是否可用）
-        self.schedule_count = 0
+        self.navigation_sync_state = navigation_sync_state  # 导航同步状态
 
         # 预先将场景分类（使用副本，避免修改影响下次 reset）
         self.memory_scenarios: List[Scenario] = []
@@ -96,6 +96,7 @@ class ScriptScheduleFactory:
         navigation_ratio: float = 0.1,
         insert_range: tuple = (1, 1),
         user_profile: Any = None,
+        navigation_sync_state: Any = None,
     ) -> "ScriptScheduleFactory":
         """原地重置工厂状态
         
@@ -104,6 +105,7 @@ class ScriptScheduleFactory:
             navigation_ratio: 使用导航脚本的概率（0.0-1.0）
             insert_range: 插入标准脚本数量的范围 (min, max)
             user_profile: 用户档案，用于过滤不适合的场景
+            navigation_sync_state: 导航同步状态，用于获取已完成的 session 数
         
         Returns:
             self，支持链式调用
@@ -113,6 +115,7 @@ class ScriptScheduleFactory:
             navigation_ratio=navigation_ratio,
             insert_range=insert_range,
             user_profile=user_profile,
+            navigation_sync_state=navigation_sync_state,
         )
         return self
     
@@ -174,26 +177,25 @@ class ScriptScheduleFactory:
     def _can_use_navigation(self) -> bool:
         """检查是否可以使用 navigation 场景
         
-        条件：schedule_count > nav_min_sessions
-        即需要至少 nav_min_sessions + 1 个 schedule 才能创建导航场景
+        条件：sessions_completed >= nav_min_sessions
+        即需要至少 nav_min_sessions 个会话完成后才能创建导航场景
         这样可以确保导航场景有足够的历史会话可以回溯
         """
-        return (
-            self.navigation_scenario is not None 
-            and self.schedule_count > self.nav_min_sessions
-        )
+        if self.navigation_scenario is None:
+            return False
+        if self.navigation_sync_state is None:
+            return False
+        return self.navigation_sync_state.sessions_completed >= self.nav_min_sessions
     
     def create_schedule(self):
         """
         创建调度，根据概率选择类型
         
         概率分配逻辑：
-        1. 先判断 navigation 是否可用（需要 schedule_count >= min_sessions_before）
+        1. 先判断 navigation 是否可用（需要 sessions_completed >= min_sessions_before）
         2. 如果可用，三种类型共享 100% 概率
         3. 如果不可用，memory 和 standard 共享 100% 概率
         """
-        self.schedule_count += 1
-        
         # 判断是否可以使用 navigation
         can_nav = self._can_use_navigation()
         

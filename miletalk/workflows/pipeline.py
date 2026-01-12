@@ -526,20 +526,20 @@ def generate_pipeline(
         navigation_tools=navigation_tools,
     )
     
-    # 重置调度器
+    # 如果从 checkpoint 恢复，设置已完成的 session 数
+    if sessions_completed > 0:
+        navigation_sync_state.sessions_completed = sessions_completed
+        if enable_console:
+            print(f"📂 [Checkpoint] 恢复 sessions_completed = {sessions_completed}")
+    
+    # 重置调度器（传入 navigation_sync_state 以便判断导航触发条件）
     script_schedule_factory.reset(
         memory_ratio=memory_ratio,
         navigation_ratio=navigation_ratio,
         insert_range=insert_range,
         user_profile=user_profile,
+        navigation_sync_state=navigation_sync_state,
     )
-    
-    # 如果从 checkpoint 恢复，设置已完成的 schedule 计数
-    # 这样导航脚本的触发条件 (schedule_count > 7) 才能正确判断
-    if sessions_completed > 0:
-        script_schedule_factory.schedule_count = sessions_completed
-        if enable_console:
-            print(f"📂 [Checkpoint] 恢复 schedule_count = {sessions_completed}")
     
     # 脚本队列
     script_queue = Queue()
