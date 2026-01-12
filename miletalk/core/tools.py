@@ -832,21 +832,19 @@ def send_message(
 
 
 @tool
-def read_latest_message(count: int = 3) -> str:
+def read_latest_message() -> str:
     """
     播报未读消息。
     
-    驾驶时安全地获取最新消息，由语音播报给用户。
-    
-    Args:
-        count: 要读取的消息数量，默认3条
+    驾驶时安全地获取最新未读消息，直接播报给用户。
+    无需参数，自动读取所有未读消息。
     
     Returns:
-        最新未读消息列表
+        未读消息内容，包含发送人、时间和内容
     """
     # 由 WorldKnowledgeAgent 生成模拟的未读消息
     agent = _get_world_knowledge_agent()
-    result = agent.generate_result("read_latest_message", {"count": count}, get_current_time())
+    result = agent.generate_result("read_latest_message", {}, get_current_time())
     return json.dumps(result, ensure_ascii=False)
 
 
