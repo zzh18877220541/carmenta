@@ -443,6 +443,13 @@ def generate_pipeline(
         sessions_completed = state.sessions_completed
         start_session_id = sessions_completed + 1
         
+        # 恢复 screenwriter 的时间状态
+        if conversation.sessions:
+            last_session = conversation.sessions[-1]
+            screenwriter.pre_time = last_session.started_at
+            if enable_console:
+                print(f"📂 [Checkpoint] 恢复 pre_time = {last_session.started_at}")
+        
         if enable_console:
             print(f"📂 [Checkpoint] 已恢复 {sessions_completed} 个会话")
             print(f"📂 [Checkpoint] 从会话 {start_session_id} 继续")
