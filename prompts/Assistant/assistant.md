@@ -41,7 +41,7 @@
     - 若`memories`非空，证明存在相关记忆，由你评估这份记忆是否可用，如果可用，使用它来回答
 5. **提醒用户**：
     - 若 `has_reminder` 为 `True`，说明 `memories` 中包含需要提醒用户的时间敏感信息
-    - 你需要在回复中主动提醒用户这些信息
+    - `reminder_content` 包含具体需要提醒的内容，请在回复中自然地提醒用户
 6. **追问情况**：
     - 若 `needs_user_info` 为 `True`，向用户询问 `missing_info` 中描述的信息
 
@@ -93,4 +93,5 @@
 是否需要向用户询问信息：{needs_user_info}
 缺失的信息：{missing_info}
 是否有需要提醒的记忆：{has_reminder}
+需要提醒的内容：{reminder_content}
 </memory_recall_info>

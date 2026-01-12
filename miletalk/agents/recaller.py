@@ -85,7 +85,7 @@ class RecallerAgent:
         current_time = None,
         session_start_time = None,
         callbacks: list = None
-    ) -> tuple[List[Memory], bool, str, bool]:
+    ) -> tuple[List[Memory], bool, str, bool, str]:
         """
         根据当前对话上下文筛选相关记忆
         
@@ -98,7 +98,7 @@ class RecallerAgent:
             session_start_time: 当前 session 的开始时间（用于判断是否是当前 session 创建的记忆）
             
         Returns:
-            (筛选后的相关记忆列表, 是否需要向用户询问信息, 缺失信息描述, 是否有提醒)
+            (筛选后的相关记忆列表, 是否需要向用户询问信息, 缺失信息描述, 是否有提醒, 提醒内容)
         """
         timestamp = datetime.now().strftime("%H:%M:%S")
         
@@ -125,14 +125,15 @@ class RecallerAgent:
         except OutputParserException as exc:
             print(f"[{timestamp}] RecallerAgent 解析失败: {exc}")
             # 失败时返回所有记忆（降级处理）
-            return memories, False, "", False
+            return memories, False, "", False, ""
         except Exception as exc:
             print(f"[{timestamp}] RecallerAgent 调用失败: {exc}")
-            return memories, False, "", False
+            return memories, False, "", False, ""
         
         # 解析结果
         relevant_memories_data = result.get("relevant_memories", [])
         has_reminder = result.get("has_reminder", False)
+        reminder_content = result.get("reminder_content", "")
         needs_user_info = result.get("needs_user_info", False)
         missing_info = result.get("missing_info", "")
         summary = result.get("summary", "")
@@ -167,8 +168,10 @@ class RecallerAgent:
         # 输出提醒信息
         if has_reminder:
             print(f"🧠 [{timestamp}] ⏰ 有需要提醒用户的记忆")
+            if reminder_content:
+                print(f"🧠 [{timestamp}] ⏰ 提醒内容: {reminder_content}")
         
-        return filtered_memories, needs_user_info, missing_info, has_reminder
+        return filtered_memories, needs_user_info, missing_info, has_reminder, reminder_content
 
 
 # 创建全局实例

@@ -253,7 +253,7 @@ def generate_session_from_script(
             formatter.turn_output(user_turn, turn_id)
         
         # 回忆检索
-        relevant_memories, needs_user_info, missing_info, has_reminder = recaller.recall(
+        relevant_memories, needs_user_info, missing_info, has_reminder, reminder_content = recaller.recall(
             user_text=user_turn.text or "",
             current_stage=current_stage,
             memories=memories,
@@ -275,6 +275,7 @@ def generate_session_from_script(
             needs_user_info=needs_user_info,
             missing_info=missing_info,
             has_reminder=has_reminder,
+            reminder_content=reminder_content,
             callbacks=assistant_callbacks,
             formatter=formatter,
         )

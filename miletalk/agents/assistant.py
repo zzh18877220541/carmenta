@@ -94,7 +94,8 @@ def _build_context_message(payload: Dict[str, Any]) -> str:
     needs_user_info = payload.get("needs_user_info", False)
     missing_info = payload.get("missing_info") or ""
     has_reminder = payload.get("has_reminder", False)
-    parts.append(f"<memory_recall_info>\n是否需要向用户询问信息：{needs_user_info}\n缺失的信息：{missing_info}\n是否有需要提醒的记忆：{has_reminder}\n</memory_recall_info>")
+    reminder_content = payload.get("reminder_content") or ""
+    parts.append(f"<memory_recall_info>\n是否需要向用户询问信息：{needs_user_info}\n缺失的信息：{missing_info}\n是否有需要提醒的记忆：{has_reminder}\n需要提醒的内容：{reminder_content}\n</memory_recall_info>")
     
     return "\n\n".join(parts)
 
@@ -498,6 +499,7 @@ class AssistantAgent:
         needs_user_info: bool = False,
         missing_info: str = "",
         has_reminder: bool = False,
+        reminder_content: str = "",
         callbacks: list = None,
         formatter = None,
     ) -> Turn:
@@ -545,6 +547,7 @@ class AssistantAgent:
             "needs_user_info": needs_user_info,
             "missing_info": missing_info,
             "has_reminder": has_reminder,
+            "reminder_content": reminder_content,
             "current_date": _format_date_only(start_time) if start_time else _format_date_only(datetime.now()),
         }
         

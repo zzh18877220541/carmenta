@@ -143,7 +143,7 @@ TOPIC_COUNTS = {
 # Checkpoint
 ENABLE_CHECKPOINT = True
 CHECKPOINT_INTERVAL = 1
-CHECKPOINT_PATH = "/home/zzh/carmenta/datasets/output/2026-01-12-16-03-18/checkpoint.json"
+CHECKPOINT_PATH = None # "/home/zzh/carmenta/datasets/output/2026-01-12-16-03-18/checkpoint.json"
 
 # 审核
 REVIEW_REASONING_MAX_LENGTH = 1000

@@ -37,6 +37,7 @@
         }}
     ],
     "has_reminder": true/false,
+    "reminder_content": "需要提醒用户的具体内容（如果 has_reminder 为 true）",
     "needs_user_info": true/false,
     "missing_info": "用户请求中需要但记忆库没有的信息描述（如果有的话）",
     "summary": "一句话总结筛选结果"
@@ -49,6 +50,7 @@
 - `has_reminder`: 是否有需要提醒用户的时间敏感记忆
   - `true`: 筛选出的记忆中包含需要提醒的内容（如即将到来的日程、预约等）
   - `false`: 没有需要提醒的内容
+- `reminder_content`: 如果 `has_reminder` 为 true，描述需要提醒用户的具体内容（如"今天下午3点有会议"）；如果 `has_reminder` 为 false，为空字符串 `""`
 - `needs_user_info`: 用户的请求是否需要记忆库中没有的信息
   - `true`: 用户请求涉及个人信息/偏好，但记忆库中没有相关内容，助手需要向用户询问
   - `false`: 用户请求不需要额外信息，或者记忆库中已有相关内容
@@ -72,6 +74,7 @@
 {{
     "relevant_memories": [{{"id": "xxx", "content": "2025-12-15 15:00 开会", "reason": "即将到来的日程需要提醒"}}],
     "has_reminder": true,
+    "reminder_content": "用户今天下午3点有个会议，还有半小时开始",
     "needs_user_info": false,
     "missing_info": "",
     "summary": "发现即将到来的会议提醒"
