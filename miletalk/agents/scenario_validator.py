@@ -51,6 +51,11 @@ class ScenarioValidatorAgent:
         lines.append(f"- 性别: {user_profile.gender}")
         if user_profile.age:
             lines.append(f"- 年龄: {user_profile.age}")
+        # 车辆信息（重要：用于判断能源类型匹配）
+        if user_profile.car_model:
+            lines.append(f"- 车型: {user_profile.car_model}")
+        if user_profile.plate_number:
+            lines.append(f"- 车牌: {user_profile.plate_number}")
         if user_profile.home_address:
             lines.append(f"- 家庭住址: {user_profile.home_address}")
         if user_profile.work_address:

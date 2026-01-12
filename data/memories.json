@@ -1,3 +1,108 @@
 {
-  "memories": []
+  "memories": [
+    {
+      "id": "e9b99011-7297-492a-94aa-06659c483570",
+      "content": "用户已经购买并使用电动车，之前关注过电动车的成本优势（市区通勤油费一千多vs电费两三百），身边有多位同事也已换电动车",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": "2024-06-16T00:00:00",
+      "metadata": {
+        "reason": "用户已经从考虑购买电动车变为实际使用电动车，需要更新记忆以反映当前状态",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "489092f2-fe0c-40f1-a6d7-70f9615fa6ad",
+      "content": "用户开的是电动车，在杭州工作，公司位于滨江区网商路附近",
+      "retention_type": "semantic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": "2024-06-16T00:00:00",
+      "metadata": {
+        "reason": "用户提到「刚从公司出来」且位置在滨江区网商路，这是关于用户工作地点的稳定信息，应该更新到现有的位置记忆中",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "0bcf1769-828d-4051-b284-4719e27b0bb4",
+      "content": "用户偏好使用充电功率高的快充桩",
+      "retention_type": "semantic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": "2026-01-12T11:13:32.437877",
+      "metadata": {
+        "reason": "用户明确表达了对高功率快充桩的偏好（「充电功率高一点的」），这是一个可复现的使用偏好，未来在推荐充电站时可以参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "f7b8571c-fc43-4850-b681-46cfe9cdd994",
+      "content": "用户对电动车有电量焦虑，担心充电站不可用而白跑一趟",
+      "retention_type": "semantic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": "2026-01-12T11:13:32.437883",
+      "metadata": {
+        "reason": "用户表达了对电动车使用的真实感受：平时开着爽但偶尔有电量焦虑，这是一个持续性的心理特征，可以帮助未来更好地理解用户需求并提供针对性建议（如提前提醒充电、推荐可靠充电站等）",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "7d8eb171-8735-4352-87b7-69f19fa52f9e",
+      "content": "用户在2024年6月16日因电量不足前往网商路599号网易大厦二期地下停车场的特来电超级快充站充电",
+      "retention_type": "episodic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": "2026-01-12T11:13:32.437888",
+      "metadata": {
+        "reason": "这是一个具体时间点发生的充电事件，记录用户的充电行为和地点偏好，可用于分析用户的充电习惯和常用充电站",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-16T00:00:00",
+      "vector": null
+    },
+    {
+      "id": "d705d84e-ac97-475e-8321-6249ac4ba57e",
+      "content": "用户平时在公司和家里的充电桩充电，基本够用",
+      "retention_type": "semantic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": "2026-01-12T11:13:32.437894",
+      "metadata": {
+        "reason": "这是用户的常规充电习惯，是一个稳定的行为模式，对未来了解用户充电需求有价值",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "f286f34f-a474-4491-b295-7644c1579dcb",
+      "content": "用户父母住在杭州拱墅区",
+      "retention_type": "semantic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": "2026-01-12T11:13:32.437898",
+      "metadata": {
+        "reason": "这是关于用户家庭成员居住地的稳定信息，未来可用于路线规划和充电提醒",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "d15419fb-62c0-4b56-a0aa-9fb5482914e8",
+      "content": "用户在2024年6月16日去拱墅区父母家，来回多开了不少路导致电量不足",
+      "retention_type": "episodic",
+      "created_at": "2024-06-16T00:00:00",
+      "updated_at": "2026-01-12T11:13:32.437903",
+      "metadata": {
+        "reason": "这是一个具体时间点发生的事件，记录了导致本次充电需求的原因",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-16T00:00:00",
+      "vector": null
+    }
+  ]
 }

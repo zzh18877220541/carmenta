@@ -1,0 +1,280 @@
+{
+  "user_profile": {
+    "name": "张明宇",
+    "gender": "男",
+    "age": 32,
+    "home_address": "杭州市西湖区文三路388号华星时代广场",
+    "work_address": "杭州市滨江区网商路699号阿里巴巴园区",
+    "frequent_places": [
+      {
+        "name": "健身房",
+        "address": "杭州市西湖区黄龙体育中心游泳健身馆"
+      },
+      {
+        "name": "父母家",
+        "address": "杭州市拱墅区莫干山路100号"
+      },
+      {
+        "name": "盒马鲜生",
+        "address": "杭州市西湖区文二西路西城广场B1层"
+      },
+      {
+        "name": "星巴克",
+        "address": "杭州市滨江区江南大道星光大道商业街"
+      }
+    ],
+    "music_preference": "流行音乐和轻电子",
+    "driving_style": "稳健但偶尔激进",
+    "car_model": "特斯拉Model Y",
+    "plate_number": "浙A7E8K9",
+    "metadata": {
+      "occupation": "互联网公司技术经理",
+      "family_status": "已婚，暂无子女"
+    }
+  },
+  "conversation": {
+    "id": 1,
+    "sessions": [
+      {
+        "id": 1,
+        "started_at": "2024-06-15T10:23:45",
+        "turns": [
+          {
+            "id": 1,
+            "speaker": "user",
+            "text": "面壁同学，仪表盘上油量警告灯亮了，帮我找找附近有没有顺路的加油站？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 1,
+            "speaker": "assistant",
+            "text": "我帮您找到了附近的中国石化加油站，在西湖区西溪路550号，距离您比较近。您要现在就导航过去加油吗？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "user",
+            "text": "嗯，等一下，我平时加油其实更习惯去壳牌，你能帮我看看附近有没有壳牌的吗？另外我这车加95号汽油。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 2,
+            "speaker": "assistant",
+            "text": "找到了！附近有一家壳牌加油站，在朝阳公园南路10号，距离您不算太远。这家有95号汽油供应，您要导航过去吗?",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 3,
+            "speaker": "user",
+            "text": "行，就去这家壳牌吧。你帮我规划一下路线，看看大概几分钟能到？另外我油箱现在差不多快见底了，估计得加满，大概需要多少升？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 3,
+            "speaker": "assistant",
+            "text": "路线已规划好，按照最快路线预计8分钟左右就能到达。\n\n关于加油量的话，您的车油箱容量大概是多少升呢?这样我能帮您估算一下大概需要加多少升95号汽油。",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 4,
+            "speaker": "user",
+            "text": "油箱容量是60升，现在油表显示快见底了，应该剩不到5升了吧，那就加满得加50多升。对了，这家壳牌的95号油价现在多少钱一升？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 4,
+            "speaker": "assistant",
+            "text": "",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 5,
+            "speaker": "user",
+            "text": "说起加油，我有时候也在想，要是当初买了纯电车会不会更方便一些？你看我这特斯拉Model Y虽然不是燃油车，但每次找加油站还是挺麻烦的。电动车直接在家充电或者在公司充，感觉补能体验应该会好很多吧？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 5,
+            "speaker": "assistant",
+            "text": "哈哈，您说的特斯拉Model Y可是纯电动车啊，不需要加油的。我看您刚才说油箱60升、要加95号汽油，您实际开的应该是燃油车或者混动车吧？能跟我确认一下您的车具体是什么型号吗？\n\n不过您说的电动车补能体验确实有优势，在家充电或者公司充电确实方便，不用专门跑加油站。但电动车也有自己的痛点，比如长途出行要规划充电桩，快充也得半小时起步，不像加油几分钟就搞定。各有利弊吧，关键看您的用车场景。您平时主要是市区通勤还是经常跑长途？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 6,
+            "speaker": "user",
+            "text": "哈哈，你说得对，我口误了。我这车确实是燃油车，不是特斯拉。不过我确实挺关注电动车的，身边好几个同事都换了电动车。他们说市区通勤的话，电动车成本确实低很多，我算了一下，我每个月光油费就得一千多，要是换电动车充电可能就两三百块钱。而且现在充电桩也越来越多了，你觉得从长远来看，电动车会不会完全取代燃油车？",
+            "query": false,
+            "answer": false,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          },
+          {
+            "id": 6,
+            "speaker": "assistant",
+            "text": "这个问题挺有意思的。从趋势上看，电动化肯定是大方向，尤其是在中国这样政策支持力度大、充电基础设施建设快的市场。但\"完全取代\"可能还需要比较长的时间。\n\n您刚才提到的使用成本确实是电动车的一大优势,市区通勤的话电费比油费便宜太多了。而且电动车加速快、静音好、保养简单,这些都是实实在在的好处。\n\n不过燃油车也还有自己的优势:\n- **补能速度快**,加油几分钟搞定,长途出行不用焦虑\n- **基础设施成熟**,加油站到处都是\n- **适应性强**,极寒极热天气对续航影响小\n\n我觉得未来可能会是这样:城市通勤为主的用户会越来越多选择电动车,而经常跑长途、对补能时间敏感的用户可能还会保留燃油车或者选择增程式、插电混动这种折中方案。\n\n对了,咱们快到壳牌加油站了,您是准备加满吗?按55升左右算的话,大概得四五百块钱。",
+            "query": false,
+            "answer": true,
+            "end": false,
+            "error": false,
+            "revisedcontent": null,
+            "tool_call": null
+          }
+        ],
+        "summary": null
+      }
+    ]
+  },
+  "sessions_completed": 1,
+  "memories": [
+    {
+      "id": "12b3e95a-8511-4ed5-be56-7b5e515c4f82",
+      "content": "用户更习惯去壳牌加油站加油",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户的一个持续性偏好，在未来需要推荐加油站时可以优先推荐壳牌",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "e101946d-9e54-46dd-9f21-794fa7a27dde",
+      "content": "用户的车加95号汽油",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是关于用户车辆的稳定信息，在未来推荐加油站或提供相关服务时需要考虑95号汽油的供应",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "e67444c3-4dcb-41a6-a073-1b784809b55c",
+      "content": "用户的车油箱容量是60升",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是关于用户车辆的稳定信息，在未来估算加油量、油耗等场景中会用到",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "e9b99011-7297-492a-94aa-06659c483570",
+      "content": "用户关注电动车，身边有多位同事已换电动车。用户认为电动车市区通勤成本低（每月油费一千多vs电费两三百），对电动车未来发展趋势感兴趣",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": "2024-06-15T00:00:00",
+      "metadata": {
+        "reason": "原记忆只记录了用户考虑过购买纯电车，新对话提供了更多信息：用户持续关注电动车、身边同事的影响、具体的成本对比分析，这些都是更有价值的语义信息，应该更新以保持最新状态",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "13294b67-f4c4-45f2-8bec-938c3c1a0b40",
+      "content": "用户认为找加油站比较麻烦，对补能便利性有较高要求",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户的一个痛点和偏好，在推荐服务或讨论用车体验时可以作为参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "4aada05a-03bd-4ec7-b6df-7eef024649fa",
+      "content": "用户每个月油费支出约一千多元",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是用户的稳定用车成本信息，在未来讨论用车经济性、换车建议等场景中有参考价值",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    }
+  ],
+  "navigation_records": [],
+  "total_groups": 20,
+  "groups_started": 0,
+  "config": {
+    "number_of_groups": 20,
+    "memory_ratio": 0.3,
+    "navigation_ratio": 1.0,
+    "insert_range": [
+      0,
+      0
+    ],
+    "topic_counts": {
+      "general_count": 1,
+      "tool_count": 1,
+      "preference_count": 1
+    }
+  },
+  "created_at": "2026-01-12T11:10:11.311061",
+  "updated_at": "2026-01-12T11:10:11.311061",
+  "version": "1.0"
+}
