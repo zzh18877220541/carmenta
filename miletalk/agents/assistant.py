@@ -508,6 +508,10 @@ class AssistantAgent:
         current_preview = current_stage[:50] + "..." if len(current_stage) > 50 else current_stage
         print(f"🤖 [{timestamp}] 助手响应阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_preview}\"")
         
+        # 输出轮次标题（在阶段信息之后）
+        if formatter:
+            formatter.turn_start("assistant", turn_id)
+        
         # 准备数据
         turns_json = json.dumps(
             [turn.model_dump(mode="json") for turn in session.turns], 

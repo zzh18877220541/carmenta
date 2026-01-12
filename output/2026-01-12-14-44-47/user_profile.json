@@ -1,0 +1,33 @@
+{
+  "name": "张明",
+  "gender": "男",
+  "age": 32,
+  "home_address": "杭州市西湖区文三路368号东方通信大厦公寓",
+  "work_address": "杭州市滨江区网商路699号阿里巴巴园区",
+  "frequent_places": [
+    {
+      "name": "健身房",
+      "address": "杭州市西湖区黄龙体育中心内"
+    },
+    {
+      "name": "盒马鲜生",
+      "address": "杭州市西湖区文二路华星时代广场B1层"
+    },
+    {
+      "name": "父母家",
+      "address": "杭州市上城区解放路金衙庄公寓"
+    },
+    {
+      "name": "西湖景区",
+      "address": "杭州市西湖区西湖风景名胜区"
+    }
+  ],
+  "music_preference": "流行音乐和轻电子音乐",
+  "driving_style": "稳健但偶尔激进",
+  "car_model": "小鹏P7",
+  "plate_number": "浙A8E56F",
+  "metadata": {
+    "occupation": "互联网公司技术经理",
+    "family_status": "已婚，暂无子女"
+  }
+}

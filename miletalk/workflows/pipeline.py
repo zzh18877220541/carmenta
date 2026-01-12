@@ -263,10 +263,7 @@ def generate_session_from_script(
         )
         
         # 生成助手轮次
-        # 先输出助手轮次标题（工具调用会在 generate_turn 中输出）
-        if formatter:
-            formatter.turn_start("assistant", turn_id)
-        
+        # turn_start 在 generate_turn 内部调用（在阶段信息之后）
         assistant_turn, navigation_tool_results = assistant.generate_turn(
             script, session, relevant_memories, user_profile, turn_id,
             current_stage=current_stage,

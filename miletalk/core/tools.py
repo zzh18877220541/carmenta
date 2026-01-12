@@ -277,6 +277,21 @@ def express_tracking(tracking_number: str, carrier: Optional[str] = None) -> str
 
 
 @tool
+def get_current_location() -> str:
+    """
+    获取车辆当前位置信息。
+    
+    无需输入参数，直接返回车辆当前的地理位置。
+    
+    Returns:
+        当前位置信息（JSON格式），包含地址、经纬度等
+    """
+    agent = _get_world_knowledge_agent()
+    result = agent.generate_result("get_current_location", {}, get_current_time())
+    return json.dumps(result, ensure_ascii=False)
+
+
+@tool
 def ip_location(ip: str) -> str:
     """
     根据 IP 地址查询地理位置。
@@ -418,6 +433,7 @@ ALL_TOOLS = [
     search_poi,
     get_weather,
     get_system_status,
+    get_current_location,
     express_tracking,
     ip_location,
     # 时间导航类
