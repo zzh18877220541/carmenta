@@ -37,7 +37,7 @@ from miletalk.core.models import (
 )
 from miletalk.core.memorytools import MemoryTools
 from miletalk.core.navigationtools import NavigationTools
-from miletalk.core.assistant_tools import set_navigation_tools, set_current_time
+from miletalk.core.tools import set_navigation_tools, set_current_time
 from miletalk.presentation.output_manager import OutputManager, PromptLoggingCallbackFactory
 from miletalk.utils.checkpoint import (
     CheckpointManager, PipelineState,
@@ -154,7 +154,6 @@ def generate_session_from_script(
     script: Script,
     session_id: int,
     total_sessions: int,
-    tools: List[ToolCall],
     memory_tools: Optional[MemoryTools],
     navigation_tools: Optional[NavigationTools],
     user_profile: UserProfile,
@@ -164,7 +163,7 @@ def generate_session_from_script(
 ) -> Session:
     """从脚本生成会话"""
     
-    # 注入 NavigationTools 到 assistant_tools（支持真实工具调用）
+    # 注入 NavigationTools 到 tools 模块（支持真实工具调用）
     if navigation_tools:
         set_navigation_tools(navigation_tools)
     
@@ -277,7 +276,7 @@ def generate_session_from_script(
         # 生成助手轮次
         
         assistant_turn = assistant.generate_turn(
-            script, session, tools, relevant_memories, user_profile, turn_id,
+            script, session, relevant_memories, user_profile, turn_id,
             current_stage=current_stage,
             stage_index=stage_index,
             start_time=start_time,
@@ -286,7 +285,8 @@ def generate_session_from_script(
             needs_user_info=needs_user_info,
             missing_info=missing_info,
             has_reminder=has_reminder,
-            callbacks=assistant_callbacks
+            callbacks=assistant_callbacks,
+            formatter=formatter,
         )
         
         # Answer Checker - 判断是否使用了记忆
@@ -373,7 +373,6 @@ def generate_session_from_script(
 
 def generate_pipeline(
     number_of_groups: int,
-    tools: List[ToolCall],
     output_manager: Optional[OutputManager] = None,
     enable_console: bool = True,
     memory_file_path: Optional[str] = None,
@@ -396,7 +395,6 @@ def generate_pipeline(
     
     Args:
         number_of_groups: 要生成的对话组数量
-        tools: 可用工具列表
         output_manager: 输出管理器
         enable_console: 是否启用控制台输出
         memory_file_path: 记忆文件路径
@@ -556,7 +554,8 @@ def generate_pipeline(
         print(f"   并行流水线对话生成   ")
         print(f"{'='*21}")
         print(f"\n📋 计划生成 {number_of_groups} 个对话组（并行模式）")
-        print(f"🛠️  可用工具: {len(tools)} 个")
+        from miletalk.core.tools import ALL_TOOLS
+        print(f"🛠️  可用工具: {len(ALL_TOOLS)} 个")
         print(f"🧠 记忆管理: {'已启用' if memory_tools else '未启用'}")
         print(f"🧭 导航记录: {'已启用' if navigation_tools else '未启用'}")
         print(f"💾 Checkpoint: {'已启用' if enable_checkpoint else '未启用'}")
@@ -623,7 +622,6 @@ def generate_pipeline(
                     script=script,
                     session_id=session_id,
                     total_sessions=number_of_groups,
-                    tools=tools,
                     memory_tools=memory_tools,
                     navigation_tools=navigation_tools,
                     user_profile=user_profile,

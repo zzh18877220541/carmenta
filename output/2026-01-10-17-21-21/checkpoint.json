@@ -1,0 +1,50 @@
+{
+  "user_profile": {
+    "name": "张明轩",
+    "gender": "男",
+    "age": 32,
+    "home_address": "杭州市西湖区文三路199号中兴公寓",
+    "work_address": "杭州市滨江区网商路699号阿里巴巴园区",
+    "frequent_places": [
+      {
+        "name": "健身房",
+        "address": "杭州市西湖区黄龙体育中心游泳健身馆"
+      },
+      {
+        "name": "盒马鲜生",
+        "address": "杭州市西湖区文二西路588号西城广场"
+      },
+      {
+        "name": "父母家",
+        "address": "杭州市拱墅区莫干山路100号"
+      },
+      {
+        "name": "星巴克",
+        "address": "杭州市滨江区江南大道588号星光大道"
+      }
+    ],
+    "music_preference": "流行音乐和轻电子",
+    "driving_style": "稳健但偶尔激进",
+    "car_model": "特斯拉Model Y",
+    "plate_number": "浙A7E8V9",
+    "metadata": {
+      "occupation": "互联网公司技术经理",
+      "family_status": "已婚，暂无子女"
+    }
+  },
+  "conversation": {
+    "id": 1,
+    "sessions": []
+  },
+  "sessions_completed": 0,
+  "memories": [],
+  "navigation_records": [],
+  "total_groups": 20,
+  "groups_started": 0,
+  "config": {
+    "interrupted": true
+  },
+  "created_at": "2026-01-10T17:21:59.028177",
+  "updated_at": "2026-01-10T17:21:59.028177",
+  "version": "1.0"
+}

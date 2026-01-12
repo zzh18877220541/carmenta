@@ -1,0 +1,217 @@
+{
+  "id": 1,
+  "sessions": [
+    {
+      "id": 1,
+      "started_at": "2024-06-15T18:20:35",
+      "turns": [
+        {
+          "id": 1,
+          "speaker": "user",
+          "text": "面壁同学，我下班要去取个快递，帮我查一下最近的菜鸟驿站在哪儿？",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 1,
+          "speaker": "assistant",
+          "text": "好的，我来帮您查找最近的菜鸟驿站。不过我需要知道您现在的位置或者您是从哪里出发呢？比如您是从公司出发，还是从家里出发？这样我才能帮您找到最近的驿站哦。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 2,
+          "speaker": "user",
+          "text": "我现在在公司，就是锦江区那边的西部国际金融中心。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 2,
+          "speaker": "assistant",
+          "text": "太好了！找到了离您最近的菜鸟驿站，就在您公司楼下的负1层，地址是西部国际金融中心2栋负1层。非常方便，下班直接去取就可以了。\n\n您需要我帮您导航过去，或者查找附近的临时停车点吗？",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 3,
+          "speaker": "user",
+          "text": "帮我看看附近哪里可以临时停车吧，我这个包裹挺大的，可能要停一会儿。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 3,
+          "speaker": "assistant",
+          "text": "找到了！西部国际金融中心就有自己的地下停车场，地址在东大街下东大街段99号。您可以把车停在地下停车场，这样取完快递直接上来就行，很方便。\n\n另外，既然包裹比较大，需要我帮您提前打开后备箱吗?这样您取完快递可以直接放进去。",
+          "query": false,
+          "answer": true,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 4,
+          "speaker": "user",
+          "text": "好啊，那你帮我打开后备箱吧，省得我待会儿还要腾出手来开。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 4,
+          "speaker": "assistant",
+          "text": "好的，后备箱已经帮您打开了！您取完快递直接放进去就行。\n\n需要我现在帮您导航到地下停车场吗？",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 5,
+          "speaker": "user",
+          "text": "好的，麻烦你导航一下，我现在就过去。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 5,
+          "speaker": "assistant",
+          "text": "好的，已经为您开启导航了！跟着导航指引就能到地下停车场。\n\n到了之后记得：\n1. 后备箱已经打开了，取完快递直接放进去就行\n2. 菜鸟驿站在负1层，应该离停车场很近\n\n祝您顺利取件！",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        }
+      ],
+      "summary": null
+    },
+    {
+      "id": 2,
+      "started_at": "2024-06-16T21:15:28",
+      "turns": [
+        {
+          "id": 1,
+          "speaker": "user",
+          "text": "面壁同学，在吗？我现在有点着急，头疼得厉害，家里的止痛药也吃完了，你能帮我找一下附近还在营业的药店吗？最好是24小时的那种。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 1,
+          "speaker": "assistant",
+          "text": "我在呢！别着急，我马上帮你找附近24小时营业的药店。\n\n不过我需要先确认一下，你现在在哪个位置呢？或者你想找离家近的还是离你现在所在位置近的药店？这样我才能帮你找到最近的。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 2,
+          "speaker": "user",
+          "text": "我现在在家呢，就在武侯区科华中路这边。帮我找离家最近的吧，谢谢你！",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 2,
+          "speaker": "assistant",
+          "text": "好了，导航已经启动！泉源堂大药房科华中路店就在科华中路139号，我已经帮你规划了最快路线。头疼的话开车要注意安全，慢点开，一会儿就到了！",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 3,
+          "speaker": "user",
+          "text": "好的，谢谢你！对了，车里有点冷，能帮我把空调温度调高一点吗？我现在头疼，有点怕冷。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 3,
+          "speaker": "assistant",
+          "text": "好了，已经帮你把温度从23度调到26度了，一会儿就会暖和起来。你头疼又怕冷的话要多注意保暖，到了药店可以问问药师，看看除了止痛药还需不需要配点别的药。安全第一，慢慢开！",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 4,
+          "speaker": "user",
+          "text": "嗯嗯，好多了，谢谢。对了，现在过去大概要多久能到啊？这个药店是确定24小时营业的吧？我可不想白跑一趟。",
+          "query": false,
+          "answer": false,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        },
+        {
+          "id": 4,
+          "speaker": "assistant",
+          "text": "根据导航规划，从你家到泉源堂大药房科华中路店大概需要8-10分钟左右，距离不远。\n\n这家药店是24小时营业的，不过现在已经是晚上9点多了，我建议你到了之后如果发现有什么异常情况，可以先打个电话确认一下，或者我也可以帮你再查查附近其他的24小时药店作为备选。\n\n你现在感觉怎么样？如果头疼得特别厉害，要不要考虑去医院看看？",
+          "query": false,
+          "answer": true,
+          "end": false,
+          "error": false,
+          "revisedcontent": null,
+          "tool_call": null
+        }
+      ],
+      "summary": null
+    }
+  ]
+}

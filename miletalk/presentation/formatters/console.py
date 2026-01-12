@@ -32,7 +32,9 @@ class ConsoleOutputFormatter(OutputFormatter):
         "session": "\033[95m",     # 紫色 - 会话标题
         "turn": "\033[94m",        # 蓝色 - 轮次标记
         "detail": "\033[90m",      # 灰色 - 详细信息
-        "tool": "\033[93m",        # 黄色 - 工具调用
+        "tool": "\033[93m",        # 黄色 - 工具调用（旧）
+        "tool_call": "\033[38;5;208m",   # 橙色 - 调用工具
+        "tool_result": "\033[94m",       # 蓝色 - 工具结果
         "flag": "\033[33m",        # 橙黄色 - 标记
         "divider": "\033[90m",     # 灰色 - 分隔线
         "thinking": "\033[35m",    # 洋红色 - 思考部分（重点高亮）
@@ -248,6 +250,35 @@ class ConsoleOutputFormatter(OutputFormatter):
         """会话结束（线程安全）"""
         with self._output_lock:
             print(self._colorize("\n  ✓ 会话结束", "detail"))
+    
+    def tool_call_output(self, tool_name: str, tool_args: dict, prefix: str = ""):
+        """输出工具调用信息（线程安全）
+        
+        Args:
+            tool_name: 工具名称
+            tool_args: 工具参数
+            prefix: 前缀（如 "[Router]" 或 "[Skill:xxx]"）
+        """
+        import json
+        from datetime import datetime
+        with self._output_lock:
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            args_str = json.dumps(tool_args, ensure_ascii=False)
+            print(self._colorize(f"  🔧 [{timestamp}]{prefix} 调用工具: {tool_name}({args_str})", "tool_call"))
+    
+    def tool_result_output(self, result: str, prefix: str = "", max_length: int = 100):
+        """输出工具结果信息（线程安全）
+        
+        Args:
+            result: 工具执行结果
+            prefix: 前缀（如 "[Router]" 或 "[Skill:xxx]"）
+            max_length: 结果预览最大长度
+        """
+        from datetime import datetime
+        with self._output_lock:
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            result_preview = result[:max_length] + "..." if len(result) > max_length else result
+            print(self._colorize(f"  📋 [{timestamp}]{prefix} 工具结果: {result_preview}", "tool_result"))
     
     def conversation_complete(self, total_sessions: int):
         """对话完成 - 打印总结（线程安全）"""

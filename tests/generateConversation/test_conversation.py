@@ -7,7 +7,7 @@ from miletalk.agents.screenwriter import screenwriter
 from miletalk.agents.profile_generator import profile_generator
 from miletalk.core.models import Script, Conversation, Session, UserProfile
 from miletalk.workflows.pipeline import generate_scripts, generate_conversation, generate_pipeline
-from miletalk.resgistry import TOOLS_CUR
+from miletalk.core.tools import ALL_TOOLS
 
 RESET = "\033[0m"
 COLORS = {
@@ -228,7 +228,7 @@ except Exception as e:
 # =================================================
 log_print(f"\n[步骤 2/3] 开始流水线生成（{SCRIPT_COUNT} 个会话）...", "info")
 log_print(f"  模式: 每生成一个脚本立即处理对话，无需等待所有脚本生成完成", "detail")
-log_print(f"  可用工具数量: {len(TOOLS_CUR)}", "detail")
+log_print(f"  可用工具数量: {len(ALL_TOOLS)}", "detail")
 log_print(f"  用户档案: {user_profile.name}", "detail")
 
 # 会话完成回调
@@ -240,7 +240,6 @@ try:
     # silent_script_generation=True 静默脚本生成过程（不输出编剧和时间调度信息）
     conversation = generate_pipeline(
         number_of_scripts=SCRIPT_COUNT,
-        tools=TOOLS_CUR,
         user_profile=user_profile,
         memory_file_path=str(MEMORY_FILE),
         clear_memory_on_exit=True,

@@ -22,22 +22,12 @@ from langchain_core.tools import tool
 from miletalk.llmconfig import get_llm
 from miletalk.core.models import Script, Turn, Session, ToolCall, Memory, UserProfile
 from miletalk.core.output_patches import fix_json_output
-from miletalk.core.assistant_tools import (
-    get_all_tools, 
+from miletalk.core.tools import (
     set_navigation_tools,
     set_current_time,
     TOOL_MAP,
-    # 基础工具（非 Skill 专用）
-    car_control,
-    control_seat,
-    music_play,
-    control_media,
-    start_navigation,
-    search_poi,
-    get_weather,
-    get_system_status,
-    express_tracking,
-    ip_location,
+    get_tool_by_name,
+    ALL_TOOLS,
 )
 from miletalk.skills import get_skill_registry, SkillDefinition
 
@@ -53,20 +43,6 @@ PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "Assistant"
 
 # 最大工具调用次数（防止无限循环）
 MAX_TOOL_ITERATIONS = 5
-
-# 基础工具（主 Agent 直接使用，不需要 Skill）
-BASE_TOOLS = [
-    car_control,
-    control_seat,
-    music_play,
-    control_media,
-    start_navigation,
-    search_poi,
-    get_weather,
-    get_system_status,
-    express_tracking,
-    ip_location,
-]
 
 
 # ============================================================
@@ -127,6 +103,26 @@ def _build_context_message(payload: Dict[str, Any]) -> str:
     return "\n\n".join(parts)
 
 
+def _resolve_tools_from_names(tool_names: List[str]) -> List:
+    """
+    根据工具名称列表获取对应的工具函数
+    
+    Args:
+        tool_names: 工具名称列表
+    
+    Returns:
+        工具函数列表
+    """
+    tools = []
+    for name in tool_names:
+        tool_func = get_tool_by_name(name)
+        if tool_func:
+            tools.append(tool_func)
+        else:
+            print(f"⚠️  未找到工具: {name}")
+    return tools
+
+
 # ============================================================
 # AssistantAgent 类
 # ============================================================
@@ -151,21 +147,45 @@ class AssistantAgent:
         self.llm = llm
         self.enable_skills = enable_skills
         
-        # 加载主提示词
-        self.system_prompt = self._load_system_prompt()
-        
-        # 基础工具
-        self.base_tools = BASE_TOOLS
-        self.base_tool_map = {t.name: t for t in self.base_tools}
+        # 直接使用 tools.py 中定义的所有工具
+        self.base_tools = ALL_TOOLS
+        self.base_tool_map = TOOL_MAP
         
         # Skill 注册表
         self.skill_registry = get_skill_registry() if enable_skills else None
         
+        # 加载主提示词（需要在 tools 和 skills 初始化后）
+        self.system_prompt = self._load_system_prompt()
+        
         # 绑定基础工具到 LLM
-        self.llm_with_base_tools = llm.bind_tools(self.base_tools)
+        if self.base_tools:
+            self.llm_with_base_tools = llm.bind_tools(self.base_tools)
+        else:
+            self.llm_with_base_tools = llm
+    
+    def _format_tools_for_prompt(self) -> str:
+        """格式化工具列表用于提示词（描述来自 @tool 的 docstring）"""
+        lines = []
+        for tool in self.base_tools:
+            lines.append(f"- **{tool.name}**: {tool.description}")
+        return "\n".join(lines) if lines else "（无可用工具）"
+    
+    def _format_skills_for_prompt(self) -> str:
+        """格式化技能列表用于提示词"""
+        if not self.skill_registry:
+            return "（无可用技能）"
+        
+        skills = self.skill_registry.get_all_skills()
+        if not skills:
+            return "（无可用技能）"
+        
+        lines = []
+        for skill in skills:
+            lines.append(f"- **activate_{skill.name}**: {skill.description}")
+        return "\n".join(lines)
     
     def _load_system_prompt(self) -> str:
-        """加载系统提示词"""
+        """加载系统提示词并注入工具/技能列表"""
         prompt_path = PROMPTS_DIR / "assistant.md"
         with open(prompt_path, 'r', encoding='utf-8') as f:
             content = f.read()
@@ -176,6 +196,10 @@ class AssistantAgent:
             if marker in content:
                 content = content.split(marker)[0].strip()
                 break
+        
+        # 动态注入工具和技能列表
+        content = content.replace("{available_tools}", self._format_tools_for_prompt())
+        content = content.replace("{available_skills}", self._format_skills_for_prompt())
         
         return content
 
@@ -189,11 +213,7 @@ class AssistantAgent:
     
     def _get_tools_by_names(self, tool_names: List[str]) -> List:
         """根据名称列表获取工具"""
-        tools = []
-        for name in tool_names:
-            if name in TOOL_MAP:
-                tools.append(TOOL_MAP[name])
-        return tools
+        return _resolve_tools_from_names(tool_names)
     
     def _execute_tool(self, tool_call: Dict[str, Any], tool_map: Dict) -> str:
         """执行工具调用"""
@@ -218,6 +238,7 @@ class AssistantAgent:
         max_iterations: int = MAX_TOOL_ITERATIONS,
         callbacks: list = None,
         skill_name: str = None,
+        formatter = None,
     ) -> AIMessage:
         """
         执行工具调用循环
@@ -229,12 +250,13 @@ class AssistantAgent:
             max_iterations: 最大迭代次数
             callbacks: 回调列表
             skill_name: Skill 名称（用于日志）
+            formatter: 输出格式化器
         
         Returns:
             最终的 AI 消息
         """
         config = {"callbacks": callbacks} if callbacks else {}
-        prefix = f"[Skill:{skill_name}]" if skill_name else ""
+        prefix = f" [Skill:{skill_name}]" if skill_name else ""
         
         for iteration in range(max_iterations):
             # 调用 LLM
@@ -250,17 +272,25 @@ class AssistantAgent:
             for tool_call in response.tool_calls:
                 tool_name = tool_call.get("name")
                 tool_id = tool_call.get("id")
+                tool_args = tool_call.get("args", {})
                 
-                # 打印工具调用信息
-                timestamp = datetime.now().strftime("%H:%M:%S")
-                print(f"  🔧 [{timestamp}]{prefix} 调用工具: {tool_name}({json.dumps(tool_call.get('args', {}), ensure_ascii=False)})")
+                # 输出工具调用信息
+                if formatter:
+                    formatter.tool_call_output(tool_name, tool_args, prefix)
+                else:
+                    timestamp = datetime.now().strftime("%H:%M:%S")
+                    print(f"  🔧 [{timestamp}]{prefix} 调用工具: {tool_name}({json.dumps(tool_args, ensure_ascii=False)})")
                 
                 # 执行工具
                 result = self._execute_tool(tool_call, tool_map)
                 
-                # 打印工具结果
-                result_preview = result[:100] + "..." if len(result) > 100 else result
-                print(f"  📋 [{timestamp}]{prefix} 工具结果: {result_preview}")
+                # 输出工具结果
+                if formatter:
+                    formatter.tool_result_output(result, prefix)
+                else:
+                    timestamp = datetime.now().strftime("%H:%M:%S")
+                    result_preview = result[:100] + "..." if len(result) > 100 else result
+                    print(f"  📋 [{timestamp}]{prefix} 工具结果: {result_preview}")
                 
                 # 添加工具结果到消息
                 messages.append(ToolMessage(
@@ -279,6 +309,7 @@ class AssistantAgent:
         user_query: str,
         context: Dict[str, Any],
         callbacks: list = None,
+        formatter = None,
     ) -> str:
         """
         执行 Skill
@@ -288,6 +319,7 @@ class AssistantAgent:
             user_query: 用户原始问题
             context: 上下文信息（包含 current_date 等）
             callbacks: 回调列表
+            formatter: 输出格式化器
         
         Returns:
             Skill 执行结果
@@ -326,11 +358,12 @@ class AssistantAgent:
             max_iterations=skill.max_iterations,
             callbacks=callbacks,
             skill_name=skill.name,
+            formatter=formatter,
         )
         
         return response.content
 
-    def _create_skill_activators(self, context: Dict[str, Any], callbacks: list = None) -> List:
+    def _create_skill_activators(self, context: Dict[str, Any], callbacks: list = None, formatter = None) -> List:
         """
         创建 Skill 激活工具
         
@@ -340,39 +373,38 @@ class AssistantAgent:
         Args:
             context: 上下文信息
             callbacks: 回调列表
+            formatter: 输出格式化器
         
         Returns:
             Skill 激活工具列表
         """
+        from langchain_core.tools import StructuredTool
+        from pydantic import BaseModel, Field
+        
         if not self.skill_registry:
             return []
         
         activators = []
         
+        # 定义输入 schema
+        class SkillActivatorInput(BaseModel):
+            query: str = Field(description="用户的原始问题")
+        
         for skill in self.skill_registry.get_all_skills():
-            # 为每个 Skill 创建一个激活函数
-            # 使用闭包捕获 skill 和 context
-            def create_activator(s: SkillDefinition):
-                @tool
-                def activate_skill(query: str) -> str:
-                    f"""
-                    {s.description}
-                    
-                    Args:
-                        query: 用户的原始问题
-                    
-                    Returns:
-                        处理结果
-                    """
-                    return self._run_skill(s, query, context, callbacks)
-                
-                # 设置工具名称和描述
-                activate_skill.name = f"activate_{s.name}"
-                activate_skill.description = s.description
-                
-                return activate_skill
+            # 使用闭包捕获 skill 和 formatter
+            def create_activator_func(s: SkillDefinition, fmt):
+                def activate(query: str) -> str:
+                    return self._run_skill(s, query, context, callbacks, formatter=fmt)
+                return activate
             
-            activators.append(create_activator(skill))
+            # 创建 StructuredTool
+            activator = StructuredTool(
+                name=f"activate_{skill.name}",
+                description=skill.description,
+                func=create_activator_func(skill, formatter),
+                args_schema=SkillActivatorInput,
+            )
+            activators.append(activator)
         
         return activators
 
@@ -380,7 +412,6 @@ class AssistantAgent:
         self, 
         script: Script, 
         session: Session, 
-        tools: List[ToolCall],  # 保留参数兼容性
         memories: List[Memory], 
         user_profile: UserProfile, 
         turn_id: int,
@@ -393,7 +424,8 @@ class AssistantAgent:
         missing_info: str = "",
         has_reminder: bool = False,
         navigation_context: str = "",  # 已废弃
-        callbacks: list = None
+        callbacks: list = None,
+        formatter = None,
     ) -> Turn:
         """
         根据脚本、会话、记忆、用户档案和当前阶段生成助手发言
@@ -444,11 +476,11 @@ class AssistantAgent:
         # 准备工具：基础工具 + Skill 激活器
         all_tools = list(self.base_tools)
         if self.enable_skills:
-            skill_activators = self._create_skill_activators(context, callbacks)
+            skill_activators = self._create_skill_activators(context, callbacks, formatter)
             all_tools.extend(skill_activators)
         
         tool_map = {t.name: t for t in all_tools}
-        llm_with_all_tools = self.llm.bind_tools(all_tools)
+        llm_with_all_tools = self.llm.bind_tools(all_tools) if all_tools else self.llm
         
         messages = [
             SystemMessage(content=self.system_prompt),
@@ -463,6 +495,7 @@ class AssistantAgent:
                 tool_map=tool_map,
                 max_iterations=MAX_TOOL_ITERATIONS,
                 callbacks=callbacks,
+                formatter=formatter,
             )
             
             # 解析响应
@@ -514,4 +547,5 @@ llm = get_llm(
 )
 
 # 创建支持 Skill 系统的 assistant 实例
+# 工具列表直接从 miletalk/core/tools.py 的 ALL_TOOLS 获取
 assistant = AssistantAgent(llm, enable_skills=True)

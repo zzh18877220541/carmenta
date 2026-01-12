@@ -22,7 +22,6 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from miletalk.workflows.pipeline import generate_pipeline, PipelineResult
 from miletalk.presentation.output_manager import OutputManager
-from miletalk.resgistry import TOOLS_CUR
 from miletalk.utils.profiler import is_profiling_enabled, get_profiler
 
 
@@ -100,7 +99,6 @@ def main():
     # 运行流水线
     conversation, user_profile = generate_pipeline(
         number_of_groups=NUMBER_OF_CONVERSATION_GROUPS,
-        tools=TOOLS_CUR,
         output_manager=output_manager,  # 使用统一输出管理器
         enable_console=ENABLE_CONSOLE,
         memory_file_path=MEMORY_FILE,

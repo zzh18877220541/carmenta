@@ -1,0 +1,15 @@
+======================================================================
+MileTalk 性能监控
+启动时间: 2026-01-10 17:21:21
+======================================================================
+
+[    8.2s] profile_generator      8.19s [S0] (1438 tokens)
+[   15.5s] topic_selector         3.25s (4294 tokens)
+[   20.6s] screenwriter           5.11s (905 tokens)
+[   23.5s] time_scheduler         2.90s (657 tokens)
+[   26.5s] user                   2.99s [S1/T1] (2024 tokens)
+[   27.1s] topic_selector         3.58s (4357 tokens)
+[   29.4s] recaller               2.85s [S1/T1] (1629 tokens)
+[   32.0s] screenwriter           4.83s (1056 tokens)
+[   34.8s] time_scheduler         2.84s (693 tokens)
+[   40.0s] topic_selector         2.92s (4282 tokens)

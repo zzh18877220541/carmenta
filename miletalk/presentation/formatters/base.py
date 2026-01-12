@@ -81,6 +81,26 @@ class OutputFormatter(ABC):
         用于执行清理工作，如关闭文件、刷新缓冲区等
         """
         pass
+    
+    def tool_call_output(self, tool_name: str, tool_args: dict, prefix: str = ""):
+        """输出工具调用信息（可选实现）
+        
+        Args:
+            tool_name: 工具名称
+            tool_args: 工具参数
+            prefix: 前缀（如 "[Router]" 或 "[Skill:xxx]"）
+        """
+        pass
+    
+    def tool_result_output(self, result: str, prefix: str = "", max_length: int = 100):
+        """输出工具结果信息（可选实现）
+        
+        Args:
+            result: 工具执行结果
+            prefix: 前缀
+            max_length: 结果预览最大长度
+        """
+        pass
 
 
 class MultiOutputFormatter(OutputFormatter):
@@ -128,6 +148,16 @@ class MultiOutputFormatter(OutputFormatter):
         """所有格式化器的记忆操作"""
         for formatter in self.formatters:
             formatter.memory_operation(operation_type, details)
+    
+    def tool_call_output(self, tool_name: str, tool_args: dict, prefix: str = ""):
+        """所有格式化器的工具调用输出"""
+        for formatter in self.formatters:
+            formatter.tool_call_output(tool_name, tool_args, prefix)
+    
+    def tool_result_output(self, result: str, prefix: str = "", max_length: int = 100):
+        """所有格式化器的工具结果输出"""
+        for formatter in self.formatters:
+            formatter.tool_result_output(result, prefix, max_length)
     
     def finalize(self):
         """所有格式化器的最终化"""
