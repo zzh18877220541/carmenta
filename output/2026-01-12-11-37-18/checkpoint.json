@@ -1,0 +1,64 @@
+{
+  "user_profile": {
+    "name": "张静怡",
+    "gender": "女",
+    "age": 32,
+    "home_address": "杭州市西湖区文三西路588号绿城西溪诚园",
+    "work_address": "杭州市滨江区网商路699号阿里巴巴园区",
+    "frequent_places": [
+      {
+        "name": "瑜伽馆",
+        "address": "杭州市西湖区文一西路西溪银泰城3楼"
+      },
+      {
+        "name": "父母家",
+        "address": "杭州市拱墅区莫干山路锦绣新村12幢"
+      },
+      {
+        "name": "山姆会员店",
+        "address": "杭州市西湖区五常大道1号西溪印象城"
+      },
+      {
+        "name": "闺蜜家",
+        "address": "杭州市余杭区五常大道万科西庐"
+      }
+    ],
+    "music_preference": "轻音乐和流行歌曲",
+    "driving_style": "平稳谨慎，注重安全",
+    "car_model": "宝马3系",
+    "plate_number": "浙A5W8L9",
+    "metadata": {
+      "occupation": "互联网公司用户体验设计师",
+      "family_status": "已婚，暂无子女"
+    }
+  },
+  "conversation": {
+    "id": 1,
+    "sessions": []
+  },
+  "sessions_completed": 0,
+  "memories": [
+    {
+      "id": "9acb2236-4ee5-4ca7-abac-186944faa1fb",
+      "content": "用户在2024年6月15日12点50左右在外婆家(滨江龙湖天街店)有外卖订单需要自取",
+      "retention_type": "episodic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是一个具体时间点的单次事件，用户需要在特定时间去特定地点取餐",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-15T00:00:00",
+      "vector": null
+    }
+  ],
+  "navigation_records": [],
+  "total_groups": 20,
+  "groups_started": 0,
+  "config": {
+    "interrupted": true
+  },
+  "created_at": "2026-01-12T11:38:44.834840",
+  "updated_at": "2026-01-12T11:38:44.834840",
+  "version": "1.0"
+}

@@ -302,26 +302,18 @@ class AssistantAgent:
         config = {"callbacks": callbacks} if callbacks else {}
         prefix = f" [Skill:{skill_name}]" if skill_name else ""
         
-        # 收集 AI 输出的文本（用于最终合并）
-        ai_text_parts = []
-        
         for iteration in range(max_iterations):
             # 调用 LLM
             response = llm_with_tools.invoke(messages, config=config)
             
             # 检查是否有工具调用
             if not response.tool_calls:
-                # 没有工具调用，收集最终文本并返回
-                if response.content:
-                    ai_text_parts.append(response.content)
-                # 如果有累积的文本，合并到响应中
-                if ai_text_parts:
-                    response.content = "\n".join(ai_text_parts)
+                # 没有工具调用，直接返回最终响应
                 return response
             
             # 有工具调用，先输出 AI 的预告文本（如果有）
+            # 注意：预告文本只实时输出，不合并到最终响应中（避免重复）
             if response.content:
-                ai_text_parts.append(response.content)
                 if formatter:
                     formatter.thought_output(response.content, prefix)
                 else:

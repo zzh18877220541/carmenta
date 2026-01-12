@@ -836,12 +836,12 @@
     },
     {
       "id": "b15f7697-d895-46d8-8de0-f15fb3f946d2",
-      "content": "用户家住在杭州西湖区文三路附近，离公司约十几公里",
+      "content": "用户家住在杭州西湖区文三路附近，离公司（位于滨江区网商路）约十几公里，从公司开车回家走高速晚高峰约需35-40分钟",
       "retention_type": "semantic",
       "created_at": "2024-06-16T00:00:00",
-      "updated_at": null,
+      "updated_at": "2024-06-20T00:00:00",
       "metadata": {
-        "reason": "这是关于用户居住地的稳定信息，对未来路线规划、充电站推荐等场景有价值",
+        "reason": "助手提供了从公司到家的具体通勤时间信息（35-40分钟），这是对现有居住地记忆的有价值补充，可以帮助未来更准确地进行时间规划",
         "time_normalized": false
       },
       "invalid_at": null,
@@ -1106,26 +1106,80 @@
       },
       "invalid_at": null,
       "vector": null
+    },
+    {
+      "id": "0a26ebbe-d625-4648-b13a-232c6c1e404a",
+      "content": "用户在晚高峰时段偏好选择高速路线回家，认为市区会堵得厉害",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "用户明确表达了在晚高峰时段的路线选择偏好（走高速而非市区），这是一个可复现的出行决策模式，未来在类似时段规划路线时可以参考",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "b641e68b-d91e-4027-b227-089a84cacf48",
+      "content": "用户已婚，妻子也住在杭州西湖区文三路附近的家中",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "用户提到要跟老婆说到家时间，结合之前记忆中用户已婚的信息和居住地信息，可以确认妻子也住在同一地址，这是对家庭状况的补充",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "d4277309-0238-48fd-8daf-4eabd73e5e9f",
+      "content": "用户在2024年6月20日18:25左右下班从公司（滨江区网商路）开车回家（西湖区文三路），预计19:00-19:05到家，并计划提前通知妻子到家时间",
+      "retention_type": "episodic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "这是一个发生在特定时间点的具体事件，包含了用户的通勤行为和与妻子的沟通计划，属于情节记忆",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-20T00:00:00",
+      "vector": null
+    },
+    {
+      "id": "bb249c79-f0c8-408b-a643-c609becb0e05",
+      "content": "用户有在到家前提前通知妻子的习惯，会告知预计到家时间",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "用户主动提出要给妻子发消息告知到家时间，这反映了一个持续性的沟通习惯和对家人的关心，未来在类似场景下可以主动提醒用户通知家人",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "a738a186-3403-462a-bbd4-7da92c3fea76",
+      "content": "用户在下班路上喜欢听音乐放松",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": null,
+      "metadata": {
+        "reason": "用户明确表达了在下班路上听音乐放松的习惯（「下班路上听点歌放松一下」），这是一个可复现的场景化音乐偏好，可以补充到现有的音乐偏好记忆中，未来在下班时段可以主动推荐音乐",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
     }
   ],
   "navigation_records": [],
   "total_groups": 20,
-  "groups_started": 0,
+  "groups_started": 5,
   "config": {
-    "number_of_groups": 20,
-    "memory_ratio": 0.3,
-    "navigation_ratio": 1.0,
-    "insert_range": [
-      0,
-      0
-    ],
-    "topic_counts": {
-      "general_count": 1,
-      "tool_count": 1,
-      "preference_count": 1
-    }
+    "interrupted": true
   },
-  "created_at": "2026-01-12T11:10:11.311061",
-  "updated_at": "2026-01-12T11:33:28.448547",
+  "created_at": "2026-01-12T11:37:03.225665",
+  "updated_at": "2026-01-12T11:37:03.225665",
   "version": "1.0"
 }
