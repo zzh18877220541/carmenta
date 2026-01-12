@@ -143,12 +143,21 @@ class AssistantAgent:
         self.llm = llm
         self.enable_skills = enable_skills
         
-        # 直接使用 tools.py 中定义的所有工具
-        self.base_tools = ALL_TOOLS
-        self.base_tool_map = TOOL_MAP
-        
-        # Skill 注册表
+        # Skill 注册表（需要先初始化，以便获取技能专用工具列表）
         self.skill_registry = get_skill_registry() if enable_skills else None
+        
+        # 获取技能专用工具名（这些工具不对主 Agent 暴露）
+        skill_tool_names = set()
+        if self.skill_registry:
+            for skill in self.skill_registry.get_all_skills():
+                skill_tool_names.update(skill.tool_names)
+        
+        # 从 ALL_TOOLS 中排除技能专用工具，只保留基础工具
+        self.base_tools = [t for t in ALL_TOOLS if t.name not in skill_tool_names]
+        self.base_tool_map = {t.name: t for t in self.base_tools}
+        
+        # 保留完整工具映射（用于 Skill 执行时）
+        self.all_tool_map = TOOL_MAP
         
         # 加载主提示词（需要在 tools 和 skills 初始化后）
         self.system_prompt = self._load_system_prompt()
