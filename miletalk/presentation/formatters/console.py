@@ -124,8 +124,49 @@ class ConsoleOutputFormatter(OutputFormatter):
             
             print(self._colorize(divider, "divider"))
     
+    def turn_start(self, speaker: str, turn_id: int):
+        """输出轮次开始标题（线程安全）
+        
+        用于在工具调用之前输出轮次标题
+        
+        Args:
+            speaker: "user" 或 "assistant"
+            turn_id: 轮次 ID
+        """
+        with self._output_lock:
+            if speaker == "user":
+                speaker_label = "👤 用户"
+                color_key = "user"
+            else:
+                speaker_label = "🤖 助手"
+                color_key = "assistant"
+            
+            header = f"\n  [{speaker_label}] Turn {turn_id}"
+            print(self._colorize(header, color_key))
+    
+    def turn_content(self, turn: Turn):
+        """输出轮次内容（线程安全）
+        
+        用于在工具调用之后输出轮次的文本内容和标记
+        
+        Args:
+            turn: 对话轮次对象
+        """
+        with self._output_lock:
+            color_key = "user" if turn.speaker == "user" else "assistant"
+            
+            # 打印对话内容
+            if turn.text:
+                self._print_text_with_thinking(turn.text, color_key)
+            
+            # 打印标记和工具调用
+            self._print_flags_and_tools(turn)
+    
     def turn_output(self, turn: Turn, turn_id: int):
-        """输出单个对话轮次（线程安全）"""
+        """输出单个对话轮次（线程安全）
+        
+        这是组合方法，适用于不需要分开输出标题和内容的场景
+        """
         with self._output_lock:
             # 确定说话者信息
             if turn.speaker == "user":

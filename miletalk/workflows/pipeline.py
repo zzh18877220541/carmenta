@@ -263,6 +263,9 @@ def generate_session_from_script(
         )
         
         # 生成助手轮次
+        # 先输出助手轮次标题（工具调用会在 generate_turn 中输出）
+        if formatter:
+            formatter.turn_start("assistant", turn_id)
         
         assistant_turn, navigation_tool_results = assistant.generate_turn(
             script, session, relevant_memories, user_profile, turn_id,
@@ -278,6 +281,10 @@ def generate_session_from_script(
             formatter=formatter,
         )
         
+        # 输出助手轮次内容（文本和标记）
+        if formatter:
+            formatter.turn_content(assistant_turn)
+        
         # Answer Checker - 判断是否使用了记忆或导航工具结果
         session_context = [{"speaker": t.speaker, "text": t.text} for t in session.turns]
         is_answer = answer_checker.check(
@@ -291,10 +298,6 @@ def generate_session_from_script(
         assistant_turn.answer = is_answer
         
         session.turns.append(assistant_turn)
-        
-        # 使用 formatter 输出助手轮次
-        if formatter:
-            formatter.turn_output(assistant_turn, turn_id)
         
         # 记录导航行为
         if enable_navigation_recording and navigation_tools and assistant_turn.tool_call:

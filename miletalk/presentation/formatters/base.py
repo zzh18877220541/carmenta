@@ -50,6 +50,27 @@ class OutputFormatter(ABC):
         """
         pass
     
+    def turn_start(self, speaker: str, turn_id: int):
+        """输出轮次开始标题（可选实现）
+        
+        用于在工具调用之前输出轮次标题
+        
+        Args:
+            speaker: "user" 或 "assistant"
+            turn_id: 轮次 ID
+        """
+        pass
+    
+    def turn_content(self, turn: Turn):
+        """输出轮次内容（可选实现）
+        
+        用于在工具调用之后输出轮次的文本内容和标记
+        
+        Args:
+            turn: 对话轮次对象
+        """
+        pass
+    
     @abstractmethod
     def session_end(self):
         """会话结束时调用"""
@@ -133,6 +154,16 @@ class MultiOutputFormatter(OutputFormatter):
         """所有格式化器的轮次输出"""
         for formatter in self.formatters:
             formatter.turn_output(turn, turn_id)
+    
+    def turn_start(self, speaker: str, turn_id: int):
+        """所有格式化器的轮次开始"""
+        for formatter in self.formatters:
+            formatter.turn_start(speaker, turn_id)
+    
+    def turn_content(self, turn: Turn):
+        """所有格式化器的轮次内容"""
+        for formatter in self.formatters:
+            formatter.turn_content(turn)
     
     def session_end(self):
         """所有格式化器的会话结束"""
