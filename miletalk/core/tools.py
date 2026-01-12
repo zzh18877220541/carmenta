@@ -242,16 +242,49 @@ def get_weather(location: Optional[str] = None, forecast_type: str = "current", 
 @tool
 def get_system_status(items: List[str]) -> str:
     """
-    获取车辆系统状态。
+    获取车辆系统状态。仅支持查询以下状态项：
+    
+    支持的状态项：
+    - airconditioner: 空调状态（温度、风量、模式）
+    - speed: 当前车速
+    - navigation_status: 导航状态（是否在导航中、目的地、剩余距离）
+    - fuel/battery: 燃油/电量剩余
+    - tire_pressure: 胎压状态
+    - door_status: 车门状态（是否关闭、是否锁定）
+    - window_status: 车窗状态
+    - seat_status: 座椅状态（加热、通风、位置）
+    - media_status: 多媒体状态（正在播放的内容）
+    
+    注意：不支持查询外部信息（如停车场车位、路况、天气等），这些请使用其他专门工具。
     
     Args:
-        items: 要查询的状态项列表，如 ["airconditioner", "speed", "navigation_status"]
+        items: 要查询的状态项列表，必须是上述支持的状态项
     
     Returns:
         系统状态信息（JSON格式）
     """
+    # 支持的状态项白名单
+    SUPPORTED_ITEMS = {
+        "airconditioner", "speed", "navigation_status", "fuel", "battery",
+        "tire_pressure", "door_status", "window_status", "seat_status", "media_status"
+    }
+    
+    # 过滤不支持的状态项
+    valid_items = [item for item in items if item in SUPPORTED_ITEMS]
+    invalid_items = [item for item in items if item not in SUPPORTED_ITEMS]
+    
+    if invalid_items:
+        return json.dumps({
+            "error": f"不支持查询以下状态项: {invalid_items}",
+            "supported_items": list(SUPPORTED_ITEMS),
+            "hint": "停车场车位状态请使用 search_poi 搜索或其他专门工具"
+        }, ensure_ascii=False)
+    
+    if not valid_items:
+        return json.dumps({"error": "请指定要查询的状态项"}, ensure_ascii=False)
+    
     agent = _get_world_knowledge_agent()
-    result = agent.generate_result("get_system_status", {"items": items}, get_current_time())
+    result = agent.generate_result("get_system_status", {"items": valid_items}, get_current_time())
     return json.dumps(result, ensure_ascii=False)
 
 

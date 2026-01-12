@@ -56,6 +56,7 @@ class RecallerAgent:
         return (
             {
                 "current_time": lambda x: format_time(x.get("current_time")),
+                "session_start_time": lambda x: format_time(x.get("session_start_time")),
                 "conversation_history": lambda x: json.dumps(
                     [t.model_dump(mode="json") for t in x["conversation_history"]], 
                     ensure_ascii=False, 
@@ -82,6 +83,7 @@ class RecallerAgent:
         memories: List[Memory],
         conversation_history: List = None,
         current_time = None,
+        session_start_time = None,
         callbacks: list = None
     ) -> tuple[List[Memory], bool, str, bool]:
         """
@@ -93,6 +95,7 @@ class RecallerAgent:
             memories: 记忆库中的所有记忆
             conversation_history: 本 session 的完整对话历史
             current_time: 当前时间（用于判断提醒类记忆）
+            session_start_time: 当前 session 的开始时间（用于判断是否是当前 session 创建的记忆）
             
         Returns:
             (筛选后的相关记忆列表, 是否需要向用户询问信息, 缺失信息描述, 是否有提醒)
@@ -105,6 +108,7 @@ class RecallerAgent:
         
         payload = {
             "current_time": current_time or datetime.now(),
+            "session_start_time": session_start_time or current_time or datetime.now(),
             "conversation_history": conversation_history or [],
             "user_text": user_text,
             "current_stage": current_stage,

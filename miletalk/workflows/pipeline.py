@@ -259,6 +259,7 @@ def generate_session_from_script(
             memories=memories,
             conversation_history=session.turns,
             current_time=start_time or datetime.now(),
+            session_start_time=start_time,  # 用于判断是否是当前 session 创建的记忆
             callbacks=recaller_callbacks
         )
         

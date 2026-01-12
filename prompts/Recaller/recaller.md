@@ -15,6 +15,11 @@
    - 如果记忆中包含YYYY-MM-DD HH-MM格式的具体的时间
    - 结合当前时间判断是否需要提醒用户
    - 如果记忆中包含的时间与当前时间在**同一天**，则`has_reminder`输出 true
+   
+   **重要：避免重复提醒**
+   - **当前对话创建的记忆不需要提醒**：如果记忆的 `created_at` 时间在 `session_start_time` 之后（或与当前时间非常接近，差距小于1小时），说明这条记忆是用户刚刚在当前对话中提到的，不需要"提醒"用户
+   - **已经提到过的记忆不需要重复提醒**：检查 `conversation_history`，如果助手已经在之前的回复中提到过某条记忆的内容，不需要再次提醒
+   - 只有**用户可能遗忘的、之前对话创建的**记忆才需要提醒
 
 3. **宁缺毋滥**：如果没有相关记忆，返回空列表，不要强行关联
 
@@ -94,6 +99,10 @@
 <current_time>
 {current_time}
 </current_time>
+
+<session_start_time>
+{session_start_time}
+</session_start_time>
 
 <conversation_history>
 {conversation_history}
