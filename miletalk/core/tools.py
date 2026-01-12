@@ -98,7 +98,12 @@ def _save_contacts() -> None:
         with open(contacts_file, 'w', encoding='utf-8') as f:
             json.dump(_contacts_data, f, ensure_ascii=False, indent=2)
 
-def _add_contact(name: str, phone: str, relationship: Optional[str] = None) -> Dict:
+def _add_contact(
+    name: str, 
+    phone: Optional[str] = None, 
+    wechat: Optional[str] = None,
+    relationship: Optional[str] = None
+) -> Dict:
     """添加联系人到通讯录"""
     global _contacts_data
     _load_contacts()  # 确保已加载
@@ -107,8 +112,11 @@ def _add_contact(name: str, phone: str, relationship: Optional[str] = None) -> D
     new_contact = {
         "id": f"c{uuid.uuid4().hex[:8]}",
         "name": name,
-        "phone": phone,
     }
+    if phone:
+        new_contact["phone"] = phone
+    if wechat:
+        new_contact["wechat"] = wechat
     if relationship:
         new_contact["relationship"] = relationship
     
@@ -525,34 +533,61 @@ def query_navigation_by_destination(destination_keyword: str) -> str:
 # ============================================================
 
 @tool
-def add_contact(name: str, phone: str, relationship: Optional[str] = None) -> str:
+def add_contact(
+    name: str, 
+    phone: Optional[str] = None, 
+    wechat: Optional[str] = None,
+    relationship: Optional[str] = None
+) -> str:
     """
     添加联系人到通讯录。
     
-    当用户提供了新联系人的姓名和电话号码时，使用此工具保存到通讯录。
+    当用户提供了新联系人信息时，使用此工具保存到通讯录。
+    至少需要提供电话号码或微信号之一。
     
     Args:
         name: 联系人姓名，如"张伟"、"老婆"
-        phone: 电话号码
-        relationship: 关系描述（可选），如"同事"、"朋友"、"spouse"
+        phone: 电话号码（用于打电话和发短信）
+        wechat: 微信号（用于发微信，如果不填则用电话号码作为微信号）
+        relationship: 关系描述（可选），如"同事"、"朋友"
     
     Returns:
         添加结果
     """
+    if not phone and not wechat:
+        return json.dumps({
+            "success": False,
+            "message": "请至少提供电话号码或微信号"
+        }, ensure_ascii=False)
+    
     # 检查是否已存在相同名称和号码的联系人
     existing = _find_contacts_by_name(name)
     for c in existing:
-        if c["phone"] == phone:
+        if phone and c.get("phone") == phone:
             return json.dumps({
                 "success": False,
-                "message": f'通讯录中已存在"{name}"（{phone}）'
+                "message": f'通讯录中已存在"{name}"（电话：{phone}）'
+            }, ensure_ascii=False)
+        if wechat and c.get("wechat") == wechat:
+            return json.dumps({
+                "success": False,
+                "message": f'通讯录中已存在"{name}"（微信：{wechat}）'
             }, ensure_ascii=False)
     
     # 添加新联系人
-    new_contact = _add_contact(name, phone, relationship)
+    new_contact = _add_contact(name, phone, wechat, relationship)
+    
+    # 构建提示信息
+    info_parts = []
+    if phone:
+        info_parts.append(f"电话：{phone}")
+    if wechat:
+        info_parts.append(f"微信：{wechat}")
+    info_str = "，".join(info_parts)
+    
     return json.dumps({
         "success": True,
-        "message": f'已将"{name}"（{phone}）添加到通讯录',
+        "message": f'已将"{name}"添加到通讯录（{info_str}）',
         "contact": new_contact
     }, ensure_ascii=False)
 
@@ -583,11 +618,11 @@ def make_phone_call(
     """
     # 如果提供了电话号码，直接拨打
     if phone_number:
-        # 可选：保存到通讯录
+        # 可选：保存到通讯录（电话号码同时作为微信号）
         if save_to_contacts:
             existing = _find_contacts_by_name(contact_name)
-            if not any(c["phone"] == phone_number for c in existing):
-                _add_contact(contact_name, phone_number)
+            if not any(c.get("phone") == phone_number for c in existing):
+                _add_contact(contact_name, phone=phone_number, wechat=phone_number)
         
         return json.dumps({
             "success": True,
@@ -709,10 +744,11 @@ def send_message(
                 "hint": "请向用户复述消息内容，用户确认后再次调用并设置 confirmed=True"
             }, ensure_ascii=False)
         
-        # 已确认，发送并保存联系人
+        # 已确认，发送并保存联系人（电话号码同时作为微信号）
         existing = _find_contacts_by_name(contact_name)
-        if not any(c["phone"] == phone_number for c in existing):
-            _add_contact(contact_name, phone_number)
+        if not any(c.get("phone") == phone_number for c in existing):
+            # 保存时电话号码同时作为微信号（手机号通常绑定微信）
+            _add_contact(contact_name, phone=phone_number, wechat=phone_number)
         
         return json.dumps({
             "success": True,
