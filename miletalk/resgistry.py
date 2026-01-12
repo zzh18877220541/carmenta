@@ -3,9 +3,7 @@
 数据注册表
 
 负责加载和管理静态配置数据（场景、话题等）。
-不包含运行时状态管理逻辑。
-
-注：工具定义已移至 miletalk/core/tools.py
+工具话题从 tools.py 动态生成。
 """
 from __future__ import annotations
 
@@ -24,13 +22,11 @@ BASE_DIR = Path(__file__).resolve().parents[1] / "data"
 
 SCENARIOS_PATH = BASE_DIR / "scenarios.yaml"
 TOPICS_PATH = BASE_DIR / "topics.yaml"
-TOOL_TOPICS_PATH = BASE_DIR / "tool_topics.yaml"
 PREFERENCE_TOPICS_PATH = BASE_DIR / "preference_topic.yaml"
 
 # 创建类型适配器
 ScenarioListAdapter = TypeAdapter(List[Scenario])
 GeneralTopicListAdapter = TypeAdapter(List[GeneralTopic])
-ToolCallTopicListAdapter = TypeAdapter(List[ToolCallTopic])
 PreferenceTopicListAdapter = TypeAdapter(List[PreferenceTopic])
 
 # 加载场景
@@ -43,10 +39,39 @@ with TOPICS_PATH.open(encoding="utf-8") as fp:
     _topics_raw = yaml.safe_load(fp)["topics"]
     TOPICS: List[GeneralTopic] = GeneralTopicListAdapter.validate_python(_topics_raw)
 
-# 加载工具话题
-with TOOL_TOPICS_PATH.open(encoding="utf-8") as fp:
-    _tool_topics_raw = yaml.safe_load(fp)["tool_topics"]
-    TOOL_TOPICS: List[ToolCallTopic] = ToolCallTopicListAdapter.validate_python(_tool_topics_raw)
+
+def _generate_tool_topics_from_tools() -> List[ToolCallTopic]:
+    """
+    从 tools.py 动态生成工具话题
+    
+    每个工具生成一个话题，使用工具的 docstring 第一行作为描述
+    """
+    from miletalk.core.tools import ALL_TOOLS
+    
+    topics = []
+    for tool in ALL_TOOLS:
+        # 获取工具名和描述
+        tool_name = tool.name
+        # 从 docstring 提取第一行作为简短描述
+        full_desc = tool.description or ""
+        # 取第一行或第一句
+        short_desc = full_desc.split('\n')[0].strip()
+        if '。' in short_desc:
+            short_desc = short_desc.split('。')[0] + '。'
+        
+        topic = ToolCallTopic(
+            id=f"tool_{tool_name}",
+            name=tool_name,
+            description=short_desc,
+            related_tools=[tool_name]
+        )
+        topics.append(topic)
+    
+    return topics
+
+
+# 动态生成工具话题（从 tools.py）
+TOOL_TOPICS: List[ToolCallTopic] = _generate_tool_topics_from_tools()
 
 # 加载偏好话题
 with PREFERENCE_TOPICS_PATH.open(encoding="utf-8") as fp:
@@ -56,5 +81,5 @@ with PREFERENCE_TOPICS_PATH.open(encoding="utf-8") as fp:
 # 原始数据（用于调试）
 SCENARIOS_RAW = _scenarios_raw
 TOPICS_RAW = _topics_raw
-TOOL_TOPICS_RAW = _tool_topics_raw
+TOOL_TOPICS_RAW = [{"id": t.id, "name": t.name, "description": t.description} for t in TOOL_TOPICS]
 PREFERENCE_TOPICS_RAW = _preference_topics_raw

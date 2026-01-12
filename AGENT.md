@@ -45,7 +45,7 @@
 │   │   ├── models.py             # [数据模型] 所有 Pydantic 模型定义（Source of Truth）
 │   │   ├── memorytools.py        # [记忆工具] 记忆的增删改查操作
 │   │   ├── navigationtools.py    # [导航工具] 导航记录的增删改查操作
-│   │   ├── assistant_tools.py    # [助手工具] 所有 assistant 可调用的工具实现
+│   │   ├── tools.py              # [助手工具] 所有 assistant 可调用的工具实现（单一数据源）
 │   │   ├── preference_manager.py # [偏好管理] ⚠️ 有状态的单例，管理偏好话题解锁
 │   │   ├── time_utils.py         # [时间工具] 相对日期解析（例"明天"→具体日期 和 具体日期→"下周日"）
 │   │   ├── storage.py            # [存储] 文件存储工具
@@ -59,8 +59,9 @@
 │   │       ├── base.py           # [格式化基类] OutputFormatter抽象类
 │   │       └── console.py        # [控制台输出] 彩色控制台输出，线程安全
 │   │
-│   ├── resgistry.py              # [注册表] ⚠️ 静态数据加载，只读配置
-│   ├── llmconfig.py              # [LLM配置] 模型选择、参数配置、KVCache优化
+│   ├── config.py                 # [配置中心] 路径、颜色、LLM配置、Pipeline配置
+│   ├── llm.py                    # [LLM工厂] get_llm()、load_prompt_with_kvcache()
+│   ├── resgistry.py              # [注册表] ⚠️ 场景/话题加载，工具话题从 tools.py 动态生成
 │   │
 │   └── utils/                    # [工具层] 开发辅助工具
 │       ├── profiler.py           # [性能监控] LLM调用计时统计（可选启用）
@@ -94,12 +95,11 @@
 ├── data/                         # [静态数据] YAML/JSON 配置文件
 │   ├── scenarios.yaml            # 场景
 │   ├── topics.yaml               # 通用话题
-│   ├── tool_topics.yaml          # 工具话题
 │   ├── preference_topic.yaml     # 偏好话题
-│   ├── tools_cur.json            # 当前可用工具列表
-│   ├── tools.json                # 完整工具列表
+│   ├── contacts.json             # 通讯录（动态积累）
 │   ├── memories.json             # 运行时记忆存储（会被清空）
 │   └── navigation.json           # 导航记录存储
+│   # 注：工具话题从 tools.py 动态生成，无需 tool_topics.yaml
 │
 └── output/                       # [输出目录] 自动生成的时间戳子目录
     └── yyyy-mm-dd-hh-mm-ss/
@@ -429,8 +429,9 @@ tools:
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
-| 所有工具定义 | `miletalk/core/assistant_tools.py` | `ALL_TOOLS`, `TOOL_MAP` |
-| 工具注入 | `miletalk/core/assistant_tools.py` | `set_navigation_tools()`, `set_current_time()` |
+| 所有工具定义 | `miletalk/core/tools.py` | `ALL_TOOLS`, `TOOL_MAP` |
+| 工具注入 | `miletalk/core/tools.py` | `set_navigation_tools()`, `set_current_time()` |
+| 通讯录管理 | `miletalk/core/tools.py` | `_load_contacts()`, `_add_contact()` |
 | Skill 基类 | `miletalk/skills/base.py` | `SkillDefinition` |
 | Skill 注册表 | `miletalk/skills/registry.py` | `SkillRegistry`, `get_skill_registry()` |
 | Skill 执行 | `miletalk/agents/assistant.py` | `AssistantAgent._run_skill()` |
@@ -455,13 +456,13 @@ tools:
 
 ### 数据加载
 
-| 功能 | 文件 | 变量 |
-|-----|------|------|
+| 功能 | 文件 | 变量/函数 |
+|-----|------|----------|
 | 场景列表 | `miletalk/resgistry.py` | `SCENARIOS` |
 | 通用话题 | `miletalk/resgistry.py` | `TOPICS` |
-| 工具话题 | `miletalk/resgistry.py` | `TOOL_TOPICS` |
+| 工具话题 | `miletalk/resgistry.py` | `TOOL_TOPICS`（从 tools.py 动态生成）|
 | 偏好话题 | `miletalk/resgistry.py` | `PREFERENCE_TOPICS` |
-| 当前工具 | `miletalk/resgistry.py` | `TOOLS_CUR` |
+| 所有工具 | `miletalk/core/tools.py` | `ALL_TOOLS`, `get_all_tools()` |
 
 ### 性能监控
 
@@ -524,24 +525,7 @@ valid_records = [r for r in records if r.destination not in FIXED_DESTINATIONS]
 
 **原因**：用户不需要回忆"回家"、"去公司"这类熟悉路线。
 
-### 4.3 🟡 补丁：导航上下文直接传递真实日期
-
-**位置**：`miletalk/workflows/pipeline.py` (导航上下文构建)
-
-```python
-navigation_context = (
-    f"【导航回忆场景上下文】\n"
-    f"- 用户说的时间: {nav_schedule.user_time_expression}\n"
-    f"- 真实日期: {nav_schedule.actual_date.strftime('%Y-%m-%d')}\n"  # ⚠️ 直接传递
-    ...
-)
-```
-
-**说明**：将计算好的真实日期直接传给助手，而不是让 LLM 自己计算。
-
-**原因**：LLM 计算"几天前"容易出错（如 6.20 - 4天 = 6.15 而不是正确的 6.16）。
-
-### 4.4 🟡 补丁：ManagerAgent 输出 reason 字段内双引号预处理
+### 4.3 🟡 补丁：ManagerAgent 输出 reason 字段内双引号预处理
 
 **位置**：`miletalk/core/memorytools.py` (`_preprocess_reason_field` 方法)
 
@@ -609,7 +593,7 @@ def _preprocess_reason_field(self, text: str) -> str:
 1. 在 `miletalk/agents/` 下创建文件
 2. 在 `prompts/AgentName/` 下创建提示词 `.md` 文件
 3. 在 `OutputManager.AGENT_NAMES` 列表中添加 agent 名称（否则提示词记录会自动创建目录）
-4. 在 `llmconfig.py` 的 `AGENT_MODELS` 和 `AGENT_TEMPERATURES` 中配置模型参数
+4. 在 `config.py` 的 `AGENT_MODELS` 和 `AGENT_TEMPERATURES` 中配置模型参数
 5. Agent 类需要接受 `callbacks` 参数以支持提示词记录
 6. **调用 Agent 时必须传入 callbacks 参数**，确保提示词被记录到 checkpoint
 
@@ -630,23 +614,27 @@ result = some_agent.some_method(
 
 ### 5.5 配置修改规范
 
+所有配置集中在 `miletalk/config.py`：
+
 | 配置项 | 修改位置 |
 |-------|---------|
-| 对话组数量 | `run_pipeline.py: NUMBER_OF_CONVERSATION_GROUPS` |
-| 记忆脚本概率 | `run_pipeline.py: MEMORY_RATIO` |
-| 导航回忆脚本概率 | `run_pipeline.py: NAVIGATION_RATIO` |
-| 插入脚本数量范围 | `run_pipeline.py: INSERT_RANGE` |
-| 记忆文件路径 | `run_pipeline.py: MEMORY_FILE` |
-| 导航记录文件路径 | `run_pipeline.py: NAVIGATION_FILE` |
-| 是否启用导航记录 | `run_pipeline.py: ENABLE_NAVIGATION_RECORDING` |
-| 结束时清空导航记录 | `run_pipeline.py: CLEAR_NAVIGATION_ON_EXIT` |
-| 话题选择数量 | `run_pipeline.py: TOPIC_COUNTS` (general_count, tool_count, preference_count) |
-| Checkpoint 启用 | `run_pipeline.py: ENABLE_CHECKPOINT` |
-| Checkpoint 间隔 | `run_pipeline.py: CHECKPOINT_INTERVAL` |
-| Checkpoint 恢复路径 | `run_pipeline.py: CHECKPOINT_PATH` |
-| 输出目录 | `run_pipeline.py: OUTPUT_BASE_DIR` |
-| 审核推理展示长度 | `run_pipeline.py: REVIEW_REASONING_MAX_LENGTH` |
-| LLM 模型 | `miletalk/llmconfig.py` |
+| 对话组数量 | `config.py: PipelineConfig.NUMBER_OF_CONVERSATION_GROUPS` |
+| 记忆脚本概率 | `config.py: PipelineConfig.MEMORY_RATIO` |
+| 导航回忆脚本概率 | `config.py: PipelineConfig.NAVIGATION_RATIO` |
+| 插入脚本数量范围 | `config.py: PipelineConfig.INSERT_RANGE` |
+| 记忆文件路径 | `config.py: PipelineConfig.MEMORY_FILE` |
+| 导航记录文件路径 | `config.py: PipelineConfig.NAVIGATION_FILE` |
+| 是否启用导航记录 | `config.py: PipelineConfig.ENABLE_NAVIGATION_RECORDING` |
+| 结束时清空导航记录 | `config.py: PipelineConfig.CLEAR_NAVIGATION_ON_EXIT` |
+| 话题选择数量 | `config.py: PipelineConfig.TOPIC_COUNTS` |
+| Checkpoint 启用 | `config.py: PipelineConfig.ENABLE_CHECKPOINT` |
+| Checkpoint 间隔 | `config.py: PipelineConfig.CHECKPOINT_INTERVAL` |
+| Checkpoint 恢复路径 | `config.py: PipelineConfig.CHECKPOINT_PATH` |
+| 审核推理展示长度 | `config.py: PipelineConfig.REVIEW_REASONING_MAX_LENGTH` |
+| 调度器详细输出 | `config.py: PipelineConfig.VERBOSE_SCHEDULER` |
+| 输出目录 | `config.py: OUTPUT_DIR` |
+| LLM 模型/温度 | `config.py: AGENT_MODELS`, `AGENT_TEMPERATURES` |
+| 颜色配置 | `config.py: COLORS` |
 
 ### 5.6 数据模型修改规范
 
@@ -698,7 +686,7 @@ content = json.dumps(conversation.model_dump(mode="json"), indent=2, ensure_asci
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-**核心函数**（`miletalk/llmconfig.py`）：
+**核心函数**（`miletalk/llm.py`）：
 ```python
 # 拆分提示词为 system + human 两部分
 def split_prompt_for_kvcache(prompt_content: str) -> Tuple[str, str]
@@ -708,6 +696,9 @@ def create_kvcache_prompt(prompt_content: str) -> ChatPromptTemplate
 
 # 从文件加载并自动应用 KVCache 优化
 def load_prompt_with_kvcache(prompt_path: Path) -> ChatPromptTemplate
+
+# 获取 LLM 实例
+def get_llm(provider: str, temperature: float, ...) -> ChatOpenAI
 ```
 
 **使用方式**：
@@ -716,7 +707,7 @@ def load_prompt_with_kvcache(prompt_path: Path) -> ChatPromptTemplate
 self.prompt = ChatPromptTemplate.from_template(self._load_prompt_from_file("xxx.md"))
 
 # ✅ 新方式（支持 KVCache）
-from miletalk.llmconfig import load_prompt_with_kvcache
+from miletalk.llm import load_prompt_with_kvcache
 self.prompt = load_prompt_with_kvcache(PROMPTS_DIR / "xxx.md")
 ```
 
@@ -900,9 +891,45 @@ wait_for_session = script_id - schedule.pre_link_number
 
 ---
 
-*最后更新：2026-01-10*
+*最后更新：2026-01-12*
 
 **更新记录**：
+
+### 2026-01-12（配置集中化 + 工具话题动态化 + 通讯功能）
+
+**配置集中化**：
+- 新增 `miletalk/config.py`：集中所有配置（路径、颜色、LLM配置、PipelineConfig）
+- 新增 `miletalk/llm.py`：LLM 工厂函数（`get_llm()`、`load_prompt_with_kvcache()`）
+- 删除 `miletalk/llmconfig.py`：合并到上述两个文件
+- 所有 Agent 使用统一的 `colorize()` 和 `get_prompts_dir()`
+
+**工具话题动态生成**：
+- `TOOL_TOPICS` 从 `miletalk/core/tools.py` 的 `ALL_TOOLS` 动态生成
+- 删除 `data/tool_topics.yaml`：不再需要手动维护
+- 新增工具自动成为新的工具话题
+
+**工具系统重构**：
+- 重命名 `assistant_tools.py` → `tools.py`
+- 删除 `data/tools.json` 和 `data/tools_cur.json`：工具定义在 `tools.py` 中是单一数据源
+- 新增工具：
+  - `get_current_location`：获取车辆当前位置
+  - `add_contact`：添加联系人到通讯录
+  - `make_phone_call`：拨打电话（支持追问号码、重名确认）
+  - `send_message`：发送微信/短信（支持追问号码、复述确认）
+  - `read_latest_message`：播报未读消息
+  - `take_picture`：拍照识别（地锁、车位等）
+- 完善 `car_control`：新增 `radar_warning`, `lane_assist`, `auto_hold`, `parking_sensor`, `drive_mode`
+- 完善 `get_system_status`：添加状态项白名单验证，防止幻觉
+
+**通讯录机制**：
+- 新增 `data/contacts.json`：通讯录数据（初始为空，动态积累）
+- 通讯录由用户通过对话提供联系人信息
+- 拨打电话/发消息时，若通讯录无号码则触发追问
+
+**问题修复**：
+- 修复工具幻觉：禁止助手编造未查询信息、假装执行操作
+- 修复提醒重复：当前 session 创建的记忆不提醒，已提到过的不重复提醒
+- 加强助手简洁性：限制回复 2-3 句话
 
 ### 2026-01-10（Skill 系统）
 - **引入 Skill 系统**：采用 Router -> Specialist 模式，将复杂逻辑封装为独立 Skill
