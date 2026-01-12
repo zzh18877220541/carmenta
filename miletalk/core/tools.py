@@ -5,12 +5,14 @@ Assistant 工具集 - 所有真实可执行的工具
 1. vehicle_control - 车辆控制类（直接返回成功）
 2. world_knowledge - 世界知识类（由 WorldKnowledgeAgent 生成返回值）
 3. time_navigation - 时间导航类（使用现有实现）
+4. communication - 通讯与社交类（电话、消息、拍照）
 """
 
 import re
 import json
+from pathlib import Path
 from datetime import datetime, timedelta
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Literal
 from langchain_core.tools import tool
 
 from miletalk.core.navigationtools import NavigationTools
@@ -63,6 +65,74 @@ def _get_world_knowledge_agent():
         from miletalk.agents.world_knowledge import get_world_knowledge_agent
         _world_knowledge_agent = get_world_knowledge_agent()
     return _world_knowledge_agent
+
+
+# 通讯录数据（延迟加载）
+_contacts_data: Optional[Dict] = None
+_contacts_file_path: Optional[Path] = None
+
+def _get_contacts_file() -> Path:
+    """获取通讯录文件路径"""
+    global _contacts_file_path
+    if _contacts_file_path is None:
+        _contacts_file_path = Path(__file__).parent.parent.parent / "data" / "contacts.json"
+    return _contacts_file_path
+
+def _load_contacts() -> List[Dict]:
+    """加载通讯录数据"""
+    global _contacts_data
+    if _contacts_data is None:
+        contacts_file = _get_contacts_file()
+        if contacts_file.exists():
+            with open(contacts_file, 'r', encoding='utf-8') as f:
+                _contacts_data = json.load(f)
+        else:
+            _contacts_data = {"contacts": []}
+    return _contacts_data.get("contacts", [])
+
+def _save_contacts() -> None:
+    """保存通讯录数据到文件"""
+    global _contacts_data
+    if _contacts_data is not None:
+        contacts_file = _get_contacts_file()
+        with open(contacts_file, 'w', encoding='utf-8') as f:
+            json.dump(_contacts_data, f, ensure_ascii=False, indent=2)
+
+def _add_contact(name: str, phone: str, relationship: Optional[str] = None) -> Dict:
+    """添加联系人到通讯录"""
+    global _contacts_data
+    _load_contacts()  # 确保已加载
+    
+    import uuid
+    new_contact = {
+        "id": f"c{uuid.uuid4().hex[:8]}",
+        "name": name,
+        "phone": phone,
+    }
+    if relationship:
+        new_contact["relationship"] = relationship
+    
+    _contacts_data["contacts"].append(new_contact)
+    _save_contacts()
+    return new_contact
+
+
+def _find_contacts_by_name(name: str) -> List[Dict]:
+    """根据名称查找联系人（支持模糊匹配）"""
+    contacts = _load_contacts()
+    matches = []
+    name_lower = name.lower()
+    for contact in contacts:
+        # 精确匹配名称
+        if contact["name"] == name:
+            matches.append(contact)
+        # 拼音匹配
+        elif contact.get("pinyin", "").lower() == name_lower:
+            matches.append(contact)
+        # 关系匹配（如"老婆"、"爸爸"）
+        elif contact.get("relationship", "") == name_lower:
+            matches.append(contact)
+    return matches
 
 
 # ============================================================
@@ -451,6 +521,319 @@ def query_navigation_by_destination(destination_keyword: str) -> str:
 
 
 # ============================================================
+# 4. 通讯与社交类工具
+# ============================================================
+
+@tool
+def add_contact(name: str, phone: str, relationship: Optional[str] = None) -> str:
+    """
+    添加联系人到通讯录。
+    
+    当用户提供了新联系人的姓名和电话号码时，使用此工具保存到通讯录。
+    
+    Args:
+        name: 联系人姓名，如"张伟"、"老婆"
+        phone: 电话号码
+        relationship: 关系描述（可选），如"同事"、"朋友"、"spouse"
+    
+    Returns:
+        添加结果
+    """
+    # 检查是否已存在相同名称和号码的联系人
+    existing = _find_contacts_by_name(name)
+    for c in existing:
+        if c["phone"] == phone:
+            return json.dumps({
+                "success": False,
+                "message": f'通讯录中已存在"{name}"（{phone}）'
+            }, ensure_ascii=False)
+    
+    # 添加新联系人
+    new_contact = _add_contact(name, phone, relationship)
+    return json.dumps({
+        "success": True,
+        "message": f'已将"{name}"（{phone}）添加到通讯录',
+        "contact": new_contact
+    }, ensure_ascii=False)
+
+
+@tool
+def make_phone_call(
+    contact_name: str, 
+    phone_number: Optional[str] = None,
+    contact_id: Optional[str] = None,
+    save_to_contacts: bool = True
+) -> str:
+    """
+    拨打电话。
+    
+    驾驶时的安全通话功能。
+    - 如果通讯录中有该联系人，直接拨打
+    - 如果有重名，需要用户确认
+    - 如果通讯录中没有，需要用户提供电话号码
+    
+    Args:
+        contact_name: 联系人姓名，如"老婆"、"张伟"、"爸爸"
+        phone_number: 电话号码（当通讯录中没有该联系人时，由用户提供）
+        contact_id: 联系人ID（当有重名时，用户确认后传入此参数）
+        save_to_contacts: 是否将新号码保存到通讯录，默认 True
+    
+    Returns:
+        拨打结果或需要用户提供信息的提示
+    """
+    # 如果提供了电话号码，直接拨打
+    if phone_number:
+        # 可选：保存到通讯录
+        if save_to_contacts:
+            existing = _find_contacts_by_name(contact_name)
+            if not any(c["phone"] == phone_number for c in existing):
+                _add_contact(contact_name, phone_number)
+        
+        return json.dumps({
+            "success": True,
+            "action": "calling",
+            "contact": {
+                "name": contact_name,
+                "phone": phone_number,
+            },
+            "message": f"正在拨打 {contact_name}（{phone_number}）..."
+        }, ensure_ascii=False)
+    
+    # 如果提供了 contact_id，直接拨打
+    if contact_id:
+        contacts = _load_contacts()
+        contact = next((c for c in contacts if c["id"] == contact_id), None)
+        if contact:
+            return json.dumps({
+                "success": True,
+                "action": "calling",
+                "contact": {
+                    "name": contact["name"],
+                    "phone": contact["phone"],
+                    "relationship": contact.get("relationship", ""),
+                },
+                "message": f"正在拨打 {contact['name']} 的电话..."
+            }, ensure_ascii=False)
+        else:
+            return json.dumps({"error": f"未找到ID为 {contact_id} 的联系人"}, ensure_ascii=False)
+    
+    # 查找联系人
+    matches = _find_contacts_by_name(contact_name)
+    
+    if not matches:
+        # 通讯录中没有，需要用户提供号码
+        return json.dumps({
+            "needs_phone_number": True,
+            "contact_name": contact_name,
+            "message": f'通讯录中没有"{contact_name}"的号码',
+            "hint": "请询问用户电话号码，获取后再次调用时传入 phone_number 参数"
+        }, ensure_ascii=False)
+    
+    if len(matches) == 1:
+        # 只有一个匹配，直接拨打
+        contact = matches[0]
+        return json.dumps({
+            "success": True,
+            "action": "calling",
+            "contact": {
+                "name": contact["name"],
+                "phone": contact["phone"],
+                "relationship": contact.get("relationship", ""),
+            },
+            "message": f'正在拨打 {contact["name"]} 的电话...'
+        }, ensure_ascii=False)
+    
+    # 有多个重名联系人，需要用户确认
+    options = []
+    for c in matches:
+        option = {
+            "id": c["id"],
+            "name": c["name"],
+            "phone": c["phone"][-4:],  # 只显示后4位
+            "relationship": c.get("relationship", ""),
+        }
+        if c.get("note"):
+            option["note"] = c["note"]
+        options.append(option)
+    
+    return json.dumps({
+        "needs_confirmation": True,
+        "message": f'找到 {len(matches)} 个"{contact_name}"，请确认要拨打哪一个：',
+        "options": options,
+        "hint": "请告诉用户有多个重名联系人，让用户选择后再次调用时传入 contact_id"
+    }, ensure_ascii=False)
+
+
+@tool
+def send_message(
+    contact_name: str, 
+    content: str, 
+    app: Literal["wechat", "sms"] = "wechat",
+    confirmed: bool = False,
+    contact_id: Optional[str] = None,
+    phone_number: Optional[str] = None
+) -> str:
+    """
+    发送消息给联系人。
+    
+    驾驶时的安全消息发送功能。发送前需要向用户复述确认消息内容。
+    - 如果通讯录中没有该联系人，需要用户提供电话号码
+    - 发送前需要复述确认
+    
+    Args:
+        contact_name: 联系人姓名
+        content: 消息内容
+        app: 发送渠道，"wechat"（微信）或"sms"（短信）
+        confirmed: 是否已经过用户确认（首次调用为 False，复述后用户确认再调用时为 True）
+        contact_id: 联系人ID（当有重名时使用）
+        phone_number: 电话号码（当通讯录中没有该联系人时使用）
+    
+    Returns:
+        发送结果或需要确认的提示
+    """
+    app_name = "微信" if app == "wechat" else "短信"
+    
+    # 如果提供了电话号码，使用该号码
+    if phone_number:
+        if not confirmed:
+            return json.dumps({
+                "needs_confirmation": True,
+                "confirmation_type": "content_confirmation",
+                "message": f'您要通过{app_name}发送给 {contact_name}（{phone_number}）："{content}"，确认发送吗？',
+                "pending": {
+                    "contact_name": contact_name,
+                    "phone_number": phone_number,
+                    "content": content,
+                    "app": app
+                },
+                "hint": "请向用户复述消息内容，用户确认后再次调用并设置 confirmed=True"
+            }, ensure_ascii=False)
+        
+        # 已确认，发送并保存联系人
+        existing = _find_contacts_by_name(contact_name)
+        if not any(c["phone"] == phone_number for c in existing):
+            _add_contact(contact_name, phone_number)
+        
+        return json.dumps({
+            "success": True,
+            "action": "message_sent",
+            "details": {
+                "contact": contact_name,
+                "phone": phone_number,
+                "app": app_name,
+                "content": content,
+            },
+            "message": f"已通过{app_name}发送给 {contact_name}"
+        }, ensure_ascii=False)
+    
+    # 查找联系人
+    if contact_id:
+        contacts = _load_contacts()
+        matches = [c for c in contacts if c["id"] == contact_id]
+    else:
+        matches = _find_contacts_by_name(contact_name)
+    
+    if not matches:
+        # 通讯录中没有，需要用户提供号码
+        return json.dumps({
+            "needs_phone_number": True,
+            "contact_name": contact_name,
+            "content": content,
+            "app": app,
+            "message": f'通讯录中没有"{contact_name}"的号码',
+            "hint": "请询问用户电话号码，获取后再次调用时传入 phone_number 参数"
+        }, ensure_ascii=False)
+    
+    # 处理重名
+    if len(matches) > 1 and not contact_id:
+        options = []
+        for c in matches:
+            option = {
+                "id": c["id"],
+                "name": c["name"],
+                "relationship": c.get("relationship", ""),
+            }
+            if c.get("note"):
+                option["note"] = c["note"]
+            options.append(option)
+        
+        return json.dumps({
+            "needs_confirmation": True,
+            "confirmation_type": "contact_selection",
+            "message": f'找到 {len(matches)} 个"{contact_name}"，请确认要发给哪一个：',
+            "options": options
+        }, ensure_ascii=False)
+    
+    contact = matches[0]
+    app_name = "微信" if app == "wechat" else "短信"
+    
+    # 首次调用，需要复述确认
+    if not confirmed:
+        return json.dumps({
+            "needs_confirmation": True,
+            "confirmation_type": "content_confirmation",
+            "message": f'您要通过{app_name}发送给 {contact["name"]}："{content}"，确认发送吗？',
+            "pending": {
+                "contact_name": contact["name"],
+                "contact_id": contact["id"],
+                "content": content,
+                "app": app
+            },
+            "hint": "请向用户复述消息内容，用户确认后再次调用并设置 confirmed=True"
+        }, ensure_ascii=False)
+    
+    # 已确认，发送消息
+    return json.dumps({
+        "success": True,
+        "action": "message_sent",
+        "details": {
+            "contact": contact["name"],
+            "app": app_name,
+            "content": content,
+        },
+        "message": f"已通过{app_name}发送给 {contact['name']}"
+    }, ensure_ascii=False)
+
+
+@tool
+def read_latest_message(count: int = 3) -> str:
+    """
+    播报未读消息。
+    
+    驾驶时安全地获取最新消息，由语音播报给用户。
+    
+    Args:
+        count: 要读取的消息数量，默认3条
+    
+    Returns:
+        最新未读消息列表
+    """
+    # 由 WorldKnowledgeAgent 生成模拟的未读消息
+    agent = _get_world_knowledge_agent()
+    result = agent.generate_result("read_latest_message", {"count": count}, get_current_time())
+    return json.dumps(result, ensure_ascii=False)
+
+
+@tool
+def take_picture(purpose: str = "general") -> str:
+    """
+    使用车载摄像头拍照。
+    
+    用于识别周围环境，如停车位、地锁、路标等。
+    
+    Args:
+        purpose: 拍照目的，描述要识别什么，如"识别前方地锁"、"查看停车位"、"识别路标"
+    
+    Returns:
+        拍照结果和识别内容
+    """
+    # 由 WorldKnowledgeAgent 生成模拟的识别结果
+    agent = _get_world_knowledge_agent()
+    result = agent.generate_result("take_picture", {"purpose": purpose}, get_current_time())
+    return json.dumps(result, ensure_ascii=False)
+
+
+# ============================================================
 # 工具集合
 # ============================================================
 
@@ -473,6 +856,12 @@ ALL_TOOLS = [
     calculate_date,
     query_navigation_by_date,
     query_navigation_by_destination,
+    # 通讯与社交类
+    add_contact,
+    make_phone_call,
+    send_message,
+    read_latest_message,
+    take_picture,
 ]
 
 # 工具名称到工具的映射
