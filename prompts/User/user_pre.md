@@ -102,8 +102,6 @@
 
 <pre_memories>
 {pre_memories}
-</pre_memories>
-
-<turns>
+</pre_memories><turns>
 {turns}
 </turns>

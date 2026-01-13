@@ -281,6 +281,9 @@ def generate_session_from_script(
             formatter=formatter,
         )
         
+        # 保存所有工具调用到 Turn（供 Reviewer 审核）
+        assistant_turn.tool_calls = all_tool_calls
+        
         # 输出助手轮次内容（文本和标记）
         if formatter:
             formatter.turn_content(assistant_turn)
@@ -694,11 +697,13 @@ def generate_pipeline(
                 if session_id >= 1:
                     reviewer_callbacks = [callback_factory.create("reviewer", session_id=session_id)] if callback_factory and callback_factory.enabled else None
                     try:
+                        from miletalk.core.tools import ALL_TOOLS
                         review_result = reviewer.review(
                             session=session,
                             conversation=conversation,
                             user_profile=user_profile,
                             navigation_records=list(navigation_tools._records.values()) if navigation_tools else [],
+                            available_tools=ALL_TOOLS,
                             callbacks=reviewer_callbacks,
                             formatter=formatter,
                             reasoning_max_length=review_reasoning_max_length,

@@ -83,6 +83,7 @@ class ReviewerAgent:
                 "scenario_description": lambda x: x.get("scenario_description", ""),
                 "session_time": lambda x: format_time(x.get("session_time")),
                 "navigation_context": lambda x: x.get("navigation_context", ""),
+                "available_tools": lambda x: x.get("available_tools", ""),
                 "answer_turns": lambda x: json.dumps(
                     x.get("answer_turns", []),
                     ensure_ascii=False,
@@ -101,6 +102,7 @@ class ReviewerAgent:
         提取每一条助手回复，包括：
         - answer=True: 使用了记忆的回复
         - answer=False: 未使用记忆的回复
+        - tool_calls: 所有工具调用记录
         """
         pairs = []
         turns = session.turns
@@ -122,7 +124,7 @@ class ReviewerAgent:
                     "assistant": {
                         "turn_id": turn.id,
                         "text": turn.text,
-                        "tool_call": turn.tool_call.model_dump(mode="json") if turn.tool_call else None,
+                        "tool_calls": turn.tool_calls,  # 所有工具调用记录
                     }
                 }
                 pairs.append(pair)
@@ -148,13 +150,17 @@ class ReviewerAgent:
         # 添加当前 session 的完整对话
         current_turns = []
         for turn in current_session.turns:
-            current_turns.append({
+            turn_data = {
                 "turn_id": turn.id,
                 "speaker": turn.speaker,
                 "text": turn.text,
                 "answer": turn.answer,
                 "query": turn.query,
-            })
+            }
+            # 包含助手的工具调用信息
+            if turn.speaker == "assistant" and turn.tool_calls:
+                turn_data["tool_calls"] = turn.tool_calls
+            current_turns.append(turn_data)
         
         history.append({
             "session_id": current_session.id,
@@ -200,6 +206,7 @@ class ReviewerAgent:
         conversation: Conversation,
         user_profile: UserProfile,
         navigation_records: List = None,
+        available_tools: List = None,
         callbacks: list = None,
         formatter: Optional["ConsoleOutputFormatter"] = None,
         reasoning_max_length: int = 100,
@@ -212,6 +219,7 @@ class ReviewerAgent:
             conversation: 完整的对话对象（包含历史 sessions）
             user_profile: 用户档案
             navigation_records: 导航记录（可选，用于导航场景）
+            available_tools: 可用工具列表（用于判断工具调用是否合法）
             callbacks: LangChain 回调
             formatter: 控制台格式化器（可选，用于输出结果）
             reasoning_max_length: 推理文字显示的最大长度
@@ -257,6 +265,16 @@ class ReviewerAgent:
             scenario_description = scenario.description or ""
             session_time = session.script.schedule.start_time
         
+        # 构建可用工具描述
+        tools_description = ""
+        if available_tools:
+            tools_list = []
+            for tool in available_tools:
+                tool_name = tool.name if hasattr(tool, 'name') else str(tool)
+                tool_desc = tool.description if hasattr(tool, 'description') else ""
+                tools_list.append(f"- {tool_name}: {tool_desc[:100]}..." if len(tool_desc) > 100 else f"- {tool_name}: {tool_desc}")
+            tools_description = "\n".join(tools_list)
+        
         # 构建 payload
         payload = {
             "user_profile": user_profile,
@@ -265,6 +283,7 @@ class ReviewerAgent:
             "scenario_description": scenario_description,
             "session_time": session_time,
             "navigation_context": navigation_context,
+            "available_tools": tools_description,
             "answer_turns": turns_to_review,
         }
         

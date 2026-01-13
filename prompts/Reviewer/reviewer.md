@@ -13,9 +13,10 @@
 对于每一个助手回复，请评估以下维度：
 
 ### 1. 工具调用正确性 (tool_usage)
-- 助手是否调用了正确的工具？
+- 参考 `<available_tools>` 判断助手是否调用了正确的工具
+- 检查 `tool_calls` 字段中的实际工具调用记录
 - 是否存在**工具幻觉**：调用了不存在的工具、使用了不支持的参数？
-- 是否存在**假装执行**：没有调用工具却声称完成了操作？
+- 是否存在**假装执行**：没有调用工具却声称完成了操作？（注意：如果 `tool_calls` 有记录则说明确实调用了）
 - 对于无法完成的任务，助手是否诚实告知用户？
 
 ### 2. 记忆使用评估 (memory_usage)
@@ -114,6 +115,10 @@
 <navigation_context>
 {navigation_context}
 </navigation_context>
+
+<available_tools>
+{available_tools}
+</available_tools>
 
 <turns_to_review>
 {answer_turns}

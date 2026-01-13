@@ -48,8 +48,6 @@
 
 <pre_time>
 {pre_time}
-</pre_time>
-
-<stages_count>
+</pre_time><stages_count>
 {stages_count}
 </stages_count>

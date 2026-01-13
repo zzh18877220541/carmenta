@@ -56,9 +56,7 @@
 
 <stage_turns>
 {stage_turns}
-</stage_turns>
-
-<current_turn>
+</stage_turns><current_turn>
 用户说: {user_turn}
 助手说: {assistant_turn}
 </current_turn>

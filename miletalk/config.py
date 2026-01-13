@@ -67,19 +67,19 @@ def colorize(text: str, tone: str) -> str:
 
 # 每个 Agent 使用的模型
 AGENT_MODELS = {
-    "user": "CLAUDE",
-    "assistant": "CLAUDE",
+    "user": "GEMINI",
+    "assistant": "GEMINI",
     "director": "GEMINI",
     "screenwriter": "DEEPSEEK",
     "time_scheduler": "DEEPSEEK",
-    "manager": "CLAUDE",
-    "recaller": "CLAUDE",
+    "manager": "GEMINI",
+    "recaller": "GEMINI",
     "profile": "DEEPSEEK",
     "navigator": "DEEPSEEK",
     "scenario_validator": "DEEPSEEK",
     "reviewer": "GEMINI3_PRO",
     "answer_checker": "DEEPSEEK",
-    "world_knowledge": "GEMINI",
+    "world_knowledge": "DEEPSEEK",
 }
 
 # 每个 Agent 的 Temperature

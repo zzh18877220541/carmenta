@@ -49,8 +49,6 @@
 
 <stages_count>
 {stages_count}
-</stages_count>
-
-<memory_topic_time>
+</stages_count><memory_topic_time>
 {memory_topic_time}
 </memory_topic_time>
