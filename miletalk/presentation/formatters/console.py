@@ -277,10 +277,7 @@ class ConsoleOutputFormatter(OutputFormatter):
         if turn.error:
             flags.append("❌ 错误")
         
-        # 打印工具调用
-        if turn.tool_call:
-            tool_info = f"🔧 工具: {turn.tool_call.name}"
-            print(self._colorize(f"    {tool_info}", "tool"))
+        # 注意：工具调用已在 tool_call_output 中输出，这里不再重复
         
         # 打印标记
         if flags:

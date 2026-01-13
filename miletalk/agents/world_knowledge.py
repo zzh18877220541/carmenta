@@ -53,6 +53,23 @@ WORLD_KNOWLEDGE_PROMPT = """你是一个模拟器，负责为车机助手的工�
 IP定位，返回格式：
 {{"ip": "IP地址", "country": "国家", "province": "省份", "city": "城市", "isp": "运营商"}}
 
+### take_picture
+车载摄像头拍照识别，返回格式：
+{{"status": "success", "image_url": "http://internal/camera/snapshot_时间戳.jpg", "visual_description": "详细描述拍摄到的画面内容，包括环境、物体、状态等", "recognition_result": "针对purpose的识别结果"}}
+
+根据 purpose 参数生成合理的视觉描述：
+- 识别地锁：描述地锁的状态（升起/放下）、位置、周围环境
+- 查看停车位：描述车位是否有车、车位编号、周围情况
+- 识别路标：描述路标内容、指示方向等
+
+### get_current_location
+获取当前位置，返回格式：
+{{"address": "详细地址", "city": "城市", "district": "区县", "lat": 纬度, "lng": 经度, "poi_name": "附近地标"}}
+
+### read_latest_message
+读取未读消息，返回格式：
+{{"unread_count": 数量, "messages": [{{"sender": "发送人", "content": "消息内容", "time": "时间", "app": "wechat/sms"}}]}}
+
 ## 当前上下文
 
 当前日期：{current_date}
