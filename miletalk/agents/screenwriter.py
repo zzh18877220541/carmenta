@@ -3,14 +3,16 @@
 编剧智能体 - 负责生成场景脚本
 
 重构后的流程：
-1. 话题选择器（TopicSelectorAgent）选择话题
+1. 随机选择话题
 2. 编剧根据已选话题生成对话阶段（stages）
 3. 时间调度器填充时间
 """
 from __future__ import annotations
-from typing import List, Optional, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING, Union
 from datetime import datetime, timedelta
+from dataclasses import dataclass
 import json
+import random
 from queue import Queue
 import threading
 
@@ -25,9 +27,90 @@ from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     Topic, Scenario, MemoryTopic, ScriptSchedule, Script, 
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
-    NavigationSchedule, TopicType, PreferenceTopic
+    NavigationSchedule, TopicType, PreferenceTopic, PreferenceRecallTopic
 )
 from miletalk.core.output_patches import fix_json_output
+
+
+# ============================================================
+# 话题随机选择器
+# ============================================================
+
+@dataclass
+class SelectedTopics:
+    """选择的话题结果"""
+    general_topics: List[GeneralTopic]
+    tool_topics: List[ToolCallTopic]
+    preference_topics: List[Union[PreferenceTopic, PreferenceRecallTopic]]
+    raw_topic_ids: List[str]
+
+
+def random_select_topics(
+    general_topics: List[GeneralTopic],
+    tool_topics: List[ToolCallTopic],
+    preference_topics: List[PreferenceTopic],
+    general_count: int = 1,
+    tool_count: int = 1,
+    preference_count: int = 1,
+) -> SelectedTopics:
+    """
+    随机选择话题
+    
+    Args:
+        general_topics: 所有通用话题
+        tool_topics: 所有工具话题
+        preference_topics: 所有偏好话题
+        general_count: 选择的通用话题数量
+        tool_count: 选择的工具话题数量
+        preference_count: 选择的偏好话题数量
+        
+    Returns:
+        SelectedTopics 对象，包含选中的话题
+    """
+    from miletalk.agents.preference_manager import get_preference_topic_manager
+    
+    # 随机选择通用话题
+    selected_general = random.sample(
+        general_topics, 
+        min(general_count, len(general_topics))
+    )
+    
+    # 随机选择工具话题
+    selected_tool = random.sample(
+        tool_topics,
+        min(tool_count, len(tool_topics))
+    )
+    
+    # 随机选择偏好话题（应用解锁逻辑）
+    pref_manager = get_preference_topic_manager()
+    candidate_prefs = random.sample(
+        preference_topics,
+        min(preference_count * 2, len(preference_topics))  # 多选一些以应对可能的过滤
+    )
+    
+    selected_preference = []
+    for topic in candidate_prefs:
+        if len(selected_preference) >= preference_count:
+            break
+        processed = pref_manager.process_selected_topic(topic.id)
+        if processed:
+            selected_preference.append(processed)
+    
+    # 收集所有选中的话题 ID
+    raw_ids = (
+        [t.id for t in selected_general] +
+        [t.id for t in selected_tool] +
+        [t.id for t in selected_preference]
+    )
+    
+    _log(f"[话题选择] 随机选中: 通用={len(selected_general)}, 工具={len(selected_tool)}, 偏好={len(selected_preference)}", "detail")
+    
+    return SelectedTopics(
+        general_topics=selected_general,
+        tool_topics=selected_tool,
+        preference_topics=selected_preference,
+        raw_topic_ids=raw_ids,
+    )
 from miletalk.workflows import scheduler
 from miletalk.core.preference_manager import get_preference_topic_manager
 
@@ -191,7 +274,6 @@ class ScreenwriterAgent:
             topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
         """
         # 延迟导入避免循环依赖
-        from miletalk.agents.topic_selector import topic_selector
         from miletalk.resgistry import PREFERENCE_TOPICS
         
         schedule = scheduler.script_schedule_factory.schedule_queue.get()
@@ -458,7 +540,6 @@ class ScreenwriterAgent:
         """
         # 延迟导入避免循环依赖
         from miletalk.agents.time_scheduler import time_scheduler
-        from miletalk.agents.topic_selector import topic_selector
         from miletalk.resgistry import PREFERENCE_TOPICS
         
         try:
@@ -526,24 +607,19 @@ class ScreenwriterAgent:
             scenario_name = getattr(schedule.scenario, "name", "未知场景")
             _log(f"[编剧] 准备生成 {schedule_type.upper()} 脚本 · 场景: {scenario_name}", "info")
 
-            # ========== 第一步：调用话题选择器选择话题 ==========
-            _log("[编剧] 调用话题选择器...", "detail")
-            # 为 topic_selector 创建独立回调
-            topic_selector_callbacks = [callback_factory.create("topic_selector", script_id=script_id)] if callback_factory and callback_factory.enabled else None
+            # ========== 第一步：随机选择话题 ==========
+            _log("[编剧] 随机选择话题...", "detail")
             
             # 解析话题选择数量配置
             topic_counts = topic_counts or {}
-            general_count = topic_counts.get("general_count", 5)
-            tool_count = topic_counts.get("tool_count", 5)
+            general_count = topic_counts.get("general_count", 1)
+            tool_count = topic_counts.get("tool_count", 1)
             preference_count = topic_counts.get("preference_count", 1)
             
-            selected = topic_selector.select_topics(
-                scenario=scenario_for_llm,
+            selected = random_select_topics(
                 general_topics=all_topics,
                 tool_topics=tool_topics,
                 preference_topics=PREFERENCE_TOPICS,
-                user_profile=user_profile,
-                callbacks=topic_selector_callbacks,
                 general_count=general_count,
                 tool_count=tool_count,
                 preference_count=preference_count,

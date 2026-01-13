@@ -53,7 +53,6 @@ class OutputManager:
         "manager",
         "profile_generator",
         "time_scheduler",
-        "topic_selector",
         "navigator",
         "scenario_validator",
         "answer_checker",

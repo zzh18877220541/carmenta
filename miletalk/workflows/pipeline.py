@@ -29,6 +29,7 @@ from miletalk.agents.recaller import recaller
 from miletalk.agents.profile_generator import profile_generator
 from miletalk.agents.answer_checker import answer_checker
 from miletalk.agents.reviewer import reviewer
+from miletalk.agents.navigator import navigator
 from miletalk.resgistry import SCENARIOS, TOPICS, TOOL_TOPICS
 from miletalk.workflows.scheduler import script_schedule_factory
 from miletalk.core.models import (
@@ -326,12 +327,31 @@ def generate_session_from_script(
         if enable_navigation_recording and navigation_tools and assistant_turn.tool_call:
             if assistant_turn.tool_call.name == "start_navigation":
                 args = assistant_turn.tool_call.arguments or {}
-                destination = args.get("destination", "")
-                if destination and start_time:
+                original_destination = args.get("destination", "")
+                if original_destination and start_time:
+                    # 调用 Navigator 提取模糊地点
+                    try:
+                        extract_result = navigator.extract_destination(
+                            user_text=user_turn.text or "",
+                            assistant_text=assistant_turn.text or "",
+                            tool_call_args=args,
+                            callbacks=None  # 可选：添加回调记录日志
+                        )
+                        fuzzy_destination = extract_result.get("destination", original_destination)
+                    except Exception as e:
+                        # 提取失败时回退到原始名称
+                        fuzzy_destination = original_destination
+                        if formatter:
+                            formatter.error_output(f"导航地点提取失败: {e}")
+                    
                     navigation_tools.add_record(
-                        destination=destination,
+                        destination=fuzzy_destination,
                         timestamp=start_time,
-                        metadata={"session_id": session_id, "turn_id": turn_id}
+                        metadata={
+                            "session_id": session_id, 
+                            "turn_id": turn_id,
+                            "original_destination": original_destination  # 保存原始具体名称
+                        }
                     )
         
         # 导演判断下一阶段
