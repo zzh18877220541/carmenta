@@ -1,14 +1,3 @@
 {
-  "records": [
-    {
-      "id": "844cdedc-cc0e-4c6c-bcc8-7c0ebb7190d1",
-      "destination": "家",
-      "timestamp": "2024-06-15T18:24:37",
-      "metadata": {
-        "session_id": 1,
-        "turn_id": 2,
-        "original_destination": "武侯区科华中路9号王府花园"
-      }
-    }
-  ]
+  "records": []
 }

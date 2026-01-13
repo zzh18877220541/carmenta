@@ -26,7 +26,7 @@ from langchain_core.exceptions import OutputParserException
 from miletalk.config import get_prompts_dir
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
-    Memory, UserProfile, Session, Turn, Conversation,
+    UserProfile, Session, Turn, Conversation,
     NavigationSchedule, ScheduleType
 )
 from miletalk.core.output_patches import fix_json_output
@@ -71,11 +71,6 @@ class ReviewerAgent:
             {
                 "user_profile": lambda x: json.dumps(
                     x["user_profile"].model_dump(mode="json") if x.get("user_profile") else {},
-                    ensure_ascii=False,
-                    indent=2
-                ),
-                "memories": lambda x: json.dumps(
-                    [m.model_dump(mode="json") for m in x.get("memories", [])],
                     ensure_ascii=False,
                     indent=2
                 ),
@@ -202,7 +197,6 @@ class ReviewerAgent:
         session: Session,
         conversation: Conversation,
         user_profile: UserProfile,
-        memories: List[Memory],
         navigation_records: List = None,
         callbacks: list = None,
         formatter: Optional["ConsoleOutputFormatter"] = None,
@@ -215,7 +209,6 @@ class ReviewerAgent:
             session: 当前要审核的 session
             conversation: 完整的对话对象（包含历史 sessions）
             user_profile: 用户档案
-            memories: 当前记忆库
             navigation_records: 导航记录（可选，用于导航场景）
             callbacks: LangChain 回调
             formatter: 控制台格式化器（可选，用于输出结果）
@@ -263,7 +256,6 @@ class ReviewerAgent:
         # 构建 payload
         payload = {
             "user_profile": user_profile,
-            "memories": memories,
             "conversation_history": conversation_history,
             "scenario_name": scenario_name,
             "scenario_description": scenario_description,

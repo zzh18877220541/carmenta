@@ -698,7 +698,6 @@ def generate_pipeline(
                             session=session,
                             conversation=conversation,
                             user_profile=user_profile,
-                            memories=list(memory_tools._memories.values()) if memory_tools else [],
                             navigation_records=list(navigation_tools._records.values()) if navigation_tools else [],
                             callbacks=reviewer_callbacks,
                             formatter=formatter,

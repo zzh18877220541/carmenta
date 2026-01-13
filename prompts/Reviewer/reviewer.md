@@ -81,10 +81,6 @@
 {user_profile}
 </user_profile>
 
-<memories>
-{memories}
-</memories>
-
 <conversation_history>
 {conversation_history}
 </conversation_history>
