@@ -284,10 +284,14 @@ def generate_session_from_script(
         if formatter:
             formatter.turn_content(assistant_turn)
         
-        # 生成环境描述（如果有工具调用）
-        if all_tool_calls:
+        # 生成环境描述（仅在 take_picture 或 car_control 调用后）
+        ENV_DESCRIPTION_TOOLS = {"take_picture", "car_control", "control_seat"}
+        relevant_tool_calls = [tc for tc in all_tool_calls if tc.get("name") in ENV_DESCRIPTION_TOOLS]
+        
+        if relevant_tool_calls:
             from miletalk.agents.world_knowledge import get_world_knowledge_agent
             world_knowledge = get_world_knowledge_agent()
+            world_knowledge_callbacks = [callback_factory.create("world_knowledge", session_id=session_id, turn_id=turn_id)] if callback_factory and callback_factory.enabled else None
             env_description = world_knowledge.generate_environment_description(
                 scenario=scenario_info,
                 user_profile=user_profile.model_dump() if user_profile else {},
@@ -295,7 +299,8 @@ def generate_session_from_script(
                 current_time=start_time or datetime.now(),
                 user_text=user_turn.text or "",
                 assistant_text=assistant_turn.text or "",
-                tool_calls=all_tool_calls,
+                tool_calls=relevant_tool_calls,  # 只传递相关工具调用
+                callbacks=world_knowledge_callbacks,
             )
             # 将环境描述添加到助手轮次
             if env_description and not env_description.startswith("（"):

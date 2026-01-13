@@ -1,31 +1,3 @@
 {
-  "records": [
-    {
-      "id": "66a4e707-afae-4ec6-84b6-2e311b8275a0",
-      "destination": "第一医药24小时店，浦东大道1088号",
-      "timestamp": "2024-06-16T21:30:28",
-      "metadata": {
-        "session_id": 2,
-        "turn_id": 2
-      }
-    },
-    {
-      "id": "7064b4d0-4909-46e1-888d-6847ec67417a",
-      "destination": "特来电超级快充站",
-      "timestamp": "2024-06-17T20:15:42",
-      "metadata": {
-        "session_id": 3,
-        "turn_id": 2
-      }
-    },
-    {
-      "id": "4e7747e3-dfc4-441a-b7dc-43a57546df8c",
-      "destination": "菜鸟驿站(杭州西溪悦府店)",
-      "timestamp": "2024-06-19T18:15:22",
-      "metadata": {
-        "session_id": 5,
-        "turn_id": 1
-      }
-    }
-  ]
+  "records": []
 }
