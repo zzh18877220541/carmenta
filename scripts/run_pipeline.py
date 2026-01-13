@@ -4,6 +4,11 @@
 
 配置文件: miletalk/config.py
 运行: python scripts/run_pipeline.py
+
+支持三种助手类型：
+- carmenta: 自研白盒助手（默认）
+- evermemos: EverMemOS 专用记忆系统
+- supermate: 通用记忆系统
 """
 import sys
 from pathlib import Path
@@ -13,7 +18,8 @@ PROJECT_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 import miletalk.config as cfg
-from miletalk.workflows.pipeline import generate_pipeline
+from miletalk.evaluation import generate_pipeline
+from miletalk.assistants import AssistantType
 from miletalk.presentation.output_manager import OutputManager
 from miletalk.utils.profiler import is_profiling_enabled, get_profiler
 from miletalk.utils.token_tracker import is_token_tracking_enabled, get_token_tracker
@@ -34,9 +40,14 @@ def main():
     if is_token_tracking_enabled():
         get_token_tracker().enable(output_manager.output_dir)
     
+    # 获取助手类型和配置
+    assistant_type = AssistantType(cfg.ASSISTANT_TYPE)
+    assistant_config = cfg.get_assistant_config()
+    
     # 打印启动信息
     print(f"\n🚀 启动对话生成流水线")
     print(f"   对话组数量: {cfg.NUMBER_OF_GROUPS}")
+    print(f"   助手类型: {assistant_type.value}")
     print(f"   输出目录: {output_manager.output_dir}")
     if is_profiling_enabled():
         print(f"   📊 性能监控: 已启用")
@@ -72,6 +83,9 @@ def main():
         enable_checkpoint=cfg.ENABLE_CHECKPOINT,
         # 审核配置
         review_reasoning_max_length=cfg.REVIEW_REASONING_MAX_LENGTH,
+        # 助手配置（新增）
+        assistant_type=assistant_type,
+        assistant_config=assistant_config,
     )
     
     # 生成性能报告（如果启用）

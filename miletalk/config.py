@@ -111,6 +111,21 @@ def get_agent_temperature(agent_name: str) -> float:
 
 
 # ============================================================
+# 助手配置
+# ============================================================
+
+# 助手类型: "carmenta" | "evermemos" | "supermate"
+ASSISTANT_TYPE = "carmenta"
+
+# EverMemOS 配置（仅当 ASSISTANT_TYPE = "evermemos" 时使用）
+EVERMEMOS_API_ENDPOINT = "https://api.evermemos.com/v1"
+EVERMEMOS_API_KEY = ""  # 从环境变量获取
+
+# SuperMate 配置（仅当 ASSISTANT_TYPE = "supermate" 时使用）
+SUPERMATE_MODEL = "GEMINI"  # 使用的 LLM 模型
+
+
+# ============================================================
 # 流水线配置
 # ============================================================
 
@@ -170,3 +185,34 @@ def set_verbose_scheduler(enabled: bool):
 def get_verbose_scheduler() -> bool:
     """获取调度器详细输出开关状态"""
     return _verbose_scheduler
+
+
+# ============================================================
+# 助手配置辅助函数
+# ============================================================
+
+def get_assistant_config() -> dict:
+    """
+    获取助手配置
+    
+    根据 ASSISTANT_TYPE 返回对应的配置字典
+    """
+    import os
+    
+    if ASSISTANT_TYPE == "carmenta":
+        return {}  # Carmenta 使用默认配置
+    
+    elif ASSISTANT_TYPE == "evermemos":
+        return {
+            "api_endpoint": EVERMEMOS_API_ENDPOINT,
+            "api_key": os.environ.get("EVERMEMOS_API_KEY", EVERMEMOS_API_KEY),
+        }
+    
+    elif ASSISTANT_TYPE == "supermate":
+        from miletalk.llm import get_llm
+        return {
+            "llm": get_llm(SUPERMATE_MODEL, temperature=0.7),
+        }
+    
+    else:
+        raise ValueError(f"Unknown assistant type: {ASSISTANT_TYPE}")

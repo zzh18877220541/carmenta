@@ -11,7 +11,7 @@ Skill 注册表 - 加载和管理所有 Skill
 from typing import Dict, List, Optional
 from pathlib import Path
 
-from miletalk.skills.base import SkillDefinition
+from miletalk.assistants.carmenta.skills.base import SkillDefinition
 
 
 # Skills 目录路径

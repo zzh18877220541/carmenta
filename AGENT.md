@@ -14,56 +14,79 @@
 │
 ├── miletalk/                     # [核心包] 业务逻辑实现
 │   │
-│   ├── workflows/                # [流程控制层]
-│   │   ├── pipeline.py           # [消费者+协调] 并行流水线核心，生产者-消费者模式实现
-│   │   └── scheduler.py          # [生产者工厂] 创建脚本调度计划，管理 schedule_queue
+│   ├── evaluation/               # [评估框架层] ⭐ 数据编排和质量评估（固定不变）
+│   │   ├── __init__.py           # 评估框架入口
+│   │   ├── pipeline.py           # [评估流水线] EvaluationPipeline 类
+│   │   ├── scheduler.py          # [调度器] 创建脚本调度计划
+│   │   └── agents/               # [评估Agents] 数据编排和质量评估
+│   │       ├── __init__.py
+│   │       ├── screenwriter.py   # [编剧] 生成对话脚本
+│   │       ├── time_scheduler.py # [时间调度] 为脚本填充时间
+│   │       ├── director.py       # [导演] 判断对话阶段进展
+│   │       ├── user.py           # [用户] 模拟用户发言
+│   │       ├── profile_generator.py  # [用户档案] 生成用户画像
+│   │       ├── scenario_validator.py # [场景验证] 验证场景适配
+│   │       ├── answer_checker.py # [答案检查] 判断是否使用记忆
+│   │       ├── reviewer.py       # [审核] 评审助手质量
+│   │       └── world_knowledge.py # [世界知识] 生成工具返回值
 │   │
-│   ├── agents/                   # [智能体层] 各类 AI Agent 实现
-│   │   ├── screenwriter.py       # [编剧] 随机选择话题+时间调度器，生成Script并入队 script_queue
-│   │   ├── time_scheduler.py     # [时间调度] 为脚本填充时间，三种提示词路由(standard/pre/memory)
-│   │   ├── director.py           # [导演] 判断对话阶段进展，决定是否结束
-│   │   ├── user.py               # [用户] 根据脚本阶段生成用户发言
-│   │   ├── assistant.py          # [助手] 生成AI助手回复，支持 Skill 系统
-│   │   ├── world_knowledge.py    # [世界知识] 为信息查询类工具生成返回值
-│   │   ├── manager.py            # [记忆管理] 判断是否需要增删改记忆
-│   │   ├── recaller.py           # [记忆召回] 根据对话内容召回相关记忆
-│   │   ├── navigator.py          # [导航] 提取导航目的地+回溯历史导航记录
-│   │   ├── reviewer.py           # [审核] 评审助手记忆调用质量
-│   │   ├── answer_checker.py     # [Answer判断] 判断助手是否使用了记忆
-│   │   ├── profile_generator.py  # [用户档案] 生成随机用户画像
-│   │   └── scenario_validator.py # [场景验证] 验证场景是否适合用户档案
+│   ├── assistants/               # [助手抽象层] ⭐ 可插拔的助手实现
+│   │   ├── __init__.py           # 助手工厂 create_assistant()
+│   │   ├── interface.py          # AssistantInterface 抽象基类
+│   │   │
+│   │   ├── carmenta/             # [Carmenta] 自研白盒助手
+│   │   │   ├── __init__.py
+│   │   │   ├── assistant.py      # CarmentaAssistant 实现
+│   │   │   ├── manager.py        # [记忆管理] 判断增删改记忆
+│   │   │   ├── recaller.py       # [记忆召回] 召回相关记忆
+│   │   │   ├── navigator.py      # [导航] 提取导航目的地
+│   │   │   └── skills/           # [Skill系统] 专家技能模块
+│   │   │       ├── __init__.py
+│   │   │       ├── base.py       # SkillDefinition 基类
+│   │   │       ├── registry.py   # SkillRegistry 注册表
+│   │   │       └── navigation_history/
+│   │   │           └── SKILL.md  # 导航历史 Skill 定义
+│   │   │
+│   │   ├── evermemos/            # [EverMemOS] 专用记忆系统适配器
+│   │   │   ├── __init__.py
+│   │   │   └── adapter.py        # EverMemOSAdapter 实现
+│   │   │
+│   │   └── supermate/            # [SuperMate] 通用记忆系统
+│   │       ├── __init__.py
+│   │       └── assistant.py      # SuperMateAssistant 实现
 │   │
-│   ├── skills/                   # [Skill系统] 专家技能模块
-│   │   ├── __init__.py           # Skill 系统入口
-│   │   ├── base.py               # SkillDefinition 基类
-│   │   ├── registry.py           # SkillRegistry 注册表
-│   │   └── navigation_history/   # [导航历史Skill]
-│   │       └── SKILL.md          # Skill 定义（YAML头 + Markdown SOP）
+│   ├── agents/                   # [已弃用] ⚠️ 向后兼容，重定向到新位置
+│   │   └── __init__.py           # 发出弃用警告并重定向
 │   │
-│   ├── core/                     # [核心层] 数据模型与工具
-│   │   ├── models.py             # [数据模型] 所有 Pydantic 模型定义（Source of Truth）
+│   ├── workflows/                # [已弃用] ⚠️ 向后兼容，重定向到新位置
+│   │   └── __init__.py           # 发出弃用警告并重定向
+│   │
+│   ├── skills/                   # [已弃用] ⚠️ 向后兼容，重定向到 carmenta/skills
+│   │   └── __init__.py           # 发出弃用警告并重定向
+│   │
+│   ├── core/                     # [核心层] 数据模型与工具（所有助手共享）
+│   │   ├── models.py             # [数据模型] 所有 Pydantic 模型定义
 │   │   ├── memorytools.py        # [记忆工具] 记忆的增删改查操作
 │   │   ├── navigationtools.py    # [导航工具] 导航记录的增删改查操作
-│   │   ├── tools.py              # [助手工具] 所有 assistant 可调用的工具实现（单一数据源）
-│   │   ├── preference_manager.py # [偏好管理] ⚠️ 有状态的单例，管理偏好话题解锁
-│   │   ├── time_utils.py         # [时间工具] 相对日期解析（例"明天"→具体日期 和 具体日期→"下周日"）
-│   │   ├── storage.py            # [存储] 文件存储工具
-│   │   ├── validators.py         # [验证] 数据验证工具
+│   │   ├── tools.py              # [助手工具] 所有 assistant 可调用的工具
+│   │   ├── preference_manager.py # [偏好管理] ⚠️ 有状态的单例
+│   │   ├── time_utils.py         # [时间工具] 相对日期解析
 │   │   ├── repair.py             # [修复] JSON修复工具
 │   │   └── output_patches.py     # [补丁] LLM输出修复链
 │   │
 │   ├── presentation/             # [表现层] 输出管理
-│   │   ├── output_manager.py     # [输出管理] ⚠️ 统一输出入口，线程安全
+│   │   ├── output_manager.py     # [输出管理] ⚠️ 统一输出入口
 │   │   └── formatters/
 │   │       ├── base.py           # [格式化基类] OutputFormatter抽象类
-│   │       └── console.py        # [控制台输出] 彩色控制台输出，线程安全
+│   │       └── console.py        # [控制台输出] 彩色输出，线程安全
 │   │
-│   ├── config.py                 # [配置中心] 路径、颜色、LLM配置、Pipeline配置
-│   ├── llm.py                    # [LLM工厂] get_llm()、load_prompt_with_kvcache()
-│   ├── resgistry.py              # [注册表] ⚠️ 场景/话题加载，工具话题从 tools.py 动态生成
+│   ├── config.py                 # [配置中心] 路径、颜色、LLM、助手配置
+│   ├── llm.py                    # [LLM工厂] get_llm()
+│   ├── resgistry.py              # [注册表] 场景/话题加载
 │   │
 │   └── utils/                    # [工具层] 开发辅助工具
-│       ├── profiler.py           # [性能监控] LLM调用计时统计（可选启用）
+│       ├── profiler.py           # [性能监控] LLM调用计时
+│       ├── token_tracker.py      # [Token追踪] Token使用统计
 │       └── checkpoint.py         # [状态保存] Pipeline断点恢复
 │
 ├── prompts/                      # [提示词] 所有Agent的提示词模板
@@ -114,6 +137,89 @@
 ---
 
 ## 2. 🏗️ 核心架构模式 (Architecture Patterns)
+
+### 2.0 评估框架与助手分离架构 ⭐
+
+MileTalk 采用**评估框架与被评估助手分离**的架构，支持评估不同的助手系统。
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         MileTalk 评估框架                                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                    评估框架层 (Evaluation)                           │   │
+│  │  固定不变，负责数据编排和质量评估                                      │   │
+│  ├─────────────────────────────────────────────────────────────────────┤   │
+│  │  数据编排: screenwriter, time_scheduler, director, user              │   │
+│  │  用户生成: profile_generator, scenario_validator                     │   │
+│  │  质量评估: answer_checker, reviewer                                  │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                              │                                              │
+│                              │ AssistantInterface                           │
+│                              ▼                                              │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                    助手抽象层 (Assistants)                           │   │
+│  │  可插拔替换，被评估的对象                                              │   │
+│  ├──────────────────┬──────────────────┬──────────────────────────────┤   │
+│  │    Carmenta      │    EverMemOS     │       SuperMate              │   │
+│  │   (白盒自研)      │   (黑盒专用)      │      (黑盒通用)               │   │
+│  ├──────────────────┼──────────────────┼──────────────────────────────┤   │
+│  │ • 完全可控       │ • 调用外部API    │ • 使用我们的工具              │   │
+│  │ • 内置记忆管理   │ • 有自己的工具   │ • 记忆管理透明                │   │
+│  │ • Skill系统      │ • 记忆是黑盒     │ • 任意LLM                     │   │
+│  └──────────────────┴──────────────────┴──────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+**三种助手类型**：
+
+| 类型 | 说明 | 工具系统 | 记忆管理 | 适用场景 |
+|------|------|---------|---------|---------|
+| **Carmenta** | 自研白盒助手 | 使用我们的工具 | 内置 manager/recaller | 开发调试、基准测试 |
+| **EverMemOS** | 专用记忆系统 | 有自己的工具 | 黑盒 | 评估专用车机系统 |
+| **SuperMate** | 通用记忆系统 | 使用我们的工具 | 透明 | 评估通用 LLM |
+
+**核心接口**：
+
+```python
+# miletalk/assistants/interface.py
+
+class AssistantInterface(ABC):
+    @abstractmethod
+    def respond(
+        self,
+        user_input: str,
+        context: AssistantContext,
+        callbacks: list = None,
+        formatter = None,
+    ) -> AssistantResponse:
+        """生成助手回复"""
+        pass
+    
+    @property
+    @abstractmethod
+    def assistant_type(self) -> str:
+        """助手类型: 'carmenta' | 'evermemos' | 'supermate'"""
+        pass
+```
+
+**使用方式**：
+
+```python
+# 在 config.py 中配置
+ASSISTANT_TYPE = "carmenta"  # 或 "evermemos" 或 "supermate"
+
+# 或在代码中创建
+from miletalk.assistants import create_assistant, AssistantType
+
+assistant = create_assistant(
+    AssistantType.CARMENTA,
+    memory_tools=memory_tools,
+    navigation_tools=navigation_tools,
+)
+```
 
 ### 2.1 生产者-消费者模式（并行流水线）
 
@@ -896,6 +1002,43 @@ wait_for_session = script_id - schedule.pre_link_number
 *最后更新：2026-01-13*
 
 **更新记录**：
+
+### 2026-01-13（评估框架与助手分离架构）⭐
+
+**重大架构重构**：将评估框架与被评估助手分离，支持评估不同的助手系统。
+
+**新增目录结构**：
+- `miletalk/evaluation/`: 评估框架层
+  - `pipeline.py`: EvaluationPipeline 类
+  - `agents/__init__.py`: 导出评估相关 Agent
+- `miletalk/assistants/`: 助手抽象层
+  - `interface.py`: AssistantInterface 抽象基类、AssistantContext、AssistantResponse
+  - `carmenta/`: Carmenta 自研白盒助手
+  - `evermemos/`: EverMemOS 专用记忆系统适配器
+  - `supermate/`: SuperMate 通用记忆系统
+
+**三种助手类型**：
+1. **Carmenta** (白盒): 自研助手，完全可控，内置 Skill 系统
+2. **EverMemOS** (黑盒专用): 调用外部 API，有自己的工具和记忆系统
+3. **SuperMate** (黑盒通用): 使用我们的工具，记忆管理透明
+
+**配置变更**：
+- `config.py` 新增 `ASSISTANT_TYPE`、`EVERMEMOS_API_ENDPOINT`、`SUPERMATE_MODEL` 配置
+- `run_pipeline.py` 支持 `assistant_type` 和 `assistant_config` 参数
+
+**使用方式**：
+```python
+# 方式1: 通过配置
+ASSISTANT_TYPE = "carmenta"  # 或 "evermemos" 或 "supermate"
+
+# 方式2: 通过代码
+from miletalk.assistants import create_assistant, AssistantType
+assistant = create_assistant(AssistantType.CARMENTA)
+```
+
+**向后兼容**：
+- `generate_pipeline()` 函数保持向后兼容
+- 默认使用 Carmenta 助手
 
 ### 2026-01-13（删除 TopicSelector + 导航记录模糊地点）
 
