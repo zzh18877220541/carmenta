@@ -19,10 +19,11 @@ class NavigationTools:
         初始化导航工具
         
         参数:
-            navigation_file_path: 导航记录文件路径，默认为 data/navigation.json
+            navigation_file_path: 导航记录文件路径，默认为 data/runtime/navigation.json
         """
         if navigation_file_path is None:
-            self.navigation_file = Path(__file__).resolve().parents[2] / "data" / "navigation.json"
+            from miletalk.config import NAVIGATION_FILE
+            self.navigation_file = Path(NAVIGATION_FILE)
         else:
             self.navigation_file = Path(navigation_file_path)
         

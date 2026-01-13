@@ -122,12 +122,15 @@ MEMORY_RATIO = 0.3       # 记忆脚本概率
 NAVIGATION_RATIO = 1.0   # 导航脚本概率（7个会话后可用）
 INSERT_RANGE = (0, 0)    # 记忆组中插入的标准脚本数量
 
+# 运行时数据目录
+RUNTIME_DIR = DATA_DIR / "runtime"
+
 # 记忆管理
-MEMORY_FILE = str(DATA_DIR / "memories.json")
+MEMORY_FILE = str(RUNTIME_DIR / "memories.json")
 CLEAR_MEMORY_ON_EXIT = True
 
 # 导航记录
-NAVIGATION_FILE = str(DATA_DIR / "navigation.json")
+NAVIGATION_FILE = str(RUNTIME_DIR / "navigation.json")
 ENABLE_NAVIGATION_RECORDING = True
 CLEAR_NAVIGATION_ON_EXIT = True
 

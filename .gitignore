@@ -58,3 +58,7 @@ package-lock.json
 
 # Output
 output/
+
+# Runtime data (generated during execution)
+data/runtime/*
+!data/runtime/.gitkeep

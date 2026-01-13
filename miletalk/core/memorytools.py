@@ -21,10 +21,11 @@ class MemoryTools:
         初始化记忆工具
         
         参数:
-            memory_file_path: 记忆文件路径，默认为 /home/zzh/carmenta/datasets/data/memories.json
+            memory_file_path: 记忆文件路径，默认为 data/runtime/memories.json
         """
         if memory_file_path is None:
-            self.memory_file = Path("/home/zzh/carmenta/datasets/data/memories.json")
+            from miletalk.config import MEMORY_FILE
+            self.memory_file = Path(MEMORY_FILE)
         else:
             self.memory_file = Path(memory_file_path)
         
