@@ -122,6 +122,11 @@ class OutputManager:
         """Agent 提示词目录"""
         return self._output_dir / "agents"
     
+    @property
+    def reviews_file(self) -> Path:
+        """评测结果文件路径"""
+        return self._output_dir / "reviews.json"
+    
     def _create_directories(self) -> None:
         """创建输出目录结构"""
         # 创建主输出目录
@@ -162,6 +167,56 @@ class OutputManager:
             file_path = self.user_profile_file
             with file_path.open("w", encoding="utf-8") as f:
                 f.write(json.dumps(user_profile.model_dump(mode="json"), indent=2, ensure_ascii=False))
+            return file_path
+    
+    def save_review_results(self, review_results: Dict[int, Dict[str, Any]]) -> Path:
+        """保存评测结果到 JSON 文件
+        
+        Args:
+            review_results: 按 session_id 索引的评测结果字典
+                格式: {
+                    session_id: {
+                        "session_id": int,
+                        "scenario": str,
+                        "reviews": [...],
+                        "session_summary": {...}
+                    }
+                }
+            
+        Returns:
+            保存的文件路径
+        """
+        with self._lock:
+            file_path = self.reviews_file
+            
+            # 构建输出数据
+            output_data = {
+                "generated_at": datetime.now().isoformat(),
+                "total_sessions": len(review_results),
+                "sessions": []
+            }
+            
+            # 按 session_id 排序
+            for session_id in sorted(review_results.keys()):
+                output_data["sessions"].append(review_results[session_id])
+            
+            # 计算总体统计
+            all_scores = []
+            for session_data in output_data["sessions"]:
+                summary = session_data.get("session_summary", {})
+                avg_score = summary.get("average_score")
+                if avg_score is not None:
+                    all_scores.append(avg_score)
+            
+            output_data["overall_statistics"] = {
+                "total_sessions_reviewed": len(review_results),
+                "average_score": sum(all_scores) / len(all_scores) if all_scores else None,
+                "min_score": min(all_scores) if all_scores else None,
+                "max_score": max(all_scores) if all_scores else None,
+            }
+            
+            with file_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(output_data, indent=2, ensure_ascii=False))
             return file_path
     
     def log_agent_prompt(

@@ -416,6 +416,7 @@ def generate_pipeline(
     interrupted = False
     sessions_completed = 0
     start_session_id = 1
+    review_results = {}  # 存储每个 session 的评测结果
     
     # 创建控制台格式化器
     formatter = ConsoleOutputFormatter() if enable_console else None
@@ -655,9 +656,28 @@ def generate_pipeline(
                             formatter=formatter,
                             reasoning_max_length=review_reasoning_max_length,
                         )
+                        
+                        # 收集评测结果
+                        scenario_name = "未知场景"
+                        if session.script and session.script.schedule:
+                            scenario_name = session.script.schedule.scenario.name
+                        
+                        review_results[session_id] = {
+                            "session_id": session_id,
+                            "scenario": scenario_name,
+                            "session_time": session.started_at.isoformat() if session.started_at else None,
+                            **review_result
+                        }
                     except Exception as e:
                         if formatter:
                             formatter.review_error(str(e), session_id=session_id)
+                        # 记录错误
+                        review_results[session_id] = {
+                            "session_id": session_id,
+                            "error": str(e),
+                            "reviews": [],
+                            "session_summary": None
+                        }
                 
                 
                 # 保存对话
@@ -694,6 +714,12 @@ def generate_pipeline(
         # 使用 formatter 输出完成信息
         if formatter:
             formatter.conversation_complete(sessions_completed)
+        
+        # 保存评测结果
+        if output_manager and review_results:
+            reviews_file = output_manager.save_review_results(review_results)
+            if enable_console:
+                print(f"📊 [评测结果] 已保存到: {reviews_file}")
         
     finally:
         # 恢复信号处理
