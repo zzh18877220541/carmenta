@@ -2,28 +2,7 @@
 
 ## 任务
 
-基于以下信息，生成一段简短、自然的环境描述，描述用户此刻能看到、听到、感受到的车内外情况。
-
-## 输入信息
-
-### 场景信息
-{scenario}
-
-### 用户档案
-{user_profile}
-
-### 当前阶段
-{current_stage}
-
-### 当前时间
-{current_time}
-
-### 本轮对话
-用户说：{user_text}
-助手说：{assistant_text}
-
-### 工具调用记录
-{tool_calls}
+基于场景、用户档案、当前阶段、对话内容和工具调用记录，生成一段简短、自然的环境描述，描述用户此刻能看到、听到、感受到的车内外情况。
 
 ## 生成要求
 
@@ -41,6 +20,36 @@
 工具调用：start_navigation(destination="公司"), car_control(domain="airconditioner", action="turn_on")
 输出：空调启动，出风口传来阵阵凉风。中控屏上显示导航路线，预计 35 分钟到达公司。车窗外，早高峰的车流正缓缓前行，前方红绿灯处已经排起了长队。
 
-## 输出格式
+## 输出要求
 
 直接输出环境描述文本，不要有 JSON 格式或其他标记。
+
+## 输入变量
+
+<scenario>
+{scenario}
+</scenario>
+
+<user_profile>
+{user_profile}
+</user_profile>
+
+<current_stage>
+{current_stage}
+</current_stage>
+
+<current_time>
+{current_time}
+</current_time>
+
+<user_text>
+{user_text}
+</user_text>
+
+<assistant_text>
+{assistant_text}
+</assistant_text>
+
+<tool_calls>
+{tool_calls}
+</tool_calls>

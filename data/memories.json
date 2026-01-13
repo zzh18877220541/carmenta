@@ -5,7 +5,7 @@
       "content": "用户的固定车位是J-082",
       "retention_type": "semantic",
       "created_at": "2024-06-15T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378296",
+      "updated_at": "2026-01-13T12:03:47.971638",
       "metadata": {
         "reason": "这是用户的固定车位信息，属于长期稳定的事实，未来可能需要用到",
         "time_normalized": false
@@ -18,7 +18,7 @@
       "content": "用户在2024年6月15日晚上车位遥控器没电了",
       "retention_type": "episodic",
       "created_at": "2024-06-15T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378313",
+      "updated_at": "2026-01-13T12:03:47.971681",
       "metadata": {
         "reason": "这是一个具体时间点发生的事件，可能需要提醒用户更换电池",
         "time_normalized": false
@@ -28,12 +28,12 @@
     },
     {
       "id": "9695569f-5f15-4723-afe1-4c5a584c3eea",
-      "content": "用户喜欢在晚上疲劳时听放松类音乐",
+      "content": "用户喜欢在下班后或疲劳时听轻松放松类音乐",
       "retention_type": "semantic",
       "created_at": "2024-06-15T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378327",
+      "updated_at": "2024-06-19T00:00:00",
       "metadata": {
-        "reason": "这是用户的音乐偏好信息，属于可复现的长期偏好，未来可以用于推荐音乐",
+        "reason": "补充了用户在下班场景下的音乐偏好，与现有的晚上疲劳时听放松音乐的记忆相关，更新使其更完整准确",
         "time_normalized": false
       },
       "invalid_at": null,
@@ -44,7 +44,7 @@
       "content": "用户自己倒车感到累，倾向于使用自动泊车功能",
       "retention_type": "semantic",
       "created_at": "2024-06-15T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378339",
+      "updated_at": "2026-01-13T12:03:47.971726",
       "metadata": {
         "reason": "这是用户对泊车方式的偏好，属于可复现的长期偏好，未来可以主动提供自动泊车服务",
         "time_normalized": false
@@ -70,7 +70,7 @@
       "content": "用户家里在2024年6月16日晚上没有止痛药",
       "retention_type": "episodic",
       "created_at": "2024-06-16T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378363",
+      "updated_at": "2026-01-13T12:03:47.971769",
       "metadata": {
         "reason": "这是一个具体时间点的家庭药品库存情况，可能需要提醒用户补充常备药",
         "time_normalized": false
@@ -83,7 +83,7 @@
       "content": "第一医药24小时店位于浦东大道1088号，是用户附近的24小时药店",
       "retention_type": "semantic",
       "created_at": "2024-06-16T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378376",
+      "updated_at": "2026-01-13T12:03:47.971793",
       "metadata": {
         "reason": "这是用户附近的24小时药店信息，属于长期有用的地理位置知识，未来紧急情况可能需要",
         "time_normalized": false
@@ -93,12 +93,12 @@
     },
     {
       "id": "90e6b8a5-2e99-4595-b27f-3e7be9979cf7",
-      "content": "用户觉得车里冷，偏好较高的车内温度",
+      "content": "用户偏好较高的车内温度，通常将前排温度设置为24度",
       "retention_type": "semantic",
       "created_at": "2024-06-16T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378388",
+      "updated_at": "2024-06-20T00:00:00",
       "metadata": {
-        "reason": "这是用户对车内温度的偏好信息，属于可复现的长期偏好，未来可以主动调节温度",
+        "reason": "用户在本轮对话中将前排温度调到24度，这补充了之前只知道用户觉得车里冷的记忆，现在有了具体的温度偏好数值",
         "time_normalized": false
       },
       "invalid_at": null,
@@ -109,7 +109,7 @@
       "content": "用户的老婆不太运动，缺乏锻炼习惯",
       "retention_type": "semantic",
       "created_at": "2024-06-16T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378424",
+      "updated_at": "2026-01-13T12:03:47.971828",
       "metadata": {
         "reason": "这是关于用户老婆的长期生活习惯特征，可能与健康状况相关，未来可用于健康建议",
         "time_normalized": false
@@ -122,7 +122,7 @@
       "content": "用户平时健身，比较注意身体健康",
       "retention_type": "semantic",
       "created_at": "2024-06-16T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378436",
+      "updated_at": "2026-01-13T12:03:47.971849",
       "metadata": {
         "reason": "这是用户的长期生活习惯和健康态度，属于稳定的个人特征，未来可用于个性化服务",
         "time_normalized": false
@@ -135,7 +135,7 @@
       "content": "特来电超级快充站位于徐汇区港汇恒隆广场地下，是用户附近的快充站",
       "retention_type": "semantic",
       "created_at": "2024-06-17T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378447",
+      "updated_at": "2026-01-13T12:03:47.971869",
       "metadata": {
         "reason": "这是用户附近的充电站位置信息，属于长期有用的地理位置知识，未来充电时可能需要",
         "time_normalized": false
@@ -148,7 +148,7 @@
       "content": "用户平时充电习惯是充到90%就停止，不会充满到100%",
       "retention_type": "semantic",
       "created_at": "2024-06-17T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378461",
+      "updated_at": "2026-01-13T12:03:47.971889",
       "metadata": {
         "reason": "这是用户的长期充电习惯偏好，属于可复现的稳定行为模式，未来可用于充电提醒和电池健康管理建议",
         "time_normalized": false
@@ -161,7 +161,7 @@
       "content": "用户认为冬天续航掉得特别快，同样的路程冬天比夏天需要多充好几次电",
       "retention_type": "semantic",
       "created_at": "2024-06-17T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378480",
+      "updated_at": "2026-01-13T12:03:47.971908",
       "metadata": {
         "reason": "这是用户对冬季用车体验的长期观察和感受，属于稳定的使用体验特征，未来可用于冬季用车建议和续航管理",
         "time_normalized": false
@@ -187,7 +187,7 @@
       "content": "用户的特斯拉已使用近两年，这是第一次遇到胎压警报灯亮起的情况",
       "retention_type": "semantic",
       "created_at": "2024-06-18T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378510",
+      "updated_at": "2026-01-13T12:03:47.971946",
       "metadata": {
         "reason": "这是关于用户车辆使用历史的重要信息，说明胎压传感器问题不是常见现象，有助于未来判断车辆状况和维护需求",
         "time_normalized": false
@@ -200,7 +200,7 @@
       "content": "用户的特斯拉已使用近两年，日常维护主要是更换雨刮、补胎等小事，感觉电动车确实省心",
       "retention_type": "semantic",
       "created_at": "2024-06-18T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378521",
+      "updated_at": "2026-01-13T12:03:47.971966",
       "metadata": {
         "reason": "这是用户对电动车使用体验的长期总结和评价，属于稳定的使用感受，未来可用于车辆维护建议和用户满意度了解",
         "time_normalized": false
@@ -213,7 +213,7 @@
       "content": "用户的特斯拉使用两年后，电池续航衰减不明显，大约只掉了3-4%",
       "retention_type": "semantic",
       "created_at": "2024-06-18T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378532",
+      "updated_at": "2026-01-13T12:03:47.971985",
       "metadata": {
         "reason": "这是用户车辆电池健康状况的重要信息，属于长期稳定的车辆状态特征，未来可用于电池健康管理和维护建议",
         "time_normalized": false
@@ -226,7 +226,7 @@
       "content": "用户体会到电动车轮胎磨损比之前开的燃油车快",
       "retention_type": "semantic",
       "created_at": "2024-06-18T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378543",
+      "updated_at": "2026-01-13T12:03:47.972005",
       "metadata": {
         "reason": "这是用户对电动车使用体验的长期观察，属于稳定的使用感受，未来可用于轮胎维护提醒和更换建议",
         "time_normalized": false
@@ -252,7 +252,7 @@
       "content": "用户的特斯拉标准胎压是2.9 bar（冷胎状态），具体数值标注在驾驶侧门框贴纸上",
       "retention_type": "semantic",
       "created_at": "2024-06-18T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378566",
+      "updated_at": "2026-01-13T12:03:47.972043",
       "metadata": {
         "reason": "这是用户车辆的标准胎压参数，属于长期稳定的车辆技术规格信息，未来胎压检查和维护时会用到",
         "time_normalized": false
@@ -265,7 +265,7 @@
       "content": "用户平时不太关注胎压，不清楚是否应该自己买胎压计定期测量",
       "retention_type": "semantic",
       "created_at": "2024-06-18T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378577",
+      "updated_at": "2026-01-13T12:03:47.972062",
       "metadata": {
         "reason": "这反映了用户对车辆维护的习惯和知识水平，未来可以提供相关的车辆保养建议和提醒",
         "time_normalized": false
@@ -278,9 +278,100 @@
       "content": "用户认为服务区的自助充气设备精度参差不齐，不太准确，对其可靠性有疑虑",
       "retention_type": "semantic",
       "created_at": "2024-06-18T00:00:00",
-      "updated_at": "2026-01-13T11:57:54.378587",
+      "updated_at": "2026-01-13T12:03:47.972081",
       "metadata": {
         "reason": "这是用户对服务区充气设备的长期看法和信任度评价，属于稳定的认知偏好，未来遇到类似情况时可以提供更符合用户偏好的建议",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "1c6bdac5-ecf7-4efb-8732-045bbd86cf5e",
+      "content": "用户附近有菜鸟驿站(杭州西溪悦府店)，用户会去这里取快递",
+      "retention_type": "semantic",
+      "created_at": "2024-06-19T00:00:00",
+      "updated_at": "2026-01-13T12:03:47.972101",
+      "metadata": {
+        "reason": "这是用户常用的快递取件地点，属于长期稳定的地理位置信息，未来取快递时可能会再次使用",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "adb6885b-659a-4395-aa71-2a211a1b6260",
+      "content": "菜鸟驿站(杭州西溪悦府店)旁边有西溪悦府的地下停车场，离驿站很近，驿站门口也可以临时停车",
+      "retention_type": "semantic",
+      "created_at": "2024-06-19T00:00:00",
+      "updated_at": "2026-01-13T12:03:47.972122",
+      "metadata": {
+        "reason": "这是关于菜鸟驿站周边停车设施的地理位置信息，属于长期稳定的知识，未来用户再去这个驿站时可能需要",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "3075ec7c-8b06-4242-800e-3bf70ecd74a3",
+      "content": "用户习惯在取大件包裹时提前准备后备箱，方便装载物品",
+      "retention_type": "semantic",
+      "created_at": "2024-06-19T00:00:00",
+      "updated_at": "2026-01-13T12:03:47.972141",
+      "metadata": {
+        "reason": "这是用户在取大件包裹时的行为偏好和习惯，属于可复现的长期行为模式，未来遇到类似情况时可以主动提供后备箱准备服务",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "5140ff0d-43ca-44dc-b9f5-cd2943c941be",
+      "content": "用户家里养了一只狗，狗怕热",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": "2026-01-13T12:03:47.972161",
+      "metadata": {
+        "reason": "这是关于用户宠物的长期稳定特征信息，未来带宠物出行时可以主动调节温度或提供相关服务",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "cf1421a4-6ba8-4c8c-a624-6021ae2be9e6",
+      "content": "用户偏好在带狗出行时将后排空调温度设置为23度",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": "2026-01-13T12:03:47.972181",
+      "metadata": {
+        "reason": "这是用户在特定场景（带宠物出行）下的温度偏好，属于可复现的长期偏好，未来类似场景可以主动调节",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "4f77dad6-0543-45e9-8da4-be72cfe0ed53",
+      "content": "用户要在2024年6月21日早上9点半送老婆去萧山机场，老婆乘坐MU5137航班11点起飞去北京出差",
+      "retention_type": "episodic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": "2026-01-13T12:03:47.972201",
+      "metadata": {
+        "reason": "这是一个具体时间点的事件，包含明确的时间、地点、航班信息和出行目的，需要提醒用户按时出发",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-21T00:00:00",
+      "vector": null
+    },
+    {
+      "id": "36d0996d-6ecd-4546-8dec-224daaeb1926",
+      "content": "用户的老婆会去北京出差",
+      "retention_type": "semantic",
+      "created_at": "2024-06-20T00:00:00",
+      "updated_at": "2026-01-13T12:03:47.972224",
+      "metadata": {
+        "reason": "这是关于用户老婆工作特征的信息，说明她的工作可能需要出差，属于长期稳定的工作特征",
         "time_normalized": false
       },
       "invalid_at": null,

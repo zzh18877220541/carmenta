@@ -2,7 +2,10 @@
 
 ## 任务
 
-根据工具名称和参数，生成一个合理、真实感强的返回值。返回值应该：
+根据工具名称和参数，生成一个合理、真实感强的返回值。
+
+## 生成要求
+
 1. 符合工具的预期输出格式
 2. 内容合理、自然
 3. 如果涉及位置，使用中国常见地名
@@ -47,16 +50,24 @@ IP定位，返回格式：
 读取未读消息，返回格式：
 {{"unread_count": 数量, "messages": [{{"sender": "发送人", "content": "消息内容", "time": "时间", "app": "wechat/sms"}}]}}
 
-## 当前上下文
-
-当前日期：{current_date}
-当前时间：{current_time}
-
-## 输入
-
-工具名称：{tool_name}
-工具参数：{tool_args}
-
 ## 输出要求
 
 直接输出 JSON 格式的返回值，不要有任何解释。
+
+## 输入变量
+
+<current_date>
+{current_date}
+</current_date>
+
+<current_time>
+{current_time}
+</current_time>
+
+<tool_name>
+{tool_name}
+</tool_name>
+
+<tool_args>
+{tool_args}
+</tool_args>

@@ -17,6 +17,15 @@
         "session_id": 3,
         "turn_id": 2
       }
+    },
+    {
+      "id": "4e7747e3-dfc4-441a-b7dc-43a57546df8c",
+      "destination": "菜鸟驿站(杭州西溪悦府店)",
+      "timestamp": "2024-06-19T18:15:22",
+      "metadata": {
+        "session_id": 5,
+        "turn_id": 1
+      }
     }
   ]
 }
