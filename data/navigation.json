@@ -53,6 +53,15 @@
         "session_id": 5,
         "turn_id": 1
       }
+    },
+    {
+      "id": "7ebed2dc-371f-4032-bc3b-15060326013c",
+      "destination": "杭州东站",
+      "timestamp": "2024-06-21T08:12:17",
+      "metadata": {
+        "session_id": 7,
+        "turn_id": 3
+      }
     }
   ]
 }

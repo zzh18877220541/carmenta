@@ -258,14 +258,39 @@ def control_seat(position: str, function: str, action: str, level: Optional[int]
     控制座椅功能，包括加热、通风、按摩。
     
     Args:
-        position: 座椅位置，如 driver, passenger_front 等
-        function: 功能类型，如 heat, ventilation, massage
-        action: 动作，on 或 off
+        position: 座椅位置 (driver, passenger_front, left_rear, right_rear)
+        function: 功能类型 (heat, ventilation, massage)
+        action: 动作 (on, off)
         level: 等级 (1-3)
     
     Returns:
-        执行结果
+        执行结果或错误提示
     """
+    supported_positions = {"driver", "passenger_front", "left_rear", "right_rear"}
+    supported_functions = {"heat", "ventilation", "massage"}
+    supported_actions = {"on", "off"}
+    
+    if position not in supported_positions:
+        return json.dumps({
+            "error": "不支持该座椅位置",
+            "unsupported_position": position,
+            "suggestion": f"支持的座椅位置：{', '.join(sorted(supported_positions))}"
+        }, ensure_ascii=False)
+    
+    if function not in supported_functions:
+        return json.dumps({
+            "error": "不支持该座椅功能",
+            "unsupported_function": function,
+            "suggestion": f"支持的功能：{', '.join(sorted(supported_functions))}"
+        }, ensure_ascii=False)
+    
+    if action not in supported_actions:
+        return json.dumps({
+            "error": "不支持该操作",
+            "unsupported_action": action,
+            "suggestion": f"支持的操作：{', '.join(sorted(supported_actions))}"
+        }, ensure_ascii=False)
+    
     result = {"success": True, "position": position, "function": function, "action": action}
     if level:
         result["level"] = level
@@ -301,13 +326,34 @@ def control_media(action: str, volume: Optional[int] = None, source: Optional[st
     控制多媒体系统，包括播放控制、音量调节、音源切换。
     
     Args:
-        action: 操作类型，如 play, pause, volume_set 等
+        action: 操作类型 (play, pause, stop, next, previous, volume_set, volume_up, volume_down, mute, unmute, switch_source)
         volume: 音量值 (0-100)，action 为 volume_set 时使用
-        source: 音源，如 bluetooth, usb, radio, online
+        source: 音源 (bluetooth, usb, radio, online)，action 为 switch_source 时使用
     
     Returns:
-        执行结果
+        执行结果或错误提示
     """
+    supported_actions = {
+        "play", "pause", "stop", "next", "previous",
+        "volume_set", "volume_up", "volume_down", "mute", "unmute",
+        "switch_source"
+    }
+    supported_sources = {"bluetooth", "usb", "radio", "online"}
+    
+    if action not in supported_actions:
+        return json.dumps({
+            "error": "不支持该媒体操作",
+            "unsupported_action": action,
+            "suggestion": f"支持的操作：{', '.join(sorted(supported_actions))}"
+        }, ensure_ascii=False)
+    
+    if source and source not in supported_sources:
+        return json.dumps({
+            "error": "不支持该音源",
+            "unsupported_source": source,
+            "suggestion": f"支持的音源：{', '.join(sorted(supported_sources))}"
+        }, ensure_ascii=False)
+    
     result = {"success": True, "action": action}
     if volume is not None:
         result["volume"] = volume
@@ -361,12 +407,21 @@ def get_weather(location: Optional[str] = None, forecast_type: str = "current", 
     
     Args:
         location: 地区名称，如"北京"、"上海浦东"，不填则查当前位置
-        forecast_type: 预报类型，current/daily/hourly
+        forecast_type: 预报类型 (current, daily, hourly)
         days: 预报天数（daily类型时使用），最大7天
     
     Returns:
-        天气信息（JSON格式）
+        天气信息（JSON格式）或错误提示
     """
+    supported_forecast_types = {"current", "daily", "hourly"}
+    
+    if forecast_type not in supported_forecast_types:
+        return json.dumps({
+            "error": "不支持该预报类型",
+            "unsupported_forecast_type": forecast_type,
+            "suggestion": f"支持的预报类型：{', '.join(sorted(supported_forecast_types))}"
+        }, ensure_ascii=False)
+    
     args = {"forecast_type": forecast_type}
     if location:
         args["location"] = location
