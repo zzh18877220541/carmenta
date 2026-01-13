@@ -148,13 +148,19 @@ class AssistantAgent:
         self.skill_registry = get_skill_registry() if enable_skills else None
         
         # 获取技能专用工具名（这些工具不对主 Agent 暴露）
-        skill_tool_names = set()
+        # 注意：某些工具（如 start_navigation）是"共享工具"，既被 Skill 使用，也应对主 Agent 可用
+        SHARED_TOOLS = {"start_navigation"}  # 共享工具列表
+        
+        skill_only_tool_names = set()
         if self.skill_registry:
             for skill in self.skill_registry.get_all_skills():
-                skill_tool_names.update(skill.tool_names)
+                # 只排除非共享的 Skill 专用工具
+                skill_only_tool_names.update(
+                    name for name in skill.tool_names if name not in SHARED_TOOLS
+                )
         
-        # 从 ALL_TOOLS 中排除技能专用工具，只保留基础工具
-        self.base_tools = [t for t in ALL_TOOLS if t.name not in skill_tool_names]
+        # 从 ALL_TOOLS 中排除技能专用工具，保留基础工具和共享工具
+        self.base_tools = [t for t in ALL_TOOLS if t.name not in skill_only_tool_names]
         self.base_tool_map = {t.name: t for t in self.base_tools}
         
         # 保留完整工具映射（用于 Skill 执行时）
