@@ -524,35 +524,84 @@ try:
                     self._profiler = get_profiler()
             except ImportError:
                 pass
+            
+            # Token 追踪支持
+            self._token_tracker = None
+            self._token_tracking_enabled = False
+            self._model_name = "unknown"
+            try:
+                from miletalk.utils.token_tracker import is_token_tracking_enabled, get_token_tracker
+                if is_token_tracking_enabled():
+                    self._token_tracking_enabled = True
+                    self._token_tracker = get_token_tracker()
+            except ImportError:
+                pass
         
         def on_llm_start(self, serialized: Dict[str, Any], prompts, **kwargs) -> None:
             """LLM 调用开始 - 记录性能（普通 LLM）"""
-            self._record_start(kwargs)
+            self._record_start(kwargs, serialized)
         
         def on_llm_end(self, response, **kwargs) -> None:
             """LLM 调用结束 - 记录性能"""
             self._record_end(response, kwargs)
         
-        def _record_start(self, kwargs) -> None:
+        def _record_start(self, kwargs, serialized: Dict[str, Any] = None) -> None:
             """记录调用开始（内部方法）"""
+            run_id = str(kwargs.get("run_id", id(self)))
+            
+            # 尝试从 serialized 中获取模型名称
+            if serialized and "kwargs" in serialized:
+                self._model_name = serialized["kwargs"].get("model_name", self._model_name)
+                self._model_name = serialized["kwargs"].get("model", self._model_name)
+            
+            # 性能监控
             if self._profiling_enabled and self._profiler:
-                run_id = str(kwargs.get("run_id", id(self)))
                 self._profiler.record_start(
                     run_id=run_id,
                     agent=self.agent_name,
                     session_id=self.session_id,
                     turn_id=self.turn_id,
                 )
+            
+            # Token 追踪
+            if self._token_tracking_enabled and self._token_tracker:
+                self._token_tracker.record_start(
+                    run_id=run_id,
+                    agent=self.agent_name,
+                    model=self._model_name,
+                    session_id=self.session_id,
+                    turn_id=self.turn_id,
+                )
         
         def _record_end(self, response, kwargs) -> None:
             """记录调用结束（内部方法）"""
+            run_id = str(kwargs.get("run_id", id(self)))
+            
+            # 从 response 中提取 token 使用情况
+            total_tokens = 0
+            input_tokens = 0
+            output_tokens = 0
+            model = None
+            
+            if hasattr(response, 'llm_output') and response.llm_output:
+                usage = response.llm_output.get('token_usage', {})
+                total_tokens = usage.get('total_tokens', 0)
+                input_tokens = usage.get('prompt_tokens', 0) or usage.get('input_tokens', 0)
+                output_tokens = usage.get('completion_tokens', 0) or usage.get('output_tokens', 0)
+                model = response.llm_output.get('model_name')
+            
+            # 性能监控
             if self._profiling_enabled and self._profiler:
-                run_id = str(kwargs.get("run_id", id(self)))
-                tokens = 0
-                if hasattr(response, 'llm_output') and response.llm_output:
-                    usage = response.llm_output.get('token_usage', {})
-                    tokens = usage.get('total_tokens', 0)
-                self._profiler.record_end(run_id=run_id, tokens=tokens)
+                self._profiler.record_end(run_id=run_id, tokens=total_tokens)
+            
+            # Token 追踪
+            if self._token_tracking_enabled and self._token_tracker:
+                self._token_tracker.record_end(
+                    run_id=run_id,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    model=model,
+                )
         
         def on_chat_model_start(
             self,
@@ -563,10 +612,10 @@ try:
             """当 Chat 模型开始调用时触发
             
             这是捕获提示词的最佳时机，因为 messages 包含了完整的渲染后提示词。
-            同时记录性能（开始时间）。
+            同时记录性能和 Token 追踪（开始时间）。
             """
-            # 记录性能（开始）
-            self._record_start(kwargs)
+            # 记录性能和 Token（开始）
+            self._record_start(kwargs, serialized)
             
             if not self.output_manager:
                 return

@@ -16,6 +16,7 @@ import miletalk.config as cfg
 from miletalk.workflows.pipeline import generate_pipeline
 from miletalk.presentation.output_manager import OutputManager
 from miletalk.utils.profiler import is_profiling_enabled, get_profiler
+from miletalk.utils.token_tracker import is_token_tracking_enabled, get_token_tracker
 
 
 def main():
@@ -29,12 +30,18 @@ def main():
     if is_profiling_enabled():
         get_profiler().enable(output_manager.output_dir)
     
+    # 启用 Token 追踪（如果设置了 MILETALK_TOKEN_TRACKING=1）
+    if is_token_tracking_enabled():
+        get_token_tracker().enable(output_manager.output_dir)
+    
     # 打印启动信息
     print(f"\n🚀 启动对话生成流水线")
     print(f"   对话组数量: {cfg.NUMBER_OF_GROUPS}")
     print(f"   输出目录: {output_manager.output_dir}")
     if is_profiling_enabled():
         print(f"   📊 性能监控: 已启用")
+    if is_token_tracking_enabled():
+        print(f"   💰 Token追踪: 已启用")
     if cfg.ENABLE_CHECKPOINT:
         print(f"   💾 Checkpoint: 已启用 (每 {cfg.CHECKPOINT_INTERVAL} 个会话)")
         if cfg.CHECKPOINT_PATH:
@@ -70,6 +77,10 @@ def main():
     # 生成性能报告（如果启用）
     if is_profiling_enabled():
         get_profiler().print_report()
+    
+    # 生成 Token 使用报告（如果启用）
+    if is_token_tracking_enabled():
+        get_token_tracker().print_report()
     
     # 输出最终摘要
     print(f"\n✨ 完成！生成了 {len(conversation.sessions)} 个会话")
