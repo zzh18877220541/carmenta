@@ -19,8 +19,7 @@
 │   │   └── scheduler.py          # [生产者工厂] 创建脚本调度计划，管理 schedule_queue
 │   │
 │   ├── agents/                   # [智能体层] 各类 AI Agent 实现
-│   │   ├── screenwriter.py       # [编剧] 调用话题选择器+时间调度器，生成Script并入队 script_queue
-│   │   ├── topic_selector.py     # [话题选择] 根据场景+用户档案选择话题
+│   │   ├── screenwriter.py       # [编剧] 随机选择话题+时间调度器，生成Script并入队 script_queue
 │   │   ├── time_scheduler.py     # [时间调度] 为脚本填充时间，三种提示词路由(standard/pre/memory)
 │   │   ├── director.py           # [导演] 判断对话阶段进展，决定是否结束
 │   │   ├── user.py               # [用户] 根据脚本阶段生成用户发言
@@ -88,7 +87,6 @@
 │   ├── Recaller/recaller.md
 │   ├── Reviewer/reviewer.md
 │   ├── AnswerChecker/answer_checker.md
-│   ├── TopicSelector/topic_selector.md
 │   ├── ProfileGenerator/profile_generator.md
 │   └── ScenarioValidator/scenario_validator.md
 │
@@ -126,7 +124,7 @@
 └────────────────┘                        └──────────────────┘                       └────────────────┘
         │                                          │                                         │
         │ create_schedule()                        │ run()                                   │ generate_session_from_script()
-        │ 创建 Standard/Pre/Memory                 │ 调用 TopicSelector                       │ 调用 User/Assistant/Director
+        │ 创建 Standard/Pre/Memory                 │ 随机选择话题                             │ 调用 User/Assistant/Director
         │ Schedule 并入队                           │ 调用 TimeScheduler                       │ 调用 Manager/Recaller
         ▼                                          │ 生成 Script 并入队                       │ 生成 Session
     schedule_queue                                 ▼                                         ▼
@@ -183,7 +181,9 @@ class NavigationRecord(BaseModel):
     id: str                      # UUID
     destination: str             # 模糊地点描述（如"健身房"、"花店"）
     timestamp: datetime          # 导航行为发生的时间
-    metadata: dict               # 额外元数据（原始POI名称等）
+    metadata: dict               # 额外元数据
+        # - original_destination: 原始具体 POI 名称（如"舒适堡健身中心"）
+        # - session_id, turn_id: 记录来源
 
 class NavigationSchedule(ScriptSchedule):
     """导航回忆场景调度"""
@@ -208,7 +208,9 @@ class NavigationSchedule(ScriptSchedule):
 
 **导航记录流程**：
 ```
-Assistant 调用导航工具 → Navigator 提取目的地 → 记录到 navigation.json
+Assistant 调用 start_navigation(具体地点) 
+    → Navigator.extract_destination() 提取模糊地点类型
+    → 记录到 navigation.json（destination=模糊地点，metadata.original_destination=具体地点）
 ```
 
 **导航回溯流程（阻塞等待模式）**：
@@ -398,7 +400,7 @@ tools:
 | 并行流水线 | `miletalk/workflows/pipeline.py` | `generate_pipeline()` |
 | 脚本调度创建 | `miletalk/workflows/scheduler.py` | `ScriptScheduleFactory.create_schedule()` |
 | 脚本生成 | `miletalk/agents/screenwriter.py` | `ScreenwriterAgent.run()` |
-| 话题选择 | `miletalk/agents/topic_selector.py` | `TopicSelectorAgent.select_topics()` |
+| 话题随机选择 | `miletalk/agents/screenwriter.py` | `random_select_topics()` |
 | 时间调度 | `miletalk/agents/time_scheduler.py` | `TimeSchedulerAgent.schedule_time()` |
 | 单会话生成 | `miletalk/workflows/pipeline.py` | `generate_session_from_script()` |
 | 阶段判断 | `miletalk/agents/director.py` | `DirectorAgent.judge_next_stage()` |
@@ -891,9 +893,28 @@ wait_for_session = script_id - schedule.pre_link_number
 
 ---
 
-*最后更新：2026-01-12*
+*最后更新：2026-01-13*
 
 **更新记录**：
+
+### 2026-01-13（删除 TopicSelector + 导航记录模糊地点）
+
+**删除 TopicSelector Agent**：
+- 删除 `miletalk/agents/topic_selector.py`
+- 删除 `prompts/TopicSelector/topic_selector.md`
+- 新增 `random_select_topics()` 函数（在 `screenwriter.py` 中）
+- 话题选择改为完全随机，不再依赖 LLM
+- **优势**：更快（无 API 调用）、更省 token、话题分布更均匀
+
+**导航记录保存模糊地点**：
+- 修改 `pipeline.py`：保存导航记录时调用 `Navigator.extract_destination()` 提取模糊地点
+- `destination` 字段：保存模糊地点（如"健身房"）
+- `metadata.original_destination`：保存原始具体名称（如"舒适堡健身中心"）
+
+**Bug 修复**：
+- 修复 `calculate_date` 工具将"大前天"错误计算为"前天"的问题
+- 原因：`special_days` 字典迭代时"前天"先于"大前天"匹配
+- 修复：改为列表并按长度降序排列，确保长词优先匹配
 
 ### 2026-01-12（配置集中化 + 工具话题动态化 + 通讯功能）
 

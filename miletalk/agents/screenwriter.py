@@ -67,7 +67,7 @@ def random_select_topics(
     Returns:
         SelectedTopics 对象，包含选中的话题
     """
-    from miletalk.agents.preference_manager import get_preference_topic_manager
+    from miletalk.core.preference_manager import get_preference_topic_manager
     
     # 随机选择通用话题
     selected_general = random.sample(
