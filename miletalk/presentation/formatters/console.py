@@ -318,13 +318,13 @@ class ConsoleOutputFormatter(OutputFormatter):
             args_str = json.dumps(tool_args, ensure_ascii=False)
             print(self._colorize(f"  🔧 [{timestamp}]{prefix} 调用工具: {tool_name}({args_str})", "tool_call"))
     
-    def tool_result_output(self, result: str, prefix: str = "", max_length: int = 100):
+    def tool_result_output(self, result: str, prefix: str = "", max_length: int = 300):
         """输出工具结果信息（线程安全）
         
         Args:
             result: 工具执行结果
             prefix: 前缀（如 "[Router]" 或 "[Skill:xxx]"）
-            max_length: 结果预览最大长度
+            max_length: 结果预览最大长度（默认300字符）
         """
         from datetime import datetime
         with self._output_lock:

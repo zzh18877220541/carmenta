@@ -1,3 +1,69 @@
 {
-  "memories": []
+  "memories": [
+    {
+      "id": "b2e80db5-2a34-4e5f-86c2-32f17a730f30",
+      "content": "用户的固定车位是J-082",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": "2026-01-13T11:42:01.827242",
+      "metadata": {
+        "reason": "这是用户的固定车位信息，属于长期稳定的事实，未来可能需要用到",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "b70c13fe-cdfa-4de1-951b-ab8030b14349",
+      "content": "用户在2024年6月15日晚上车位遥控器没电了",
+      "retention_type": "episodic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": "2026-01-13T11:42:01.827285",
+      "metadata": {
+        "reason": "这是一个具体时间点发生的事件，可能需要提醒用户更换电池",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-22T00:00:00",
+      "vector": null
+    },
+    {
+      "id": "9695569f-5f15-4723-afe1-4c5a584c3eea",
+      "content": "用户喜欢在晚上疲劳时听放松类音乐",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": "2026-01-13T11:42:01.827312",
+      "metadata": {
+        "reason": "这是用户的音乐偏好信息，属于可复现的长期偏好，未来可以用于推荐音乐",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    },
+    {
+      "id": "26850340-5f6b-468c-8c42-3372d84ba065",
+      "content": "用户在2024年6月15日晚上加班后感到疲劳",
+      "retention_type": "episodic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": "2026-01-13T11:42:01.827334",
+      "metadata": {
+        "reason": "这是一个具体时间点的状态记录，可能对了解用户当天的工作状态有帮助",
+        "time_normalized": false
+      },
+      "invalid_at": "2024-06-16T00:00:00",
+      "vector": null
+    },
+    {
+      "id": "4a363517-67a7-460a-aa90-be1f3a4cce36",
+      "content": "用户自己倒车感到累，倾向于使用自动泊车功能",
+      "retention_type": "semantic",
+      "created_at": "2024-06-15T00:00:00",
+      "updated_at": "2026-01-13T11:42:01.827356",
+      "metadata": {
+        "reason": "这是用户对泊车方式的偏好，属于可复现的长期偏好，未来可以主动提供自动泊车服务",
+        "time_normalized": false
+      },
+      "invalid_at": null,
+      "vector": null
+    }
+  ]
 }
