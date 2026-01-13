@@ -46,18 +46,18 @@ def parse_relative_weekday(text: str, reference_date: datetime) -> Optional[Tupl
     Returns:
         (具体日期, 匹配到的原始文本) 或 None
     """
-    # 特殊日期词
-    special_days = {
-        "大后天": 3,
-        "后天": 2,
-        "明天": 1,
-        "今天": 0,
-        "昨天": -1,
-        "前天": -2,
-        "大前天": -3,
-    }
+    # 特殊日期词（按长度降序排列，避免 "前天" 匹配到 "大前天"）
+    special_days = [
+        ("大后天", 3),
+        ("大前天", -3),
+        ("后天", 2),
+        ("前天", -2),
+        ("明天", 1),
+        ("昨天", -1),
+        ("今天", 0),
+    ]
     
-    for word, delta in special_days.items():
+    for word, delta in special_days:
         if word in text:
             target_date = reference_date + timedelta(days=delta)
             return target_date, word
