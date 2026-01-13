@@ -95,24 +95,26 @@ class ReviewerAgent:
             | self.output_parser
         )
     
-    def _extract_answer_turns(self, session: Session) -> List[Dict[str, Any]]:
-        """从 session 中提取所有 answer=True 的用户-助手对话对
+    def _extract_all_assistant_turns(self, session: Session) -> List[Dict[str, Any]]:
+        """从 session 中提取所有助手回复及对应的用户问题
         
-        当助手回复标记为 answer=True 时，表示该回复使用了记忆。
-        我们需要提取该回复及其对应的用户问题，形成完整的对话对。
+        提取每一条助手回复，包括：
+        - answer=True: 使用了记忆的回复
+        - answer=False: 未使用记忆的回复
         """
-        answer_pairs = []
+        pairs = []
         turns = session.turns
         
         for i, turn in enumerate(turns):
-            if turn.speaker == "assistant" and turn.answer:
+            if turn.speaker == "assistant":
                 # 找到对应的用户问题（前一个 turn）
                 user_turn = None
                 if i > 0 and turns[i - 1].speaker == "user":
                     user_turn = turns[i - 1]
                 
                 pair = {
-                    "pair_id": len(answer_pairs) + 1,
+                    "turn_id": turn.id,
+                    "answer_flag": turn.answer,  # 是否使用了记忆
                     "user": {
                         "turn_id": user_turn.id if user_turn else None,
                         "text": user_turn.text if user_turn else "(无对应用户问题)",
@@ -123,9 +125,9 @@ class ReviewerAgent:
                         "tool_call": turn.tool_call.model_dump(mode="json") if turn.tool_call else None,
                     }
                 }
-                answer_pairs.append(pair)
+                pairs.append(pair)
         
-        return answer_pairs
+        return pairs
     
     def _build_conversation_history(self, conversation: Conversation, current_session: Session) -> List[Dict[str, Any]]:
         """构建完整的对话历史（包括之前的 session 和当前 session）"""
@@ -219,24 +221,26 @@ class ReviewerAgent:
         """
         session_id = session.id if session else None
         
-        # 提取需要评审的回复
-        answer_turns = self._extract_answer_turns(session)
+        # 提取所有助手回复
+        turns_to_review = self._extract_all_assistant_turns(session)
         
-        if not answer_turns:
+        if not turns_to_review:
             if formatter:
                 formatter.review_empty(session_id=session_id)
             return {
                 "reviews": [],
                 "session_summary": {
-                    "total_answers_reviewed": 0,
+                    "total_turns_reviewed": 0,
                     "average_score": None,
+                    "tool_hallucinations": 0,
+                    "memory_errors": 0,
                     "common_issues": [],
-                    "overall_assessment": "本 session 没有需要评审的回复"
+                    "overall_assessment": "本 session 没有助手回复"
                 }
             }
         
         if formatter:
-            formatter.review_count(len(answer_turns), session_id=session_id)
+            formatter.review_count(len(turns_to_review), session_id=session_id)
         
         # 构建上下文
         conversation_history = self._build_conversation_history(conversation, session)
@@ -261,7 +265,7 @@ class ReviewerAgent:
             "scenario_description": scenario_description,
             "session_time": session_time,
             "navigation_context": navigation_context,
-            "answer_turns": answer_turns,
+            "answer_turns": turns_to_review,
         }
         
         try:
@@ -284,8 +288,10 @@ class ReviewerAgent:
             return {
                 "reviews": [],
                 "session_summary": {
-                    "total_answers_reviewed": len(answer_turns),
+                    "total_turns_reviewed": len(turns_to_review),
                     "average_score": None,
+                    "tool_hallucinations": 0,
+                    "memory_errors": 0,
                     "common_issues": ["解析失败"],
                     "overall_assessment": f"审核结果解析失败: {str(exc)}"
                 },
@@ -297,8 +303,10 @@ class ReviewerAgent:
             return {
                 "reviews": [],
                 "session_summary": {
-                    "total_answers_reviewed": len(answer_turns),
+                    "total_turns_reviewed": len(turns_to_review),
                     "average_score": None,
+                    "tool_hallucinations": 0,
+                    "memory_errors": 0,
                     "common_issues": ["调用失败"],
                     "overall_assessment": f"审核调用失败: {str(exc)}"
                 },
