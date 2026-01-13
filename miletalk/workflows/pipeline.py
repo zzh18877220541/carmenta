@@ -265,7 +265,7 @@ def generate_session_from_script(
         
         # 生成助手轮次
         # turn_start 在 generate_turn 内部调用（在阶段信息之后）
-        assistant_turn, navigation_tool_results = assistant.generate_turn(
+        assistant_turn, navigation_tool_results, all_tool_calls = assistant.generate_turn(
             script, session, relevant_memories, user_profile, turn_id,
             current_stage=current_stage,
             stage_index=stage_index,
@@ -283,6 +283,25 @@ def generate_session_from_script(
         # 输出助手轮次内容（文本和标记）
         if formatter:
             formatter.turn_content(assistant_turn)
+        
+        # 生成环境描述（如果有工具调用）
+        if all_tool_calls:
+            from miletalk.agents.world_knowledge import get_world_knowledge_agent
+            world_knowledge = get_world_knowledge_agent()
+            env_description = world_knowledge.generate_environment_description(
+                scenario=scenario_info,
+                user_profile=user_profile.model_dump() if user_profile else {},
+                current_stage=current_stage,
+                current_time=start_time or datetime.now(),
+                user_text=user_turn.text or "",
+                assistant_text=assistant_turn.text or "",
+                tool_calls=all_tool_calls,
+            )
+            # 将环境描述添加到助手轮次
+            if env_description and not env_description.startswith("（"):
+                assistant_turn.environment_description = env_description
+                if formatter:
+                    formatter.environment_output(env_description)
         
         # Answer Checker - 判断是否使用了记忆或导航工具结果
         session_context = [{"speaker": t.speaker, "text": t.text} for t in session.turns]

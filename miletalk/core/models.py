@@ -208,6 +208,7 @@ class Turn(BaseModel):
     error: bool = False
     revisedcontent: Optional[str] = None
     tool_call: Optional[ToolCall] = None
+    environment_description: Optional[str] = None  # 工具调用后的环境描述
     model_config = ConfigDict(extra="forbid")
 
 class Session(BaseModel):

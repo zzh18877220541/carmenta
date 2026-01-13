@@ -133,6 +133,14 @@ class OutputFormatter(ABC):
             max_length: 结果预览最大长度
         """
         pass
+    
+    def environment_output(self, description: str):
+        """输出环境描述（可选实现）
+        
+        Args:
+            description: 环境描述文本
+        """
+        pass
 
 
 class MultiOutputFormatter(OutputFormatter):
@@ -205,6 +213,11 @@ class MultiOutputFormatter(OutputFormatter):
         """所有格式化器的工具结果输出"""
         for formatter in self.formatters:
             formatter.tool_result_output(result, prefix, max_length)
+    
+    def environment_output(self, description: str):
+        """所有格式化器的环境描述输出"""
+        for formatter in self.formatters:
+            formatter.environment_output(description)
     
     def finalize(self):
         """所有格式化器的最终化"""

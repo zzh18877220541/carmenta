@@ -332,6 +332,17 @@ class ConsoleOutputFormatter(OutputFormatter):
             result_preview = result[:max_length] + "..." if len(result) > max_length else result
             print(self._colorize(f"  📋 [{timestamp}]{prefix} 工具结果: {result_preview}", "tool_result"))
     
+    def environment_output(self, description: str):
+        """输出环境描述（线程安全）
+        
+        Args:
+            description: 环境描述文本
+        """
+        from datetime import datetime
+        with self._output_lock:
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            print(self._colorize(f"  🌍 [{timestamp}] 环境: {description}", "detail"))
+    
     def conversation_complete(self, total_sessions: int):
         """对话完成 - 打印总结（线程安全）"""
         with self._output_lock:

@@ -637,10 +637,11 @@ class AssistantAgent:
             tool_call=tool_call_obj,
         )
         
-        # 处理 Skill 返回的嵌套工具结果
-        all_tool_results = self._extract_navigation_tool_results(tool_results_collector)
+        # 处理 Skill 返回的嵌套工具结果（用于 answer_checker）
+        navigation_tool_results = self._extract_navigation_tool_results(tool_results_collector)
         
-        return assistant_turn, all_tool_results
+        # 返回：Turn, 导航工具结果, 所有工具调用记录
+        return assistant_turn, navigation_tool_results, tool_results_collector
 
 
 # ============================================================
