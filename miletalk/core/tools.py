@@ -196,8 +196,54 @@ def car_control(domain: str, action: str, param: Optional[Dict] = None, zone: Op
         zone: 空调分区（仅空调使用），如 driver, passenger, rear, all
     
     Returns:
-        执行结果
+        执行结果或错误提示
     """
+    # 支持的 domain 白名单
+    supported_domains = {
+        # 车窗
+        "left_front_window", "right_front_window", "left_rear_window", "right_rear_window",
+        # 天窗
+        "sunroof",
+        # 车门/锁
+        "door_lock", "child_lock",
+        # 车灯
+        "headlights", "fog_lights", "interior_lights", "hazard_lights",
+        # 空调
+        "airconditioner",
+        # 后视镜
+        "left_mirror", "right_mirror",
+        # 雨刷
+        "wipers",
+        # 安全辅助
+        "radar_warning", "lane_assist", "auto_hold", "parking_sensor",
+        # 驾驶模式
+        "drive_mode",
+    }
+    
+    # 支持的 action 白名单
+    supported_actions = {
+        # 开关类
+        "turn_on", "turn_off", "open", "close", "lock", "unlock",
+        # 调节类
+        "set_temp", "set_level", "adjust",
+    }
+    
+    # 验证 domain
+    if domain not in supported_domains:
+        return json.dumps({
+            "error": "不支持控制该设备",
+            "unsupported_domain": domain,
+            "suggestion": f"目前只支持控制：{', '.join(sorted(supported_domains))}"
+        }, ensure_ascii=False)
+    
+    # 验证 action
+    if action not in supported_actions:
+        return json.dumps({
+            "error": "不支持该操作",
+            "unsupported_action": action,
+            "suggestion": f"目前只支持的操作：{', '.join(sorted(supported_actions))}"
+        }, ensure_ascii=False)
+    
     result = {"success": True, "domain": domain, "action": action}
     if param:
         result["param"] = param

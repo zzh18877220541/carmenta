@@ -5,6 +5,7 @@ tools:
   - calculate_date
   - query_navigation_by_date
   - query_navigation_by_destination
+  - start_navigation
 max_iterations: 8
 ---
 
