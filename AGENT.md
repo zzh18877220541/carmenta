@@ -1079,12 +1079,39 @@ wait_for_session = script_id - schedule.pre_link_number
   - `CombinedAddressProvider`: 组合提供者（带回退机制）
 
 **修改文件**：
-- `miletalk/evaluation/agents/profile_generator.py`: 重构为两阶段生成
+- `miletalk/evaluation/agents/profile_generator.py`: 重构为两阶段生成，支持 formatter 输出
+- `miletalk/evaluation/pipeline.py`: 传入 formatter 以输出地址选取过程
+- `miletalk/presentation/formatters/console.py`: 新增地址选取输出方法
+
+**控制台输出示例**：
+```
+  📍 [地址选取] 城市: 杭州 | 数据源: 本地预置数据
+    ✓ 住宅: 绿城西溪诚园
+      杭州市西湖区文三路199号
+    ✓ 办公: 阿里巴巴西溪园区
+      杭州市余杭区文一西路969号
+    ✓ 健身房: 健身房
+      杭州市西湖区文二西路551号威尔士健身
+    ✓ 超市: 超市
+      杭州市西湖区文一西路588号银泰城盒马鲜生
+    ✓ 咖啡厅: 咖啡厅
+      杭州市西湖区文三路121号星巴克
+    ── 共选取 5 个真实地址 ──
+```
+
+**ConsoleOutputFormatter 新增方法**：
+- `address_selection_start(city, use_api)`: 地址选取开始
+- `address_selection_result(address_type, name, address, from_cache)`: 地址选取结果
+- `address_selection_fallback(reason, fallback_city)`: 地址选取回退
+- `address_selection_complete(total_count)`: 地址选取完成
 
 **使用方式**：
 ```python
 # 默认使用真实地址（推荐）
 profile_generator = ProfileGeneratorAgent(llm, use_real_addresses=True)
+
+# 生成时传入 formatter 以输出地址选取过程
+profile = profile_generator.generate_profile(formatter=console_formatter)
 
 # 如需禁用真实地址（完全依赖 LLM）
 profile_generator = ProfileGeneratorAgent(llm, use_real_addresses=False)

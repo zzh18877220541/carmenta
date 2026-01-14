@@ -10,6 +10,8 @@ ProfileGenerator Agent - 用户档案生成智能体
 
 from __future__ import annotations
 
+from typing import Optional, TYPE_CHECKING
+
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
@@ -18,6 +20,9 @@ from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import UserProfile
 from miletalk.core.output_patches import fix_json_output
 from miletalk.core.address_provider import get_address_provider, get_random_city
+
+if TYPE_CHECKING:
+    from miletalk.presentation.formatters.base import OutputFormatter
 
 PROMPTS_DIR = get_prompts_dir("ProfileGenerator")
 
@@ -67,13 +72,19 @@ class ProfileGeneratorAgent:
             | self.output_parser
         )
     
-    def _fill_real_addresses(self, profile_data: dict, city: str) -> dict:
+    def _fill_real_addresses(
+        self, 
+        profile_data: dict, 
+        city: str,
+        formatter: Optional["OutputFormatter"] = None,
+    ) -> dict:
         """
         使用 AddressProvider 填充真实地址
         
         Args:
             profile_data: LLM 生成的档案数据
             city: 目标城市
+            formatter: 输出格式化器（可选）
             
         Returns:
             填充了真实地址的档案数据
@@ -81,10 +92,26 @@ class ProfileGeneratorAgent:
         if not self.address_provider:
             return profile_data
         
+        # 判断是否使用 API
+        use_api = getattr(self.address_provider, 'api_available', False)
+        
+        # 输出地址选取开始
+        if formatter and hasattr(formatter, 'address_selection_start'):
+            formatter.address_selection_start(city, use_api)
+        
+        address_count = 0
+        
         # 获取住宅地址
         home = self.address_provider.get_residential_address(city)
         if home:
             profile_data["home_address"] = home.to_full_address()
+            address_count += 1
+            if formatter and hasattr(formatter, 'address_selection_result'):
+                formatter.address_selection_result(
+                    address_type="住宅",
+                    name=home.name,
+                    address=home.to_full_address(),
+                )
         
         # 获取办公地址（如果有工作）
         has_job = profile_data.get("metadata", {}).get("occupation") not in [None, "", "无业", "退休", "自由职业"]
@@ -92,12 +119,31 @@ class ProfileGeneratorAgent:
             office = self.address_provider.get_office_address(city)
             if office:
                 profile_data["work_address"] = office.to_full_address()
+                address_count += 1
+                if formatter and hasattr(formatter, 'address_selection_result'):
+                    formatter.address_selection_result(
+                        address_type="办公",
+                        name=office.name,
+                        address=office.to_full_address(),
+                    )
         
         # 获取常去地点
         frequent_count = len(profile_data.get("frequent_places", [])) or 3
         places = self.address_provider.get_frequent_places(city, count=frequent_count)
         if places:
             profile_data["frequent_places"] = [p.to_dict() for p in places]
+            for place in places:
+                address_count += 1
+                if formatter and hasattr(formatter, 'address_selection_result'):
+                    formatter.address_selection_result(
+                        address_type=place.name,
+                        name=place.name,
+                        address=place.to_full_address(),
+                    )
+        
+        # 输出地址选取完成
+        if formatter and hasattr(formatter, 'address_selection_complete'):
+            formatter.address_selection_complete(address_count)
         
         return profile_data
     
@@ -114,7 +160,11 @@ class ProfileGeneratorAgent:
         # 如果没有匹配，返回随机城市
         return get_random_city()
     
-    def generate_profile(self, callbacks: list = None) -> UserProfile:
+    def generate_profile(
+        self, 
+        callbacks: list = None,
+        formatter: Optional["OutputFormatter"] = None,
+    ) -> UserProfile:
         """
         生成用户档案
         
@@ -126,6 +176,7 @@ class ProfileGeneratorAgent:
         
         Args:
             callbacks: LangChain 回调列表（可选）
+            formatter: 输出格式化器（可选），用于输出地址选取过程
         
         返回:
             UserProfile: 生成的用户档案对象
@@ -147,7 +198,7 @@ class ProfileGeneratorAgent:
             )
             
             # 填充真实地址
-            profile_data = self._fill_real_addresses(profile_data, city)
+            profile_data = self._fill_real_addresses(profile_data, city, formatter)
         
         # 创建 UserProfile 对象
         profile = UserProfile(**profile_data)

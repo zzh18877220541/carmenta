@@ -626,7 +626,10 @@ class EvaluationPipeline:
         else:
             # 生成用户档案
             profile_callbacks = [self.callback_factory.create("profile_generator", session_id=0)] if self.callback_factory and self.callback_factory.enabled else None
-            user_profile = profile_generator.generate_profile(callbacks=profile_callbacks)
+            user_profile = profile_generator.generate_profile(
+                callbacks=profile_callbacks,
+                formatter=self.formatter,  # 传入 formatter 以输出地址选取过程
+            )
             
             if self.formatter:
                 self.formatter.user_profile_display(user_profile)

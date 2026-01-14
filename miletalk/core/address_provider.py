@@ -21,6 +21,7 @@ import os
 import json
 import random
 import hashlib
+import logging
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple
 from dataclasses import dataclass
@@ -29,6 +30,9 @@ from abc import ABC, abstractmethod
 import requests
 
 from miletalk.config import DATA_DIR
+
+# 模块级 logger
+logger = logging.getLogger(__name__)
 
 
 # ============================================================
@@ -211,7 +215,7 @@ class AMapAddressProvider(AddressProviderInterface):
                 return pois
                 
         except Exception as e:
-            print(f"⚠️ 高德地图 API 调用失败: {e}")
+            logger.warning(f"高德地图 API 调用失败: {e}")
         
         return []
     
@@ -451,7 +455,7 @@ class LocalAddressProvider(AddressProviderInterface):
             return self.PRESET_DATA[city]
         # 回退到随机城市
         fallback_city = random.choice(self.SUPPORTED_CITIES)
-        print(f"⚠️ 城市 '{city}' 不在预置数据中，使用 '{fallback_city}' 的数据")
+        logger.debug(f"城市 '{city}' 不在预置数据中，使用 '{fallback_city}' 的数据")
         return self.PRESET_DATA[fallback_city]
     
     def get_residential_address(self, city: str) -> Optional[Address]:
@@ -529,7 +533,7 @@ class CombinedAddressProvider(AddressProviderInterface):
         # 检查 API 是否可用
         self.api_available = bool(self.amap_provider.api_key)
         if not self.api_available:
-            print("ℹ️ 未配置 AMAP_API_KEY，将使用本地预置地址数据")
+            logger.info("未配置 AMAP_API_KEY，将使用本地预置地址数据")
     
     def get_residential_address(self, city: str) -> Optional[Address]:
         """获取住宅地址"""

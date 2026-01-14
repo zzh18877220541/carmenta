@@ -102,6 +102,59 @@ class ConsoleOutputFormatter(OutputFormatter):
             
             print(self._colorize(divider, "divider"))
     
+    def address_selection_start(self, city: str, use_api: bool):
+        """地址选取开始（线程安全）
+        
+        Args:
+            city: 目标城市
+            use_api: 是否使用高德地图 API
+        """
+        with self._output_lock:
+            source = "高德地图 API" if use_api else "本地预置数据"
+            print(self._colorize(f"\n  📍 [地址选取] 城市: {city} | 数据源: {source}", "detail"))
+    
+    def address_selection_result(
+        self, 
+        address_type: str, 
+        name: str, 
+        address: str,
+        from_cache: bool = False
+    ):
+        """地址选取结果（线程安全）
+        
+        Args:
+            address_type: 地址类型（如：住宅、办公、健身房等）
+            name: 地点名称
+            address: 完整地址
+            from_cache: 是否来自缓存
+        """
+        with self._output_lock:
+            cache_tag = " [缓存]" if from_cache else ""
+            print(self._colorize(f"    ✓ {address_type}: {name}{cache_tag}", "detail"))
+            print(self._colorize(f"      {address}", "detail"))
+    
+    def address_selection_fallback(self, reason: str, fallback_city: str = None):
+        """地址选取回退（线程安全）
+        
+        Args:
+            reason: 回退原因
+            fallback_city: 回退使用的城市（可选）
+        """
+        with self._output_lock:
+            if fallback_city:
+                print(self._colorize(f"    ⚠️ {reason}，使用 {fallback_city} 的数据", "warning"))
+            else:
+                print(self._colorize(f"    ⚠️ {reason}", "warning"))
+    
+    def address_selection_complete(self, total_count: int):
+        """地址选取完成（线程安全）
+        
+        Args:
+            total_count: 选取的地址总数
+        """
+        with self._output_lock:
+            print(self._colorize(f"    ── 共选取 {total_count} 个真实地址 ──", "detail"))
+    
     def session_start(self, session_id: int, total_sessions: int, scenario_name: str, 
                       start_time=None, end_time=None, memory_topic_time=None):
         """会话开始 - 打印会话头部（线程安全）"""
