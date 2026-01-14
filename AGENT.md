@@ -51,9 +51,15 @@
 │   │   │   ├── __init__.py
 │   │   │   └── adapter.py        # EverMemOSAdapter 实现
 │   │   │
-│   │   └── supermate/            # [SuperMate] 通用记忆系统
+│   │   └── supermate/            # [SuperMate] 通用记忆系统（详见 ARCHITECTURE.md）
 │   │       ├── __init__.py
-│   │       └── assistant.py      # SuperMateAssistant 实现
+│   │       ├── ARCHITECTURE.md   # ⭐ SuperMate 集成架构文档
+│   │       ├── API.md            # SuperMate API 文档
+│   │       ├── adapter.py        # SuperMateAPIAdapter（通过 API 调用）
+│   │       ├── api_client.py     # HTTP 客户端
+│   │       ├── response_parser.py # 响应解析器
+│   │       ├── tool_mapper.py    # 工具格式映射器
+│   │       └── assistant.py      # SuperMateAssistant（使用 MileTalk 工具）
 │   │
 │   ├── agents/                   # [已弃用] ⚠️ 向后兼容，重定向到新位置
 │   │   └── __init__.py           # 发出弃用警告并重定向
@@ -179,7 +185,29 @@ MileTalk 采用**评估框架与被评估助手分离**的架构，支持评估�
 |------|------|---------|---------|---------|
 | **Carmenta** | 自研白盒助手 | 使用我们的工具 | 内置 manager/recaller | 开发调试、基准测试 |
 | **EverMemOS** | 专用记忆系统 | 有自己的工具 | 黑盒 | 评估专用车机系统 |
-| **SuperMate** | 通用记忆系统 | 使用我们的工具 | 透明 | 评估通用 LLM |
+| **SuperMate** | 通用记忆系统 | 有自己的工具 | 黑盒 | 评估车载助手 |
+
+**SuperMate 集成说明**（详见 `miletalk/assistants/supermate/ARCHITECTURE.md`）：
+
+SuperMate 有两种使用方式：
+1. **SuperMateAPIAdapter**：通过 HTTP API 调用远程 SuperMate 服务（推荐）
+2. **SuperMateAssistant**：使用 MileTalk 的工具（用于对比测试）
+
+```
+MileTalk 评估框架                      SuperMate 服务
+┌─────────────────┐                   ┌─────────────────┐
+│ SuperMateAPI    │  HTTP POST /chat  │ eval_api_server │
+│ Adapter         │ ─────────────────→│                 │
+│                 │  {"message": ..., │      ↓ Redis    │
+│                 │   "current_time": │ supermate_      │
+│                 │   "2026-01-14"}   │ service         │
+└─────────────────┘                   └─────────────────┘
+```
+
+关键特性：
+- **时间注入**：通过 `current_time` 参数控制 SuperMate 的时间感知
+- **工具映射**：`SuperMateToolMapper` 将 SuperMate 工具格式转换为标准格式
+- **黑盒记忆**：无法获取 SuperMate 内部的记忆操作
 
 **核心接口**：
 
@@ -571,6 +599,17 @@ tools:
 | 工具话题 | `miletalk/resgistry.py` | `TOOL_TOPICS`（从 tools.py 动态生成）|
 | 偏好话题 | `miletalk/resgistry.py` | `PREFERENCE_TOPICS` |
 | 所有工具 | `miletalk/core/tools.py` | `ALL_TOOLS`, `get_all_tools()` |
+
+### 地址生成
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 地址提供者接口 | `miletalk/core/address_provider.py` | `AddressProviderInterface` |
+| 高德地图 API 提供者 | `miletalk/core/address_provider.py` | `AMapAddressProvider` |
+| 本地预置数据提供者 | `miletalk/core/address_provider.py` | `LocalAddressProvider` |
+| 组合提供者（带回退） | `miletalk/core/address_provider.py` | `CombinedAddressProvider` |
+| 获取地址提供者单例 | `miletalk/core/address_provider.py` | `get_address_provider()` |
+| 用户档案生成 | `miletalk/evaluation/agents/profile_generator.py` | `ProfileGeneratorAgent` |
 
 ### 性能监控
 
@@ -999,9 +1038,87 @@ wait_for_session = script_id - schedule.pre_link_number
 
 ---
 
-*最后更新：2026-01-13*
+*最后更新：2026-01-14*
 
 **更新记录**：
+
+### 2026-01-14（真实地址生成系统）⭐
+
+**新增 AddressProvider 模块**：解决 user_profile 中地址可能不真实的问题。
+
+**架构设计**：
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                    ProfileGeneratorAgent                             │
+├─────────────────────────────────────────────────────────────────────┤
+│  第一阶段：LLM 生成                                                   │
+│  - 姓名、年龄、性别、职业                                              │
+│  - 偏好信息、车辆信息                                                  │
+│  - 选择城市（北京/上海/杭州/深圳/广州/成都）                            │
+├─────────────────────────────────────────────────────────────────────┤
+│  第二阶段：AddressProvider 填充真实地址                                │
+│  - home_address: 真实小区地址                                         │
+│  - work_address: 真实写字楼地址                                        │
+│  - frequent_places: 真实 POI 地址（健身房、超市、餐厅等）               │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+**地址数据源（优先级从高到低）**：
+1. **高德地图 API**：需要设置 `AMAP_API_KEY` 环境变量
+   - 免费额度：每日 30 万次
+   - 自动缓存到 `data/address_cache/`
+2. **本地预置数据**：6 个城市的真实 POI 数据（从高德地图获取）
+   - 支持城市：北京、上海、杭州、深圳、广州、成都
+   - 每个城市包含：5 个住宅小区、5 个写字楼、7 个常去地点
+
+**新增文件**：
+- `miletalk/core/address_provider.py`: 地址提供者模块
+  - `AddressProviderInterface`: 抽象接口
+  - `AMapAddressProvider`: 高德地图 API 实现
+  - `LocalAddressProvider`: 本地预置数据实现
+  - `CombinedAddressProvider`: 组合提供者（带回退机制）
+
+**修改文件**：
+- `miletalk/evaluation/agents/profile_generator.py`: 重构为两阶段生成
+
+**使用方式**：
+```python
+# 默认使用真实地址（推荐）
+profile_generator = ProfileGeneratorAgent(llm, use_real_addresses=True)
+
+# 如需禁用真实地址（完全依赖 LLM）
+profile_generator = ProfileGeneratorAgent(llm, use_real_addresses=False)
+```
+
+**配置高德地图 API**（可选，用于获取更多样的地址）：
+```bash
+# 在 .env 文件中添加
+AMAP_API_KEY=your_amap_api_key
+```
+
+---
+
+### 2026-01-14（SuperMate API 集成 & 时间注入）⭐
+
+**SuperMate 端修改**：
+- `scripts/eval_api_server.py`: 添加 `current_time` 参数支持
+- `processing/.../chat_processor.py`: 提取并传递 `eval_current_time`
+- `agents/intention_agent_router.py`: 启用时间注入，注入系统消息
+- `agents/planner_router.py`: 确保 `eval_current_time` 传递给工具
+- `tools/.../datetime_tools.py`: `GetDateTime` 支持使用注入时间
+
+**MileTalk 端重构**：
+- 将 `api_adapter.py` 拆分为 `adapter.py` + `api_client.py` + `response_parser.py` + `tool_mapper.py`
+- 新增 `ARCHITECTURE.md` 文档，详细描述 SuperMate 集成架构
+
+**时间注入数据流**：
+```
+context.current_time → SuperMateAPIAdapter → HTTP /chat 
+→ eval_api_server → Redis metadata → chat_processor 
+→ intention_agent_router → planner_router → GetDateTime.call()
+```
+
+---
 
 ### 2026-01-13（评估框架与助手分离架构）⭐
 
