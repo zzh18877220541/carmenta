@@ -1038,9 +1038,21 @@ wait_for_session = script_id - schedule.pre_link_number
 
 ---
 
-*最后更新：2026-01-14*
+*最后更新：2026-01-16*
 
 **更新记录**：
+
+### 2026-01-16（SuperMate 会话上下车 & 全量清理）⭐
+
+**SuperMate 端**：
+- 新增 `/face_id` 上下车接口（显式注册/清除用户）
+- `/reset` 新增 `all_fresh`：清理记忆/数据库/对话历史但不重新导入默认偏好
+- TTS 事件关联增加 `query_id/s_session_id` 兜底，避免丢回复
+
+**MileTalk 端**：
+- 评估启动时对 SuperMate 使用 `all_fresh` 清理
+- 每个 session 开始/结束模拟上车/下车（`start_session` / `end_session`）
+- API Client 支持 `send_face_id()`，Adapter 显式触发上车/下车
 
 ### 2026-01-14（真实地址生成系统）⭐
 

@@ -262,13 +262,31 @@ class SuperMateAPIAdapter(AssistantInterface):
             
             # 3. 重新发送 face_id（用户上车）
             print(f"🚗 [SuperMate API] 重置会话: 模拟用户 {self.face_id} 上车...")
-            # 下一次 chat 调用会自动注册用户
+            self.api_client.send_face_id(self.face_id, self.seat)
             
             print(f"✅ [SuperMate API] 会话已重置，对话历史已清空")
             return True
             
         except Exception as e:
             print(f"❌ [SuperMate API] 重置会话失败: {e}")
+            return False
+
+    def start_session(self) -> bool:
+        """模拟用户上车（注册 face_id）"""
+        try:
+            print(f"🚗 [SuperMate API] 会话开始: 用户 {self.face_id} 上车...")
+            return self.api_client.send_face_id(self.face_id, self.seat)
+        except Exception as e:
+            print(f"❌ [SuperMate API] 上车失败: {e}")
+            return False
+    
+    def end_session(self) -> bool:
+        """模拟用户下车（清空 seat 绑定）"""
+        try:
+            print(f"🚗 [SuperMate API] 会话结束: 用户 {self.face_id} 下车...")
+            return self.api_client.send_empty_face_id(self.seat)
+        except Exception as e:
+            print(f"❌ [SuperMate API] 下车失败: {e}")
             return False
     
     def simulate_new_day(self) -> None:

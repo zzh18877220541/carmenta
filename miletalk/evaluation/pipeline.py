@@ -315,6 +315,10 @@ class EvaluationPipeline:
             script=script,
             turns=[]
         )
+
+        # SuperMate: 每个 session 开始前模拟用户上车
+        if self.assistant.assistant_type == AssistantType.SUPERMATE_API and hasattr(self.assistant, "start_session"):
+            self.assistant.start_session()
         
         # 获取场景信息
         scenario_info = {
@@ -534,6 +538,10 @@ class EvaluationPipeline:
         # 会话结束
         if self.formatter:
             self.formatter.session_end()
+
+        # SuperMate: 每个 session 结束后模拟用户下车
+        if self.assistant.assistant_type == AssistantType.SUPERMATE_API and hasattr(self.assistant, "end_session"):
+            self.assistant.end_session()
         
         # 清除过期记忆
         if self.memory_tools is not None and end_time is not None:
@@ -624,6 +632,17 @@ class EvaluationPipeline:
                 print(f"📂 [Checkpoint] 已恢复 {sessions_completed} 个会话")
                 print(f"📂 [Checkpoint] 从会话 {start_session_id} 继续")
         else:
+            # 对于 SuperMate 等外部助手，在新评估开始前清理上次的数据
+            if hasattr(self.assistant, 'reset_user_data'):
+                if self.enable_console:
+                    print(f"🧹 [评估准备] 清理 {self.assistant.assistant_type} 用户数据...")
+                try:
+                    reset_target = "all_fresh" if self.assistant.assistant_type == AssistantType.SUPERMATE_API else "all"
+                    self.assistant.reset_user_data(reset_target)
+                except Exception as e:
+                    if self.enable_console:
+                        print(f"⚠️  [评估准备] 清理失败（可忽略）: {e}")
+            
             # 生成用户档案
             profile_callbacks = [self.callback_factory.create("profile_generator", session_id=0)] if self.callback_factory and self.callback_factory.enabled else None
             user_profile = profile_generator.generate_profile(
@@ -947,8 +966,10 @@ def generate_pipeline(
     Returns:
         (Conversation, UserProfile) 元组
     """
-    # 初始化记忆工具
-    memory_tools = MemoryTools(memory_file_path) if memory_file_path else None
+    # 初始化记忆工具（仅对需要外部记忆管理的助手）
+    # SuperMate 有自己的内部记忆系统，不需要 MileTalk 的记忆管理
+    use_external_memory = assistant_type not in [AssistantType.SUPERMATE_API]
+    memory_tools = MemoryTools(memory_file_path) if (memory_file_path and use_external_memory) else None
     
     # 初始化导航工具
     navigation_tools = NavigationTools(navigation_file_path) if navigation_file_path else None
@@ -962,9 +983,10 @@ def generate_pipeline(
     assistant = create_assistant(assistant_type, **assistant_config)
     
     # 创建评估流水线
+    # 对于有内部记忆系统的助手（如 SuperMate），不传入 memory_tools
     pipeline = EvaluationPipeline(
         assistant=assistant,
-        memory_tools=memory_tools,
+        memory_tools=memory_tools if use_external_memory else None,
         navigation_tools=navigation_tools,
         output_manager=output_manager,
         enable_console=enable_console,
