@@ -104,13 +104,14 @@ class ProfileGeneratorAgent:
         # 获取住宅地址
         home = self.address_provider.get_residential_address(city)
         if home:
-            profile_data["home_address"] = home.to_full_address()
+            # 使用 名称（地址）格式，如：西溪花园（凌波路5号）
+            profile_data["home_address"] = home.to_named_address()
             address_count += 1
             if formatter and hasattr(formatter, 'address_selection_result'):
                 formatter.address_selection_result(
                     address_type="住宅",
                     name=home.name,
-                    address=home.to_full_address(),
+                    address=home.to_named_address(),
                 )
         
         # 获取办公地址（如果有工作）
@@ -118,13 +119,14 @@ class ProfileGeneratorAgent:
         if has_job:
             office = self.address_provider.get_office_address(city)
             if office:
-                profile_data["work_address"] = office.to_full_address()
+                # 使用 名称（地址）格式，如：阿里巴巴西溪园区（文一西路969号）
+                profile_data["work_address"] = office.to_named_address()
                 address_count += 1
                 if formatter and hasattr(formatter, 'address_selection_result'):
                     formatter.address_selection_result(
                         address_type="办公",
                         name=office.name,
-                        address=office.to_full_address(),
+                        address=office.to_named_address(),
                     )
         
         # 获取常去地点
@@ -136,8 +138,8 @@ class ProfileGeneratorAgent:
                 address_count += 1
                 if formatter and hasattr(formatter, 'address_selection_result'):
                     formatter.address_selection_result(
-                        address_type=place.name,
-                        name=place.name,
+                        address_type=place.type_name,  # 类型名称（如：电影院）
+                        name=place.name,               # POI 名称（如：CGV影城）
                         address=place.to_full_address(),
                     )
         

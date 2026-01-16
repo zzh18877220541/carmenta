@@ -50,14 +50,22 @@ class Address:
     location: Optional[Tuple[float, float]] = None  # 经纬度 (lng, lat)
     
     def to_full_address(self) -> str:
-        """返回完整地址字符串"""
+        """返回完整地址字符串（仅地址）"""
         return self.address if self.address else f"{self.city}{self.district}{self.name}"
+    
+    def to_named_address(self) -> str:
+        """返回带名称的地址字符串，格式：名称（地址）
+        
+        例如：西溪花园（凌波路5号）
+        """
+        addr = self.address if self.address else f"{self.city}{self.district}"
+        return f"{self.name}（{addr}）"
     
     def to_dict(self) -> Dict[str, str]:
         """转换为字典格式（用于 frequent_places）"""
         return {
-            "name": self.name,
-            "address": self.to_full_address()
+            "name": self.name,       # 名称（如：CGV影城）
+            "address": self.address if self.address else f"{self.city}{self.district}",  # 地址
         }
 
 
@@ -268,8 +276,7 @@ class AMapAddressProvider(AddressProviderInterface):
             if pois:
                 poi = random.choice(pois)
                 address = self._poi_to_address(poi, type_name)
-                # 使用类型名称作为地点名称（更通用）
-                address.name = type_name
+                # 保留真实 POI 名称，不覆盖
                 places.append(address)
         
         return places
