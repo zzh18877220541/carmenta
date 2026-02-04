@@ -1,6 +1,6 @@
 # src/core/models.py
 from datetime import datetime
-from typing import Optional, List, Literal, Union
+from typing import Optional, List, Literal, Union, Tuple
 from enum import Enum
 from pydantic import BaseModel, Field, ConfigDict
 import uuid
@@ -26,9 +26,20 @@ class UserProfile(BaseModel):
     age: Optional[int] = Field(default=None, description="年龄")
     
     # 地址信息
+    city: Optional[str] = Field(default=None, description="所在城市")
     home_address: str = Field(description="家庭住址")
     work_address: Optional[str] = Field(default=None, description="工作地址")
     frequent_places: List[dict] = Field(default_factory=list, description="常去地点，格式: [{'name': '地点名', 'address': '地址'}]")
+    
+    # 老家信息
+    hometown_city: Optional[str] = Field(default=None, description="老家城市")
+    hometown_address: Optional[str] = Field(default=None, description="老家地址")
+    
+    # 孩子信息
+    child_name: Optional[str] = Field(default=None, description="孩子姓名")
+    child_age: Optional[int] = Field(default=None, description="孩子年龄")
+    child_school_type: Optional[str] = Field(default=None, description="学校类型：幼儿园/小学/初中/高中")
+    child_school_address: Optional[str] = Field(default=None, description="孩子学校地址")
     
     # 偏好信息
     music_preference: Optional[str] = Field(default=None, description="音乐偏好")
@@ -41,6 +52,40 @@ class UserProfile(BaseModel):
     # 其他
     metadata: dict = Field(default_factory=dict, description="额外信息")
     model_config = ConfigDict(extra="forbid")
+
+
+def get_school_type_by_age(age: int) -> Optional[str]:
+    """
+    根据孩子年龄返回对应学校类型
+    
+    Args:
+        age: 孩子年龄
+        
+    Returns:
+        学校类型字符串，如果年龄不适合上学则返回 None
+    """
+    if age < 3:
+        return None  # 太小，无学校
+    elif 3 <= age <= 6:
+        return "幼儿园"
+    elif 7 <= age <= 12:
+        return "小学"
+    elif 13 <= age <= 15:
+        return "初中"
+    elif 16 <= age <= 18:
+        return "高中"
+    else:
+        return None  # 大学不需要接送
+
+
+# 学校类型对应的高德 POI 搜索关键词
+SCHOOL_TYPE_KEYWORDS = {
+    "幼儿园": "幼儿园",
+    "小学": "小学",
+    "初中": "初级中学",
+    "高中": "高级中学",
+}
+
 
 class TopicType(str, Enum):
     GENERAL = "general"
@@ -192,10 +237,65 @@ class NavigationSchedule(ScriptSchedule):
 
 ScheduleUnion = Union[StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule]
 
+
+class Location(BaseModel):
+    """
+    位置信息模型
+    
+    用于表示车辆在导航过程中的位置，支持起点、终点、途径点等类型。
+    
+    Attributes:
+        type: 位置类型，可选值：
+            - "home": 家（起点）
+            - "work": 公司（起点）
+            - "waypoint": 途径点
+            - "destination": 目的地（终点）
+            - "current": 当前位置
+        name: 地点名称（如 "星巴克西湖店"）
+        address: 完整地址
+        coordinates: 经纬度元组 (lng, lat)
+    """
+    type: Optional[str] = Field(default=None, description="位置类型: home | work | waypoint | destination | current")
+    name: Optional[str] = Field(default=None, description="地点名称")
+    address: Optional[str] = Field(default=None, description="完整地址")
+    coordinates: Optional[Tuple[float, float]] = Field(default=None, description="经纬度 (lng, lat)")
+    model_config = ConfigDict(extra="forbid")
+
+
+class Stage(BaseModel):
+    """
+    对话阶段模型
+    
+    表示对话脚本中的一个阶段，包含阶段描述和位置信息。
+    
+    Attributes:
+        description: 阶段描述（原来的 stage 字符串）
+        location: 该阶段对应的位置信息
+        origin_type: 起点类型，仅第一个 stage 有值，可选值：
+            - "home": 从家出发
+            - "work": 从公司出发
+            - "current": 从当前位置出发
+    """
+    description: str = Field(description="阶段描述")
+    location: Optional[Location] = Field(default=None, description="该阶段对应的位置")
+    origin_type: Optional[str] = Field(default=None, description="起点类型，仅第一个 stage 有值: home | work | current")
+    model_config = ConfigDict(extra="forbid")
+
+
 class Script(BaseModel):
+    """
+    对话脚本模型
+    
+    Attributes:
+        schedule: 脚本调度信息
+        topics: 话题 ID 列表
+        stages: 对话阶段列表
+        origin_type: 起点类型（从 Screenwriter 输出解析）
+    """
     schedule: ScriptSchedule
     topics: List[str] = Field(default_factory=list)
-    stages: List[str] = Field(default_factory=list)
+    stages: List[Stage] = Field(default_factory=list)
+    origin_type: Optional[str] = Field(default=None, description="起点类型: home | work | current")
     model_config = ConfigDict(extra="forbid")
 
 class Turn(BaseModel):
@@ -218,6 +318,9 @@ class Session(BaseModel):
     script: Optional[Script] = Field(default=None, exclude=True)  # 可选，输出时排除
     turns: List[Turn] = Field(default_factory=list)
     summary: Optional[str] = None
+    # 会话质量检测相关字段
+    terminated_early: bool = Field(default=False, description="是否提前终止")
+    termination_reason: Optional[str] = Field(default=None, description="终止原因")
     model_config = ConfigDict(extra="forbid")
 
 class Conversation(BaseModel):

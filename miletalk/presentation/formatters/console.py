@@ -68,20 +68,60 @@ class ConsoleOutputFormatter(OutputFormatter):
             print(self._colorize(divider, "divider"))
             
             # 基本信息
-            print(self._colorize(f"  姓名: {user_profile.name} | 性别: {user_profile.gender}", "user"))
+            basic_info = f"  姓名: {user_profile.name} | 性别: {user_profile.gender}"
             if user_profile.age:
-                print(self._colorize(f"  年龄: {user_profile.age}岁", "detail"))
+                basic_info += f" | 年龄: {user_profile.age}岁"
+            print(self._colorize(basic_info, "user"))
+            
+            # 所在城市
+            if user_profile.city:
+                print(self._colorize(f"  🌆 所在城市: {user_profile.city}", "detail"))
             
             # 地址信息
             print(self._colorize(f"  🏠 家庭住址: {user_profile.home_address}", "user"))
             if user_profile.work_address:
                 print(self._colorize(f"  💼 工作地址: {user_profile.work_address}", "detail"))
             
+            # 老家信息
+            if user_profile.hometown_city or user_profile.hometown_address:
+                hometown_info = "  🏡 老家: "
+                if user_profile.hometown_city:
+                    hometown_info += user_profile.hometown_city
+                if user_profile.hometown_address:
+                    if user_profile.hometown_city:
+                        hometown_info += f" - {user_profile.hometown_address}"
+                    else:
+                        hometown_info += user_profile.hometown_address
+                print(self._colorize(hometown_info, "detail"))
+            
+            # 孩子信息
+            if user_profile.child_name or user_profile.child_age:
+                print(self._colorize("  👶 孩子信息:", "detail"))
+                child_basic = "    "
+                if user_profile.child_name:
+                    child_basic += f"姓名: {user_profile.child_name}"
+                if user_profile.child_age:
+                    if user_profile.child_name:
+                        child_basic += f" | "
+                    child_basic += f"年龄: {user_profile.child_age}岁"
+                if user_profile.child_school_type:
+                    child_basic += f" | 学校类型: {user_profile.child_school_type}"
+                print(self._colorize(child_basic, "detail"))
+                if user_profile.child_school_address:
+                    print(self._colorize(f"    🏫 学校地址: {user_profile.child_school_address}", "detail"))
+            
             # 常去地点
             if user_profile.frequent_places:
                 print(self._colorize(f"  📍 常去地点:", "detail"))
                 for place in user_profile.frequent_places:
-                    print(self._colorize(f"    • {place.get('name', '未知')}: {place.get('address', '未知')}", "detail"))
+                    place_type = place.get('type', '')
+                    place_name = place.get('name', '未知')
+                    place_addr = place.get('address', '未知')
+                    # 格式：类型: 名称（地址）
+                    if place_type:
+                        print(self._colorize(f"    • {place_type}: {place_name}（{place_addr}）", "detail"))
+                    else:
+                        print(self._colorize(f"    • {place_name}（{place_addr}）", "detail"))
             
             # 偏好信息
             if user_profile.music_preference:
@@ -97,8 +137,9 @@ class ConsoleOutputFormatter(OutputFormatter):
             
             # 其他信息
             if user_profile.metadata:
+                print(self._colorize("  📋 其他信息:", "detail"))
                 for key, value in user_profile.metadata.items():
-                    print(self._colorize(f"  • {key}: {value}", "detail"))
+                    print(self._colorize(f"    • {key}: {value}", "detail"))
             
             print(self._colorize(divider, "divider"))
     
@@ -356,33 +397,37 @@ class ConsoleOutputFormatter(OutputFormatter):
             timestamp = datetime.now().strftime("%H:%M:%S")
             print(self._colorize(f"    💬 [{timestamp}]{prefix} {text}", "assistant"))
     
-    def tool_call_output(self, tool_name: str, tool_args: dict, prefix: str = ""):
+    def tool_call_output(self, tool_call: dict, prefix: str = ""):
         """输出工具调用信息（线程安全）
         
         Args:
-            tool_name: 工具名称
-            tool_args: 工具参数
-            prefix: 前缀（如 "[Router]" 或 "[Skill:xxx]"）
+            tool_call: 工具调用字典（任意格式，直接 JSON 输出）
+            prefix: 前缀（如 "[Router]" 或 "[SuperMate]"）
         """
         import json
         from datetime import datetime
         with self._output_lock:
             timestamp = datetime.now().strftime("%H:%M:%S")
-            args_str = json.dumps(tool_args, ensure_ascii=False)
-            print(self._colorize(f"  🔧 [{timestamp}]{prefix} 调用工具: {tool_name}({args_str})", "tool_call"))
+            tool_str = json.dumps(tool_call, ensure_ascii=False)
+            print(self._colorize(f"  🔧 [{timestamp}]{prefix} 工具调用: {tool_str}", "tool_call"))
     
-    def tool_result_output(self, result: str, prefix: str = "", max_length: int = 300):
+    def tool_result_output(self, result: dict | str, prefix: str = "", max_length: int = 300):
         """输出工具结果信息（线程安全）
         
         Args:
-            result: 工具执行结果
-            prefix: 前缀（如 "[Router]" 或 "[Skill:xxx]"）
+            result: 工具执行结果（dict 或 str，dict 会 JSON 序列化）
+            prefix: 前缀（如 "[Router]" 或 "[SuperMate]"）
             max_length: 结果预览最大长度（默认300字符）
         """
+        import json
         from datetime import datetime
         with self._output_lock:
             timestamp = datetime.now().strftime("%H:%M:%S")
-            result_preview = result[:max_length] + "..." if len(result) > max_length else result
+            if isinstance(result, dict):
+                result_str = json.dumps(result, ensure_ascii=False)
+            else:
+                result_str = str(result)
+            result_preview = result_str[:max_length] + "..." if len(result_str) > max_length else result_str
             print(self._colorize(f"  📋 [{timestamp}]{prefix} 工具结果: {result_preview}", "tool_result"))
     
     def environment_output(self, description: str):
@@ -646,6 +691,28 @@ class ConsoleOutputFormatter(OutputFormatter):
             timestamp = datetime.now().strftime("%H:%M:%S")
             session_info = f" (Session {session_id})" if session_id else ""
             print(self._colorize(f"📋 [{timestamp}] 审核{session_info} 失败: {error}", "error"))
+    
+    def session_warning(self, message: str):
+        """输出会话警告信息（线程安全）
+        
+        Args:
+            message: 警告信息
+        """
+        from datetime import datetime
+        with self._output_lock:
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            print(self._colorize(f"\n  ⚠️  [{timestamp}] {message}", "warning"))
+    
+    def error_output(self, message: str):
+        """输出错误信息（线程安全）
+        
+        Args:
+            message: 错误信息
+        """
+        from datetime import datetime
+        with self._output_lock:
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            print(self._colorize(f"\n  ❌ [{timestamp}] {message}", "error"))
     
     def finalize(self):
         """完成所有输出 - 控制台不需要额外操作"""

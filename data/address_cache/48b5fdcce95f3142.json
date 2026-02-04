@@ -1,0 +1,74 @@
+[
+  {
+    "parent": [],
+    "pcode": "330000",
+    "keytag": "药店",
+    "type": "医疗保健服务;医药保健销售店;药房",
+    "photos": [
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/8caf5d27f98191b3ebe0a5683e20c9ab"
+      },
+      {
+        "title": [],
+        "url": "https://store.is.autonavi.com/showpic/090b9a856c08afd8b79dafa66ec583a9"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/971d054f1ce8e2086212171a60641625"
+      }
+    ],
+    "building": [],
+    "typecode": "090601",
+    "poiweight": [],
+    "citycode": "0571",
+    "adname": "上城区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "0571-87032717",
+    "id": "B0HBLA8QXV",
+    "tag": [],
+    "entr_location": [],
+    "adcode": "330102",
+    "pname": "浙江省",
+    "biz_type": [],
+    "cityname": "杭州市",
+    "postcode": [],
+    "business_area": [],
+    "childtype": [],
+    "atag": [],
+    "name": "益药药房全德堂丁桥分公司",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": []
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "4520412722",
+    "shopinfo": "0",
+    "alias": [],
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-01-23 04:03:47",
+    "website": [],
+    "address": "丁兰街道环丁路1597号(杭州市中医院丁桥院区急诊大门对面)",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "120.221483,30.357535",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  }
+]

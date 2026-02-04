@@ -1,0 +1,362 @@
+[
+  {
+    "parent": [],
+    "pcode": "110000",
+    "keytag": "小鹏汽车",
+    "type": "汽车销售;汽车销售;汽车销售|汽车维修;汽车维修;汽车维修|购物服务;购物相关场所;购物相关场所",
+    "photos": [
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/query_pic?id=st64fb9c5c-2e0b-4e84-a44b-d4ca47afa304&user=search&operate=original"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/a9955d4feb7f4eac22ebf2b192520599"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0FFM1FABY/comment/0B14CC09_2DBA_4C8B_B590_BF04C55340F5_L0_001_708_41_1768331674950_66942175.jpg"
+      }
+    ],
+    "building": [],
+    "typecode": "020000|030000|060000",
+    "poiweight": [],
+    "citycode": "010",
+    "adname": "朝阳区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "010-84919991",
+    "id": "B0FFM1FABY",
+    "tag": [],
+    "entr_location": "116.449527,40.021463",
+    "adcode": "110105",
+    "pname": "北京市",
+    "biz_type": [],
+    "cityname": "北京市",
+    "postcode": [],
+    "business_area": "来广营",
+    "childtype": [],
+    "atag": [],
+    "name": "小鹏汽车北京来广营销售服务中心",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.7"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "6016032512",
+    "shopinfo": "1",
+    "alias": "北京来广营",
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-01-30 05:29:26",
+    "website": [],
+    "address": "来广营西路18号",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "116.449627,40.021530",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  },
+  {
+    "parent": [],
+    "pcode": "110000",
+    "keytag": "汽车维修",
+    "type": "汽车服务;汽车服务相关;汽车服务相关",
+    "photos": [
+      {
+        "title": [],
+        "url": "https://store.is.autonavi.com/showpic/96b7e71bea0fe8810e3efa6a3b1c5a47"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0GKJBVDDA/comment/77569842_5D69_474F_B4E7_4904EFF7F36A_L0_001_1080_144_1768287536225_19208284.jpg"
+      },
+      {
+        "title": [],
+        "url": "https://comment-oss-online.oss-cn-wulanchabu.aliyuncs.com/B0GKJBVDDA/comment/content_media_external_images_media_616626.jpg"
+      }
+    ],
+    "building": [],
+    "typecode": "010000",
+    "poiweight": [],
+    "citycode": "010",
+    "adname": "海淀区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "18513378197",
+    "id": "B0GKJBVDDA",
+    "tag": [],
+    "entr_location": "116.333739,40.047598",
+    "adcode": "110108",
+    "pname": "北京市",
+    "biz_type": [],
+    "cityname": "北京市",
+    "postcode": [],
+    "business_area": "西三旗",
+    "childtype": [],
+    "atag": [],
+    "name": "小鹏汽车北京清河售后服务中心",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.5"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "6016025622",
+    "shopinfo": "0",
+    "alias": [],
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-02-04 07:11:27",
+    "website": [],
+    "address": "G6京藏高速与加油站交叉口西100米",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "116.333490,40.047595",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  },
+  {
+    "parent": [],
+    "pcode": "110000",
+    "keytag": "新能源汽车",
+    "type": "汽车销售;汽车销售;汽车销售|汽车维修;汽车维修;汽车维修",
+    "photos": [
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/query_pic?id=st64fb9c5c-2e0b-4e84-a44b-d4ca47afa304&user=search&operate=original"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0LGF7RAHK/comment/%5B2025-08-10-15-21-38%5D183840AB-2802-4C9B-971D-962D9FEE79D_1754810500124_23712081.jpg"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0LGF7RAHK/comment/%5B2025-08-10-15-22-10%5D84545782-158E-4984-B019-E34658AD704_1754810531700_53594537.jpg"
+      }
+    ],
+    "building": [],
+    "typecode": "020000|030000",
+    "poiweight": [],
+    "citycode": "010",
+    "adname": "昌平区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "18518818553",
+    "id": "B0LGF7RAHK",
+    "tag": [],
+    "entr_location": "116.418731,40.094396",
+    "adcode": "110114",
+    "pname": "北京市",
+    "biz_type": [],
+    "cityname": "北京市",
+    "postcode": [],
+    "business_area": "北七家",
+    "childtype": [],
+    "atag": [],
+    "name": "小鹏汽车北京亚市销售服务中心",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.6"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "6016131301",
+    "shopinfo": "1",
+    "alias": "北京亚市",
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-01-22 10:11:02",
+    "website": [],
+    "address": "北七家镇亚运村汽车交易市场3-10小鹏汽车",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "116.418801,40.094315",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  },
+  {
+    "parent": [],
+    "pcode": "110000",
+    "keytag": "小鹏汽车",
+    "type": "汽车销售;汽车销售;汽车销售|汽车维修;汽车维修;汽车维修|购物服务;购物相关场所;购物相关场所",
+    "photos": [
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/query_pic?id=st64fb9c5c-2e0b-4e84-a44b-d4ca47afa304&user=search&operate=original"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/39f2964ad4eeb40bdb91c3fce6736e24"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/5f0207503d1150e6fe35b10536e5048c"
+      }
+    ],
+    "building": [],
+    "typecode": "020000|030000|060000",
+    "poiweight": [],
+    "citycode": "010",
+    "adname": "丰台区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "010-68635518",
+    "id": "B0H64UJ425",
+    "tag": [],
+    "entr_location": "116.231187,39.88223",
+    "adcode": "110106",
+    "pname": "北京市",
+    "biz_type": [],
+    "cityname": "北京市",
+    "postcode": [],
+    "business_area": [],
+    "childtype": [],
+    "atag": [],
+    "name": "小鹏汽车北京莲石路销售服务中心",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.9"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "5916615821",
+    "shopinfo": "1",
+    "alias": [],
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-02-04 10:23:36",
+    "website": [],
+    "address": "张仪村23号院内甲12号",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "116.230716,39.882242",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  },
+  {
+    "parent": [],
+    "pcode": "110000",
+    "keytag": "数码维修",
+    "type": "生活服务;维修站点;维修站点",
+    "photos": [
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/query_pic?id=stcac7d0ba-5808-4a34-aadc-281291462997&user=search&operate=original"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0L15S0G43/comment/file_media_Photo_3093_IMG_1769160569_3211_IMG_20260123_172749_jpg_ss__1769166208596_84143665.jpg"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0L15S0G43/comment/202509_14-13502_1757829025604_00359634.jpg"
+      }
+    ],
+    "building": [],
+    "typecode": "071200",
+    "poiweight": [],
+    "citycode": "010",
+    "adname": "海淀区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "010-80951292",
+    "id": "B0L15S0G43",
+    "tag": [],
+    "entr_location": "116.312159,39.981264",
+    "adcode": "110108",
+    "pname": "北京市",
+    "biz_type": [],
+    "cityname": "北京市",
+    "postcode": [],
+    "business_area": "万泉河",
+    "childtype": [],
+    "atag": [],
+    "name": "vivo官方客户服务中心(中关村店)",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.5"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "5916727520",
+    "shopinfo": "1",
+    "alias": [],
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-02-04 11:31:18",
+    "website": [],
+    "address": "中关村大街大融城小鹏汽车销售中心旁vivo体验店内",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "116.312788,39.981293",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  }
+]

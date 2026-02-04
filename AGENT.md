@@ -26,7 +26,6 @@
 │   │       ├── user.py           # [用户] 模拟用户发言
 │   │       ├── profile_generator.py  # [用户档案] 生成用户画像
 │   │       ├── scenario_validator.py # [场景验证] 验证场景适配
-│   │       ├── answer_checker.py # [答案检查] 判断是否使用记忆
 │   │       ├── reviewer.py       # [审核] 评审助手质量
 │   │       └── world_knowledge.py # [世界知识] 生成工具返回值
 │   │
@@ -51,15 +50,23 @@
 │   │   │   ├── __init__.py
 │   │   │   └── adapter.py        # EverMemOSAdapter 实现
 │   │   │
-│   │   └── supermate/            # [SuperMate] 通用记忆系统（详见 ARCHITECTURE.md）
-│   │       ├── __init__.py
-│   │       ├── ARCHITECTURE.md   # ⭐ SuperMate 集成架构文档
-│   │       ├── API.md            # SuperMate API 文档
-│   │       ├── adapter.py        # SuperMateAPIAdapter（通过 API 调用）
-│   │       ├── api_client.py     # HTTP 客户端
-│   │       ├── response_parser.py # 响应解析器
-│   │       ├── tool_mapper.py    # 工具格式映射器
-│   │       └── assistant.py      # SuperMateAssistant（使用 MileTalk 工具）
+│   │   ├── supermate/            # [SuperMate] 通用记忆系统（详见 ARCHITECTURE.md）
+│   │   │   ├── __init__.py
+│   │   │   ├── ARCHITECTURE.md   # ⭐ SuperMate 集成架构文档
+│   │   │   ├── API.md            # SuperMate API 文档
+│   │   │   ├── adapter.py        # SuperMateAPIAdapter（通过 API 调用）
+│   │   │   ├── api_client.py     # HTTP 客户端
+│   │   │   ├── response_parser.py # 响应解析器
+│   │   │   ├── tool_mapper.py    # 工具格式映射器
+│   │   │   └── assistant.py      # SuperMateAssistant（使用 MileTalk 工具）
+│   │   │
+│   │   ├── mem0/                 # [Mem0] mem0 + LLM 记忆助手
+│   │   │   ├── server.py         # HTTP 服务器（符合 ASSISTANT_PROTOCOL）
+│   │   │   ├── Dockerfile        # 容器化配置
+│   │   │   └── README.md         # 使用说明
+│   │   │
+│   │   └── generic/              # [GenericAPI] 通用 HTTP API 适配器
+│   │       └── adapter.py        # GenericAPIAdapter + ResponseMapper
 │   │
 │   ├── agents/                   # [已弃用] ⚠️ 向后兼容，重定向到新位置
 │   │   └── __init__.py           # 发出弃用警告并重定向
@@ -115,7 +122,6 @@
 │   ├── Manager/manager.md
 │   ├── Recaller/recaller.md
 │   ├── Reviewer/reviewer.md
-│   ├── AnswerChecker/answer_checker.md
 │   ├── ProfileGenerator/profile_generator.md
 │   └── ScenarioValidator/scenario_validator.md
 │
@@ -123,7 +129,10 @@
 │   ├── scenarios.yaml            # 场景
 │   ├── topics.yaml               # 通用话题
 │   ├── preference_topic.yaml     # 偏好话题
-│   ├── contacts.json             # 通讯录（动态积累）
+│   ├── runtime/
+│   │   ├── contacts.json         # 通讯录（动态积累，运行时生成）
+│   │   ├── navigation.json       # 导航数据
+│   │   └── memories.json         # 记忆数据
 │   ├── memories.json             # 运行时记忆存储（会被清空）
 │   └── navigation.json           # 导航记录存储
 │   # 注：工具话题从 tools.py 动态生成，无需 tool_topics.yaml
@@ -159,7 +168,7 @@ MileTalk 采用**评估框架与被评估助手分离**的架构，支持评估�
 │  ├─────────────────────────────────────────────────────────────────────┤   │
 │  │  数据编排: screenwriter, time_scheduler, director, user              │   │
 │  │  用户生成: profile_generator, scenario_validator                     │   │
-│  │  质量评估: answer_checker, reviewer                                  │   │
+│  │  质量评估: reviewer                                                  │   │
 │  └─────────────────────────────────────────────────────────────────────┘   │
 │                              │                                              │
 │                              │ AssistantInterface                           │
@@ -179,13 +188,15 @@ MileTalk 采用**评估框架与被评估助手分离**的架构，支持评估�
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**三种助手类型**：
+**助手类型**：
 
 | 类型 | 说明 | 工具系统 | 记忆管理 | 适用场景 |
 |------|------|---------|---------|---------|
 | **Carmenta** | 自研白盒助手 | 使用我们的工具 | 内置 manager/recaller | 开发调试、基准测试 |
 | **EverMemOS** | 专用记忆系统 | 有自己的工具 | 黑盒 | 评估专用车机系统 |
 | **SuperMate** | 通用记忆系统 | 有自己的工具 | 黑盒 | 评估车载助手 |
+| **Mem0** | mem0 + LLM | 使用我们的工具 | mem0 Cloud | 评估 mem0 记忆能力 |
+| **GenericAPI** | 符合协议的任意助手 | 由助手决定 | 由助手决定 | 评估任意符合协议的系统 |
 
 **SuperMate 集成说明**（详见 `miletalk/assistants/supermate/ARCHITECTURE.md`）：
 
@@ -522,6 +533,77 @@ tools:
 2. **上下文隔离**：Skill 执行时专注于特定任务
 3. **可扩展性**：新增 Skill 只需添加 SKILL.md
 
+### 2.9 POI 搜索协议（两阶段交互）
+
+User Agent 在需要具体地点时，采用**两阶段交互协议**，确保所有提及的地点都来自真实的高德 API 搜索结果，防止 LLM 编造虚假地址。
+
+**协议流程**：
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│ 第一阶段：用户请求搜索                                                │
+├─────────────────────────────────────────────────────────────────────┤
+│  User Agent 判断需要具体地点                                          │
+│      ↓                                                              │
+│  返回 type="search_poi" 请求:                                        │
+│  {                                                                  │
+│    "type": "search_poi",                                            │
+│    "category": "restaurant",                                        │
+│    "keywords": "川菜",                                               │
+│    "city": "杭州",                                                   │
+│    "near": "work"                                                   │
+│  }                                                                  │
+├─────────────────────────────────────────────────────────────────────┤
+│ Pipeline 处理                                                        │
+├─────────────────────────────────────────────────────────────────────┤
+│  Pipeline._build_poi_candidates()                                    │
+│      ↓ 调用 address_provider.search_poi_candidates()                 │
+│      ↓ 返回 [{poi_id, name, address, category}, ...]                │
+├─────────────────────────────────────────────────────────────────────┤
+│ 第二阶段：用户选择地点                                                │
+├─────────────────────────────────────────────────────────────────────┤
+│  再次调用 User Agent，传入 poi_candidates                             │
+│      ↓                                                              │
+│  返回 type="say" 并附带 poi_id:                                      │
+│  {                                                                  │
+│    "type": "say",                                                   │
+│    "text": "帮我导航到外婆家(西湖店)吧",                              │
+│    "poi_id": "poi_1"                                                │
+│  }                                                                  │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+**关键文件**：
+
+| 文件 | 职责 |
+|-----|------|
+| `prompts/User/user_standard.md` | 定义协议格式和规则 |
+| `miletalk/evaluation/pipeline.py` | `_build_poi_candidates()` 执行 POI 搜索 |
+| `miletalk/evaluation/agents/user.py` | `_normalize_action()` 规范化输出 |
+| `miletalk/core/address_provider.py` | `search_poi_candidates()` 调用高德 API |
+
+**Pipeline 处理逻辑**（`pipeline.py` 约 775-800 行）：
+
+```python
+user_action = user.generate_action(...)  # 第一次调用
+
+if user_action.get("type") == "search_poi":
+    # 执行真实的 POI 搜索
+    poi_candidates = self._build_poi_candidates(user_action, user_profile)
+    
+    # 再次调用用户 LLM，传入搜索结果
+    user_action = user.generate_action(..., poi_candidates=poi_candidates)
+    
+    # 保险措施：如果 LLM 仍返回 search_poi，自动选第一个
+    if user_action.get("type") == "search_poi":
+        user_action = {"type": "say", "text": f"就去{poi_candidates[0]['name']}吧。"}
+```
+
+**设计目的**：
+- 防止用户 LLM 编造虚假地点名称
+- 确保所有导航目的地都是高德 API 返回的真实 POI
+- 保证后续导航调用的地址可被正确解析
+
 ---
 
 ## 3. 🧩 功能-文件映射表 (Feature Location Map)
@@ -545,9 +627,9 @@ tools:
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 记忆增删改 | `miletalk/core/memorytools.py` | `MemoryTools.execute_operations()` |
-| 记忆召回 | `miletalk/agents/recaller.py` | `RecallerAgent.recall()` |
-| 记忆管理判断 | `miletalk/agents/manager.py` | `MemAgent.run()` |
-| 单轮记忆处理 | `miletalk/workflows/pipeline.py` | `process_memory_for_turn()` |
+| 记忆召回（Carmenta专用） | `miletalk/assistants/carmenta/recaller.py` | `RecallerAgent.recall()` |
+| 记忆管理判断（Carmenta专用） | `miletalk/assistants/carmenta/manager.py` | `MemAgent.run()` |
+| 单轮记忆处理 | `miletalk/evaluation/pipeline.py` | `process_memory_for_turn()` |
 
 ### 导航管理
 
@@ -578,7 +660,6 @@ tools:
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
-| Answer 标记判断 | `miletalk/agents/answer_checker.py` | `AnswerCheckerAgent.check()` |
 | 记忆调用质量审核 | `miletalk/agents/reviewer.py` | `ReviewerAgent.review()` |
 
 ### 输出管理
@@ -600,16 +681,17 @@ tools:
 | 偏好话题 | `miletalk/resgistry.py` | `PREFERENCE_TOPICS` |
 | 所有工具 | `miletalk/core/tools.py` | `ALL_TOOLS`, `get_all_tools()` |
 
-### 地址生成
+### 地址生成与 POI 搜索
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 地址提供者接口 | `miletalk/core/address_provider.py` | `AddressProviderInterface` |
+| 高德地图 API 客户端 | `miletalk/core/amap_client.py` | `AMapClient` |
 | 高德地图 API 提供者 | `miletalk/core/address_provider.py` | `AMapAddressProvider` |
-| 本地预置数据提供者 | `miletalk/core/address_provider.py` | `LocalAddressProvider` |
-| 组合提供者（带回退） | `miletalk/core/address_provider.py` | `CombinedAddressProvider` |
 | 获取地址提供者单例 | `miletalk/core/address_provider.py` | `get_address_provider()` |
 | 用户档案生成 | `miletalk/evaluation/agents/profile_generator.py` | `ProfileGeneratorAgent` |
+| POI 搜索（两阶段协议） | `miletalk/evaluation/pipeline.py` | `_build_poi_candidates()` |
+| 用户动作规范化 | `miletalk/evaluation/agents/user.py` | `_normalize_action()` |
 
 ### 性能监控
 
@@ -1038,9 +1120,94 @@ wait_for_session = script_id - schedule.pre_link_number
 
 ---
 
-*最后更新：2026-01-16*
+*最后更新：2026-02-04*
 
 **更新记录**：
+
+### 2026-02-04（位置模拟导航系统 & POI 搜索协议文档）⭐
+
+**位置模拟导航系统**：实现基于导航路线的车辆位置模拟。
+
+**新增/修改文件**：
+- `miletalk/core/models.py`: 新增 `Location`、`Stage` 数据模型，`Script.stages` 类型改为 `List[Stage]`
+- `miletalk/core/amap_client.py`: 
+  - 新增 v5 API 支持（`plan_driving_route_v5`、`navigate_to_v5`）
+  - 新增位置状态管理（`set_stage_locations`、`get_current_location`、`advance_stage`）
+  - `RouteResult` 新增 `polyline` 字段和 `sample_waypoints()` 方法
+- `miletalk/evaluation/pipeline.py`: 
+  - 新增 `_get_origin_info`、`_get_random_origin`、`_fill_navigation_waypoints` 方法
+  - Session 开始时初始化位置状态，导航调用时填充途径点
+- `miletalk/core/tools.py`: `get_current_location` 改为从位置状态管理器获取
+- `prompts/Screenwriter/*.md`: 新增 `origin_type` 字段（`home`/`work`/`random`）
+
+**工作流程**：
+```
+Screenwriter 生成 stages + origin_type
+    → Pipeline 解析 origin_type → 从 user_profile 或高德 API 获取起点
+    → 第一次 start_navigation 调用 → v5 API 获取 polyline → 采样途径点填充 stages
+    → get_current_location → 根据当前 stage_index 返回位置
+    → Director 判断阶段变化 → advance_stage()
+```
+
+**POI 搜索协议文档**：新增 2.9 节详细说明 User Agent 的两阶段 POI 搜索交互协议。
+
+---
+
+### 2026-01-31（Mem0 适配 & 新记忆系统接入指南）⭐
+
+**教训总结**：接入新的记忆系统时，遵循**最小侵入原则**。
+
+**错误做法**（避免）：
+- 复制整个第三方仓库到项目中
+- 过度封装：创建 Adapter → Manager → Client 多层包装
+- 重复定义工具（与 `miletalk.core.tools` 重复）
+- 手动编写 OpenAI Function Calling 格式的工具定义列表
+
+**正确做法**：
+1. **使用 pip 安装**：`pip install mem0ai`，不要复制仓库代码
+2. **单文件实现**：只创建一个 `server.py`，直接调用第三方 API
+3. **复用已有工具**：使用 `miletalk.core.tools.get_tool_by_name()` 执行工具
+4. **动态生成工具定义**：使用 `convert_to_openai_function` 从 LangChain 工具转换
+5. **遵循协议**：实现 `ASSISTANT_PROTOCOL.md` 定义的 HTTP 端点
+6. **使用 GenericAPIAdapter**：符合协议的服务可直接用 `GENERIC_API` 类型
+
+**新记忆系统接入清单**：
+```
+miletalk/assistants/<new_system>/
+├── server.py      # HTTP 服务器，实现协议端点
+├── Dockerfile     # 容器化配置
+└── README.md      # 使用说明
+```
+
+**必须实现的端点**：
+- `GET /health` - 健康检查
+- `POST /reset` - 重置用户数据
+- `POST /chat` - 核心对话（含 current_time 时间注入）
+
+**工具定义**：从 `miletalk.core.tools` 动态生成，不要手写：
+```python
+from langchain_core.utils.function_calling import convert_to_openai_function
+from miletalk.core.tools import get_all_tools
+
+def get_openai_tools():
+    tools = get_all_tools()
+    return [{"type": "function", "function": convert_to_openai_function(t)} for t in tools]
+```
+
+**工具执行**：调用 `miletalk.core.tools` 而不是重新实现：
+```python
+from miletalk.core.tools import get_tool_by_name, set_current_time
+
+def execute_tool(name, args, current_time):
+    set_current_time(current_time)
+    tool = get_tool_by_name(name)
+    return tool.invoke(args)
+```
+
+**配置新助手类型**：
+1. 在 `miletalk/assistants/__init__.py` 的 `AssistantType` 枚举中添加
+2. 在 `miletalk/config.py` 的 `get_assistant_config()` 中添加配置
+3. 如果符合协议，直接使用 `GenericAPIAdapter`
 
 ### 2026-01-16（SuperMate 会话上下车 & 全量清理）⭐
 
@@ -1242,7 +1409,7 @@ assistant = create_assistant(AssistantType.CARMENTA)
 - 完善 `get_system_status`：添加状态项白名单验证，防止幻觉
 
 **通讯录机制**：
-- 新增 `data/contacts.json`：通讯录数据（初始为空，动态积累）
+- `data/runtime/contacts.json`：通讯录数据（运行时生成，初始为空，动态积累）
 - 通讯录由用户通过对话提供联系人信息
 - 拨打电话/发消息时，若通讯录无号码则触发追问
 
@@ -1285,7 +1452,7 @@ assistant = create_assistant(AssistantType.CARMENTA)
 - **文档完善**：新增 KVCache 优化规范章节（5.8）
 
 ### 2026-01-09
-- 新增 `answer_checker` 和 `reviewer` Agent
+- 新增 `reviewer` Agent
 - 更新 `AGENT_NAMES` 列表包含所有 Agent
 - 完善新增 Agent 规范，强调 callbacks 参数传递
 - 重构 `output_patches.py`，统一引号处理逻辑

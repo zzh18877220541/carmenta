@@ -147,7 +147,8 @@ class SuperMateAPIAdapter(AssistantInterface):
             AssistantResponse 包含回复文本、工具调用记录等
         """
         timestamp = datetime.now().strftime("%H:%M:%S")
-        current_preview = context.current_stage[:50] + "..." if len(context.current_stage) > 50 else context.current_stage
+        stage_desc = context.current_stage.description if hasattr(context.current_stage, 'description') else str(context.current_stage)
+        current_preview = stage_desc[:50] + "..." if len(stage_desc) > 50 else stage_desc
         print(f"🤖 [{timestamp}] [SuperMate API] 助手响应阶段 [{context.stage_index + 1}/{context.total_stages}]: \"{current_preview}\"")
         print(f"    👤 用户: {self.face_id} | 座位: {self.seat}")
         

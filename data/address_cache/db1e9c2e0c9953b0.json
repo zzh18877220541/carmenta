@@ -1,0 +1,362 @@
+[
+  {
+    "parent": [],
+    "pcode": "330000",
+    "keytag": "4S店",
+    "type": "汽车销售;本田特约销售;广汽本田销售|汽车维修;本田特约维修;广汽本田维修",
+    "photos": [
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0JKZ5NERI/comment/C8A4E6F7_54C6_4075_8444_7D7751911F7A_L0_001_1500_200_1767351636462_70682758.jpg"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/27c68f8167395de29cfe6975708bf2fc"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/8d143c9b3820d70a6516941961cd5fb0"
+      }
+    ],
+    "building": [],
+    "typecode": "020201|030301",
+    "poiweight": [],
+    "citycode": "0571",
+    "adname": "西湖区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "17613780113",
+    "id": "B0JKZ5NERI",
+    "tag": [],
+    "entr_location": "120.085951,30.256302",
+    "adcode": "330106",
+    "pname": "浙江省",
+    "biz_type": [],
+    "cityname": "杭州市",
+    "postcode": [],
+    "business_area": "西溪",
+    "childtype": [],
+    "atag": [],
+    "name": "小鹏汽车杭州西溪销售服务中心",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.5"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "4520300622",
+    "shopinfo": "1",
+    "alias": [],
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-02-01 21:23:32",
+    "website": [],
+    "address": "西溪路698号",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "120.085900,30.256362",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  },
+  {
+    "parent": [],
+    "pcode": "330000",
+    "keytag": "新能源汽车",
+    "type": "汽车销售;汽车销售;汽车销售|汽车维修;汽车维修;汽车维修",
+    "photos": [
+      {
+        "title": [],
+        "url": "https://store.is.autonavi.com/showpic/d4489dfd2e5261a3edfbf2644f2426c1"
+      },
+      {
+        "title": [],
+        "url": "https://store.is.autonavi.com/showpic/4e83aa0e11b145d886b003992b5713b9"
+      },
+      {
+        "title": [],
+        "url": "https://store.is.autonavi.com/showpic/ded67b915698225c52616cfa16288f5c"
+      }
+    ],
+    "building": [],
+    "typecode": "020000|030000",
+    "poiweight": [],
+    "citycode": "0571",
+    "adname": "余杭区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "13868150742",
+    "id": "B0I1AHD6LU",
+    "tag": [],
+    "entr_location": "120.079848,30.358617",
+    "adcode": "330110",
+    "pname": "浙江省",
+    "biz_type": [],
+    "cityname": "杭州市",
+    "postcode": [],
+    "business_area": "勾庄",
+    "childtype": [],
+    "atag": [],
+    "name": "小鹏汽车杭州城北销售服务中心",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.6"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "4520403601",
+    "shopinfo": "1",
+    "alias": "小鹏汽车杭州城北服务中心|小鹏汽车杭州城北店",
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-02-01 05:26:55",
+    "website": [],
+    "address": "莫干山路1803号C栋",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "120.079846,30.358527",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  },
+  {
+    "parent": [],
+    "pcode": "330000",
+    "keytag": "新能源汽车",
+    "type": "公司企业;公司;公司|汽车维修;汽车维修;汽车维修",
+    "photos": [
+      {
+        "title": [],
+        "url": "https://store.is.autonavi.com/showpic/c45e07c61557e851864e18e08ed93d66"
+      },
+      {
+        "title": [],
+        "url": "https://store.is.autonavi.com/showpic/3290e539a145ab890d696caf4c583751"
+      },
+      {
+        "title": [],
+        "url": "https://store.is.autonavi.com/showpic/b082de710995c373b535a6e17fe21dd1"
+      }
+    ],
+    "building": [],
+    "typecode": "170200|030000",
+    "poiweight": [],
+    "citycode": "0571",
+    "adname": "余杭区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "15267512177",
+    "id": "B0FFKVF2TE",
+    "tag": [],
+    "entr_location": [],
+    "adcode": "330110",
+    "pname": "浙江省",
+    "biz_type": [],
+    "cityname": "杭州市",
+    "postcode": [],
+    "business_area": [],
+    "childtype": [],
+    "atag": [],
+    "name": "小鹏汽车杭州余杭销售服务中心",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.6"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "4519373810",
+    "shopinfo": "1",
+    "alias": "杭州余杭",
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-02-04 16:33:52",
+    "website": [],
+    "address": "龙泉路26号北门东莲街入口",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "119.976517,30.279779",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  },
+  {
+    "parent": "B0FFH2VWTH",
+    "pcode": "330000",
+    "keytag": "新能源汽车",
+    "type": "汽车销售;汽车销售;汽车销售|汽车维修;汽车维修;汽车维修",
+    "photos": [
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/query_pic?id=st64fb9c5c-2e0b-4e84-a44b-d4ca47afa304&user=search&operate=original"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/a605e65031f2144f4ef4f0087e52f1bc"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0HADOGJ48/comment/A4DB96E8_D93C_4FA8_9A5C_BC677C05ED3A_L0_001_1920_108_1760508781420_46027917.jpg"
+      }
+    ],
+    "building": [],
+    "typecode": "020000|030000",
+    "poiweight": [],
+    "citycode": "0571",
+    "adname": "上城区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "0571-28154671;19357561225",
+    "id": "B0HADOGJ48",
+    "tag": [],
+    "entr_location": "120.212913,30.248463",
+    "adcode": "330102",
+    "pname": "浙江省",
+    "biz_type": [],
+    "cityname": "杭州市",
+    "postcode": [],
+    "business_area": "新城片区",
+    "childtype": "202",
+    "atag": [],
+    "name": "小鹏汽车(杭州来福士广场)",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.6"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "4520219720",
+    "shopinfo": "0",
+    "alias": [],
+    "event": [],
+    "indoor_map": "1",
+    "email": [],
+    "timestamp": "2026-02-04 15:14:44",
+    "website": [],
+    "address": "富春路与丹桂街交叉口西160米杭州来福士广场1F层",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": "HN0000960210100127",
+      "truefloor": "1F",
+      "cpid": "B0FFH2VWTH",
+      "floor": "1"
+    },
+    "exit_location": [],
+    "location": "120.213107,30.248269",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  },
+  {
+    "parent": [],
+    "pcode": "330000",
+    "keytag": "汽车维修",
+    "type": "汽车维修;汽车维修;汽车维修",
+    "photos": [
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/43ccf61ccb8c3e6d69b7a7a1ab5e3528"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/4bbaed33277444cb43e3508736c2aace"
+      },
+      {
+        "title": [],
+        "url": "https://store.is.autonavi.com/showpic/e126da98d2079e9d5c11cbd0ec3d70ef"
+      }
+    ],
+    "building": [],
+    "typecode": "030000",
+    "poiweight": [],
+    "citycode": "0571",
+    "adname": "西湖区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "15657158771",
+    "id": "B0FFHDOFBO",
+    "tag": [],
+    "entr_location": "120.06329,30.176299",
+    "adcode": "330106",
+    "pname": "浙江省",
+    "biz_type": [],
+    "cityname": "杭州市",
+    "postcode": [],
+    "business_area": [],
+    "childtype": [],
+    "atag": [],
+    "name": "小彭专业汽车维修服务中心",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.4"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "4520201500",
+    "shopinfo": "0",
+    "alias": [],
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-01-22 16:34:48",
+    "website": [],
+    "address": "转塘街道龙坞镇走马畈20号",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "120.063232,30.176078",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  }
+]

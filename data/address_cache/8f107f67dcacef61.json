@@ -1,0 +1,74 @@
+[
+  {
+    "parent": [],
+    "pcode": "330000",
+    "keytag": "写字楼",
+    "type": "商务住宅;楼宇;商务写字楼",
+    "photos": [
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B023B06OT2/comment/content_media_external_file_100000614_1762042859282_56121224.jpg"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B023B06OT2/comment/202512_14-13421_1765690939193_06674759.jpg"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B023B06OT2/comment/content_media_external_file_3023_ss__1768517710453_45431668.jpg"
+      }
+    ],
+    "building": [],
+    "typecode": "120201",
+    "poiweight": [],
+    "citycode": "0571",
+    "adname": "上城区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": [],
+    "id": "B023B06OT2",
+    "tag": [],
+    "entr_location": "120.160167,30.25705",
+    "adcode": "330102",
+    "pname": "浙江省",
+    "biz_type": [],
+    "cityname": "杭州市",
+    "postcode": [],
+    "business_area": "湖滨",
+    "childtype": [],
+    "atag": [],
+    "name": "西湖国贸中心",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": "H51F021002_137098",
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": []
+    },
+    "recommend": "3",
+    "discount_num": "0",
+    "gridcode": "4520310222",
+    "shopinfo": "0",
+    "alias": [],
+    "event": [],
+    "indoor_map": "1",
+    "email": [],
+    "timestamp": "2026-02-04 16:12:03",
+    "website": [],
+    "address": "长生路58号(龙翔桥地铁站B口步行480米)",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": "TY002123",
+      "truefloor": [],
+      "cpid": "B023B06OT2",
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "120.159949,30.257373",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  }
+]

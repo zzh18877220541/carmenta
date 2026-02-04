@@ -74,9 +74,6 @@ def _build_context_message(context: AssistantContext) -> str:
     if context.current_time:
         parts.append(f"<current_date>\n{_format_date_only(context.current_time)}\n</current_date>")
     
-    # 阶段信息
-    parts.append(f"<current_stage>\n第 {context.stage_index} 个，共 {context.total_stages} 个\n{context.current_stage}\n</current_stage>")
-    
     # 对话历史
     turns_json = json.dumps(
         [turn.model_dump(mode="json") for turn in context.turns],
@@ -321,10 +318,10 @@ class CarmentaAssistant(AssistantInterface):
                 tool_args = tool_call.get("args", {})
                 
                 if formatter:
-                    formatter.tool_call_output(tool_name, tool_args, prefix)
+                    formatter.tool_call_output(tool_call, prefix)
                 else:
                     timestamp = datetime.now().strftime("%H:%M:%S")
-                    print(f"  🔧 [{timestamp}]{prefix} 调用工具: {tool_name}({json.dumps(tool_args, ensure_ascii=False)})")
+                    print(f"  🔧 [{timestamp}]{prefix} 调用工具: {json.dumps(tool_call, ensure_ascii=False)}")
                 
                 result = self._execute_tool(tool_call, tool_map)
                 
@@ -447,7 +444,8 @@ class CarmentaAssistant(AssistantInterface):
         
         # 打印阶段信息
         timestamp = datetime.now().strftime("%H:%M:%S")
-        current_preview = context.current_stage[:50] + "..." if len(context.current_stage) > 50 else context.current_stage
+        stage_desc = context.current_stage.description if hasattr(context.current_stage, 'description') else str(context.current_stage)
+        current_preview = stage_desc[:50] + "..." if len(stage_desc) > 50 else stage_desc
         print(f"🤖 [{timestamp}] 助手响应阶段 [{context.stage_index + 1}/{context.total_stages}]: \"{current_preview}\"")
         
         # 构建内部上下文

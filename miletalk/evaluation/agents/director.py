@@ -95,10 +95,11 @@ class DirectorAgent:
         script_id = self._get_script_id(script)
         
         if script_id not in self._stage_states:
-            # 初始化状态：current_stage 为第一个阶段
-            first_stage = script.stages[0] if script.stages else ""
+            # 初始化状态：current_stage 为第一个阶段的描述字符串
+            first_stage = script.stages[0] if script.stages else None
+            first_stage_desc = first_stage.description if hasattr(first_stage, 'description') else str(first_stage) if first_stage else ""
             self._stage_states[script_id] = {
-                "current_stage": first_stage,
+                "current_stage": first_stage_desc,
                 "stage_index": 0
             }
         
@@ -147,10 +148,14 @@ class DirectorAgent:
             stage_turns_data = [t.model_dump(mode="json") for t in stage_turns]
         
         # 调用 LLM 判断
+        # 将 Stage 对象转换为可序列化的格式
+        stages_data = [s.model_dump(mode="json") if hasattr(s, 'model_dump') else s for s in script.stages]
+        current_stage_data = current_stage.model_dump(mode="json") if hasattr(current_stage, 'model_dump') else current_stage
+        
         payload = {
             "script": script.model_dump(mode="json"),
-            "stages": script.stages,
-            "current_stage": current_stage,
+            "stages": stages_data,
+            "current_stage": current_stage_data,
             "current_stage_index": current_index,
             "stage_turns": stage_turns_data,
             "user_turn": user_turn.text or "",
@@ -182,7 +187,8 @@ class DirectorAgent:
         if next_stage_index >= len(script.stages):
             next_stage_index = len(script.stages) - 1
         
-        next_stage = script.stages[next_stage_index]
+        next_stage_obj = script.stages[next_stage_index]
+        next_stage = next_stage_obj.description if hasattr(next_stage_obj, 'description') else str(next_stage_obj)
         
         # 判断是否结束：已经是最后一个阶段且导演判断完成
         is_last_stage = (next_stage_index == len(script.stages) - 1)
@@ -190,7 +196,7 @@ class DirectorAgent:
         should_advance = result.get("should_advance", False)
         is_end = is_last_stage and should_advance and (next_stage_index == current_index or next_stage_index > current_index)
         
-        # 更新状态
+        # 更新状态（存储描述字符串而非 Stage 对象）
         script_id = self._get_script_id(script)
         self._stage_states[script_id] = {
             "current_stage": next_stage,

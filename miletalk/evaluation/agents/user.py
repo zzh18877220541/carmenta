@@ -3,7 +3,7 @@
 用户智能体 - 负责根据脚本和阶段生成用户对话
 """
 from __future__ import annotations
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from datetime import datetime
 import json
 
@@ -98,6 +98,7 @@ class UserAgent:
                 "schedule_type": lambda x: x.get("schedule_type") or "",
                 "memory_topic_time": format_memory_topic_time,
                 "pre_memories": lambda x: json.dumps(x.get("pre_memories") or [], ensure_ascii=False),
+                "poi_candidates": lambda x: json.dumps(x.get("poi_candidates") or [], ensure_ascii=False),
             }
             | prompt
             | self.llm
@@ -112,6 +113,115 @@ class UserAgent:
         if raw_output:
             print(f"[{timestamp}] UserAgent 原始输出:\n{raw_output}")
     
+    def _normalize_action(self, raw_action: Dict[str, Any]) -> Dict[str, Any]:
+        """规范化用户输出动作，兼容旧格式"""
+        if not isinstance(raw_action, dict):
+            return {"type": "say", "text": str(raw_action)}
+
+        action_type = raw_action.get("type")
+        if not action_type:
+            if "text" in raw_action:
+                return {"type": "say", "text": raw_action.get("text")}
+            return {"type": "say", "text": json.dumps(raw_action, ensure_ascii=False)}
+
+        action_type = str(action_type).strip().lower()
+        if action_type == "say_with_poi":
+            action_type = "say"
+
+        if action_type == "say":
+            return {
+                "type": "say",
+                "text": raw_action.get("text", ""),
+                "poi_id": raw_action.get("poi_id"),
+            }
+
+        if action_type == "search_poi":
+            return {
+                "type": "search_poi",
+                "category": raw_action.get("category", ""),
+                "keywords": raw_action.get("keywords", ""),
+                "city": raw_action.get("city", ""),
+                "near": raw_action.get("near", ""),
+                "time_hint": raw_action.get("time_hint", ""),
+                "reason": raw_action.get("reason", ""),
+            }
+
+        return {"type": "say", "text": raw_action.get("text", "")}
+
+    def generate_action(
+        self,
+        script: Script,
+        session: Session,
+        memories: List[Memory],
+        user_profile: UserProfile,
+        turn_id: int,
+        current_stage: str,
+        stage_index: int,
+        start_time=None,
+        end_time=None,
+        scenario: dict = None,
+        schedule_type: str = None,
+        memory_topic_time=None,
+        pre_memories: list = None,
+        poi_candidates: Optional[List[Dict[str, Any]]] = None,
+        log_stage: bool = True,
+        callbacks: list = None,
+    ) -> Dict[str, Any]:
+        """
+        生成用户动作（search_poi 或 say）
+        """
+        # 打印传入的阶段信息
+        if log_stage:
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            stage_desc = current_stage.description if hasattr(current_stage, 'description') else str(current_stage)
+            current_preview = stage_desc[:50] + "..." if len(stage_desc) > 50 else stage_desc
+            print(f"👤 [{timestamp}] 用户演绎阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_preview}\"")
+
+        # 补丁：memory 脚本的第一个阶段（memory_topic）且是 session 的第一个 turn，用户直接说唤醒词
+        # 后续 turn 即使 memory_topic 开头也让用户正常回答
+        is_first_turn_of_session = len(session.turns) == 0
+        if schedule_type == "memory" and stage_index == 0 and is_first_turn_of_session:
+            print(f"👤 [{timestamp}] [memory脚本首阶段·首轮] 自动返回唤醒词: \"面壁同学。\"")
+            return {"type": "say", "text": "面壁同学。"}
+
+        # 判断当前阶段是否是 pre_memories 阶段（以 "pre_memories:" 开头）
+        stage_str = current_stage.description if hasattr(current_stage, 'description') else str(current_stage)
+        is_pre_memories_stage = stage_str.strip().lower().startswith("pre_memories:")
+        
+        payload = {
+            "session": session,
+            "user_profile": user_profile,
+            "current_stage": current_stage,
+            "stage_index": stage_index,
+            "total_stages": len(script.stages),
+            "start_time": start_time,
+            "end_time": end_time,
+            "scenario": scenario or {},
+            "schedule_type": schedule_type,
+            # 只在 pre_memories 阶段才提供这些信息
+            "memory_topic_time": memory_topic_time if is_pre_memories_stage else None,
+            "pre_memories": pre_memories if is_pre_memories_stage else [],
+            "poi_candidates": poi_candidates or [],
+        }
+
+        try:
+            # 构建 config，支持回调
+            config = {}
+            if callbacks:
+                config["callbacks"] = callbacks
+
+            # 根据 schedule_type 选择 chain（pre 用 pre，其他都用 standard）
+            chain_key = "pre" if schedule_type == "pre" else "standard"
+            raw_action = self.chains[chain_key].invoke(payload, config=config if config else None)
+        except OutputParserException as exc:
+            self._print_chain_error(exc)
+            raise
+        except Exception as exc:
+            self._print_chain_error(exc)
+            raise
+
+        return self._normalize_action(raw_action)
+
     def generate_turn(
         self, 
         script: Script, 
@@ -127,6 +237,7 @@ class UserAgent:
         schedule_type: str = None,
         memory_topic_time = None,
         pre_memories: list = None,
+        poi_candidates: Optional[List[Dict[str, Any]]] = None,
         callbacks: list = None
     ) -> Turn:
         """
@@ -151,56 +262,28 @@ class UserAgent:
         Returns:
             用户轮次对象
         """
-        # 打印传入的阶段信息
-        timestamp = datetime.now().strftime("%H:%M:%S")
-        current_preview = current_stage[:50] + "..." if len(current_stage) > 50 else current_stage
-        print(f"👤 [{timestamp}] 用户演绎阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_preview}\"")
-        
-        # 补丁：memory 脚本的第一个阶段（memory_topic）且是 session 的第一个 turn，用户直接说唤醒词
-        # 后续 turn 即使 memory_topic 开头也让用户正常回答
-        is_first_turn_of_session = len(session.turns) == 0
-        if schedule_type == "memory" and stage_index == 0 and is_first_turn_of_session:
-            print(f"👤 [{timestamp}] [memory脚本首阶段·首轮] 自动返回唤醒词: \"面壁同学。\"")
-            return Turn(
-                id=turn_id,
-                speaker="user",
-                text="面壁同学。",
-            )
-        
-        payload = {
-            "session": session,
-            "user_profile": user_profile,
-            "current_stage": current_stage,
-            "stage_index": stage_index,
-            "total_stages": len(script.stages),
-            "start_time": start_time,
-            "end_time": end_time,
-            "scenario": scenario or {},
-            "schedule_type": schedule_type,
-            "memory_topic_time": memory_topic_time,
-            "pre_memories": pre_memories or [],
-        }
-        
-        try:
-            # 构建 config，支持回调
-            config = {}
-            if callbacks:
-                config["callbacks"] = callbacks
-            
-            # 根据 schedule_type 选择 chain（pre 用 pre，其他都用 standard）
-            chain_key = "pre" if schedule_type == "pre" else "standard"
-            user_turn_data = self.chains[chain_key].invoke(payload, config=config if config else None)
-        except OutputParserException as exc:
-            self._print_chain_error(exc)
-            raise
-        except Exception as exc:
-            self._print_chain_error(exc)
-            raise
-        
+        user_action = self.generate_action(
+            script=script,
+            session=session,
+            memories=memories,
+            user_profile=user_profile,
+            turn_id=turn_id,
+            current_stage=current_stage,
+            stage_index=stage_index,
+            start_time=start_time,
+            end_time=end_time,
+            scenario=scenario,
+            schedule_type=schedule_type,
+            memory_topic_time=memory_topic_time,
+            pre_memories=pre_memories,
+            poi_candidates=poi_candidates,
+            callbacks=callbacks,
+        )
+
         user_turn = Turn(
             id=turn_id,
             speaker="user",
-            text=user_turn_data.get("text", None),
+            text=user_action.get("text", None),
         )
         return user_turn
     

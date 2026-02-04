@@ -1,0 +1,70 @@
+[
+  {
+    "parent": "B0GRVZT15R",
+    "pcode": "330000",
+    "keytag": "门牌地址",
+    "type": "商务住宅;楼宇;商务写字楼",
+    "photos": [
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/8d0fb5f9c469ae2b7d586bb60ac1d16f"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/0db4d80f59bd26f6153370285519592f"
+      }
+    ],
+    "building": [],
+    "typecode": "120201",
+    "poiweight": [],
+    "citycode": "0571",
+    "adname": "萧山区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": [],
+    "id": "B0FFLDA3H0",
+    "tag": [],
+    "entr_location": "120.25577,30.237357",
+    "adcode": "330109",
+    "pname": "浙江省",
+    "biz_type": [],
+    "cityname": "杭州市",
+    "postcode": [],
+    "business_area": [],
+    "childtype": "308",
+    "atag": [],
+    "name": "左右世界2幢",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": []
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "4520228011",
+    "shopinfo": "0",
+    "alias": [],
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-01-30 03:00:33",
+    "website": [],
+    "address": "月朗路与经十二路交叉口北60米",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "120.255645,30.237105",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  }
+]

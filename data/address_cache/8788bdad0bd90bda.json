@@ -1,0 +1,76 @@
+[
+  {
+    "parent": [],
+    "pcode": "610000",
+    "keytag": "住宅区",
+    "type": "商务住宅;住宅区;住宅小区",
+    "photos": [
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0FFFKHNP0/comment/content_media_external_images_media_1000019008_ss__1734342240993_50476632.jpg"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0FFFKHNP0/comment/84717503_D941_451A_9B84_D91AA53C42C2_L0_001_1500_200_1767700184675_81141599.jpg"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0FFFKHNP0/comment/2026-01-23-18-17-08%2BB4CA7A7E-353F-41B6-84B7-D8F3B79D3B3_1769163436175_06867831.jpg"
+      }
+    ],
+    "building": [],
+    "typecode": "120302",
+    "poiweight": [],
+    "citycode": "029",
+    "adname": "雁塔区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": [],
+    "id": "B0FFFKHNP0",
+    "tag": [],
+    "entr_location": "108.869527,34.196397",
+    "adcode": "610113",
+    "pname": "陕西省",
+    "biz_type": [],
+    "cityname": "西安市",
+    "postcode": [],
+    "business_area": "丈八",
+    "childtype": [],
+    "atag": [],
+    "name": "绿地世纪城",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": "I49F022007_305783",
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "opentime2": "周一至周日 10:00-21:00",
+      "rating": [],
+      "open_time": "10:00-21:00"
+    },
+    "recommend": "3",
+    "discount_num": "0",
+    "gridcode": "5108263912",
+    "shopinfo": "0",
+    "alias": "新里仕嘉公寓",
+    "event": [],
+    "indoor_map": "0",
+    "email": [],
+    "timestamp": "2026-02-01 19:25:22",
+    "website": [],
+    "address": "锦业路与丈八三路交汇处",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": [],
+      "truefloor": [],
+      "cpid": [],
+      "floor": []
+    },
+    "exit_location": [],
+    "location": "108.873328,34.196285",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  }
+]

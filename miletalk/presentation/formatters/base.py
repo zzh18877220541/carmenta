@@ -114,21 +114,20 @@ class OutputFormatter(ABC):
         """
         pass
     
-    def tool_call_output(self, tool_name: str, tool_args: dict, prefix: str = ""):
+    def tool_call_output(self, tool_call: dict, prefix: str = ""):
         """输出工具调用信息（可选实现）
         
         Args:
-            tool_name: 工具名称
-            tool_args: 工具参数
-            prefix: 前缀（如 "[Router]" 或 "[Skill:xxx]"）
+            tool_call: 工具调用字典（任意格式，直接 JSON 输出）
+            prefix: 前缀（如 "[Router]" 或 "[SuperMate]"）
         """
         pass
     
-    def tool_result_output(self, result: str, prefix: str = "", max_length: int = 100):
+    def tool_result_output(self, result: dict | str, prefix: str = "", max_length: int = 100):
         """输出工具结果信息（可选实现）
         
         Args:
-            result: 工具执行结果
+            result: 工具执行结果（dict 或 str）
             prefix: 前缀
             max_length: 结果预览最大长度
         """
@@ -139,6 +138,22 @@ class OutputFormatter(ABC):
         
         Args:
             description: 环境描述文本
+        """
+        pass
+    
+    def session_warning(self, message: str):
+        """输出会话警告信息（可选实现）
+        
+        Args:
+            message: 警告信息
+        """
+        pass
+    
+    def error_output(self, message: str):
+        """输出错误信息（可选实现）
+        
+        Args:
+            message: 错误信息
         """
         pass
 
@@ -204,12 +219,12 @@ class MultiOutputFormatter(OutputFormatter):
         for formatter in self.formatters:
             formatter.thought_output(text, prefix)
     
-    def tool_call_output(self, tool_name: str, tool_args: dict, prefix: str = ""):
+    def tool_call_output(self, tool_call: dict, prefix: str = ""):
         """所有格式化器的工具调用输出"""
         for formatter in self.formatters:
-            formatter.tool_call_output(tool_name, tool_args, prefix)
+            formatter.tool_call_output(tool_call, prefix)
     
-    def tool_result_output(self, result: str, prefix: str = "", max_length: int = 100):
+    def tool_result_output(self, result: dict | str, prefix: str = "", max_length: int = 100):
         """所有格式化器的工具结果输出"""
         for formatter in self.formatters:
             formatter.tool_result_output(result, prefix, max_length)
@@ -218,6 +233,16 @@ class MultiOutputFormatter(OutputFormatter):
         """所有格式化器的环境描述输出"""
         for formatter in self.formatters:
             formatter.environment_output(description)
+    
+    def session_warning(self, message: str):
+        """所有格式化器的会话警告输出"""
+        for formatter in self.formatters:
+            formatter.session_warning(message)
+    
+    def error_output(self, message: str):
+        """所有格式化器的错误输出"""
+        for formatter in self.formatters:
+            formatter.error_output(message)
     
     def finalize(self):
         """所有格式化器的最终化"""

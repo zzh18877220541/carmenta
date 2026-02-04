@@ -1,0 +1,26 @@
+[
+  {
+    "parent": "",
+    "address": "民和路886号(钱江世纪城地铁站E2口步行80米)",
+    "business": {
+      "opentime_today": "10:00-22:00",
+      "keytag": "商场",
+      "rating": "4.6",
+      "tel": "0571-89875566",
+      "rectag": "商场",
+      "opentime_week": "周一至周日 10:00-22:00"
+    },
+    "distance": "3227",
+    "pcode": "330000",
+    "adcode": "330109",
+    "pname": "浙江省",
+    "cityname": "杭州市",
+    "type": "购物服务;商场;购物中心",
+    "typecode": "060101",
+    "adname": "萧山区",
+    "citycode": "0571",
+    "name": "朝龙汇D+PARK",
+    "location": "120.243993,30.239533",
+    "id": "B0IB5SQ5D8"
+  }
+]

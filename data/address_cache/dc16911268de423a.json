@@ -1,0 +1,74 @@
+[
+  {
+    "parent": "B0FFH2VWTH",
+    "pcode": "330000",
+    "keytag": "新能源汽车",
+    "type": "汽车销售;汽车销售;汽车销售|汽车维修;汽车维修;汽车维修",
+    "photos": [
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/query_pic?id=st64fb9c5c-2e0b-4e84-a44b-d4ca47afa304&user=search&operate=original"
+      },
+      {
+        "title": [],
+        "url": "http://store.is.autonavi.com/showpic/a605e65031f2144f4ef4f0087e52f1bc"
+      },
+      {
+        "title": [],
+        "url": "https://aos-comment.amap.com/B0HADOGJ48/comment/A4DB96E8_D93C_4FA8_9A5C_BC677C05ED3A_L0_001_1920_108_1760508781420_46027917.jpg"
+      }
+    ],
+    "building": [],
+    "typecode": "020000|030000",
+    "poiweight": [],
+    "citycode": "0571",
+    "adname": "上城区",
+    "children": [],
+    "featured_reviews_remake": [],
+    "tel": "0571-28154671;19357561225",
+    "id": "B0HADOGJ48",
+    "tag": [],
+    "entr_location": "120.212913,30.248463",
+    "adcode": "330102",
+    "pname": "浙江省",
+    "biz_type": [],
+    "cityname": "杭州市",
+    "postcode": [],
+    "business_area": "新城片区",
+    "childtype": "202",
+    "atag": [],
+    "name": "小鹏汽车(杭州来福士广场)",
+    "shopid": [],
+    "favorite_num": [],
+    "navi_poiid": [],
+    "distance": [],
+    "importance": [],
+    "biz_ext": {
+      "cost": [],
+      "rating": "4.6"
+    },
+    "recommend": "0",
+    "discount_num": "0",
+    "gridcode": "4520219720",
+    "shopinfo": "0",
+    "alias": [],
+    "event": [],
+    "indoor_map": "1",
+    "email": [],
+    "timestamp": "2026-02-04 15:14:44",
+    "website": [],
+    "address": "富春路与丹桂街交叉口西160米杭州来福士广场1F层",
+    "space_num": [],
+    "match": "0",
+    "indoor_data": {
+      "cmsid": "HN0000960210100127",
+      "truefloor": "1F",
+      "cpid": "B0FFH2VWTH",
+      "floor": "1"
+    },
+    "exit_location": [],
+    "location": "120.213107,30.248269",
+    "groupbuy_num": "0",
+    "featured_reviews": []
+  }
+]

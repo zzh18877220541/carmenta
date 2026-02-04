@@ -55,7 +55,6 @@ class OutputManager:
         "time_scheduler",
         "navigator",
         "scenario_validator",
-        "answer_checker",
         "reviewer",
     ]
     

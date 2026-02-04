@@ -25,7 +25,7 @@ from miletalk.config import (
 )
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
-    Topic, Scenario, MemoryTopic, ScriptSchedule, Script, 
+    Topic, Scenario, MemoryTopic, ScriptSchedule, Script, Stage,
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
     NavigationSchedule, TopicType, PreferenceTopic, PreferenceRecallTopic
 )
@@ -111,7 +111,7 @@ def random_select_topics(
         preference_topics=selected_preference,
         raw_topic_ids=raw_ids,
     )
-from miletalk.workflows import scheduler
+from miletalk.evaluation import scheduler
 from miletalk.core.preference_manager import get_preference_topic_manager
 
 if TYPE_CHECKING:
@@ -539,7 +539,7 @@ class ScreenwriterAgent:
             topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
         """
         # 延迟导入避免循环依赖
-        from miletalk.agents.time_scheduler import time_scheduler
+        from miletalk.evaluation.agents.time_scheduler import time_scheduler
         from miletalk.resgistry import PREFERENCE_TOPICS
         
         try:
@@ -679,9 +679,17 @@ class ScreenwriterAgent:
             _log("编剧返回结果:", "detail")
             _log(json.dumps(script_data, ensure_ascii=False, indent=2), "detail")
             
-            # 话题从选择器获取，stages 从 LLM 获取
+            # 话题从选择器获取，stages 从 LLM 获取（origin_type 由 LocationPlanner 处理）
             topics = selected.raw_topic_ids
-            stages = script_data.get("stages", [])
+            raw_stages = script_data.get("stages", [])
+            
+            # 将 stages (List[str]) 转换为 List[Stage]
+            stages = []
+            for stage_desc in raw_stages:
+                stage = Stage(description=stage_desc)
+                stages.append(stage)
+            
+            _log(f"[编剧] stages 数量: {len(stages)}", "detail")
 
             # ========== 第三步：处理偏好话题解锁 ==========
             get_preference_topic_manager().process_script_topics(topics)
@@ -719,10 +727,11 @@ class ScreenwriterAgent:
                 self.memory_topic_time = None
 
             # ========== 第六步：创建 Script 对象并入队 ==========
+            # origin_type 由 LocationPlanner 在 Pipeline 中填充
             script = Script(
                 schedule=schedule,
                 topics=topics,
-                stages=stages
+                stages=stages,
             )
             
             self.script_queue.put(script)

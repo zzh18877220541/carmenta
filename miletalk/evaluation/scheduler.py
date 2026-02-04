@@ -142,7 +142,7 @@ class ScriptScheduleFactory:
             return True  # 没有用户档案时不验证
         
         # 延迟导入避免循环依赖
-        from miletalk.agents.scenario_validator import scenario_validator
+        from miletalk.evaluation.agents.scenario_validator import scenario_validator
         
         is_valid, reason = scenario_validator.validate(
             scenario=scenario,

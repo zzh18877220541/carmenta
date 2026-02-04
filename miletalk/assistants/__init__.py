@@ -20,7 +20,11 @@ class AssistantType(Enum):
     """助手类型枚举"""
     CARMENTA = "carmenta"           # 自研白盒助手
     EVERMEMOS = "evermemos"         # EverMemOS 专用记忆系统
-    SUPERMATE = "supermate"         # 通用记忆系统
+    SUPERMATE = "supermate"         # 通用记忆系统（使用我们的工具）
+    SUPERMATE_API = "supermate_api" # SuperMate 远程 API（黑盒）
+    GENERIC_API = "generic_api"     # 通用 HTTP API（符合 ASSISTANT_PROTOCOL）
+    MEM0 = "mem0"                   # Mem0 记忆助手（mem0 + LLM + Function Calling）
+    RAG = "rag"                     # RAG 助手（向量检索增强生成）
 
 
 def create_assistant(
@@ -36,6 +40,9 @@ def create_assistant(
             - Carmenta: llm, memory_tools, navigation_tools, enable_skills
             - EverMemOS: api_endpoint, api_key
             - SuperMate: llm, tools
+            - SuperMateAPI: api_endpoint, face_id, seat, timeout
+            - GenericAPI: api_endpoint, user_id, timeout, assistant_name
+            - Mem0: mem0_api_key, llm_base_url, llm_api_key, llm_model, user_id
     
     Returns:
         AssistantInterface 实例
@@ -56,11 +63,39 @@ def create_assistant(
             api_key="your-api-key",
         )
         
-        # 创建 SuperMate 助手
+        # 创建 SuperMate 助手（使用我们的工具）
         assistant = create_assistant(
             AssistantType.SUPERMATE,
             llm=get_llm("gpt-4"),
             tools=get_all_tools(),
+        )
+        
+        # 创建 SuperMate API 助手（调用远程服务）
+        assistant = create_assistant(
+            AssistantType.SUPERMATE_API,
+            api_endpoint="http://10.158.0.148:8080",
+            face_id="eval_user",
+        )
+        
+        # 创建通用 HTTP API 助手（符合 ASSISTANT_PROTOCOL）
+        assistant = create_assistant(
+            AssistantType.GENERIC_API,
+            api_endpoint="http://localhost:8080",
+            assistant_name="my_assistant",
+        )
+        
+        # 创建 Mem0 记忆助手（mem0 + LLM + Function Calling）
+        assistant = create_assistant(
+            AssistantType.MEM0,
+            user_id="eval_user",
+            llm_model="gpt-4o-mini",
+        )
+        
+        # 创建 RAG 助手（向量检索增强生成）
+        assistant = create_assistant(
+            AssistantType.RAG,
+            api_endpoint="http://localhost:8002",
+            assistant_name="rag",
         )
     """
     from miletalk.assistants.interface import AssistantInterface
@@ -79,6 +114,24 @@ def create_assistant(
     elif assistant_type == AssistantType.SUPERMATE:
         from miletalk.assistants.supermate import SuperMateAssistant
         return SuperMateAssistant(**kwargs)
+    
+    elif assistant_type == AssistantType.SUPERMATE_API:
+        from miletalk.assistants.supermate import SuperMateAPIAdapter
+        return SuperMateAPIAdapter(**kwargs)
+    
+    elif assistant_type == AssistantType.GENERIC_API:
+        from miletalk.assistants.generic.adapter import GenericAPIAdapter
+        return GenericAPIAdapter(**kwargs)
+    
+    elif assistant_type == AssistantType.MEM0:
+        # Mem0 使用 GenericAPIAdapter，因为 mem0 服务器符合 ASSISTANT_PROTOCOL
+        from miletalk.assistants.generic.adapter import GenericAPIAdapter
+        return GenericAPIAdapter(**kwargs)
+    
+    elif assistant_type == AssistantType.RAG:
+        # RAG 使用 GenericAPIAdapter，因为 rag 服务器符合 ASSISTANT_PROTOCOL
+        from miletalk.assistants.generic.adapter import GenericAPIAdapter
+        return GenericAPIAdapter(**kwargs)
     
     else:
         raise ValueError(f"Unknown assistant type: {assistant_type}")

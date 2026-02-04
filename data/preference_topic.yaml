@@ -259,19 +259,6 @@
       dependency_id: pref_setup_user_nickname
   is_unlocked: false
 
-# 支付方式偏好
-- id: pref_setup_payment_method
-  name: 交互偏好-建立支付习惯
-  description: 用户指定特定的支付渠道偏好（如：停车费只用支付宝，不绑定微信）。
-  topic_type: preference_setup
-  linked_recall_topic: 
-    - id: pref_recall_payment_method
-      name: 交互偏好-应用支付习惯
-      description: 涉及支付场景（如停车缴费）时，助手默认使用用户偏好的支付渠道并告知。
-      topic_type: preference_recall
-      dependency_id: pref_setup_payment_method
-  is_unlocked: false
-
 # 话痨程度
 - id: pref_setup_chat_verbosity
   name: 交互偏好-建立回复长短

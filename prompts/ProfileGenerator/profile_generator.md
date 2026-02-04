@@ -37,12 +37,19 @@
 - **car_model**: 车型（如：特斯拉Model 3、奔驰E级、宝马5系等）
 - **plate_number**: 车牌号（格式如：京A12345）
 
+### 孩子信息（如有孩子）
+- **child_name**: 孩子姓名（如果有孩子）
+- **child_age**: 孩子年龄（如果有孩子）
+
+### 老家信息
+- **hometown_city**: 老家城市（与当前居住城市不同的城市，如：成都、武汉、西安等）
+
 ### 其他信息
 - **metadata**: 可以包含职业、家庭状况等额外信息
 
 ## 4. 合理性示例
 
-### 示例1：年轻白领
+### 示例1：年轻白领（无孩子）
 ```json
 {{
   "name": "李思远",
@@ -59,6 +66,7 @@
   "driving_style": "比较激进，喜欢超车",
   "car_model": "特斯拉Model 3",
   "plate_number": "京A88888",
+  "hometown_city": "武汉",
   "metadata": {{
     "occupation": "互联网公司产品经理",
     "family_status": "单身"
@@ -66,7 +74,7 @@
 }}
 ```
 
-### 示例2：中年商务人士
+### 示例2：中年商务人士（有女儿）
 ```json
 {{
   "name": "王建国",
@@ -76,7 +84,6 @@
   "work_address": "上海市黄浦区南京东路100号商务楼",
   "frequent_places": [
     {{"name": "高尔夫球场", "address": "上海市闵行区虹桥路3999号"}},
-    {{"name": "女儿学校", "address": "上海市浦东新区张江高科技园区"}},
     {{"name": "岳父母家", "address": "上海市静安区南京西路1266号"}},
     {{"name": "商务餐厅", "address": "上海市黄浦区外滩18号"}}
   ],
@@ -84,6 +91,9 @@
   "driving_style": "稳重，注重安全",
   "car_model": "奔驰E级",
   "plate_number": "沪A12345",
+  "child_name": "王诗涵",
+  "child_age": 15,
+  "hometown_city": "成都",
   "metadata": {{
     "occupation": "企业高管",
     "family_status": "已婚，有一个女儿"
@@ -91,7 +101,7 @@
 }}
 ```
 
-### 示例3：女性职场人士
+### 示例3：女性职场人士（有儿子）
 ```json
 {{
   "name": "陈雨涵",
@@ -102,13 +112,15 @@
   "frequent_places": [
     {{"name": "瑜伽馆", "address": "深圳市南山区海岸城购物中心三楼"}},
     {{"name": "超市", "address": "深圳市南山区科技园沃尔玛"}},
-    {{"name": "儿子学校", "address": "深圳市南山区学府路南山实验小学"}},
     {{"name": "美容院", "address": "深圳市南山区海德三道天利中央商务广场"}}
   ],
   "music_preference": "民谣和轻音乐",
   "driving_style": "谨慎，不喜欢开快车",
   "car_model": "宝马X3",
   "plate_number": "粤B66666",
+  "child_name": "陈子轩",
+  "child_age": 7,
+  "hometown_city": "长沙",
   "metadata": {{
     "occupation": "金融分析师",
     "family_status": "已婚，有一个儿子"

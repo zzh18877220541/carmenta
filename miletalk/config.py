@@ -78,9 +78,14 @@ AGENT_MODELS = {
     "navigator": "DEEPSEEK",
     "scenario_validator": "DEEPSEEK",
     "reviewer": "GEMINI3_PRO",
-    "answer_checker": "DEEPSEEK",
     "world_knowledge": "DEEPSEEK",
+    "session_quality": "DEEPSEEK",  # 会话质量检测，使用便宜的模型
+    "location_planner": "DEEPSEEK",  # 位置规划
 }
+
+# 临时覆盖：将所有模型改为 DEEPSEEK
+# AGENT_MODELS = {k: "DEEPSEEK" for k in AGENT_MODELS}
+
 
 # 每个 Agent 的 Temperature
 AGENT_TEMPERATURES = {
@@ -95,8 +100,9 @@ AGENT_TEMPERATURES = {
     "navigator": 0.3,
     "scenario_validator": 0.3,
     "reviewer": 0.3,
-    "answer_checker": 0.1,
+    "location_planner": 0.3,
     "world_knowledge": 0.7,
+    "session_quality": 0.1,  # 会话质量检测，低温度确保稳定判断
 }
 
 
@@ -114,7 +120,7 @@ def get_agent_temperature(agent_name: str) -> float:
 # 助手配置
 # ============================================================
 
-# 助手类型: "carmenta" | "evermemos" | "supermate"
+# 助手类型: "carmenta" | "evermemos" | "supermate" | "supermate_api" | "mem0" | "generic_api"
 ASSISTANT_TYPE = "carmenta"
 
 # EverMemOS 配置（仅当 ASSISTANT_TYPE = "evermemos" 时使用）
@@ -123,6 +129,22 @@ EVERMEMOS_API_KEY = ""  # 从环境变量获取
 
 # SuperMate 配置（仅当 ASSISTANT_TYPE = "supermate" 时使用）
 SUPERMATE_MODEL = "GEMINI"  # 使用的 LLM 模型
+
+# SuperMate API 配置（仅当 ASSISTANT_TYPE = "supermate_api" 时使用）
+SUPERMATE_API_ENDPOINT = "http://192.168.10.155:8080"  # 使用 127.0.0.2 避免与 Cursor 的 localhost:8080 冲突
+SUPERMATE_API_FACE_ID = "eval_user"
+SUPERMATE_API_SEAT = "driver"
+SUPERMATE_API_TIMEOUT = 60.0  # 请求超时时间（秒）
+
+# Mem0 配置（仅当 ASSISTANT_TYPE = "mem0" 时使用）
+MEM0_API_ENDPOINT = "http://localhost:8001"  # Mem0 服务器地址
+MEM0_USER_ID = "eval_user"
+MEM0_TIMEOUT = 60.0
+
+# RAG 配置（仅当 ASSISTANT_TYPE = "rag" 时使用）
+RAG_API_ENDPOINT = "http://localhost:8002"  # RAG 服务器地址
+RAG_USER_ID = "eval_user"
+RAG_TIMEOUT = 60.0
 
 
 # ============================================================
@@ -212,6 +234,30 @@ def get_assistant_config() -> dict:
         from miletalk.llm import get_llm
         return {
             "llm": get_llm(SUPERMATE_MODEL, temperature=0.7),
+        }
+    
+    elif ASSISTANT_TYPE == "supermate_api":
+        return {
+            "api_endpoint": SUPERMATE_API_ENDPOINT,
+            "face_id": SUPERMATE_API_FACE_ID,
+            "seat": SUPERMATE_API_SEAT,
+            "timeout": SUPERMATE_API_TIMEOUT,
+        }
+    
+    elif ASSISTANT_TYPE == "mem0":
+        return {
+            "api_endpoint": MEM0_API_ENDPOINT,
+            "user_id": MEM0_USER_ID,
+            "timeout": MEM0_TIMEOUT,
+            "assistant_name": "mem0",
+        }
+    
+    elif ASSISTANT_TYPE == "rag":
+        return {
+            "api_endpoint": RAG_API_ENDPOINT,
+            "user_id": RAG_USER_ID,
+            "timeout": RAG_TIMEOUT,
+            "assistant_name": "rag",
         }
     
     else:

@@ -62,7 +62,7 @@ def _get_world_knowledge_agent():
     """延迟获取 WorldKnowledgeAgent 实例"""
     global _world_knowledge_agent
     if _world_knowledge_agent is None:
-        from miletalk.agents.world_knowledge import get_world_knowledge_agent
+        from miletalk.evaluation.agents.world_knowledge import get_world_knowledge_agent
         _world_knowledge_agent = get_world_knowledge_agent()
     return _world_knowledge_agent
 
@@ -75,7 +75,7 @@ def _get_contacts_file() -> Path:
     """获取通讯录文件路径"""
     global _contacts_file_path
     if _contacts_file_path is None:
-        _contacts_file_path = Path(__file__).parent.parent.parent / "data" / "contacts.json"
+        _contacts_file_path = Path(__file__).parent.parent.parent / "data" / "runtime" / "contacts.json"
     return _contacts_file_path
 
 def _load_contacts() -> List[Dict]:
@@ -97,6 +97,20 @@ def _save_contacts() -> None:
         contacts_file = _get_contacts_file()
         with open(contacts_file, 'w', encoding='utf-8') as f:
             json.dump(_contacts_data, f, ensure_ascii=False, indent=2)
+
+
+def reset_contacts() -> None:
+    """
+    重置通讯录状态
+    
+    在新的 session 开始时调用，清空内存中的通讯录数据和文件。
+    """
+    global _contacts_data
+    _contacts_data = None
+    contacts_file = _get_contacts_file()
+    if contacts_file.exists():
+        contacts_file.unlink()
+
 
 def _add_contact(
     name: str, 
@@ -141,6 +155,75 @@ def _find_contacts_by_name(name: str) -> List[Dict]:
         elif contact.get("relationship", "") == name_lower:
             matches.append(contact)
     return matches
+
+
+# 日程数据（延迟加载）
+_schedules_data: Optional[Dict] = None
+_schedules_file_path: Optional[Path] = None
+
+def _get_schedules_file() -> Path:
+    """获取日程文件路径"""
+    global _schedules_file_path
+    if _schedules_file_path is None:
+        _schedules_file_path = Path(__file__).parent.parent.parent / "data" / "schedules.json"
+    return _schedules_file_path
+
+def _load_schedules() -> List[Dict]:
+    """加载日程数据"""
+    global _schedules_data
+    if _schedules_data is None:
+        schedules_file = _get_schedules_file()
+        if schedules_file.exists():
+            with open(schedules_file, 'r', encoding='utf-8') as f:
+                _schedules_data = json.load(f)
+        else:
+            _schedules_data = {"schedules": []}
+    return _schedules_data.get("schedules", [])
+
+def _save_schedules() -> None:
+    """保存日程数据到文件"""
+    global _schedules_data
+    if _schedules_data is not None:
+        schedules_file = _get_schedules_file()
+        with open(schedules_file, 'w', encoding='utf-8') as f:
+            json.dump(_schedules_data, f, ensure_ascii=False, indent=2)
+
+def _add_schedule(
+    title: str,
+    date: str,
+    time: Optional[str] = None,
+    location: Optional[str] = None,
+    reminder: Optional[str] = None,
+    notes: Optional[str] = None,
+) -> Dict:
+    """添加日程"""
+    global _schedules_data
+    _load_schedules()  # 确保已加载
+    
+    import uuid
+    new_schedule = {
+        "id": f"s{uuid.uuid4().hex[:8]}",
+        "title": title,
+        "date": date,
+    }
+    if time:
+        new_schedule["time"] = time
+    if location:
+        new_schedule["location"] = location
+    if reminder:
+        new_schedule["reminder"] = reminder
+    if notes:
+        new_schedule["notes"] = notes
+    new_schedule["created_at"] = datetime.now().isoformat()
+    
+    _schedules_data["schedules"].append(new_schedule)
+    _save_schedules()
+    return new_schedule
+
+def _find_schedules_by_date(date: str) -> List[Dict]:
+    """根据日期查找日程"""
+    schedules = _load_schedules()
+    return [s for s in schedules if s.get("date") == date]
 
 
 # ============================================================
@@ -369,35 +452,292 @@ def start_navigation(destination: str, route_preference: Optional[str] = None) -
     
     Args:
         destination: 目的地（地点名称或经纬度）
-        route_preference: 路线偏好，如 fastest, shortest, avoid_highway, avoid_toll
+        route_preference: 路线偏好，可选值：
+            - "fastest": 速度优先（默认）
+            - "shortest": 距离最短
+            - "avoid_toll": 避免收费
+            - "avoid_highway": 不走高速
     
     Returns:
-        执行结果
+        JSON 格式的执行结果，包含：
+        - success: 是否成功
+        - status: 导航状态 "navigating"
+        - destination: 目的地名称
+        - address: 目的地地址
+        - distance_km: 距离（公里）
+        - duration_min: 预计时长（分钟）
+        - via_roads: 途经道路列表
+        - route_preference: 路线偏好（如果指定）
     """
-    result = {"success": True, "destination": destination, "status": "navigating"}
-    if route_preference:
-        result["route_preference"] = route_preference
-    return json.dumps(result, ensure_ascii=False)
+    from miletalk.core.amap_client import (
+        get_amap_client,
+        get_current_location as get_simulated_location,
+        is_navigation_initialized,
+    )
+    
+    try:
+        client = get_amap_client()
+        
+        # 获取当前位置作为起点
+        origin = None
+        if is_navigation_initialized():
+            current_loc = get_simulated_location()
+            if current_loc and current_loc.coordinates:
+                origin = f"{current_loc.coordinates[0]},{current_loc.coordinates[1]}"
+        
+        # 如果无法获取当前位置，返回错误
+        if origin is None:
+            return json.dumps({
+                "success": False,
+                "error": "无法获取当前位置，导航未初始化",
+                "suggestion": "请确保导航状态已正确初始化"
+            }, ensure_ascii=False)
+        
+        # 1. 搜索目的地获取经纬度
+        pois = client.search_poi(keywords=destination, offset=1)
+        if not pois:
+            return json.dumps({
+                "success": False,
+                "error": f"未找到目的地: {destination}",
+                "suggestion": "请尝试更具体的地点名称"
+            }, ensure_ascii=False)
+        
+        dest_poi = pois[0]
+        if not dest_poi.location:
+            return json.dumps({
+                "success": False,
+                "error": f"目的地无坐标信息: {destination}",
+                "suggestion": "请尝试其他地点名称"
+            }, ensure_ascii=False)
+        
+        dest_location = f"{dest_poi.location[0]},{dest_poi.location[1]}"
+        
+        # 2. 规划路线
+        route = client.plan_driving_route(
+            origin=origin,
+            destination=dest_location,
+        )
+        
+        if not route:
+            return json.dumps({
+                "success": False,
+                "error": f"路线规划失败: {destination}",
+                "suggestion": "请稍后重试"
+            }, ensure_ascii=False)
+        
+        # 补充目的地信息
+        route.destination_name = dest_poi.name
+        route.destination_address = dest_poi.address
+        
+        result = {
+            "success": True,
+            "status": "navigating",
+            "destination": route.destination_name,
+            "address": route.destination_address,
+            "distance_km": route.distance_km,
+            "duration_min": route.duration_min,
+            "via_roads": route.via_roads[:3] if route.via_roads else None,
+        }
+        if route_preference:
+            result["route_preference"] = route_preference
+        
+        return json.dumps(result, ensure_ascii=False)
+        
+    except ValueError:
+        # API Key 未配置，返回模拟数据
+        result = {"success": True, "destination": destination, "status": "navigating", "mode": "simulated"}
+        if route_preference:
+            result["route_preference"] = route_preference
+        return json.dumps(result, ensure_ascii=False)
 
 
 # ============================================================
-# 2. 世界知识类工具（由 WorldKnowledgeAgent 生成返回值）
+# 2. 世界知识类工具
 # ============================================================
 
 @tool
-def search_poi(keywords: str) -> str:
+def search_poi(keywords: str, city: Optional[str] = None, limit: int = 5) -> str:
     """
-    通过关键字搜索地点信息，获取地址和经纬度。
+    通过关键字搜索地点信息（POI = Point of Interest，兴趣点）。
     
     Args:
-        keywords: 地点关键字，如"北京大学"、"最近的加油站"
+        keywords: 地点关键字，如 "北京大学"、"星巴克"、"加油站"
+        city: 城市名称，限定搜索范围（可选）
+        limit: 返回结果数量，默认 5 条，最大 25 条
     
     Returns:
-        地点信息（JSON格式），包含名称、地址、经纬度
+        JSON 格式的搜索结果，包含：
+        - success: 是否成功
+        - count: 结果数量
+        - results: 地点列表，每个包含：
+            - name: 地点名称
+            - address: 完整地址
+            - city: 城市
+            - district: 区县
+            - type: 类型名称
+            - longitude: 经度
+            - latitude: 纬度
+            - tel: 电话（可选）
     """
-    agent = _get_world_knowledge_agent()
-    result = agent.generate_result("search_poi", {"keywords": keywords}, get_current_time())
-    return json.dumps(result, ensure_ascii=False)
+    from miletalk.core.amap_client import get_amap_client, is_amap_available
+    
+    # 如果没有 API Key，使用 WorldKnowledgeAgent 模拟
+    if not is_amap_available():
+        agent = _get_world_knowledge_agent()
+        result = agent.generate_result("search_poi", {"keywords": keywords}, get_current_time())
+        return json.dumps(result, ensure_ascii=False)
+    
+    try:
+        client = get_amap_client()
+        pois = client.search_poi(
+            keywords=keywords,
+            city=city or "",
+            offset=min(limit, 25),
+        )
+        
+        if not pois:
+            return json.dumps({
+                "success": True,
+                "results": [],
+                "message": f"未找到与'{keywords}'相关的地点"
+            }, ensure_ascii=False)
+        
+        results = []
+        for poi in pois[:limit]:
+            result_item = {
+                "name": poi.name,
+                "address": poi.address,
+                "city": poi.city,
+                "district": poi.district,
+                "type": poi.type_name,
+                "longitude": poi.location[0] if poi.location else None,
+                "latitude": poi.location[1] if poi.location else None,
+            }
+            if poi.tel:
+                result_item["tel"] = poi.tel
+            results.append(result_item)
+        
+        return json.dumps({
+            "success": True,
+            "count": len(results),
+            "results": results
+        }, ensure_ascii=False)
+        
+    except Exception as e:
+        # API 调用失败，回退到模拟
+        agent = _get_world_knowledge_agent()
+        result = agent.generate_result("search_poi", {"keywords": keywords}, get_current_time())
+        return json.dumps(result, ensure_ascii=False)
+
+
+@tool
+def search_poi_around(
+    location: str,
+    radius: int = 5000,
+    keywords: str = "",
+    types: str = "",
+    limit: int = 10,
+    sortrule: str = "distance"
+) -> str:
+    """
+    周边搜索 - 根据中心点坐标和半径搜索附近的地点（POI）。
+    
+    用于搜索某个位置周围的加油站、停车场、餐厅等设施。
+    
+    Args:
+        location: 中心点坐标，格式 "经度,纬度"，如 "116.473168,39.993015"
+        radius: 搜索半径（米），范围 0-50000，默认 5000
+        keywords: 搜索关键字（可选），如 "加油站"、"停车场"
+        types: POI 类型编码（可选），如 "010100"（加油站）、"150900"（停车场）
+               常用类型：010100=加油站, 010101=中石化, 010102=中石油,
+                        150900=停车场, 050000=餐饮, 060000=购物
+        limit: 返回结果数量，默认 10，最大 25
+        sortrule: 排序规则，"distance"（按距离排序）或 "weight"（综合排序）
+    
+    Returns:
+        JSON 格式的搜索结果，包含：
+        - success: 是否成功
+        - count: 结果数量
+        - results: 地点列表，每个包含：
+            - name: 地点名称
+            - address: 完整地址
+            - distance: 距离中心点的距离（米）
+            - city: 城市
+            - district: 区县
+            - type: 类型名称
+            - longitude: 经度
+            - latitude: 纬度
+            - tel: 电话（可选）
+            - rating: 评分（可选）
+            - cost: 人均消费（可选）
+    """
+    from miletalk.core.amap_client import get_amap_client, is_amap_available
+    
+    # 如果没有 API Key，使用 WorldKnowledgeAgent 模拟
+    if not is_amap_available():
+        agent = _get_world_knowledge_agent()
+        result = agent.generate_result(
+            "search_poi_around", 
+            {"location": location, "radius": radius, "keywords": keywords}, 
+            get_current_time()
+        )
+        return json.dumps(result, ensure_ascii=False)
+    
+    try:
+        client = get_amap_client()
+        pois = client.search_poi_around(
+            location=location,
+            radius=radius,
+            keywords=keywords,
+            types=types,
+            page_size=min(limit, 25),
+            sortrule=sortrule,
+        )
+        
+        if not pois:
+            return json.dumps({
+                "success": True,
+                "results": [],
+                "message": f"在{radius}米范围内未找到相关地点"
+            }, ensure_ascii=False)
+        
+        results = []
+        for poi in pois[:limit]:
+            result_item = {
+                "name": poi.name,
+                "address": poi.address,
+                "distance": poi.distance,
+                "city": poi.city,
+                "district": poi.district,
+                "type": poi.type_name,
+                "longitude": poi.location[0] if poi.location else None,
+                "latitude": poi.location[1] if poi.location else None,
+            }
+            if poi.tel:
+                result_item["tel"] = poi.tel
+            if poi.rating:
+                result_item["rating"] = poi.rating
+            if poi.cost:
+                result_item["cost"] = poi.cost
+            if poi.business_area:
+                result_item["business_area"] = poi.business_area
+            results.append(result_item)
+        
+        return json.dumps({
+            "success": True,
+            "count": len(results),
+            "results": results
+        }, ensure_ascii=False)
+        
+    except Exception as e:
+        # API 调用失败，回退到模拟
+        agent = _get_world_knowledge_agent()
+        result = agent.generate_result(
+            "search_poi_around", 
+            {"location": location, "radius": radius, "keywords": keywords}, 
+            get_current_time()
+        )
+        return json.dumps(result, ensure_ascii=False)
 
 
 @tool
@@ -509,10 +849,31 @@ def get_current_location() -> str:
     获取车辆当前位置信息。
     
     无需输入参数，直接返回车辆当前的地理位置。
+    位置信息根据当前导航阶段从预填充的路线中获取。
     
     Returns:
         当前位置信息（JSON格式），包含地址、经纬度等
     """
+    # 首先尝试从位置状态管理器获取（基于导航模拟）
+    from miletalk.core.amap_client import (
+        get_current_location as get_simulated_location,
+        is_navigation_initialized,
+    )
+    
+    if is_navigation_initialized():
+        location = get_simulated_location()
+        if location:
+            result = {
+                "type": location.type or "unknown",
+                "name": location.name or "当前位置",
+                "address": location.address or "",
+            }
+            if location.coordinates:
+                result["longitude"] = location.coordinates[0]
+                result["latitude"] = location.coordinates[1]
+            return json.dumps(result, ensure_ascii=False)
+    
+    # 回退到 WorldKnowledgeAgent 生成模拟位置
     agent = _get_world_knowledge_agent()
     result = agent.generate_result("get_current_location", {}, get_current_time())
     return json.dumps(result, ensure_ascii=False)
@@ -705,6 +1066,64 @@ def add_contact(
         "success": True,
         "message": f'已将"{name}"添加到通讯录（{info_str}）',
         "contact": new_contact
+    }, ensure_ascii=False)
+
+
+@tool
+def add_schedule(
+    title: str,
+    date: str,
+    time: Optional[str] = None,
+    location: Optional[str] = None,
+    reminder: Optional[str] = None,
+    notes: Optional[str] = None,
+) -> str:
+    """
+    添加日程/提醒事项。
+    
+    用于记录用户的日程安排、待办事项、提醒等。
+    
+    Args:
+        title: 日程标题，如"接爸妈"、"开会"、"取快递"
+        date: 日期，格式 YYYY-MM-DD，如"2024-06-15"
+        time: 时间（可选），格式 HH:MM，如"14:30"
+        location: 地点（可选），如"杭州东站"、"公司会议室"
+        reminder: 提醒时间（可选），如"提前30分钟"、"当天早上"
+        notes: 备注信息（可选），如"G7511次列车"、"带上文件"
+    
+    Returns:
+        添加结果
+    """
+    if not title or not date:
+        return json.dumps({
+            "success": False,
+            "message": "日程标题和日期是必填项"
+        }, ensure_ascii=False)
+    
+    # 添加日程
+    new_schedule = _add_schedule(
+        title=title,
+        date=date,
+        time=time,
+        location=location,
+        reminder=reminder,
+        notes=notes,
+    )
+    
+    # 构建提示信息
+    info_parts = [f"日期：{date}"]
+    if time:
+        info_parts.append(f"时间：{time}")
+    if location:
+        info_parts.append(f"地点：{location}")
+    if reminder:
+        info_parts.append(f"提醒：{reminder}")
+    info_str = "，".join(info_parts)
+    
+    return json.dumps({
+        "success": True,
+        "message": f'已添加日程"{title}"（{info_str}）',
+        "schedule": new_schedule
     }, ensure_ascii=False)
 
 
@@ -997,6 +1416,7 @@ ALL_TOOLS = [
     start_navigation,
     # 世界知识类
     search_poi,
+    search_poi_around,
     get_weather,
     get_system_status,
     get_current_location,
@@ -1008,6 +1428,7 @@ ALL_TOOLS = [
     query_navigation_by_destination,
     # 通讯与社交类
     add_contact,
+    add_schedule,
     make_phone_call,
     send_message,
     read_latest_message,

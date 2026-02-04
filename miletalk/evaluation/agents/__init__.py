@@ -14,7 +14,6 @@
 - scenario_validator: 场景验证
 
 质量评估 Agents：
-- answer_checker: 答案检查
 - reviewer: 质量审核
 
 辅助 Agents：
@@ -33,9 +32,9 @@ from miletalk.evaluation.agents.director import director, DirectorAgent
 from miletalk.evaluation.agents.user import user, UserAgent
 from miletalk.evaluation.agents.profile_generator import profile_generator, ProfileGeneratorAgent
 from miletalk.evaluation.agents.scenario_validator import scenario_validator, ScenarioValidatorAgent
-from miletalk.evaluation.agents.answer_checker import answer_checker, AnswerCheckerAgent
 from miletalk.evaluation.agents.reviewer import reviewer, ReviewerAgent
 from miletalk.evaluation.agents.world_knowledge import get_world_knowledge_agent, WorldKnowledgeAgent
+from miletalk.evaluation.agents.session_quality import session_quality_agent, SessionQualityAgent
 
 __all__ = [
     # 数据编排
@@ -48,9 +47,11 @@ __all__ = [
     "scenario_validator", "ScenarioValidatorAgent",
     
     # 质量评估
-    "answer_checker", "AnswerCheckerAgent",
     "reviewer", "ReviewerAgent",
     
     # 辅助
     "get_world_knowledge_agent", "WorldKnowledgeAgent",
+    
+    # 会话质量检测
+    "session_quality_agent", "SessionQualityAgent",
 ]

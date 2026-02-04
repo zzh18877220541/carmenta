@@ -1,0 +1,223 @@
+[
+  {
+    "parent": "",
+    "address": "港华路599号",
+    "business": {
+      "keytag": "高级中学",
+      "business_area": "红光",
+      "tel": "18080889971",
+      "rectag": "高级中学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510117",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;科教文化场所;科教文化场所",
+    "typecode": "140000",
+    "adname": "郫都区",
+    "citycode": "028",
+    "name": "成都天立学校",
+    "location": "103.943824,30.792840",
+    "id": "B0FFM89R92"
+  },
+  {
+    "parent": "",
+    "address": "盛兴街196号(锦城湖地铁站D口步行240米)",
+    "business": {
+      "keytag": "小学",
+      "business_area": "四川天府新区成都直管区",
+      "tel": "028-85193760",
+      "rectag": "小学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510107",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;学校;小学",
+    "typecode": "141203",
+    "adname": "武侯区",
+    "citycode": "028",
+    "name": "成都蒙彼利埃小学",
+    "location": "104.050238,30.564580",
+    "id": "B0FFF00EHW"
+  },
+  {
+    "parent": "",
+    "address": "琼楼路188号",
+    "business": {
+      "keytag": "小学",
+      "business_area": "光华",
+      "tel": "028-69262702;028-81716363",
+      "rectag": "小学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510105",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;学校;小学",
+    "typecode": "141203",
+    "adname": "青羊区",
+    "citycode": "028",
+    "name": "泡桐树小学西区",
+    "location": "103.995273,30.663889",
+    "id": "B001C91YMT"
+  },
+  {
+    "parent": "B001C91YMT",
+    "address": "东坡北一路9号",
+    "business": {
+      "keytag": "小学",
+      "business_area": "东坡",
+      "rectag": "小学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510105",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;学校;小学",
+    "typecode": "141203",
+    "adname": "青羊区",
+    "citycode": "028",
+    "name": "成都市泡桐树小学西区分校A区",
+    "location": "103.996587,30.662462",
+    "id": "B0FFJ5W97H"
+  },
+  {
+    "parent": "",
+    "address": "光华大道三段281号",
+    "business": {
+      "keytag": "高级中学",
+      "business_area": "涌泉",
+      "alias": "成都七中实验学校",
+      "tel": "028-82607666",
+      "rectag": "高级中学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510115",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;学校;中学",
+    "typecode": "141202",
+    "adname": "温江区",
+    "citycode": "028",
+    "name": "成都市温江区冠城实验学校",
+    "location": "103.893001,30.674017",
+    "id": "B001C09K1G"
+  },
+  {
+    "parent": "",
+    "address": "天涯石南街78号(市二医院地铁站C口步行370米)",
+    "business": {
+      "keytag": "小学",
+      "business_area": "望平街",
+      "tel": "028-86781786",
+      "rectag": "小学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510104",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;学校;小学",
+    "typecode": "141203",
+    "adname": "锦江区",
+    "citycode": "028",
+    "name": "成都市天涯石小学",
+    "location": "104.087769,30.657234",
+    "id": "B001C07T7I"
+  },
+  {
+    "parent": "",
+    "address": "横丁字街与东府街交叉口东北40米",
+    "business": {
+      "keytag": "小学",
+      "business_area": "春熙路",
+      "alias": "四川省成都市盐道街中学",
+      "rectag": "小学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510104",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;学校;小学",
+    "typecode": "141203",
+    "adname": "锦江区",
+    "citycode": "028",
+    "name": "成都市盐道街小学B区",
+    "location": "104.071527,30.649020",
+    "id": "B0FFFW6LGS"
+  },
+  {
+    "parent": "",
+    "address": "盐道街2号(锦江宾馆地铁站C1口步行350米)",
+    "business": {
+      "keytag": "小学",
+      "business_area": "大业路",
+      "tel": "028-86654245;028-86723116",
+      "rectag": "小学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510104",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;学校;小学",
+    "typecode": "141203",
+    "adname": "锦江区",
+    "citycode": "028",
+    "name": "成都市盐道街小学",
+    "location": "104.068750,30.649412",
+    "id": "B0FFIYXAPZ"
+  },
+  {
+    "parent": "",
+    "address": "人民中路一段22号(骡马市地铁站D口步行290米)成都市体育中心(西门)",
+    "business": {
+      "keytag": "小学",
+      "business_area": "人民中路",
+      "alias": "成都市实验小学源雅校区",
+      "tel": "028-85197527",
+      "rectag": "小学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510105",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;学校;小学",
+    "typecode": "141203",
+    "adname": "青羊区",
+    "citycode": "028",
+    "name": "成都市实验小学(人民中路校区)",
+    "location": "104.063781,30.663419",
+    "id": "B001C06SYW"
+  },
+  {
+    "parent": "",
+    "address": "机场路土桥段76号",
+    "business": {
+      "keytag": "小学",
+      "business_area": "白家",
+      "tel": "028-85961001",
+      "rectag": "小学"
+    },
+    "distance": "",
+    "pcode": "510000",
+    "adcode": "510116",
+    "pname": "四川省",
+    "cityname": "成都市",
+    "type": "科教文化服务;学校;中学",
+    "typecode": "141202",
+    "adname": "双流区",
+    "citycode": "028",
+    "name": "成都市盐道街外语学校",
+    "location": "104.013539,30.580539",
+    "id": "B001C04D58"
+  }
+]

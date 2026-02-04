@@ -357,7 +357,8 @@ class EverMemOSAdapter(AssistantInterface):
         实现 AssistantInterface.respond() 方法
         """
         timestamp = datetime.now().strftime("%H:%M:%S")
-        current_preview = context.current_stage[:50] + "..." if len(context.current_stage) > 50 else context.current_stage
+        stage_desc = context.current_stage.description if hasattr(context.current_stage, 'description') else str(context.current_stage)
+        current_preview = stage_desc[:50] + "..." if len(stage_desc) > 50 else stage_desc
         print(f"🤖 [{timestamp}] [EverMemOS] 助手响应阶段 [{context.stage_index + 1}/{context.total_stages}]: \"{current_preview}\"")
         
         # 确保有会话
@@ -377,7 +378,7 @@ class EverMemOSAdapter(AssistantInterface):
             # 输出工具调用信息
             if response.tool_calls and formatter:
                 for tc in response.tool_calls:
-                    formatter.tool_call_output(tc.get("name"), tc.get("args", {}), " [EverMemOS]")
+                    formatter.tool_call_output(tc, " [EverMemOS]")
                     if tc.get("result"):
                         formatter.tool_result_output(tc.get("result"), " [EverMemOS]")
             

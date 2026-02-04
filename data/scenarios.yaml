@@ -134,7 +134,6 @@ scenarios:
         topic_type: memory
     interval: 120
 
-  # 需要前置记忆：外卖订单信息
   - id: scene_food_pickup_takeout
     name: 外卖自取
     description: 去门店自取餐品，需门店短停点与取餐时间同步
@@ -150,7 +149,6 @@ scenarios:
         topic_type: memory
     interval: 30
 
-  # 需要前置记忆：培训班信息
   - id: scene_kid_activity_dropoff
     name: 少儿培训班送达
     description: 送孩子去培训班，需识别楼栋入口与上下车安全区

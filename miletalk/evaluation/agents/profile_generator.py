@@ -10,19 +10,27 @@ ProfileGenerator Agent - 用户档案生成智能体
 
 from __future__ import annotations
 
-from typing import Optional, TYPE_CHECKING
+import json
+import logging
+from pathlib import Path
+from typing import Optional, Tuple, TYPE_CHECKING
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
+import random
+
 from miletalk.config import get_prompts_dir
 from miletalk.llm import get_llm, load_prompt_with_kvcache
-from miletalk.core.models import UserProfile
+from miletalk.core.models import UserProfile, Session, get_school_type_by_age, SCHOOL_TYPE_KEYWORDS
 from miletalk.core.output_patches import fix_json_output
-from miletalk.core.address_provider import get_address_provider, get_random_city
+from miletalk.core.address_provider import get_address_provider, get_random_city, SUPPORTED_CITIES
 
 if TYPE_CHECKING:
     from miletalk.presentation.formatters.base import OutputFormatter
+
+
+logger = logging.getLogger(__name__)
 
 PROMPTS_DIR = get_prompts_dir("ProfileGenerator")
 
@@ -92,6 +100,9 @@ class ProfileGeneratorAgent:
         if not self.address_provider:
             return profile_data
         
+        # 保存城市信息到档案
+        profile_data["city"] = city
+        
         # 判断是否使用 API
         use_api = getattr(self.address_provider, 'api_available', False)
         
@@ -143,6 +154,23 @@ class ProfileGeneratorAgent:
                         address=place.to_full_address(),
                     )
         
+        # 获取孩子学校地址（如果有孩子）
+        child_age = profile_data.get("child_age")
+        if child_age:
+            school_address = self._get_school_address(city, child_age, formatter)
+            if school_address:
+                profile_data["child_school_address"] = school_address["address"]
+                profile_data["child_school_type"] = school_address["type"]
+                address_count += 1
+        
+        # 获取老家地址
+        hometown_city = profile_data.get("hometown_city")
+        if hometown_city:
+            hometown_address = self._get_hometown_address(hometown_city, formatter)
+            if hometown_address:
+                profile_data["hometown_address"] = hometown_address
+                address_count += 1
+        
         # 输出地址选取完成
         if formatter and hasattr(formatter, 'address_selection_complete'):
             formatter.address_selection_complete(address_count)
@@ -151,16 +179,98 @@ class ProfileGeneratorAgent:
     
     def _extract_city_from_address(self, address: str) -> str:
         """从地址中提取城市名"""
-        # 支持的城市列表
-        from miletalk.core.address_provider import LocalAddressProvider
-        supported_cities = LocalAddressProvider.SUPPORTED_CITIES
-        
-        for city in supported_cities:
+        for city in SUPPORTED_CITIES:
             if city in address:
                 return city
         
         # 如果没有匹配，返回随机城市
         return get_random_city()
+    
+    def _get_school_address(
+        self, 
+        city: str, 
+        child_age: int,
+        formatter: Optional["OutputFormatter"] = None,
+    ) -> Optional[dict]:
+        """
+        根据孩子年龄获取对应学校地址
+        
+        Args:
+            city: 城市
+            child_age: 孩子年龄
+            formatter: 输出格式化器
+            
+        Returns:
+            包含学校类型和地址的字典，如果无法获取则返回 None
+        """
+        school_type = get_school_type_by_age(child_age)
+        if not school_type:
+            return None
+        
+        try:
+            from miletalk.core.amap_client import get_amap_client
+            client = get_amap_client()
+            
+            # 根据学校类型搜索 POI
+            keywords = SCHOOL_TYPE_KEYWORDS.get(school_type, school_type)
+            pois = client.search_poi(keywords=keywords, city=city, offset=10)
+            
+            if pois:
+                # 随机选择一个学校
+                school = random.choice(pois)
+                school_address = f"{school.name}（{school.address}）"
+                
+                if formatter and hasattr(formatter, 'address_selection_result'):
+                    formatter.address_selection_result(
+                        address_type=f"孩子{school_type}",
+                        name=school.name,
+                        address=school_address,
+                    )
+                
+                return {
+                    "type": school_type,
+                    "address": school_address,
+                }
+        except Exception as e:
+            import logging
+            logging.warning(f"获取学校地址失败: {e}")
+        
+        return None
+    
+    def _get_hometown_address(
+        self, 
+        hometown_city: str,
+        formatter: Optional["OutputFormatter"] = None,
+    ) -> Optional[str]:
+        """
+        获取老家地址
+        
+        Args:
+            hometown_city: 老家城市
+            formatter: 输出格式化器
+            
+        Returns:
+            老家地址字符串，如果无法获取则返回 None
+        """
+        try:
+            # 使用 AddressProvider 获取住宅地址
+            home = self.address_provider.get_residential_address(hometown_city)
+            if home:
+                hometown_address = home.to_named_address()
+                
+                if formatter and hasattr(formatter, 'address_selection_result'):
+                    formatter.address_selection_result(
+                        address_type="老家",
+                        name=home.name,
+                        address=hometown_address,
+                    )
+                
+                return hometown_address
+        except Exception as e:
+            import logging
+            logging.warning(f"获取老家地址失败: {e}")
+        
+        return None
     
     def generate_profile(
         self, 
@@ -206,6 +316,137 @@ class ProfileGeneratorAgent:
         profile = UserProfile(**profile_data)
         
         return profile
+    
+    def check_and_update_profile(
+        self,
+        session: Session,
+        user_profile: UserProfile,
+        runtime_path: Optional[Path] = None,
+        callbacks: list = None,
+    ) -> Tuple[bool, Optional[UserProfile]]:
+        """
+        检查对话中是否有档案变更信息，如有变更则更新档案文件
+        
+        Args:
+            session: 刚结束的会话
+            user_profile: 当前用户档案
+            runtime_path: 档案文件路径（可选）
+            callbacks: LangChain 回调列表（可选）
+            
+        Returns:
+            (changed: bool, updated_profile: Optional[UserProfile])
+            - changed: 档案是否发生变更
+            - updated_profile: 更新后的档案（如果变更），否则为 None
+        """
+        # 构建对话文本
+        conversation_text = self._format_session_for_analysis(session)
+        
+        if not conversation_text.strip():
+            return False, None
+        
+        # 加载变更检测 prompt
+        try:
+            change_prompt = load_prompt_with_kvcache(PROMPTS_DIR / "profile_change_detector.md")
+        except Exception as e:
+            logger.warning(f"加载变更检测 prompt 失败: {e}")
+            return False, None
+        
+        # 创建变更检测链
+        change_chain = (
+            change_prompt
+            | self.llm
+            | fix_json_output
+            | self.output_parser
+        )
+        
+        # 准备输入
+        current_profile_json = json.dumps(
+            user_profile.model_dump(mode="json"),
+            ensure_ascii=False,
+            indent=2
+        )
+        
+        # 构建 config
+        config = {}
+        if callbacks:
+            config["callbacks"] = callbacks
+        
+        try:
+            # 调用 LLM 分析变更
+            result = change_chain.invoke({
+                "current_profile": current_profile_json,
+                "conversation": conversation_text,
+            }, config=config if config else None)
+            
+            has_changes = result.get("has_changes", False)
+            
+            if not has_changes:
+                logger.info("档案无变更")
+                return False, None
+            
+            # 解析更新后的档案
+            updated_profile_data = result.get("updated_profile")
+            if not updated_profile_data:
+                logger.warning("检测到变更但无更新后的档案数据")
+                return False, None
+            
+            # 创建新的 UserProfile
+            updated_profile = UserProfile.model_validate(updated_profile_data)
+            
+            # 记录变更内容
+            changes = result.get("changes", [])
+            for change in changes:
+                logger.info(f"档案变更: {change.get('field')} = {change.get('new_value')} (原因: {change.get('evidence', 'N/A')})")
+            
+            # 保存到文件（如果提供了路径）
+            if runtime_path:
+                self._save_profile_to_file(updated_profile, runtime_path)
+            
+            return True, updated_profile
+            
+        except Exception as e:
+            logger.error(f"档案变更检测失败: {e}")
+            return False, None
+    
+    def _format_session_for_analysis(self, session: Session) -> str:
+        """
+        将会话格式化为用于分析的文本
+        
+        Args:
+            session: 会话对象
+            
+        Returns:
+            格式化的对话文本
+        """
+        lines = []
+        for turn in session.turns:
+            speaker = "用户" if turn.speaker == "user" else "助手"
+            text = turn.text or ""
+            if text:
+                lines.append(f"{speaker}: {text}")
+        
+        return "\n".join(lines)
+    
+    def _save_profile_to_file(self, profile: UserProfile, path: Path) -> None:
+        """
+        保存档案到文件
+        
+        Args:
+            profile: 用户档案
+            path: 文件路径
+        """
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(
+                    profile.model_dump(mode="json"),
+                    f,
+                    ensure_ascii=False,
+                    indent=2
+                )
+            logger.info(f"档案已保存: {path}")
+        except Exception as e:
+            logger.error(f"保存档案失败: {e}")
 
 
 # 创建全局实例
