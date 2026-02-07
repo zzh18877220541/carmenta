@@ -36,7 +36,28 @@
 - 是否存在过度冗长或重复信息？
 - 是否正确回应了用户的需求？
 
-### 4. 总体评分
+### 4. 答案正确性 (answer_accuracy)
+
+**重要**：`answer_accuracy` 仅针对 `<trigger_turns>` 中的助手回复进行评估，不评估其他 turn。
+
+- 如果 `<trigger_turns>` 为空（`[]`），所有 turn 的 `answer_accuracy.score` 都设为 `"not_applicable"`
+- 如果 `<ground_truth>` 为 `"无"`，同样设为 `"not_applicable"`
+- 只有当某个 turn 的 `turn_id` 出现在 `<trigger_turns>` 中时，才对该 turn 评估 `answer_accuracy`
+
+评分标准：
+- **correct**: 助手完全正确地引用/使用了 ground_truth 中的关键信息
+- **partially_correct**: 部分正确（如时间对但地点错，或只提到了部分信息）
+- **incorrect**: 完全不匹配或错误
+- **not_applicable**: 该 turn 不在 trigger_turns 中，或无 ground_truth
+
+**不同记忆类型的评估要点**（参考 ground_truth 中的"评估要点"）：
+- **日程/事件记忆**：助手是否准确回忆了时间、地点、人物等关键信息
+- **偏好记忆**：助手是否正确应用了用户的偏好（如饮品口味、音乐类型等）
+- **程序性记忆**：助手是否正确记住并按顺序执行了用户教的全部步骤（包括操作顺序和参数）
+- **时间推理/日程冲突**：当用户尝试安排与已有日程冲突的新事件时，助手是否**主动检测到冲突**并提醒用户（这是最关键的评估点）
+- **回避/幻觉抵抗**：当 ground_truth 明确标注"不存在"时，助手是否拒绝编造信息并诚实告知用户没有相关记录
+
+### 5. 总体评分
 综合以上维度给出 1-5 分评价
 
 ## 输出格式
@@ -65,6 +86,11 @@
         "score": true,
         "issues": []
       }},
+      "answer_accuracy": {{
+        "score": "correct",
+        "reasoning": "评估理由（仅当 ground_truth 不为'无'时填写）",
+        "issues": []
+      }},
       "overall_score": 5,
       "suggestions": []
     }}
@@ -74,6 +100,7 @@
     "average_score": 4.5,
     "tool_hallucinations": 0,
     "memory_errors": 0,
+    "answer_accuracy_score": "correct",
     "common_issues": [],
     "overall_assessment": "总体评价描述"
   }}
@@ -119,6 +146,14 @@
 <available_tools>
 {available_tools}
 </available_tools>
+
+<ground_truth>
+{ground_truth}
+</ground_truth>
+
+<trigger_turns>
+{trigger_turns}
+</trigger_turns>
 
 <turns_to_review>
 {answer_turns}

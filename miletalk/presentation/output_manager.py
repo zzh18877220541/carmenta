@@ -137,19 +137,34 @@ class OutputManager:
         for agent_name in self.AGENT_NAMES:
             (agents_dir / agent_name).mkdir(exist_ok=True)
     
+    @property
+    def conversation_html_file(self) -> Path:
+        """对话 HTML 报告文件路径"""
+        return self._output_dir / "conversation.html"
+
     def save_conversation(self, conversation) -> Path:
-        """保存对话到 JSON 文件
+        """保存对话到 JSON 文件，同时生成 HTML 报告
         
         Args:
             conversation: Conversation 对象
             
         Returns:
-            保存的文件路径
+            保存的 JSON 文件路径
         """
         with self._lock:
+            # 保存 JSON
             file_path = self.conversation_file
+            data = conversation.model_dump(mode="json")
             with file_path.open("w", encoding="utf-8") as f:
-                f.write(json.dumps(conversation.model_dump(mode="json"), indent=2, ensure_ascii=False))
+                f.write(json.dumps(data, indent=2, ensure_ascii=False))
+            
+            # 同时生成 HTML 报告
+            try:
+                from miletalk.presentation.html_report import save_html_report
+                save_html_report(data, self.conversation_html_file)
+            except Exception:
+                pass  # HTML 生成失败不影响主流程
+            
             return file_path
     
     def save_user_profile(self, user_profile) -> Path:
@@ -165,6 +180,22 @@ class OutputManager:
             file_path = self.user_profile_file
             with file_path.open("w", encoding="utf-8") as f:
                 f.write(json.dumps(user_profile.model_dump(mode="json"), indent=2, ensure_ascii=False))
+            return file_path
+    
+    def save_answers(self, answer_store) -> Path:
+        """保存答案快照到 answers.json
+        
+        Args:
+            answer_store: AnswerStore 实例
+            
+        Returns:
+            保存的文件路径
+        """
+        with self._lock:
+            file_path = self.output_dir / "answers.json"
+            data = answer_store.get_all_answers()
+            with file_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(data, indent=2, ensure_ascii=False))
             return file_path
     
     def save_review_results(self, review_results: Dict[int, Dict[str, Any]]) -> Path:

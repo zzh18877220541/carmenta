@@ -15,6 +15,11 @@
    - `preference_setup` 类型：设计让用户透露偏好的对话
    - `preference_recall` 类型：设计让助手应用已记住的偏好
    - 示例：`"preference: 交流音乐偏好，让用户透露喜欢的音乐类型"`
+6. **程序性记忆话题处理**：
+   - 程序性记忆话题必须使用 `procedural:` 前缀标记
+   - `procedural_setup` 类型：设计让用户教助手一个操作流程/工作流
+   - `procedural_recall` 类型：设计让用户要求助手执行之前教过的流程
+   - 示例：`"procedural: 用户教助手每天早上上车后的操作流程"`
 
 ## 最终输出格式
 
