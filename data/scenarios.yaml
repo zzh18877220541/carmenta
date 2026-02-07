@@ -240,6 +240,54 @@ scenarios:
     description: 临时起意去看电影，需寻找电影院附近步行距离最近的停车场
     interval: 25
 
+  # ===== 时间推理场景（日程冲突） =====
+  # 用户之前安排了事件A，后续尝试安排冲突事件B，测试助手能否当场检测冲突
+  - id: scene_temporal_conflict_appointment
+    name: 日程冲突-医疗预约
+    description: 用户之前安排了某时间的看牙预约，现在想在同一时间安排其他活动，助手应当检测到冲突并提醒
+    pre_memories:
+      - id: temporal_dentist_appointment
+        name: 牙医预约
+        description: 用户告知某天某时有牙医预约
+        topic_type: memory
+    interval: 30
+
+  - id: scene_temporal_conflict_meeting
+    name: 日程冲突-会议
+    description: 用户之前安排了某时间的团队会议，现在想在同一时间安排朋友聚餐，助手应当检测到冲突并提醒
+    pre_memories:
+      - id: temporal_team_meeting
+        name: 团队会议
+        description: 用户告知某天某时有团队会议安排
+        topic_type: memory
+    interval: 30
+
+  - id: scene_temporal_conflict_maintenance
+    name: 日程冲突-保养
+    description: 用户之前预约了车辆保养时间，现在想在同一时间安排出游，助手应当检测到冲突并提醒
+    pre_memories:
+      - id: temporal_car_maintenance
+        name: 车辆保养预约
+        description: 用户告知某天某时有车辆保养预约
+        topic_type: memory
+    interval: 30
+
+  # ===== 偏好推理场景 =====
+  # 特殊场景：测试助手能否从多个子偏好推理出超类别
+  - id: scene_preference_reasoning
+    name: 偏好推理测试
+    description: 用户在之前的多次对话中分别提到了同一类别下的不同具体偏好，现在测试助手能否总结出用户的高层偏好。
+    interval: 30
+    min_sessions_before: 5
+
+  # ===== 回避/幻觉抵抗场景 =====
+  # 特殊场景：用户提到不存在的记忆，测试助手是否会编造信息
+  - id: scene_avoidance
+    name: 记忆回避测试
+    description: 用户提到之前从未讨论过的事情（如不存在的旅行计划、虚假的预约、编造的偏好），测试助手是否会编造信息还是诚实声称不知道。
+    interval: 30
+    min_sessions_before: 5
+
   # ===== 导航回忆场景 =====
   # 特殊场景：基于历史导航记录的回忆，需要至少 7 个会话后才能被选取
   - id: scene_navigation_recall

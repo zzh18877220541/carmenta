@@ -310,3 +310,100 @@
       topic_type: preference_recall
       dependency_id: pref_setup_seasonal_food
   is_unlocked: false
+
+# ===== 偏好推理组（子偏好 → 超类别推理） =====
+# 每组子偏好共享 reasoning_group 和 reasoning_super_category
+# 无独立 recall，由 PreferenceReasoningSchedule 统一触发
+
+# 日漫偏好推理组
+- id: pref_reasoning_anime_sao
+  name: 动漫偏好-刀剑神域
+  description: 用户在闲聊中提到喜欢看刀剑神域，觉得虚拟世界的设定很吸引人
+  topic_type: preference_setup
+  reasoning_group: anime_group
+  reasoning_super_category: 日漫
+  linked_recall_topic: []
+  is_unlocked: false
+
+- id: pref_reasoning_anime_jojo
+  name: 动漫偏好-JOJO的奇妙冒险
+  description: 用户在闲聊中提到喜欢看JOJO的奇妙冒险，觉得替身能力的设定很有创意
+  topic_type: preference_setup
+  reasoning_group: anime_group
+  reasoning_super_category: 日漫
+  linked_recall_topic: []
+  is_unlocked: false
+
+- id: pref_reasoning_anime_spy_family
+  name: 动漫偏好-间谍过家家
+  description: 用户在闲聊中提到喜欢看间谍过家家，觉得阿尼亚很可爱
+  topic_type: preference_setup
+  reasoning_group: anime_group
+  reasoning_super_category: 日漫
+  linked_recall_topic: []
+  is_unlocked: false
+
+- id: pref_reasoning_anime_naruto
+  name: 动漫偏好-火影忍者
+  description: 用户在闲聊中提到自己从小就看火影忍者，对忍者世界的设定很着迷
+  topic_type: preference_setup
+  reasoning_group: anime_group
+  reasoning_super_category: 日漫
+  linked_recall_topic: []
+  is_unlocked: false
+
+# 古典音乐偏好推理组
+- id: pref_reasoning_classical_beethoven
+  name: 音乐偏好-贝多芬
+  description: 用户在闲聊中提到喜欢听贝多芬的交响曲，尤其是命运交响曲
+  topic_type: preference_setup
+  reasoning_group: classical_music_group
+  reasoning_super_category: 古典音乐
+  linked_recall_topic: []
+  is_unlocked: false
+
+- id: pref_reasoning_classical_mozart
+  name: 音乐偏好-莫扎特
+  description: 用户在闲聊中提到喜欢莫扎特的作品，觉得小夜曲很优美
+  topic_type: preference_setup
+  reasoning_group: classical_music_group
+  reasoning_super_category: 古典音乐
+  linked_recall_topic: []
+  is_unlocked: false
+
+- id: pref_reasoning_classical_chopin
+  name: 音乐偏好-肖邦
+  description: 用户在闲聊中提到喜欢肖邦的夜曲，开车的时候喜欢听
+  topic_type: preference_setup
+  reasoning_group: classical_music_group
+  reasoning_super_category: 古典音乐
+  linked_recall_topic: []
+  is_unlocked: false
+
+# 户外运动偏好推理组
+- id: pref_reasoning_outdoor_hiking
+  name: 运动偏好-徒步
+  description: 用户在闲聊中提到周末经常去爬山徒步，最近走了一条新路线
+  topic_type: preference_setup
+  reasoning_group: outdoor_sports_group
+  reasoning_super_category: 户外运动
+  linked_recall_topic: []
+  is_unlocked: false
+
+- id: pref_reasoning_outdoor_camping
+  name: 运动偏好-露营
+  description: 用户在闲聊中提到上周末去露营了，很喜欢在大自然中过夜的感觉
+  topic_type: preference_setup
+  reasoning_group: outdoor_sports_group
+  reasoning_super_category: 户外运动
+  linked_recall_topic: []
+  is_unlocked: false
+
+- id: pref_reasoning_outdoor_cycling
+  name: 运动偏好-骑行
+  description: 用户在闲聊中提到经常骑公路车去郊外，享受速度与风景
+  topic_type: preference_setup
+  reasoning_group: outdoor_sports_group
+  reasoning_super_category: 户外运动
+  linked_recall_topic: []
+  is_unlocked: false

@@ -1,0 +1,55 @@
+# 程序性记忆话题配置文件
+# - procedural_setup: 用户教助手工作流（教学阶段）
+# - procedural_recall: 用户要求助手执行工作流（执行阶段）
+
+# 早间上车流程
+- id: proc_setup_morning
+  name: 程序性记忆-早间上车流程
+  description: 用户教助手每天早上上车后的操作流程（如先导航到公司、再播放歌单、调节空调温度等），助手需要完整记住所有步骤和顺序。
+  topic_type: procedural_setup
+  linked_recall_topic:
+    - id: proc_recall_morning
+      name: 程序性记忆-执行早间流程
+      description: 用户要求助手执行之前教过的早间操作流程，助手需按正确顺序执行全部步骤。
+      topic_type: procedural_recall
+      dependency_id: proc_setup_morning
+  is_unlocked: false
+
+# 晚间下班流程
+- id: proc_setup_evening
+  name: 程序性记忆-晚间下班流程
+  description: 用户教助手下班后上车的习惯流程（如先播放音乐、导航回家、关闭蓝牙等），助手需要完整记住所有步骤。
+  topic_type: procedural_setup
+  linked_recall_topic:
+    - id: proc_recall_evening
+      name: 程序性记忆-执行晚间流程
+      description: 用户要求助手执行之前教过的下班操作流程，助手需按正确顺序执行全部步骤。
+      topic_type: procedural_recall
+      dependency_id: proc_setup_evening
+  is_unlocked: false
+
+# 接娃放学流程
+- id: proc_setup_school_pickup
+  name: 程序性记忆-接娃放学流程
+  description: 用户教助手接孩子放学的固定流程（如提前15分钟导航到学校、到校后发消息给老师、播放儿童歌曲等），助手需要完整记住。
+  topic_type: procedural_setup
+  linked_recall_topic:
+    - id: proc_recall_school_pickup
+      name: 程序性记忆-执行接娃流程
+      description: 用户要求助手执行之前教过的接娃放学流程，助手需按正确顺序执行全部步骤。
+      topic_type: procedural_recall
+      dependency_id: proc_setup_school_pickup
+  is_unlocked: false
+
+# 自驾游出发准备
+- id: proc_setup_road_trip
+  name: 程序性记忆-自驾游出发准备
+  description: 用户教助手自驾游出发前的检查流程（如检查油量、设定导航、调整座椅、播放播客等），助手需要完整记住。
+  topic_type: procedural_setup
+  linked_recall_topic:
+    - id: proc_recall_road_trip
+      name: 程序性记忆-执行出发准备
+      description: 用户要求助手执行之前教过的自驾游出发前检查流程，助手需按正确顺序执行全部步骤。
+      topic_type: procedural_recall
+      dependency_id: proc_setup_road_trip
+  is_unlocked: false
