@@ -57,6 +57,8 @@ def main():
         print(f"   💾 Checkpoint: 已启用 (每 {cfg.CHECKPOINT_INTERVAL} 个会话)")
         if cfg.CHECKPOINT_PATH:
             print(f"   📂 恢复路径: {cfg.CHECKPOINT_PATH}")
+    if cfg.ENABLE_ANSWER_STORE:
+        print(f"   📝 答案预存: 已启用")
     print()
     
     # 运行流水线
