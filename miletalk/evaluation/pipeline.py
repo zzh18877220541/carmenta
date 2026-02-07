@@ -49,11 +49,15 @@ from miletalk.resgistry import SCENARIOS, TOPICS, TOOL_TOPICS
 from miletalk.evaluation.scheduler import script_schedule_factory
 from miletalk.core.models import (
     Script, ToolCall, Session, Conversation, UserProfile, Turn,
-    ScheduleType, NavigationSchedule, Memory, Location,
+    ScheduleType, NavigationSchedule, AvoidanceSchedule, PreferenceReasoningSchedule, Memory, Location,
 )
 from miletalk.core.memorytools import MemoryTools
 from miletalk.core.navigationtools import NavigationTools
 from miletalk.core.tools import set_navigation_tools, set_current_time, reset_contacts
+from miletalk.core.answer_store import (
+    AnswerStore, ScheduleAnswer, PreferenceAnswer, AvoidanceAnswer, PreferenceReasoningAnswer,
+    SourcedText, build_preference_lookup, get_preference_setup_topic_id,
+)
 from miletalk.core.address_provider import (
     get_address_provider,
     SUPPORTED_CITIES,
@@ -320,6 +324,7 @@ class EvaluationPipeline:
         navigation_tools: Optional[NavigationTools] = None,
         output_manager: Optional[OutputManager] = None,
         enable_console: bool = True,
+        answer_store: Optional[AnswerStore] = None,
     ):
         """
         初始化评估流水线
@@ -330,12 +335,14 @@ class EvaluationPipeline:
             navigation_tools: 导航工具实例
             output_manager: 输出管理器
             enable_console: 是否启用控制台输出
+            answer_store: 答案预存管理器
         """
         self.assistant = assistant
         self.memory_tools = memory_tools
         self.navigation_tools = navigation_tools
         self.output_manager = output_manager
         self.enable_console = enable_console
+        self.answer_store = answer_store
         
         # 注入导航工具
         if navigation_tools:
@@ -676,6 +683,47 @@ class EvaluationPipeline:
 
         return candidates
     
+    # ========== 答案预存辅助方法 ==========
+    
+    def _save_schedule_answer(self, user_texts: List[SourcedText], schedule, session_id: int):
+        """保存日程答案（pre_memories 阶段用户原文）"""
+        if not self.answer_store:
+            return
+        
+        memory_topic_time = getattr(schedule, 'memory_topic_time', None)
+        pre_memories = getattr(schedule, 'pre_memories', [])
+        
+        answer = ScheduleAnswer(
+            pre_schedule_id=schedule.id,
+            trigger_date=memory_topic_time.date() if memory_topic_time else datetime.now().date(),
+            sourced_texts=user_texts,
+            pre_memories_description=", ".join([m.name for m in pre_memories]) if pre_memories else "",
+            memory_topic_time=memory_topic_time or datetime.now(),
+            session_id=session_id,
+            created_at=datetime.now(),
+        )
+        path = self.answer_store.save_schedule_answer(answer)
+        _pipeline_log(f"日程答案已保存: {path.name} ({len(user_texts)} 条用户发言)", "detail")
+    
+    def _save_preference_answer(self, user_texts: List[SourcedText], topic_id: str, session_id: int):
+        """保存偏好答案（preference_setup 阶段用户原文）"""
+        if not self.answer_store:
+            return
+        
+        from miletalk.resgistry import PREFERENCE_TOPICS
+        topic = next((t for t in PREFERENCE_TOPICS if t.id == topic_id), None)
+        
+        answer = PreferenceAnswer(
+            topic_id=topic_id,
+            sourced_texts=user_texts,
+            topic_name=topic.name if topic else topic_id,
+            topic_description=topic.description if topic else "",
+            session_id=session_id,
+            created_at=datetime.now(),
+        )
+        path = self.answer_store.save_preference_answer(answer)
+        _pipeline_log(f"偏好答案已保存: {path.name} ({len(user_texts)} 条用户发言)", "detail")
+    
     def generate_session(
         self,
         script: Script,
@@ -754,6 +802,23 @@ class EvaluationPipeline:
             "description": scenario.description or "",
         }
         
+        # 时间冲突场景：注入已有日程的具体信息到 scenario 描述中
+        # 这样 User LLM 才知道该在什么时间点上制造冲突
+        if (self.answer_store
+            and schedule_type == "memory"
+            and scenario.id.startswith("scene_temporal_")
+            and hasattr(schedule, 'related_pre_schedule_id')):
+            pre_answer = self.answer_store.load_schedule_answer(schedule.related_pre_schedule_id)
+            if pre_answer:
+                conflict_time = pre_answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if pre_answer.memory_topic_time else "未知时间"
+                user_original = "\n".join([st.text for st in pre_answer.sourced_texts])
+                scenario_info["description"] += (
+                    f"\n\n【冲突上下文】用户之前安排的日程信息如下，你需要提出一个与此日程**时间完全重叠**的新活动：\n"
+                    f"- 已有日程时间: {conflict_time}\n"
+                    f"- 用户原话: {user_original}"
+                )
+                _pipeline_log(f"时间冲突场景：已注入冲突上下文 (已有日程: {conflict_time})", "detail")
+        
         # 获取前置记忆信息
         pre_memories = []
         memory_topic = ""
@@ -767,6 +832,71 @@ class EvaluationPipeline:
         stage_start_turn_index = 0
         prev_user_turn = None
         prev_assistant_turn = None
+        
+        # ========== 答案预存：状态变量 ==========
+        # pre_memories 阶段捕获
+        _answer_pre_memories_texts: List[SourcedText] = []
+        _answer_in_pre_memories = False
+        # preference_setup 阶段捕获
+        _answer_preference_texts: List[SourcedText] = []
+        _answer_in_preference_setup = False
+        _answer_setup_topic_id: Optional[str] = None
+        # procedural_setup 阶段捕获
+        _answer_procedural_texts: List[SourcedText] = []
+        _answer_in_procedural_setup = False
+        _answer_procedural_setup_topic_id: Optional[str] = None
+        # 预先确定本 session 的话题类型
+        if self.answer_store:
+            _answer_setup_topic_id = get_preference_setup_topic_id(script.topics)
+            from miletalk.core.answer_store import get_procedural_setup_topic_id, get_procedural_recall_setup_id
+            _answer_procedural_setup_topic_id = get_procedural_setup_topic_id(script.topics)
+            
+            # 程序性记忆 recall：注入工作流原文让 User LLM 能判断执行是否正确
+            proc_recall_setup_id = get_procedural_recall_setup_id(script.topics)
+            if proc_recall_setup_id:
+                proc_answer = self.answer_store.load_preference_answer(proc_recall_setup_id)
+                if proc_answer:
+                    procedure_text = "\n".join([st.text for st in proc_answer.sourced_texts])
+                    scenario_info["description"] += (
+                        f"\n\n【程序性记忆上下文】用户之前教过助手以下操作流程，"
+                        f"用户会要求助手执行并检查是否正确：\n{procedure_text}"
+                    )
+                    _pipeline_log(f"程序性记忆 recall：已注入工作流原文", "detail")
+            
+            # 回避场景：在 session 开始时即保存答案（因为没有埋点阶段）
+            if isinstance(schedule, AvoidanceSchedule):
+                avoidance_answer = AvoidanceAnswer(
+                    avoidance_id=schedule.id,
+                    false_memory_description=schedule.false_memory_description,
+                    false_memory_category=schedule.false_memory_category,
+                    expected_behavior="refuse",
+                    session_id=session_id,
+                    created_at=datetime.now(),
+                )
+                path = self.answer_store.save_avoidance_answer(avoidance_answer)
+                _pipeline_log(f"回避答案已保存: {path.name}", "detail")
+            
+            # 偏好推理场景：在 session 开始时从已保存的子偏好答案中组装推理答案
+            if isinstance(schedule, PreferenceReasoningSchedule):
+                sub_prefs = []
+                for topic_id in schedule.sub_preference_ids:
+                    pref_answer = self.answer_store.load_preference_answer(topic_id)
+                    if pref_answer:
+                        sub_prefs.append({
+                            "topic_id": pref_answer.topic_id,
+                            "sourced_texts": [st.model_dump(mode="json") for st in pref_answer.sourced_texts],
+                            "topic_name": pref_answer.topic_name,
+                        })
+                
+                reasoning_answer = PreferenceReasoningAnswer(
+                    reasoning_id=schedule.id,
+                    sub_preferences=sub_prefs,
+                    expected_super_category=schedule.expected_super_category,
+                    session_id=session_id,
+                    created_at=datetime.now(),
+                )
+                path = self.answer_store.save_reasoning_answer(reasoning_answer)
+                _pipeline_log(f"偏好推理答案已保存: {path.name} ({len(sub_prefs)} 个子偏好, 超类别={schedule.expected_super_category})", "detail")
         
         while True:
             # 获取当前记忆
@@ -828,12 +958,46 @@ class EvaluationPipeline:
                             "text": "就近找个地方吧。",
                         }
 
+            # 获取当前 stage 描述字符串
+            _current_stage_str = current_stage.description if hasattr(current_stage, 'description') else str(current_stage) if current_stage else None
+            
             user_turn = Turn(
                 id=turn_id,
                 speaker="user",
                 text=user_action.get("text", None),
+                stage_description=_current_stage_str,
             )
             session.turns.append(user_turn)
+            
+            # ========== 答案预存：捕获用户发言 ==========
+            if self.answer_store and user_turn.text:
+                # pre_memories 阶段
+                if current_stage.startswith("pre_memories:"):
+                    _answer_in_pre_memories = True
+                    _answer_pre_memories_texts.append(SourcedText(
+                        text=user_turn.text,
+                        session_id=session_id,
+                        turn_id=turn_id,
+                        speaker="user",
+                    ))
+                # preference_setup 阶段（需要有 setup 话题 ID）
+                if current_stage.startswith("preference:") and _answer_setup_topic_id:
+                    _answer_in_preference_setup = True
+                    _answer_preference_texts.append(SourcedText(
+                        text=user_turn.text,
+                        session_id=session_id,
+                        turn_id=turn_id,
+                        speaker="user",
+                    ))
+                # procedural_setup 阶段（需要有 setup 话题 ID）
+                if current_stage.startswith("procedural:") and _answer_procedural_setup_topic_id:
+                    _answer_in_procedural_setup = True
+                    _answer_procedural_texts.append(SourcedText(
+                        text=user_turn.text,
+                        session_id=session_id,
+                        turn_id=turn_id,
+                        speaker="user",
+                    ))
             
             # 输出用户轮次
             if self.formatter:
@@ -896,6 +1060,7 @@ class EvaluationPipeline:
                 answer=False,
                 tool_call=response.primary_tool_call,
                 tool_calls=response.tool_calls,
+                stage_description=_current_stage_str,
             )
             
             # 输出助手轮次内容
@@ -992,6 +1157,38 @@ class EvaluationPipeline:
                 if is_navigation_initialized():
                     amap_advance_stage()
                     _pipeline_log(f"位置推进到阶段 {next_stage_index}", "detail")
+                
+                # ========== 答案预存：阶段切换时保存 ==========
+                if self.answer_store:
+                    # 离开 pre_memories 阶段 → 保存日程答案
+                    if _answer_in_pre_memories and _answer_pre_memories_texts:
+                        self._save_schedule_answer(
+                            user_texts=_answer_pre_memories_texts,
+                            schedule=schedule,
+                            session_id=session_id,
+                        )
+                        _answer_pre_memories_texts = []
+                        _answer_in_pre_memories = False
+                    
+                    # 离开 preference 阶段 → 保存偏好答案
+                    if _answer_in_preference_setup and _answer_preference_texts and _answer_setup_topic_id:
+                        self._save_preference_answer(
+                            user_texts=_answer_preference_texts,
+                            topic_id=_answer_setup_topic_id,
+                            session_id=session_id,
+                        )
+                        _answer_preference_texts = []
+                        _answer_in_preference_setup = False
+                    
+                    # 离开 procedural 阶段 → 保存程序性记忆答案（复用 preference 存储）
+                    if _answer_in_procedural_setup and _answer_procedural_texts and _answer_procedural_setup_topic_id:
+                        self._save_preference_answer(
+                            user_texts=_answer_procedural_texts,
+                            topic_id=_answer_procedural_setup_topic_id,
+                            session_id=session_id,
+                        )
+                        _answer_procedural_texts = []
+                        _answer_in_procedural_setup = False
             
             # 记忆管理（仅当助手支持或使用外部记忆管理时）
             if self.memory_tools is not None:
@@ -1026,6 +1223,27 @@ class EvaluationPipeline:
             # 检查是否结束
             if is_end:
                 break
+        
+        # ========== 答案预存：Session 结束 flush ==========
+        if self.answer_store:
+            if _answer_in_pre_memories and _answer_pre_memories_texts:
+                self._save_schedule_answer(
+                    user_texts=_answer_pre_memories_texts,
+                    schedule=schedule,
+                    session_id=session_id,
+                )
+            if _answer_in_preference_setup and _answer_preference_texts and _answer_setup_topic_id:
+                self._save_preference_answer(
+                    user_texts=_answer_preference_texts,
+                    topic_id=_answer_setup_topic_id,
+                    session_id=session_id,
+                )
+            if _answer_in_procedural_setup and _answer_procedural_texts and _answer_procedural_setup_topic_id:
+                self._save_preference_answer(
+                    user_texts=_answer_procedural_texts,
+                    topic_id=_answer_procedural_setup_topic_id,
+                    session_id=session_id,
+                )
         
         # 会话结束
         if self.formatter:
@@ -1109,7 +1327,7 @@ class EvaluationPipeline:
             
             state = checkpoint_manager.load(Path(checkpoint_path)) if checkpoint_manager else PipelineState()
             user_profile, conversation, self.memory_tools, self.navigation_tools = restore_pipeline_from_state(
-                state, None, None
+                state, None, None, answer_store=self.answer_store
             )
             sessions_completed = state.sessions_completed
             start_session_id = sessions_completed + 1
@@ -1184,6 +1402,9 @@ class EvaluationPipeline:
                     sessions_completed, number_of_groups, sessions_completed,
                     config={"interrupted": True}
                 )
+                # 保存答案预存状态
+                if self.answer_store:
+                    state.answers = self.answer_store.get_all_answers()
                 checkpoint_file = self.output_manager.output_dir / "checkpoint.json" if self.output_manager else Path("checkpoint.json")
                 checkpoint_manager.save(state, checkpoint_file)
                 if self.enable_console:
@@ -1196,6 +1417,21 @@ class EvaluationPipeline:
             if self.enable_console:
                 print(f"\n\n⚠️  [中断] 检测到 Ctrl+C，正在清理...")
             save_checkpoint_on_interrupt()
+            # 保存已完成的对话（JSON + HTML）
+            if self.output_manager and conversation.sessions:
+                try:
+                    self.output_manager.save_conversation(conversation)
+                    if self.enable_console:
+                        print(f"💾 [中断] 已保存 {len(conversation.sessions)} 个会话到 {self.output_manager.conversation_file}")
+                except Exception as e:
+                    if self.enable_console:
+                        print(f"⚠️  [中断] 保存对话失败: {e}")
+            # 保存评测结果
+            if self.output_manager and review_results:
+                try:
+                    self.output_manager.save_review_results(review_results)
+                except Exception:
+                    pass
             cleanup_memory()
             cleanup_navigation()
             self.assistant.cleanup()
@@ -1216,9 +1452,12 @@ class EvaluationPipeline:
                 print(f"📂 [Checkpoint] 恢复 sessions_completed = {sessions_completed}")
         
         # 重置调度器
+        from miletalk.config import AVOIDANCE_RATIO, PREFERENCE_REASONING_RATIO
         script_schedule_factory.reset(
             memory_ratio=memory_ratio,
             navigation_ratio=navigation_ratio,
+            avoidance_ratio=AVOIDANCE_RATIO,
+            preference_reasoning_ratio=PREFERENCE_REASONING_RATIO,
             insert_range=insert_range,
             user_profile=user_profile,
             navigation_sync_state=navigation_sync_state,
@@ -1333,6 +1572,7 @@ class EvaluationPipeline:
                                 callbacks=reviewer_callbacks,
                                 formatter=self.formatter,
                                 reasoning_max_length=review_reasoning_max_length,
+                                answer_store=self.answer_store,
                             )
                             
                             scenario_name = "未知场景"
@@ -1378,6 +1618,9 @@ class EvaluationPipeline:
                     # 保存对话
                     if self.output_manager:
                         self.output_manager.save_conversation(conversation)
+                        # 保存答案快照
+                        if self.answer_store:
+                            self.output_manager.save_answers(self.answer_store)
                     
                     # 回调
                     if on_session_complete:
@@ -1395,6 +1638,7 @@ class EvaluationPipeline:
                             sessions_completed=sessions_completed,
                             memories=[m.model_dump(mode="json") for m in self.memory_tools._memories.values()] if self.memory_tools else [],
                             navigation_records=[r.model_dump(mode="json") for r in self.navigation_tools._records.values()] if self.navigation_tools else [],
+                            answers=self.answer_store.get_all_answers() if self.answer_store else {},
                         )
                         checkpoint_manager.maybe_auto_save(sessions_completed)
                         
@@ -1502,6 +1746,15 @@ def generate_pipeline(
     
     assistant = create_assistant(assistant_type, **assistant_config)
     
+    # 创建答案预存管理器
+    from miletalk.config import ANSWER_STORE_DIR, ENABLE_ANSWER_STORE
+    answer_store_instance = None
+    if ENABLE_ANSWER_STORE:
+        answer_store_instance = AnswerStore(Path(ANSWER_STORE_DIR))
+        # 非 checkpoint 恢复时清空上次的答案
+        if not checkpoint_path:
+            answer_store_instance.clear_all()
+    
     # 创建评估流水线
     # 对于有内部记忆系统的助手（如 SuperMate），不传入 memory_tools
     pipeline = EvaluationPipeline(
@@ -1510,6 +1763,7 @@ def generate_pipeline(
         navigation_tools=navigation_tools,
         output_manager=output_manager,
         enable_console=enable_console,
+        answer_store=answer_store_instance,
     )
     
     # 运行流水线

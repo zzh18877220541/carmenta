@@ -27,7 +27,8 @@ from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     Topic, Scenario, MemoryTopic, ScriptSchedule, Script, Stage,
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
-    NavigationSchedule, TopicType, PreferenceTopic, PreferenceRecallTopic
+    NavigationSchedule, TopicType, PreferenceTopic, PreferenceRecallTopic,
+    ProceduralTopic, ProceduralRecallTopic,
 )
 from miletalk.core.output_patches import fix_json_output
 
@@ -42,6 +43,7 @@ class SelectedTopics:
     general_topics: List[GeneralTopic]
     tool_topics: List[ToolCallTopic]
     preference_topics: List[Union[PreferenceTopic, PreferenceRecallTopic]]
+    procedural_topics: List[Union[ProceduralTopic, ProceduralRecallTopic]]
     raw_topic_ids: List[str]
 
 
@@ -49,9 +51,11 @@ def random_select_topics(
     general_topics: List[GeneralTopic],
     tool_topics: List[ToolCallTopic],
     preference_topics: List[PreferenceTopic],
+    procedural_topics: List[ProceduralTopic] = None,
     general_count: int = 1,
     tool_count: int = 1,
     preference_count: int = 1,
+    procedural_count: int = 1,
 ) -> SelectedTopics:
     """
     随机选择话题
@@ -60,14 +64,18 @@ def random_select_topics(
         general_topics: 所有通用话题
         tool_topics: 所有工具话题
         preference_topics: 所有偏好话题
+        procedural_topics: 所有程序性记忆话题
         general_count: 选择的通用话题数量
         tool_count: 选择的工具话题数量
         preference_count: 选择的偏好话题数量
+        procedural_count: 选择的程序性记忆话题数量
         
     Returns:
         SelectedTopics 对象，包含选中的话题
     """
-    from miletalk.core.preference_manager import get_preference_topic_manager
+    from miletalk.core.preference_manager import get_preference_topic_manager, get_procedural_topic_manager
+    
+    procedural_topics = procedural_topics or []
     
     # 随机选择通用话题
     selected_general = random.sample(
@@ -85,7 +93,7 @@ def random_select_topics(
     pref_manager = get_preference_topic_manager()
     candidate_prefs = random.sample(
         preference_topics,
-        min(preference_count * 2, len(preference_topics))  # 多选一些以应对可能的过滤
+        min(preference_count * 2, len(preference_topics))
     )
     
     selected_preference = []
@@ -96,19 +104,36 @@ def random_select_topics(
         if processed:
             selected_preference.append(processed)
     
+    # 随机选择程序性记忆话题（应用解锁逻辑）
+    selected_procedural = []
+    if procedural_topics and procedural_count > 0:
+        proc_manager = get_procedural_topic_manager()
+        candidate_procs = random.sample(
+            procedural_topics,
+            min(procedural_count * 2, len(procedural_topics))
+        )
+        for topic in candidate_procs:
+            if len(selected_procedural) >= procedural_count:
+                break
+            processed = proc_manager.process_selected_topic(topic.id)
+            if processed:
+                selected_procedural.append(processed)
+    
     # 收集所有选中的话题 ID
     raw_ids = (
         [t.id for t in selected_general] +
         [t.id for t in selected_tool] +
-        [t.id for t in selected_preference]
+        [t.id for t in selected_preference] +
+        [t.id for t in selected_procedural]
     )
     
-    _log(f"[话题选择] 随机选中: 通用={len(selected_general)}, 工具={len(selected_tool)}, 偏好={len(selected_preference)}", "detail")
+    _log(f"[话题选择] 随机选中: 通用={len(selected_general)}, 工具={len(selected_tool)}, 偏好={len(selected_preference)}, 程序性={len(selected_procedural)}", "detail")
     
     return SelectedTopics(
         general_topics=selected_general,
         tool_topics=selected_tool,
         preference_topics=selected_preference,
+        procedural_topics=selected_procedural,
         raw_topic_ids=raw_ids,
     )
 from miletalk.evaluation import scheduler
@@ -616,13 +641,18 @@ class ScreenwriterAgent:
             tool_count = topic_counts.get("tool_count", 1)
             preference_count = topic_counts.get("preference_count", 1)
             
+            from miletalk.resgistry import PROCEDURAL_TOPICS
+            procedural_count = topic_counts.get("procedural_count", 1) if topic_counts else 1
+            
             selected = random_select_topics(
                 general_topics=all_topics,
                 tool_topics=tool_topics,
                 preference_topics=PREFERENCE_TOPICS,
+                procedural_topics=PROCEDURAL_TOPICS,
                 general_count=general_count,
                 tool_count=tool_count,
                 preference_count=preference_count,
+                procedural_count=procedural_count,
             )
             
             # 构建已选话题的描述（用于传给 LLM）
@@ -642,6 +672,14 @@ class ScreenwriterAgent:
                     "type": "tool_call"
                 })
             for topic in selected.preference_topics:
+                topic_type = topic.topic_type.value if hasattr(topic.topic_type, 'value') else str(topic.topic_type)
+                selected_topics_desc.append({
+                    "id": topic.id,
+                    "name": topic.name,
+                    "description": topic.description,
+                    "type": topic_type
+                })
+            for topic in selected.procedural_topics:
                 topic_type = topic.topic_type.value if hasattr(topic.topic_type, 'value') else str(topic.topic_type)
                 selected_topics_desc.append({
                     "id": topic.id,
@@ -691,8 +729,10 @@ class ScreenwriterAgent:
             
             _log(f"[编剧] stages 数量: {len(stages)}", "detail")
 
-            # ========== 第三步：处理偏好话题解锁 ==========
+            # ========== 第三步：处理偏好话题和程序性话题解锁 ==========
             get_preference_topic_manager().process_script_topics(topics)
+            from miletalk.core.preference_manager import get_procedural_topic_manager
+            get_procedural_topic_manager().process_script_topics(topics)
 
             # ========== 第四步：调用 TimeScheduler 填充时间 ==========
             # 为 time_scheduler 创建独立回调

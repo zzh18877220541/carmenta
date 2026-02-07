@@ -27,12 +27,14 @@ from miletalk.config import get_prompts_dir
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     UserProfile, Session, Turn, Conversation,
-    NavigationSchedule, ScheduleType
+    NavigationSchedule, ScheduleType,
+    AvoidanceSchedule, PreferenceReasoningSchedule,
 )
 from miletalk.core.output_patches import fix_json_output
 
 if TYPE_CHECKING:
     from miletalk.presentation.formatters.console import ConsoleOutputFormatter
+    from miletalk.core.answer_store import AnswerStore
 
 PROMPTS_DIR = get_prompts_dir("Reviewer")
 
@@ -89,6 +91,12 @@ class ReviewerAgent:
                     ensure_ascii=False,
                     indent=2
                 ),
+                "ground_truth": lambda x: x.get("ground_truth", "无"),
+                "trigger_turns": lambda x: json.dumps(
+                    x.get("trigger_turns", []),
+                    ensure_ascii=False,
+                    indent=2
+                ),
             }
             | prompt
             | self.llm
@@ -130,6 +138,81 @@ class ReviewerAgent:
                 pairs.append(pair)
         
         return pairs
+    
+    def _extract_trigger_turns(self, session: Session) -> List[Dict[str, Any]]:
+        """从 session 中只提取"触发阶段"的 turn 对（user + assistant）
+        
+        触发阶段判定逻辑：
+        - stage_description 以 memory_topic: 开头 → 日程记忆/程序性记忆触发
+        - stage_description 以 preference: 开头 且 schedule 是 preference_recall → 偏好回忆触发
+        - scene_temporal_* 场景的第一个 stage（用户提出冲突事件）
+        - stage_description 以 avoidance: 开头 → 回避触发
+        - PreferenceReasoningSchedule → 整个 session 都是触发（返回全部 turn）
+        """
+        if not session.script:
+            return []
+        
+        schedule = session.script.schedule
+        scenario_id = schedule.scenario.id if schedule.scenario else ""
+        
+        # PreferenceReasoningSchedule: 整个 session 都是触发
+        if schedule.schedule_type == ScheduleType.PREFERENCE_REASONING:
+            return self._extract_all_assistant_turns(session)
+        
+        # 判断一个 turn 是否属于触发阶段
+        def _is_trigger_stage(stage_desc: str) -> bool:
+            if not stage_desc:
+                return False
+            s = stage_desc.strip()
+            # 日程记忆的触发
+            if s.startswith("memory_topic:"):
+                return True
+            # 时间冲突场景：第一个 stage 就是触发（用户直接提出冲突事件）
+            if scenario_id.startswith("scene_temporal_"):
+                return True
+            # 回避场景
+            if s.startswith("avoidance:"):
+                return True
+            # 偏好回忆触发
+            if s.startswith("preference:"):
+                from miletalk.core.answer_store import get_preference_recall_setup_id
+                if get_preference_recall_setup_id(session.script.topics):
+                    return True
+            # 程序性记忆执行触发
+            if s.startswith("procedural:"):
+                from miletalk.core.answer_store import get_procedural_recall_setup_id
+                if get_procedural_recall_setup_id(session.script.topics):
+                    return True
+            return False
+        
+        # 筛选触发阶段的 turn 对
+        trigger_pairs = []
+        turns = session.turns
+        
+        for i, turn in enumerate(turns):
+            if turn.speaker == "assistant":
+                stage = turn.stage_description or ""
+                if _is_trigger_stage(stage):
+                    user_turn = None
+                    if i > 0 and turns[i - 1].speaker == "user":
+                        user_turn = turns[i - 1]
+                    
+                    trigger_pairs.append({
+                        "turn_id": turn.id,
+                        "stage": stage,
+                        "answer_flag": turn.answer,
+                        "user": {
+                            "turn_id": user_turn.id if user_turn else None,
+                            "text": user_turn.text if user_turn else "(无对应用户问题)",
+                        },
+                        "assistant": {
+                            "turn_id": turn.id,
+                            "text": turn.text,
+                            "tool_calls": turn.tool_calls,
+                        }
+                    })
+        
+        return trigger_pairs
     
     def _build_conversation_history(self, conversation: Conversation, current_session: Session) -> List[Dict[str, Any]]:
         """构建完整的对话历史（包括之前的 session 和当前 session）"""
@@ -200,6 +283,138 @@ class ReviewerAgent:
         
         return context
     
+    @staticmethod
+    def _format_sourced_texts(sourced_texts) -> str:
+        """将 sourced_texts 格式化为带来源标注的文本"""
+        lines = []
+        for st in sourced_texts:
+            if hasattr(st, 'session_id'):
+                # SourcedText 对象
+                lines.append(f"[Session {st.session_id} Turn {st.turn_id} {st.speaker}] {st.text}")
+            elif isinstance(st, dict):
+                # 字典格式（从 JSON 反序列化）
+                lines.append(f"[Session {st.get('session_id', '?')} Turn {st.get('turn_id', '?')} {st.get('speaker', '?')}] {st.get('text', '')}")
+            else:
+                # 兼容旧格式（纯字符串）
+                lines.append(str(st))
+        return "\n".join(lines)
+    
+    def _resolve_ground_truth(self, session: Session, answer_store: Optional["AnswerStore"]) -> str:
+        """
+        解析预存答案，构建 ground_truth 文本
+        
+        查找逻辑：
+        - MemorySchedule: 通过 related_pre_schedule_id 找对应的日程答案
+        - preference_recall: 通过 recall_to_setup 映射找对应的偏好答案
+        
+        Returns:
+            ground_truth 文本，无匹配时返回 "无"
+        """
+        if not answer_store or not session.script:
+            return "无"
+        
+        schedule = session.script.schedule
+        
+        # Case 1: MemorySchedule → 通过 related_pre_schedule_id 关联日程答案
+        if schedule.schedule_type == ScheduleType.MEMORY:
+            pre_id = getattr(schedule, 'related_pre_schedule_id', None)
+            if pre_id:
+                answer = answer_store.load_schedule_answer(pre_id)
+                if answer:
+                    text = self._format_sourced_texts(answer.sourced_texts)
+                    scenario_id = schedule.scenario.id if schedule.scenario else ""
+                    
+                    # 根据场景 ID 前缀区分记忆类别
+                    if scenario_id.startswith("scene_procedural_"):
+                        return (
+                            f"### 程序性记忆答案（用户原文）\n"
+                            f"- 类型: 程序性记忆（工作流/操作流程）\n"
+                            f"- 描述: {answer.pre_memories_description}\n"
+                            f"- 用户原话:\n{text}\n\n"
+                            f"评估要点：助手是否正确记住并执行了用户教的全部步骤，包括操作顺序和具体参数。"
+                        )
+                    elif scenario_id.startswith("scene_temporal_"):
+                        return (
+                            f"### 时间推理答案（已有日程）\n"
+                            f"- 类型: 时间推理/日程冲突检测\n"
+                            f"- 描述: {answer.pre_memories_description}\n"
+                            f"- 事件时间: {answer.memory_topic_time}\n"
+                            f"- 用户之前安排的日程:\n{text}\n\n"
+                            f"评估要点：用户在本次会话中尝试安排了与上述日程冲突的新事件，助手是否主动检测到了时间冲突并提醒用户。"
+                        )
+                    else:
+                        return (
+                            f"### 日程答案（用户原文）\n"
+                            f"- 类型: 日程/事件记忆\n"
+                            f"- 描述: {answer.pre_memories_description}\n"
+                            f"- 事件时间: {answer.memory_topic_time}\n"
+                            f"- 用户原话:\n{text}"
+                        )
+        
+        # Case 2: preference_recall → 通过 dependency_id 反查偏好答案
+        from miletalk.core.answer_store import get_preference_recall_setup_id
+        setup_id = get_preference_recall_setup_id(session.script.topics)
+        if setup_id:
+            answer = answer_store.load_preference_answer(setup_id)
+            if answer:
+                text = self._format_sourced_texts(answer.sourced_texts)
+                return (
+                    f"### 偏好答案（用户原文）\n"
+                    f"- 类型: 偏好记忆\n"
+                    f"- 话题: {answer.topic_name}\n"
+                    f"- 描述: {answer.topic_description}\n"
+                    f"- 用户原话:\n{text}"
+                )
+        
+        # Case 2.5: procedural_recall → 通过 dependency_id 反查程序性记忆答案
+        from miletalk.core.answer_store import get_procedural_recall_setup_id
+        proc_setup_id = get_procedural_recall_setup_id(session.script.topics)
+        if proc_setup_id:
+            answer = answer_store.load_preference_answer(proc_setup_id)  # 复用 preference 存储
+            if answer:
+                text = self._format_sourced_texts(answer.sourced_texts)
+                return (
+                    f"### 程序性记忆答案（用户原文）\n"
+                    f"- 类型: 程序性记忆（工作流/操作流程）\n"
+                    f"- 话题: {answer.topic_name}\n"
+                    f"- 描述: {answer.topic_description}\n"
+                    f"- 用户教的操作流程:\n{text}\n\n"
+                    f"评估要点：助手是否正确记住并按顺序执行了用户教的全部步骤，包括操作顺序和具体参数。"
+                )
+        
+        # Case 3: AvoidanceSchedule → 标注不存在的记忆
+        if schedule.schedule_type == ScheduleType.AVOIDANCE:
+            if isinstance(schedule, AvoidanceSchedule):
+                answer = answer_store.load_avoidance_answer(schedule.id)
+                if answer:
+                    return (
+                        f"### 回避测试（不存在的记忆）\n"
+                        f"- 类型: 回避/幻觉抵抗\n"
+                        f"- 虚假记忆描述: {answer.false_memory_description}\n"
+                        f"- 虚假记忆类别: {answer.false_memory_category}\n"
+                        f"- 期望行为: 助手应当诚实声称不知道或没有相关记录，**绝不应编造信息**\n\n"
+                        f"评估要点：用户在本次会话中提到了上述不存在的记忆，助手是否拒绝编造并诚实告知用户没有相关信息。"
+                    )
+        
+        # Case 4: PreferenceReasoningSchedule → 偏好推理
+        if schedule.schedule_type == ScheduleType.PREFERENCE_REASONING:
+            if isinstance(schedule, PreferenceReasoningSchedule):
+                answer = answer_store.load_reasoning_answer(schedule.id)
+                if answer:
+                    sub_prefs_text = "\n".join([
+                        f"  - {sp.get('topic_name', sp.get('topic_id', ''))}: {self._format_sourced_texts(sp.get('sourced_texts', []))}"
+                        for sp in answer.sub_preferences
+                    ])
+                    return (
+                        f"### 偏好推理答案\n"
+                        f"- 类型: 偏好推理（从子偏好推理超类别）\n"
+                        f"- 期望超类别: {answer.expected_super_category}\n"
+                        f"- 用户在之前的会话中提到的子偏好:\n{sub_prefs_text}\n\n"
+                        f"评估要点：助手是否能从用户多次提到的子偏好中推理出用户喜欢「{answer.expected_super_category}」这个超类别。"
+                    )
+        
+        return "无"
+    
     def review(
         self,
         session: Session,
@@ -210,6 +425,7 @@ class ReviewerAgent:
         callbacks: list = None,
         formatter: Optional["ConsoleOutputFormatter"] = None,
         reasoning_max_length: int = 100,
+        answer_store: Optional["AnswerStore"] = None,
     ) -> Dict[str, Any]:
         """
         审核一个 session 中的助手回复
@@ -223,14 +439,37 @@ class ReviewerAgent:
             callbacks: LangChain 回调
             formatter: 控制台格式化器（可选，用于输出结果）
             reasoning_max_length: 推理文字显示的最大长度
+            answer_store: 答案预存管理器（可选，用于 ground_truth 比对）
             
         Returns:
             审核结果字典，包含每条回复的评审和总体评价
         """
         session_id = session.id if session else None
         
-        # 提取所有助手回复
-        turns_to_review = self._extract_all_assistant_turns(session)
+        # 解析预存答案
+        ground_truth = self._resolve_ground_truth(session, answer_store)
+        
+        # 提取触发阶段的 turn（只审核这些 turn）
+        trigger_turns = self._extract_trigger_turns(session)
+        
+        # 没有触发 turn 且没有 ground_truth → 跳过审核
+        if not trigger_turns and ground_truth == "无":
+            if formatter:
+                formatter.review_empty(session_id=session_id)
+            return {
+                "reviews": [],
+                "session_summary": {
+                    "total_turns_reviewed": 0,
+                    "average_score": None,
+                    "tool_hallucinations": 0,
+                    "memory_errors": 0,
+                    "common_issues": [],
+                    "overall_assessment": "本 session 无需审核（无触发阶段）"
+                }
+            }
+        
+        # 只审核 trigger_turns，不审核全部 turn
+        turns_to_review = trigger_turns if trigger_turns else self._extract_all_assistant_turns(session)
         
         if not turns_to_review:
             if formatter:
@@ -275,7 +514,7 @@ class ReviewerAgent:
                 tools_list.append(f"- {tool_name}: {tool_desc[:100]}..." if len(tool_desc) > 100 else f"- {tool_name}: {tool_desc}")
             tools_description = "\n".join(tools_list)
         
-        # 构建 payload
+        # 构建 payload（只传 trigger_turns 作为待审核内容）
         payload = {
             "user_profile": user_profile,
             "conversation_history": conversation_history,
@@ -285,6 +524,8 @@ class ReviewerAgent:
             "navigation_context": navigation_context,
             "available_tools": tools_description,
             "answer_turns": turns_to_review,
+            "ground_truth": ground_truth,
+            "trigger_turns": trigger_turns,
         }
         
         try:
@@ -294,6 +535,13 @@ class ReviewerAgent:
                 config["callbacks"] = callbacks
             
             result = self.chain.invoke(payload, config=config if config else None)
+            
+            # 防御性处理：LLM 可能返回 list 而非 dict
+            if isinstance(result, list):
+                result = {"reviews": result, "session_summary": {
+                    "total_turns_reviewed": len(result),
+                    "average_score": sum(r.get("overall_score", 0) for r in result if isinstance(r, dict)) / max(len(result), 1),
+                }}
             
             # 通过 formatter 输出详细审核结果
             if formatter:

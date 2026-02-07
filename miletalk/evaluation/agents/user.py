@@ -179,8 +179,11 @@ class UserAgent:
 
         # 补丁：memory 脚本的第一个阶段（memory_topic）且是 session 的第一个 turn，用户直接说唤醒词
         # 后续 turn 即使 memory_topic 开头也让用户正常回答
+        # 例外：时间冲突场景（scene_temporal_*）不使用唤醒词，用户直接提出冲突事件
         is_first_turn_of_session = len(session.turns) == 0
-        if schedule_type == "memory" and stage_index == 0 and is_first_turn_of_session:
+        scenario_id = script.schedule.scenario.id if script.schedule and script.schedule.scenario else ""
+        is_temporal_conflict = scenario_id.startswith("scene_temporal_")
+        if schedule_type == "memory" and stage_index == 0 and is_first_turn_of_session and not is_temporal_conflict:
             print(f"👤 [{timestamp}] [memory脚本首阶段·首轮] 自动返回唤醒词: \"面壁同学。\"")
             return {"type": "say", "text": "面壁同学。"}
 

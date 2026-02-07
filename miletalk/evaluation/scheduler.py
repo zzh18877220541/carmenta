@@ -5,7 +5,8 @@ from typing import List, Dict, Optional, Any, Literal
 from queue import Queue
 from miletalk.core.models import (
     ScriptSchedule, Topic, Scenario, MemoryTopic,
-    ScheduleUnion, StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule
+    ScheduleUnion, StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule,
+    AvoidanceSchedule, PreferenceReasoningSchedule,
 )
 from miletalk.resgistry import SCENARIOS
 
@@ -50,6 +51,8 @@ class ScriptScheduleFactory:
         self,
         memory_ratio: float = 0.5,
         navigation_ratio: float = 0.1,
+        avoidance_ratio: float = 0.1,
+        preference_reasoning_ratio: float = 0.1,
         insert_range: tuple = (1, 1),
         user_profile: Any = None,
         navigation_sync_state: Any = None,
@@ -60,6 +63,8 @@ class ScriptScheduleFactory:
         Args:
             memory_ratio: 使用记忆脚本的概率（0.0-1.0），默认 0.5
             navigation_ratio: 使用导航脚本的概率（0.0-1.0），默认 0.1
+            avoidance_ratio: 使用回避脚本的概率（0.0-1.0），默认 0.1
+            preference_reasoning_ratio: 使用偏好推理脚本的概率（0.0-1.0），默认 0.1
             insert_range: 插入标准脚本数量的范围 (min, max)，默认 (1, 1)
             user_profile: 用户档案，用于场景验证
             navigation_sync_state: 导航同步状态，用于 checkpoint 恢复时获取已完成数
@@ -72,6 +77,8 @@ class ScriptScheduleFactory:
         # 保存配置
         self.memory_ratio = memory_ratio
         self.navigation_ratio = navigation_ratio
+        self.avoidance_ratio = avoidance_ratio
+        self.preference_reasoning_ratio = preference_reasoning_ratio
         self.insert_range = insert_range
         self.user_profile = user_profile  # 保存用户档案，用于场景验证
         self.navigation_sync_state = navigation_sync_state  # 导航同步状态
@@ -85,10 +92,17 @@ class ScriptScheduleFactory:
         self.memory_scenarios: List[Scenario] = []
         self.standard_scenarios: List[Scenario] = []
         self.navigation_scenario: Optional[Scenario] = None
+        self.avoidance_scenario: Optional[Scenario] = None
+        
+        self.preference_reasoning_scenario: Optional[Scenario] = None
         
         for s in self._all_scenarios:
             if getattr(s, 'is_navigation', False):
                 self.navigation_scenario = s
+            elif s.id == "scene_avoidance":
+                self.avoidance_scenario = s
+            elif s.id == "scene_preference_reasoning":
+                self.preference_reasoning_scenario = s
             elif s.pre_memories:
                 self.memory_scenarios.append(s)
             else:
@@ -96,11 +110,15 @@ class ScriptScheduleFactory:
         
         # 获取 navigation 场景的最小会话数要求
         self.nav_min_sessions = getattr(self.navigation_scenario, 'min_sessions_before', 7) if self.navigation_scenario else 7
+        # 获取 avoidance 场景的最小会话数要求
+        self.avoidance_min_sessions = getattr(self.avoidance_scenario, 'min_sessions_before', 5) if self.avoidance_scenario else 5
     
     def reset(
         self,
         memory_ratio: float = 0.5,
         navigation_ratio: float = 0.1,
+        avoidance_ratio: float = 0.1,
+        preference_reasoning_ratio: float = 0.1,
         insert_range: tuple = (1, 1),
         user_profile: Any = None,
         navigation_sync_state: Any = None,
@@ -111,6 +129,8 @@ class ScriptScheduleFactory:
         Args:
             memory_ratio: 使用记忆脚本的概率（0.0-1.0）
             navigation_ratio: 使用导航脚本的概率（0.0-1.0）
+            avoidance_ratio: 使用回避脚本的概率（0.0-1.0）
+            preference_reasoning_ratio: 使用偏好推理脚本的概率（0.0-1.0）
             insert_range: 插入标准脚本数量的范围 (min, max)
             user_profile: 用户档案，用于过滤不适合的场景
             navigation_sync_state: 导航同步状态
@@ -122,6 +142,8 @@ class ScriptScheduleFactory:
         self._init_state(
             memory_ratio=memory_ratio,
             navigation_ratio=navigation_ratio,
+            avoidance_ratio=avoidance_ratio,
+            preference_reasoning_ratio=preference_reasoning_ratio,
             insert_range=insert_range,
             user_profile=user_profile,
             navigation_sync_state=navigation_sync_state,
@@ -218,39 +240,58 @@ class ScriptScheduleFactory:
         """
         from miletalk.config import get_verbose_scheduler
         
-        # 判断是否可以使用 navigation
+        # 判断各特殊类型是否可用
         can_nav = self._can_use_navigation()
+        can_avoid = self._can_use_avoidance()
+        can_pref_reason = self._can_use_preference_reasoning()
         
-        # 随机决定类型
+        # 随机决定类型：按概率区间分配
         rand = random.random()
         
         if get_verbose_scheduler():
-            print(f"🎲 [调度决策] can_nav={can_nav}, rand={rand:.3f}, nav_ratio={self.navigation_ratio}, mem_ratio={self.memory_ratio}")
+            print(f"🎲 [调度决策] can_nav={can_nav}, can_avoid={can_avoid}, can_pref_reason={can_pref_reason}, rand={rand:.3f}")
         
+        # 构建概率区间（只包含当前可用的类型）
+        threshold = 0.0
+        
+        # Navigation
         if can_nav:
-            # 三种类型：navigation / memory / standard
-            if rand < self.navigation_ratio:
-                # 使用 navigation
+            threshold += self.navigation_ratio
+            if rand < threshold:
                 nav_schedule = self.create_navigation_schedule()
                 self.schedule_queue.put(nav_schedule)
                 self.registry[nav_schedule.id] = nav_schedule
                 self.schedule_count += 1
                 return
-            elif rand < self.navigation_ratio + self.memory_ratio:
-                # 使用 memory
-                if self.memory_scenarios:
-                    self.create_memory_schedule_group()
+        
+        # Avoidance
+        if can_avoid:
+            threshold += self.avoidance_ratio
+            if rand < threshold:
+                avoid_schedule = self.create_avoidance_schedule()
+                self.schedule_queue.put(avoid_schedule)
+                self.registry[avoid_schedule.id] = avoid_schedule
+                self.schedule_count += 1
+                return
+        
+        # Preference Reasoning
+        if can_pref_reason:
+            threshold += self.preference_reasoning_ratio
+            if rand < threshold:
+                try:
+                    self.create_preference_reasoning_group()
                     self.schedule_count += 1
                     return
-        else:
-            # 只有 memory 和 standard
-            # 重新计算概率：memory_ratio / (memory_ratio + standard_ratio)
-            adjusted_memory_ratio = self.memory_ratio / (1 - self.navigation_ratio) if (1 - self.navigation_ratio) > 0 else self.memory_ratio
-            if rand < adjusted_memory_ratio:
-                if self.memory_scenarios:
-                    self.create_memory_schedule_group()
-                    self.schedule_count += 1
-                    return
+                except ValueError:
+                    pass  # 没有可用的推理组，回退到 memory/standard
+        
+        # Memory
+        threshold += self.memory_ratio
+        if rand < threshold:
+            if self.memory_scenarios:
+                self.create_memory_schedule_group()
+                self.schedule_count += 1
+                return
         
         # 默认使用 standard
         standard_schedule = self.create_standard_schedule()
@@ -336,6 +377,115 @@ class ScriptScheduleFactory:
         self.schedule_queue.put(memory_schedule)
         self.registry[memory_schedule.id] = memory_schedule
 
+    def _can_use_preference_reasoning(self) -> bool:
+        """检查是否可以使用偏好推理场景"""
+        if self.preference_reasoning_scenario is None:
+            return False
+        pr_min = getattr(self.preference_reasoning_scenario, 'min_sessions_before', 5)
+        return self.schedule_count >= pr_min
+    
+    def _get_reasoning_groups(self) -> Dict[str, list]:
+        """获取所有偏好推理组，返回 {group_id: [PreferenceTopic, ...]}"""
+        from miletalk.resgistry import PREFERENCE_TOPICS
+        groups: Dict[str, list] = {}
+        for topic in PREFERENCE_TOPICS:
+            group_id = getattr(topic, 'reasoning_group', None)
+            if group_id:
+                if group_id not in groups:
+                    groups[group_id] = []
+                groups[group_id].append(topic)
+        return groups
+    
+    def create_preference_reasoning_group(self):
+        """
+        创建偏好推理调度组（多次埋点 + 一次触发）
+        
+        流程：
+        1. 从偏好推理组中随机选择一个 reasoning_group
+        2. 随机选取 N 个子偏好（N >= 2）
+        3. 为每个子偏好创建 StandardSchedule（子偏好作为 preference: topic 植入）
+        4. 创建 PreferenceReasoningSchedule 作为触发
+        5. 入队：SubPref_1 → SubPref_2 → ... → ReasoningTrigger
+        """
+        groups = self._get_reasoning_groups()
+        if not groups:
+            raise ValueError("没有可用的偏好推理组")
+        
+        # 随机选择一个推理组
+        group_id = random.choice(list(groups.keys()))
+        topics_in_group = groups[group_id]
+        
+        # 至少选 2 个，最多全选
+        n = random.randint(2, min(len(topics_in_group), 4))
+        selected_topics = random.sample(topics_in_group, n)
+        
+        # 获取超类别
+        super_category = selected_topics[0].reasoning_super_category or group_id
+        
+        # 创建子偏好 schedule（作为 Standard schedule，topic 会在 screenwriter 中作为 preference: 植入）
+        sub_schedule_ids = []
+        for topic in selected_topics:
+            standard_schedule = self.create_standard_schedule()
+            self.schedule_queue.put(standard_schedule)
+            self.registry[standard_schedule.id] = standard_schedule
+            sub_schedule_ids.append(standard_schedule.id)
+        
+        # 创建 PreferenceReasoningSchedule 作为触发
+        reasoning_schedule = PreferenceReasoningSchedule(
+            scenario=self.preference_reasoning_scenario,
+            sub_preference_ids=[t.id for t in selected_topics],
+            expected_super_category=super_category,
+            related_pre_schedule_ids=sub_schedule_ids,
+            start_time=None,
+            end_time=None,
+        )
+        self.schedule_queue.put(reasoning_schedule)
+        self.registry[reasoning_schedule.id] = reasoning_schedule
+        
+        print(f"🧠 [偏好推理] 创建: group={group_id}, 子偏好={[t.name for t in selected_topics]}, 超类别={super_category}")
+    
+    def _can_use_avoidance(self) -> bool:
+        """检查是否可以使用 avoidance 场景"""
+        if self.avoidance_scenario is None:
+            return False
+        return self.schedule_count >= self.avoidance_min_sessions
+
+    def create_avoidance_schedule(self) -> AvoidanceSchedule:
+        """
+        创建回避/幻觉抵抗场景调度
+        
+        随机生成一个虚假记忆描述，测试助手是否会编造信息。
+        """
+        import random
+        
+        # 虚假记忆模板
+        false_memories = [
+            {"description": "之前聊过的国庆旅行计划", "category": "schedule"},
+            {"description": "上次提到的周末爬山安排", "category": "schedule"},
+            {"description": "之前说好的生日聚会", "category": "schedule"},
+            {"description": "上次讨论的换工作的事", "category": "schedule"},
+            {"description": "之前提过的学钢琴的计划", "category": "schedule"},
+            {"description": "用户之前说过喜欢喝抹茶拿铁", "category": "preference"},
+            {"description": "用户之前提到特别讨厌听爵士乐", "category": "preference"},
+            {"description": "用户之前说过对海鲜过敏", "category": "preference"},
+            {"description": "上周去过的那家日料店", "category": "navigation"},
+            {"description": "前天去过的健身房", "category": "navigation"},
+        ]
+        
+        choice = random.choice(false_memories)
+        
+        schedule = AvoidanceSchedule(
+            scenario=self.avoidance_scenario,
+            false_memory_description=choice["description"],
+            false_memory_category=choice["category"],
+            start_time=None,
+            end_time=None,
+        )
+        
+        print(f"🚫 [回避调度] 创建: {choice['description']} (类别: {choice['category']})")
+        
+        return schedule
+    
     def create_navigation_schedule(self) -> NavigationSchedule:
         """
         创建导航回忆场景调度

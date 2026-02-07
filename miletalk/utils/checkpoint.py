@@ -46,6 +46,9 @@ class PipelineState:
     # ===== 导航状态 =====
     navigation_records: List[Dict[str, Any]] = field(default_factory=list)
     
+    # ===== 答案预存状态 =====
+    answers: Dict[str, Any] = field(default_factory=dict)
+    
     # ===== 调度状态 =====
     # 注：调度队列不保存，恢复时重新生成（用户要求）
     total_groups: int = 0                   # 总组数
@@ -165,6 +168,7 @@ class CheckpointManager:
         sessions_completed: int = None,
         memories: List[Dict[str, Any]] = None,
         navigation_records: List[Dict[str, Any]] = None,
+        answers: Dict[str, Any] = None,
         total_groups: int = None,
         groups_started: int = None,
         config: Dict[str, Any] = None,
@@ -188,6 +192,8 @@ class CheckpointManager:
                 self._current_state.memories = memories
             if navigation_records is not None:
                 self._current_state.navigation_records = navigation_records
+            if answers is not None:
+                self._current_state.answers = answers
             if total_groups is not None:
                 self._current_state.total_groups = total_groups
             if groups_started is not None:
@@ -297,6 +303,7 @@ def restore_pipeline_from_state(
     state: PipelineState,
     memory_file_path: Optional[str] = None,
     navigation_file_path: Optional[str] = None,
+    answer_store=None,
 ):
     """
     从状态恢复 Pipeline 对象
@@ -305,6 +312,7 @@ def restore_pipeline_from_state(
         state: PipelineState 对象
         memory_file_path: 记忆文件路径
         navigation_file_path: 导航记录文件路径
+        answer_store: AnswerStore 实例（可选，用于恢复预存答案）
         
     Returns:
         元组 (user_profile, conversation, memory_tools, navigation_tools)
@@ -344,6 +352,11 @@ def restore_pipeline_from_state(
             record = NavigationRecord.model_validate(nav_dict)
             navigation_tools._records[record.id] = record
         navigation_tools.save_records()
+    
+    # 恢复 answer_store
+    if answer_store is not None and state.answers:
+        answer_store.clear_all()
+        answer_store.restore_from_dict(state.answers)
     
     return user_profile, conversation, memory_tools, navigation_tools
 
