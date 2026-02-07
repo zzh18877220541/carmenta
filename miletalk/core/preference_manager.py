@@ -8,7 +8,7 @@
 from __future__ import annotations
 from typing import List, Dict, Optional
 
-from miletalk.core.models import PreferenceTopic, PreferenceRecallTopic
+from miletalk.core.models import PreferenceTopic, PreferenceRecallTopic, ProceduralTopic, ProceduralRecallTopic
 
 
 class PreferenceTopicManager:
@@ -130,6 +130,76 @@ def reset_preference_topic_manager() -> None:
 def create_preference_topic_manager(preference_topics: List[PreferenceTopic]) -> PreferenceTopicManager:
     """创建新的偏好话题管理器实例（不影响全局实例）"""
     return PreferenceTopicManager(preference_topics)
+
+
+class ProceduralTopicManager:
+    """
+    程序性记忆话题管理器
+    
+    与 PreferenceTopicManager 完全同构的解锁机制：
+    - 首次选择 procedural_setup → 使用该话题，执行后解锁
+    - 再次选择已解锁的 procedural_setup → 替换为 linked_recall_topic
+    """
+    
+    def __init__(self, procedural_topics: List[ProceduralTopic]):
+        self._topics: Dict[str, ProceduralTopic] = {
+            topic.id: topic for topic in procedural_topics
+        }
+        self._unlocked: Dict[str, bool] = {
+            topic.id: topic.is_unlocked for topic in procedural_topics
+        }
+    
+    @property
+    def topics(self) -> List[ProceduralTopic]:
+        return list(self._topics.values())
+    
+    def is_unlocked(self, topic_id: str) -> bool:
+        return self._unlocked.get(topic_id, False)
+    
+    def unlock(self, topic_id: str) -> bool:
+        if topic_id in self._unlocked:
+            self._unlocked[topic_id] = True
+            return True
+        return False
+    
+    def reset(self) -> None:
+        for topic_id, topic in self._topics.items():
+            self._unlocked[topic_id] = topic.is_unlocked
+    
+    def process_selected_topic(self, topic_id: str) -> Optional[ProceduralTopic | ProceduralRecallTopic]:
+        topic = self._topics.get(topic_id)
+        if topic is None:
+            return None
+        if self._unlocked.get(topic_id, False):
+            if topic.linked_recall_topic:
+                return topic.linked_recall_topic[0]
+            return topic
+        else:
+            return topic
+    
+    def process_script_topics(self, topic_ids: List[str]) -> None:
+        for topic_id in topic_ids:
+            if topic_id in self._unlocked and not self._unlocked[topic_id]:
+                self.unlock(topic_id)
+                print(f"🔓 [程序性记忆] 已解锁: {self._topics[topic_id].name}")
+
+
+_procedural_topic_manager: Optional[ProceduralTopicManager] = None
+
+
+def get_procedural_topic_manager() -> ProceduralTopicManager:
+    """获取全局程序性记忆话题管理器实例（延迟初始化）"""
+    global _procedural_topic_manager
+    if _procedural_topic_manager is None:
+        from miletalk.resgistry import PROCEDURAL_TOPICS
+        _procedural_topic_manager = ProceduralTopicManager(PROCEDURAL_TOPICS)
+    return _procedural_topic_manager
+
+
+def reset_procedural_topic_manager() -> None:
+    global _procedural_topic_manager
+    if _procedural_topic_manager is not None:
+        _procedural_topic_manager.reset()
 
 
 

@@ -15,7 +15,7 @@ from pydantic import TypeAdapter
 
 from miletalk.core.models import (
     Scenario, GeneralTopic, ToolCallTopic,
-    PreferenceTopic
+    PreferenceTopic, ProceduralTopic,
 )
 
 BASE_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -23,11 +23,13 @@ BASE_DIR = Path(__file__).resolve().parents[1] / "data"
 SCENARIOS_PATH = BASE_DIR / "scenarios.yaml"
 TOPICS_PATH = BASE_DIR / "topics.yaml"
 PREFERENCE_TOPICS_PATH = BASE_DIR / "preference_topic.yaml"
+PROCEDURAL_TOPICS_PATH = BASE_DIR / "procedural_topic.yaml"
 
 # 创建类型适配器
 ScenarioListAdapter = TypeAdapter(List[Scenario])
 GeneralTopicListAdapter = TypeAdapter(List[GeneralTopic])
 PreferenceTopicListAdapter = TypeAdapter(List[PreferenceTopic])
+ProceduralTopicListAdapter = TypeAdapter(List[ProceduralTopic])
 
 # 加载场景
 with SCENARIOS_PATH.open(encoding="utf-8") as fp:
@@ -78,8 +80,14 @@ with PREFERENCE_TOPICS_PATH.open(encoding="utf-8") as fp:
     _preference_topics_raw = yaml.safe_load(fp)
     PREFERENCE_TOPICS: List[PreferenceTopic] = PreferenceTopicListAdapter.validate_python(_preference_topics_raw)
 
+# 加载程序性记忆话题
+with PROCEDURAL_TOPICS_PATH.open(encoding="utf-8") as fp:
+    _procedural_topics_raw = yaml.safe_load(fp)
+    PROCEDURAL_TOPICS: List[ProceduralTopic] = ProceduralTopicListAdapter.validate_python(_procedural_topics_raw)
+
 # 原始数据（用于调试）
 SCENARIOS_RAW = _scenarios_raw
 TOPICS_RAW = _topics_raw
 TOOL_TOPICS_RAW = [{"id": t.id, "name": t.name, "description": t.description} for t in TOOL_TOPICS]
 PREFERENCE_TOPICS_RAW = _preference_topics_raw
+PROCEDURAL_TOPICS_RAW = _procedural_topics_raw

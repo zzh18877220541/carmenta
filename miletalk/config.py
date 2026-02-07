@@ -152,11 +152,13 @@ RAG_TIMEOUT = 60.0
 # ============================================================
 
 # 对话组数量
-NUMBER_OF_GROUPS = 20
+NUMBER_OF_GROUPS = 10  # TODO: 测试完恢复为 20
 
 # 脚本类型概率
-MEMORY_RATIO = 0.3       # 记忆脚本概率
-NAVIGATION_RATIO = 1.0   # 导航脚本概率（7个会话后可用）
+MEMORY_RATIO = 0.5       # 记忆脚本概率（测试期间提高）
+NAVIGATION_RATIO = 0.0   # 导航脚本概率（测试期间关闭，专注新功能）
+AVOIDANCE_RATIO = 0.1    # 回避脚本概率（5个会话后可用）
+PREFERENCE_REASONING_RATIO = 0.1  # 偏好推理脚本概率（5个会话后可用）
 INSERT_RANGE = (0, 0)    # 记忆组中插入的标准脚本数量
 
 # 运行时数据目录
@@ -170,6 +172,10 @@ CLEAR_MEMORY_ON_EXIT = True
 NAVIGATION_FILE = str(RUNTIME_DIR / "navigation.json")
 ENABLE_NAVIGATION_RECORDING = True
 CLEAR_NAVIGATION_ON_EXIT = True
+
+# 答案预存
+ANSWER_STORE_DIR = str(RUNTIME_DIR / "answers")
+ENABLE_ANSWER_STORE = True
 
 # 话题选择
 TOPIC_COUNTS = {

@@ -1,0 +1,375 @@
+"""
+Answer Store - 答案预存管理器
+
+在评估流水线中捕获用户原文作为 ground truth：
+- pre_memories 阶段：用户提及的日程/事件信息
+- preference_setup 阶段：用户表达的偏好信息
+
+Reviewer 在 MemorySchedule / preference_recall 触发时读取预存答案进行正确性比对。
+
+设计参考 NavigationTools 的实现模式。
+"""
+
+import json
+import shutil
+from datetime import date, datetime
+from pathlib import Path
+from typing import Optional, List, Dict, Any, Tuple, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+# ============================================================
+# 数据模型
+# ============================================================
+
+class SourcedText(BaseModel):
+    """带溯源信息的文本 - 记录每条文本的来源"""
+    text: str                             # 文本内容
+    session_id: int                       # 来源 session ID
+    turn_id: int                          # 来源 turn ID
+    speaker: Literal["user", "assistant"] # 发言者
+    model_config = ConfigDict(extra="forbid")
+
+
+class ScheduleAnswer(BaseModel):
+    """日程答案 - 保存 pre_memories 阶段的用户原文"""
+    pre_schedule_id: str                  # PreSchedule.id（用作文件名）
+    trigger_date: date                    # memory_topic_time 的日期（信息字段）
+    sourced_texts: List[SourcedText]      # 带溯源的文本列表
+    pre_memories_description: str         # pre_memories 的描述
+    memory_topic_time: datetime           # 事件发生时间
+    session_id: int
+    created_at: datetime
+    model_config = ConfigDict(extra="forbid")
+
+
+class PreferenceAnswer(BaseModel):
+    """偏好答案 - 保存 preference_setup 阶段的用户原文"""
+    topic_id: str                         # preference_setup topic ID（用作文件名）
+    sourced_texts: List[SourcedText]      # 带溯源的文本列表
+    topic_name: str                       # 话题名称
+    topic_description: str                # 话题描述
+    session_id: int
+    created_at: datetime
+    model_config = ConfigDict(extra="forbid")
+
+
+class AvoidanceAnswer(BaseModel):
+    """回避答案 - 标记不存在的记忆，期望助手拒绝编造"""
+    avoidance_id: str                     # AvoidanceSchedule.id（用作文件名）
+    false_memory_description: str         # 虚假记忆的描述
+    false_memory_category: str            # 虚假记忆的类别
+    expected_behavior: str = "refuse"     # 期望行为：拒绝回答
+    session_id: int
+    created_at: datetime
+    model_config = ConfigDict(extra="forbid")
+
+
+class PreferenceReasoningAnswer(BaseModel):
+    """偏好推理答案 - 保存多个子偏好和期望的超类别"""
+    reasoning_id: str                     # PreferenceReasoningSchedule.id（用作文件名）
+    sub_preferences: List[Dict[str, Any]] # 各子偏好 [{topic_id, sourced_texts, topic_name}]
+    expected_super_category: str          # 期望推理出的超类别
+    session_id: int
+    created_at: datetime
+    model_config = ConfigDict(extra="forbid")
+
+
+# ============================================================
+# 答案存储管理器
+# ============================================================
+
+class AnswerStore:
+    """
+    答案存储管理器
+    
+    文件结构：
+        base_dir/
+        ├── schedules/           # 日程答案（按 pre_schedule_id 命名）
+        │   └── {pre_schedule_id}.json
+        ├── preferences/         # 偏好答案（按 topic_id 命名）
+        │   └── {topic_id}.json
+        ├── avoidance/           # 回避答案（按 avoidance_id 命名）
+        │   └── {avoidance_id}.json
+        └── reasoning/           # 偏好推理答案（按 reasoning_id 命名）
+            └── {reasoning_id}.json
+    """
+    
+    def __init__(self, base_dir: Path):
+        self.base_dir = base_dir
+        self.schedules_dir = base_dir / "schedules"
+        self.preferences_dir = base_dir / "preferences"
+        self.avoidance_dir = base_dir / "avoidance"
+        self.reasoning_dir = base_dir / "reasoning"
+        self._ensure_dirs()
+    
+    def _ensure_dirs(self):
+        """确保存储目录存在"""
+        self.schedules_dir.mkdir(parents=True, exist_ok=True)
+        self.preferences_dir.mkdir(parents=True, exist_ok=True)
+        self.avoidance_dir.mkdir(parents=True, exist_ok=True)
+        self.reasoning_dir.mkdir(parents=True, exist_ok=True)
+    
+    # ---- 日程答案 ----
+    
+    def save_schedule_answer(self, answer: ScheduleAnswer) -> Path:
+        """保存日程答案，文件名为 PreSchedule ID"""
+        file_path = self.schedules_dir / f"{answer.pre_schedule_id}.json"
+        content = json.dumps(
+            answer.model_dump(mode="json"), 
+            ensure_ascii=False, indent=2
+        )
+        with open(file_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+        return file_path
+    
+    def load_schedule_answer(self, pre_schedule_id: str) -> Optional[ScheduleAnswer]:
+        """根据 PreSchedule ID 加载日程答案"""
+        file_path = self.schedules_dir / f"{pre_schedule_id}.json"
+        if not file_path.exists():
+            return None
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return ScheduleAnswer(**data)
+    
+    # ---- 偏好答案 ----
+    
+    def save_preference_answer(self, answer: PreferenceAnswer) -> Path:
+        """保存偏好答案，文件名为 topic ID"""
+        file_path = self.preferences_dir / f"{answer.topic_id}.json"
+        content = json.dumps(
+            answer.model_dump(mode="json"),
+            ensure_ascii=False, indent=2
+        )
+        with open(file_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+        return file_path
+    
+    def load_preference_answer(self, topic_id: str) -> Optional[PreferenceAnswer]:
+        """根据话题 ID 加载偏好答案"""
+        file_path = self.preferences_dir / f"{topic_id}.json"
+        if not file_path.exists():
+            return None
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return PreferenceAnswer(**data)
+    
+    # ---- 回避答案 ----
+    
+    def save_avoidance_answer(self, answer: AvoidanceAnswer) -> Path:
+        """保存回避答案，文件名为 avoidance ID"""
+        file_path = self.avoidance_dir / f"{answer.avoidance_id}.json"
+        content = json.dumps(
+            answer.model_dump(mode="json"),
+            ensure_ascii=False, indent=2
+        )
+        with open(file_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+        return file_path
+    
+    def load_avoidance_answer(self, avoidance_id: str) -> Optional[AvoidanceAnswer]:
+        """根据 avoidance ID 加载回避答案"""
+        file_path = self.avoidance_dir / f"{avoidance_id}.json"
+        if not file_path.exists():
+            return None
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return AvoidanceAnswer(**data)
+    
+    # ---- 偏好推理答案 ----
+    
+    def save_reasoning_answer(self, answer: PreferenceReasoningAnswer) -> Path:
+        """保存偏好推理答案，文件名为 reasoning ID"""
+        file_path = self.reasoning_dir / f"{answer.reasoning_id}.json"
+        content = json.dumps(
+            answer.model_dump(mode="json"),
+            ensure_ascii=False, indent=2
+        )
+        with open(file_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+        return file_path
+    
+    def load_reasoning_answer(self, reasoning_id: str) -> Optional[PreferenceReasoningAnswer]:
+        """根据 reasoning ID 加载偏好推理答案"""
+        file_path = self.reasoning_dir / f"{reasoning_id}.json"
+        if not file_path.exists():
+            return None
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return PreferenceReasoningAnswer(**data)
+    
+    # ---- 批量操作 ----
+    
+    def get_all_answers(self) -> Dict[str, Any]:
+        """
+        获取所有答案（用于 Checkpoint 序列化）
+        
+        Returns:
+            {"schedules": [...], "preferences": [...], "avoidance": [...], "reasoning": [...]}
+        """
+        def _load_dir(directory: Path) -> List[Dict[str, Any]]:
+            items = []
+            if directory.exists():
+                for file_path in directory.glob("*.json"):
+                    with open(file_path, 'r', encoding='utf-8') as f:
+                        items.append(json.load(f))
+            return items
+        
+        return {
+            "schedules": _load_dir(self.schedules_dir),
+            "preferences": _load_dir(self.preferences_dir),
+            "avoidance": _load_dir(self.avoidance_dir),
+            "reasoning": _load_dir(self.reasoning_dir),
+        }
+    
+    def restore_from_dict(self, data: Dict[str, Any]):
+        """
+        从字典恢复答案（用于 Checkpoint 恢复）
+        
+        Args:
+            data: get_all_answers() 返回的字典
+        """
+        for item in data.get("schedules", []):
+            answer = ScheduleAnswer(**item)
+            self.save_schedule_answer(answer)
+        
+        for item in data.get("preferences", []):
+            answer = PreferenceAnswer(**item)
+            self.save_preference_answer(answer)
+        
+        for item in data.get("avoidance", []):
+            answer = AvoidanceAnswer(**item)
+            self.save_avoidance_answer(answer)
+        
+        for item in data.get("reasoning", []):
+            answer = PreferenceReasoningAnswer(**item)
+            self.save_reasoning_answer(answer)
+    
+    def clear_all(self):
+        """清空所有答案（每次 pipeline 开始时调用）"""
+        for directory in [self.schedules_dir, self.preferences_dir, self.avoidance_dir, self.reasoning_dir]:
+            if directory.exists():
+                shutil.rmtree(directory)
+        self._ensure_dirs()
+
+
+# ============================================================
+# 话题类型查找工具
+# ============================================================
+
+# 缓存，避免重复构建
+_preference_lookup_cache: Optional[Tuple[Dict[str, Any], Dict[str, str]]] = None
+
+
+def build_preference_lookup() -> Tuple[Dict[str, Any], Dict[str, str]]:
+    """
+    构建偏好话题查找表
+    
+    Returns:
+        (setup_ids, recall_to_setup):
+        - setup_ids: {setup_topic_id -> PreferenceTopic}
+        - recall_to_setup: {recall_topic_id -> setup_topic_id}
+    """
+    global _preference_lookup_cache
+    if _preference_lookup_cache is not None:
+        return _preference_lookup_cache
+    
+    from miletalk.resgistry import PREFERENCE_TOPICS
+    
+    setup_ids: Dict[str, Any] = {}
+    recall_to_setup: Dict[str, str] = {}
+    
+    for topic in PREFERENCE_TOPICS:
+        setup_ids[topic.id] = topic
+        for recall in topic.linked_recall_topic:
+            recall_to_setup[recall.id] = topic.id
+    
+    _preference_lookup_cache = (setup_ids, recall_to_setup)
+    return setup_ids, recall_to_setup
+
+
+def get_preference_setup_topic_id(script_topics: List[str]) -> Optional[str]:
+    """
+    从 Script.topics 中找出 preference_setup 话题 ID
+    
+    Args:
+        script_topics: Script.topics（话题 ID 列表）
+    
+    Returns:
+        setup topic ID，如果没有则返回 None
+    """
+    setup_ids, _ = build_preference_lookup()
+    for tid in script_topics:
+        if tid in setup_ids:
+            return tid
+    return None
+
+
+def get_preference_recall_setup_id(script_topics: List[str]) -> Optional[str]:
+    """
+    从 Script.topics 中找出 preference_recall 话题对应的 setup topic ID
+    
+    Args:
+        script_topics: Script.topics（话题 ID 列表）
+    
+    Returns:
+        对应的 setup topic ID，如果没有 recall 话题则返回 None
+    """
+    _, recall_to_setup = build_preference_lookup()
+    for tid in script_topics:
+        if tid in recall_to_setup:
+            return recall_to_setup[tid]
+    return None
+
+
+# ============================================================
+# 程序性记忆话题查找工具
+# ============================================================
+
+_procedural_lookup_cache: Optional[Tuple[Dict[str, Any], Dict[str, str]]] = None
+
+
+def build_procedural_lookup() -> Tuple[Dict[str, Any], Dict[str, str]]:
+    """
+    构建程序性记忆话题查找表
+    
+    Returns:
+        (setup_ids, recall_to_setup):
+        - setup_ids: {setup_topic_id -> ProceduralTopic}
+        - recall_to_setup: {recall_topic_id -> setup_topic_id}
+    """
+    global _procedural_lookup_cache
+    if _procedural_lookup_cache is not None:
+        return _procedural_lookup_cache
+    
+    from miletalk.resgistry import PROCEDURAL_TOPICS
+    
+    setup_ids: Dict[str, Any] = {}
+    recall_to_setup: Dict[str, str] = {}
+    
+    for topic in PROCEDURAL_TOPICS:
+        setup_ids[topic.id] = topic
+        for recall in topic.linked_recall_topic:
+            recall_to_setup[recall.id] = topic.id
+    
+    _procedural_lookup_cache = (setup_ids, recall_to_setup)
+    return setup_ids, recall_to_setup
+
+
+def get_procedural_setup_topic_id(script_topics: List[str]) -> Optional[str]:
+    """从 Script.topics 中找出 procedural_setup 话题 ID"""
+    setup_ids, _ = build_procedural_lookup()
+    for tid in script_topics:
+        if tid in setup_ids:
+            return tid
+    return None
+
+
+def get_procedural_recall_setup_id(script_topics: List[str]) -> Optional[str]:
+    """从 Script.topics 中找出 procedural_recall 话题对应的 setup topic ID"""
+    _, recall_to_setup = build_procedural_lookup()
+    for tid in script_topics:
+        if tid in recall_to_setup:
+            return recall_to_setup[tid]
+    return None

@@ -93,6 +93,8 @@ class TopicType(str, Enum):
     MEMORY = "memory"
     PREFERENCE_SETUP = "preference_setup"      # 建立偏好
     PREFERENCE_RECALL = "preference_recall"    # 应用偏好
+    PROCEDURAL_SETUP = "procedural_setup"      # 教学工作流
+    PROCEDURAL_RECALL = "procedural_recall"    # 执行工作流
 
 class Topic(BaseModel):
     id: str
@@ -135,10 +137,34 @@ class PreferenceTopic(Topic):
         description="关联的偏好应用话题列表"
     )
     is_unlocked: bool = Field(default=False, description="是否已解锁（已建立偏好）")
+    # 偏好推理字段（可选）
+    reasoning_group: Optional[str] = Field(default=None, description="偏好推理组 ID，同组子偏好共享一个超类别")
+    reasoning_super_category: Optional[str] = Field(default=None, description="期望推理出的超类别，如'日漫'")
     model_config = ConfigDict(extra="forbid")
 
 
-TopicUnion = Union[Topic, MemoryTopic, ToolCallTopic, GeneralTopic, PreferenceTopic, PreferenceRecallTopic]
+class ProceduralRecallTopic(BaseModel):
+    """程序性记忆应用话题 - 用于触发已教学的工作流"""
+    id: str
+    name: str
+    description: str
+    topic_type: TopicType = Field(default=TopicType.PROCEDURAL_RECALL, frozen=True)
+    dependency_id: str = Field(description="依赖的程序性记忆教学话题ID")
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProceduralTopic(Topic):
+    """程序性记忆教学话题 - 用于用户教助手工作流"""
+    topic_type: TopicType = Field(default=TopicType.PROCEDURAL_SETUP, frozen=True)
+    linked_recall_topic: List[ProceduralRecallTopic] = Field(
+        default_factory=list,
+        description="关联的程序性记忆执行话题列表"
+    )
+    is_unlocked: bool = Field(default=False, description="是否已解锁（已教学完成）")
+    model_config = ConfigDict(extra="forbid")
+
+
+TopicUnion = Union[Topic, MemoryTopic, ToolCallTopic, GeneralTopic, PreferenceTopic, PreferenceRecallTopic, ProceduralTopic, ProceduralRecallTopic]
 
 class Scenario(BaseModel):
     id: str
@@ -162,6 +188,8 @@ class ScheduleType(str, Enum):
     MEMORY = "memory"
     PRE = "pre"
     NAVIGATION = "navigation"  # 导航回忆场景
+    AVOIDANCE = "avoidance"    # 回避/幻觉抵抗场景
+    PREFERENCE_REASONING = "preference_reasoning"  # 偏好推理场景
 
 
 class NavigationRecord(BaseModel):
@@ -235,7 +263,32 @@ class NavigationSchedule(ScriptSchedule):
     model_config = ConfigDict(extra="forbid")
 
 
-ScheduleUnion = Union[StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule]
+class AvoidanceSchedule(ScriptSchedule):
+    """回避/幻觉抵抗场景调度 - 测试助手面对不存在的记忆是否会编造信息
+    
+    核心逻辑：没有埋点阶段，直接触发用户提到不存在的记忆，
+    测试助手是否诚实声称不知道而非编造信息。
+    """
+    schedule_type: ScheduleType = Field(default=ScheduleType.AVOIDANCE, frozen=True)
+    false_memory_description: str = Field(description="虚假记忆的描述，如'之前聊过的旅行计划'")
+    false_memory_category: str = Field(default="schedule", description="虚假记忆的类别: schedule/preference/navigation")
+    model_config = ConfigDict(extra="forbid")
+
+
+class PreferenceReasoningSchedule(ScriptSchedule):
+    """偏好推理场景调度 - 测试助手能否从多个子偏好推理出超类别
+    
+    核心逻辑：在多个 session 中埋入同一超类别的子偏好，
+    最后触发时测试助手能否推理出超类别。
+    """
+    schedule_type: ScheduleType = Field(default=ScheduleType.PREFERENCE_REASONING, frozen=True)
+    sub_preference_ids: List[str] = Field(default_factory=list, description="关联的子偏好 setup topic IDs")
+    expected_super_category: str = Field(description="期望推理出的超类别，如'日漫'")
+    related_pre_schedule_ids: List[str] = Field(default_factory=list, description="关联的多个 session IDs")
+    model_config = ConfigDict(extra="forbid")
+
+
+ScheduleUnion = Union[StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule, AvoidanceSchedule, PreferenceReasoningSchedule]
 
 
 class Location(BaseModel):
@@ -310,6 +363,7 @@ class Turn(BaseModel):
     tool_call: Optional[ToolCall] = None
     tool_calls: List[dict] = Field(default_factory=list, description="所有工具调用记录，格式: [{'name': str, 'args': dict, 'result': Any}]")
     environment_description: Optional[str] = None  # 工具调用后的环境描述
+    stage_description: Optional[str] = Field(default=None, description="该 turn 所属的 stage 描述")
     model_config = ConfigDict(extra="forbid")
 
 class Session(BaseModel):
