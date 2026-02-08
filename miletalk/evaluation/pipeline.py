@@ -1461,6 +1461,22 @@ class EvaluationPipeline:
                     self.output_manager.save_review_results(review_results)
                 except Exception:
                     pass
+            # 输出性能报告
+            try:
+                import time as _time_mod_int
+                _elapsed = _time_mod_int.monotonic() - _pipeline_start_time
+                if self.formatter:
+                    from miletalk.utils.token_tracker import get_token_tracker, is_token_tracking_enabled
+                    _ti = _to = 0
+                    _tc = 0.0
+                    if is_token_tracking_enabled():
+                        _s = get_token_tracker().get_total_stats()
+                        _ti, _to, _tc = _s["total_input"], _s["total_output"], _s["total_cost_usd"]
+                    self.formatter.conversation_metrics(_elapsed, _ti, _to, _tc)
+            except NameError:
+                pass  # _pipeline_start_time 尚未定义（启动阶段就中断）
+            except Exception:
+                pass
             cleanup_memory()
             cleanup_navigation()
             self.assistant.cleanup()
