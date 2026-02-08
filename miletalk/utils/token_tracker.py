@@ -49,6 +49,8 @@ MODEL_PRICING = {
     "gemini-1.5-flash": (0.075, 0.30),
     "gemini-1.5-pro": (1.25, 5.0),
     "gemini-2.0-flash": (0.10, 0.40),
+    "gemini-3-flash": (0.50, 3.00),     # Gemini 3 Flash
+    "gemini-2.5-flash": (0.15, 0.60),   # Gemini 2.5 Flash
     
     # 默认（未知模型）
     "default": (1.0, 3.0),
@@ -351,6 +353,56 @@ class TokenTracker:
                 "cost_cny": total_cost_usd * USD_TO_CNY,
                 "total_tokens": total_tokens,
                 "call_count": sum(s.call_count for s in self.agent_stats.values()),
+            }
+    
+    def get_session_stats(self, session_id: int) -> dict:
+        """获取指定 session 的 token 统计
+        
+        Args:
+            session_id: 会话 ID
+            
+        Returns:
+            dict: {
+                "total_input": int,
+                "total_output": int,
+                "total_cost_usd": float,
+                "agent_breakdown": {"agent_name": {"input": int, "output": int, "cost": float}}
+            }
+        """
+        with self._data_lock:
+            session_records = [r for r in self.all_records if r.session_id == session_id]
+            agent_breakdown: Dict[str, Dict] = {}
+            for r in session_records:
+                if r.agent not in agent_breakdown:
+                    agent_breakdown[r.agent] = {"input": 0, "output": 0, "cost": 0.0}
+                agent_breakdown[r.agent]["input"] += r.input_tokens
+                agent_breakdown[r.agent]["output"] += r.output_tokens
+                agent_breakdown[r.agent]["cost"] += r.total_cost_usd
+            return {
+                "total_input": sum(r.input_tokens for r in session_records),
+                "total_output": sum(r.output_tokens for r in session_records),
+                "total_cost_usd": sum(r.total_cost_usd for r in session_records),
+                "agent_breakdown": agent_breakdown,
+            }
+    
+    def get_total_stats(self) -> dict:
+        """获取全局累计 token 统计
+        
+        Returns:
+            dict: {
+                "total_input": int,
+                "total_output": int, 
+                "total_cost_usd": float,
+            }
+        """
+        with self._data_lock:
+            total_input = sum(s.total_input_tokens for s in self.agent_stats.values())
+            total_output = sum(s.total_output_tokens for s in self.agent_stats.values())
+            total_cost_usd = sum(s.total_cost_usd for s in self.agent_stats.values())
+            return {
+                "total_input": total_input,
+                "total_output": total_output,
+                "total_cost_usd": total_cost_usd,
             }
 
 

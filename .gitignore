@@ -62,6 +62,3 @@ output/
 # Runtime data (generated during execution)
 data/runtime/*
 !data/runtime/.gitkeep
-
-# Address cache (generated during execution)
-data/address_cache/

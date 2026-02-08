@@ -89,35 +89,63 @@ def random_select_topics(
         min(tool_count, len(tool_topics))
     )
     
-    # 随机选择偏好话题（应用解锁逻辑）
+    # 随机选择偏好话题（优先已解锁话题以保底 recall）
     pref_manager = get_preference_topic_manager()
-    candidate_prefs = random.sample(
-        preference_topics,
-        min(preference_count * 2, len(preference_topics))
-    )
-    
     selected_preference = []
-    for topic in candidate_prefs:
-        if len(selected_preference) >= preference_count:
-            break
-        processed = pref_manager.process_selected_topic(topic.id)
+    
+    # 优先：如果有已解锁的 setup 话题，优先选取以触发 recall
+    unlocked_pref_ids = pref_manager.get_unlocked_setup_ids()
+    if unlocked_pref_ids:
+        # 从已解锁话题中随机选一个
+        priority_id = random.choice(unlocked_pref_ids)
+        processed = pref_manager.process_selected_topic(priority_id)
         if processed:
             selected_preference.append(processed)
     
-    # 随机选择程序性记忆话题（应用解锁逻辑）
+    # 如果还没选够，从全部候选中补充
+    if len(selected_preference) < preference_count:
+        remaining_count = preference_count - len(selected_preference)
+        already_selected_ids = {t.id for t in selected_preference}
+        remaining_candidates = [t for t in preference_topics if t.id not in already_selected_ids]
+        candidate_prefs = random.sample(
+            remaining_candidates,
+            min(remaining_count * 2, len(remaining_candidates))
+        )
+        for topic in candidate_prefs:
+            if len(selected_preference) >= preference_count:
+                break
+            processed = pref_manager.process_selected_topic(topic.id)
+            if processed:
+                selected_preference.append(processed)
+    
+    # 随机选择程序性记忆话题（优先已解锁话题以保底 recall）
     selected_procedural = []
     if procedural_topics and procedural_count > 0:
         proc_manager = get_procedural_topic_manager()
-        candidate_procs = random.sample(
-            procedural_topics,
-            min(procedural_count * 2, len(procedural_topics))
-        )
-        for topic in candidate_procs:
-            if len(selected_procedural) >= procedural_count:
-                break
-            processed = proc_manager.process_selected_topic(topic.id)
+        
+        # 优先：如果有已解锁的 setup 话题，优先选取以触发 recall
+        unlocked_proc_ids = proc_manager.get_unlocked_setup_ids()
+        if unlocked_proc_ids:
+            priority_id = random.choice(unlocked_proc_ids)
+            processed = proc_manager.process_selected_topic(priority_id)
             if processed:
                 selected_procedural.append(processed)
+        
+        # 如果还没选够，从全部候选中补充
+        if len(selected_procedural) < procedural_count:
+            remaining_count = procedural_count - len(selected_procedural)
+            already_selected_ids = {t.id for t in selected_procedural}
+            remaining_candidates = [t for t in procedural_topics if t.id not in already_selected_ids]
+            candidate_procs = random.sample(
+                remaining_candidates,
+                min(remaining_count * 2, len(remaining_candidates))
+            )
+            for topic in candidate_procs:
+                if len(selected_procedural) >= procedural_count:
+                    break
+                processed = proc_manager.process_selected_topic(topic.id)
+                if processed:
+                    selected_procedural.append(processed)
     
     # 收集所有选中的话题 ID
     raw_ids = (
@@ -628,6 +656,9 @@ class ScreenwriterAgent:
                 memory_topics = schedule.pre_memories
             elif isinstance(schedule, MemorySchedule):
                 schedule_type = "memory"
+            else:
+                # AvoidanceSchedule / PreferenceReasoningSchedule 等使用 standard 提示词
+                schedule_type = "standard"
 
             scenario_name = getattr(schedule.scenario, "name", "未知场景")
             _log(f"[编剧] 准备生成 {schedule_type.upper()} 脚本 · 场景: {scenario_name}", "info")

@@ -5,6 +5,7 @@ Console Output Formatter - 控制台输出格式化器
 线程安全实现，支持并行生成
 """
 
+from typing import Dict
 from .base import OutputFormatter
 from miletalk.core.models import Turn, UserProfile
 import threading
@@ -713,6 +714,69 @@ class ConsoleOutputFormatter(OutputFormatter):
         with self._output_lock:
             timestamp = datetime.now().strftime("%H:%M:%S")
             print(self._colorize(f"\n  ❌ [{timestamp}] {message}", "error"))
+    
+    def assistant_latency(self, turn_id: int, latency_seconds: float):
+        """输出助手回复延迟（线程安全）"""
+        with self._output_lock:
+            print(self._colorize(f"    [Turn {turn_id}] TTFT: {latency_seconds:.2f}s", "detail"))
+    
+    def session_metrics(self, session_id: int, visible_tokens: Dict[str, int], agent_stats: Dict[str, Dict]):
+        """输出 session 级性能指标（线程安全）"""
+        with self._output_lock:
+            divider = "─" * 50
+            print(self._colorize(f"\n  {divider}", "divider"))
+            print(self._colorize(f"  Session {session_id} Metrics", "session"))
+            print(self._colorize(f"  {divider}", "divider"))
+            
+            # 可见 token
+            user_tokens = visible_tokens.get("user", 0)
+            assistant_tokens = visible_tokens.get("assistant", 0)
+            total_visible = visible_tokens.get("total", 0)
+            print(self._colorize(f"    Visible tokens: {total_visible:,} (user: {user_tokens:,}, assistant: {assistant_tokens:,})", "detail"))
+            
+            # Agent token 明细
+            if agent_stats:
+                total_agent_input = sum(s.get("input", 0) for s in agent_stats.values())
+                total_agent_output = sum(s.get("output", 0) for s in agent_stats.values())
+                total_agent_cost = sum(s.get("cost", 0.0) for s in agent_stats.values())
+                print(self._colorize(f"    Agent tokens:   {total_agent_input + total_agent_output:,} (input: {total_agent_input:,}, output: {total_agent_output:,})", "detail"))
+                print(self._colorize(f"    Session cost:   ${total_agent_cost:.4f}", "detail"))
+                
+                # 按 agent 明细
+                for agent_name, stats in sorted(agent_stats.items(), key=lambda x: x[1].get("cost", 0), reverse=True):
+                    agent_in = stats.get("input", 0)
+                    agent_out = stats.get("output", 0)
+                    agent_cost = stats.get("cost", 0.0)
+                    if agent_in + agent_out > 0:
+                        print(self._colorize(f"      {agent_name:<18} in={agent_in:>8,}  out={agent_out:>8,}  ${agent_cost:.4f}", "detail"))
+            
+            print(self._colorize(f"  {divider}", "divider"))
+    
+    def conversation_metrics(self, total_time: float, total_input_tokens: int,
+                             total_output_tokens: int, total_cost_usd: float):
+        """输出 conversation 级性能汇总（线程安全）"""
+        with self._output_lock:
+            # 格式化时间
+            minutes = int(total_time // 60)
+            seconds = total_time % 60
+            if minutes > 0:
+                time_str = f"{total_time:.1f}s ({minutes}m {seconds:.0f}s)"
+            else:
+                time_str = f"{total_time:.1f}s"
+            
+            # 分开计算输入/输出花费（gemini-3-flash: input $0.5/1M, output $3.0/1M）
+            input_cost = (total_input_tokens / 1_000_000) * 0.5
+            output_cost = (total_output_tokens / 1_000_000) * 3.0
+            
+            divider = "═" * 50
+            print(self._colorize(f"\n{divider}", "divider"))
+            print(self._colorize(f"  Performance Summary", "session"))
+            print(self._colorize(divider, "divider"))
+            print(self._colorize(f"  Total time:     {time_str}", "detail"))
+            print(self._colorize(f"  Input tokens:   {total_input_tokens:,}", "detail"))
+            print(self._colorize(f"  Output tokens:  {total_output_tokens:,}", "detail"))
+            print(self._colorize(f"  Total cost:     ${total_cost_usd:.4f} (input: ${input_cost:.4f}, output: ${output_cost:.4f})", "detail"))
+            print(self._colorize(divider, "divider"))
     
     def finalize(self):
         """完成所有输出 - 控制台不需要额外操作"""

@@ -52,12 +52,9 @@
   - `text`: 你为了完成`current_stage`要说的话（必填）
   - `poi_id`: 当 `poi_candidates` 非空时必填，必须来自候选列表
 - 当 `type="search_poi"` 时：
-  - `category`: 地点类别（如 restaurant/cafe/mall/gym/supermarket/cinema/park/hospital/bank/school）
-  - `keywords`: 关键词（如 菜系/品牌/需求特征）
+  - `keywords`: 要搜索的地点类型或名称，用中文描述（如 "汽车维修"、"火锅店"、"健身房"、"药房"、"加油站"、"充电桩"、"咖啡厅"）
   - `city`: 城市名称（可根据用户档案推断）
   - `near`: "home" | "work" | "none"
-  - `time_hint`: 时间线索（如 今晚/明天中午，可选）
-  - `reason`: 用途/意图（如 晚饭/见客户，可选）
 
 注意：
 - JSON 中只能使用英文双引号包裹 key 和字符串

@@ -65,6 +65,23 @@ class PreferenceTopicManager:
         for topic_id, topic in self._topics.items():
             self._unlocked[topic_id] = topic.is_unlocked
     
+    def get_unlocked_setup_ids(self) -> List[str]:
+        """获取所有已解锁且有 linked_recall_topic 的 setup 话题 ID
+        
+        用于偏好 recall 保底：优先选取这些话题以确保 recall 能被触发。
+        排除 reasoning_group 话题（它们不走 recall 路径）。
+        
+        Returns:
+            已解锁 setup 话题的 ID 列表
+        """
+        result = []
+        for topic_id, is_unlocked in self._unlocked.items():
+            if is_unlocked:
+                topic = self._topics.get(topic_id)
+                if topic and topic.linked_recall_topic and not getattr(topic, 'reasoning_group', None):
+                    result.append(topic_id)
+        return result
+    
     def process_selected_topic(self, topic_id: str) -> Optional[PreferenceTopic | PreferenceRecallTopic]:
         """
         处理选中的偏好话题
@@ -165,6 +182,20 @@ class ProceduralTopicManager:
     def reset(self) -> None:
         for topic_id, topic in self._topics.items():
             self._unlocked[topic_id] = topic.is_unlocked
+    
+    def get_unlocked_setup_ids(self) -> List[str]:
+        """获取所有已解锁且有 linked_recall_topic 的 setup 话题 ID
+        
+        Returns:
+            已解锁 setup 话题的 ID 列表
+        """
+        result = []
+        for topic_id, is_unlocked in self._unlocked.items():
+            if is_unlocked:
+                topic = self._topics.get(topic_id)
+                if topic and topic.linked_recall_topic:
+                    result.append(topic_id)
+        return result
     
     def process_selected_topic(self, topic_id: str) -> Optional[ProceduralTopic | ProceduralRecallTopic]:
         topic = self._topics.get(topic_id)

@@ -654,6 +654,16 @@ class GenericAPIAdapter(AssistantInterface):
         if context.current_time:
             payload["current_time"] = context.current_time.isoformat()
         
+        # 位置注入（供外部助手初始化导航起点）
+        if context.current_location:
+            payload["current_location"] = context.current_location
+        
+        # 场景上下文注入（供外部助手的世界知识工具）
+        if context.scenario:
+            payload["scenario_description"] = context.scenario.get("description", "")
+        if context.user_profile and context.user_profile.city:
+            payload["user_city"] = context.user_profile.city
+        
         return payload
     
     def _send_chat_request(self, payload: Dict[str, Any]) -> Dict[str, Any]:

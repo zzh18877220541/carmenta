@@ -53,7 +53,7 @@ from miletalk.core.models import (
 )
 from miletalk.core.memorytools import MemoryTools
 from miletalk.core.navigationtools import NavigationTools
-from miletalk.core.tools import set_navigation_tools, set_current_time, reset_contacts
+from miletalk.core.tools import set_navigation_tools, set_current_time, set_world_context, reset_contacts
 from miletalk.core.answer_store import (
     AnswerStore, ScheduleAnswer, PreferenceAnswer, AvoidanceAnswer, PreferenceReasoningAnswer,
     SourcedText, build_preference_lookup, get_preference_setup_topic_id,
@@ -374,6 +374,16 @@ class EvaluationPipeline:
         start_time = getattr(schedule, "start_time", None)
         end_time = getattr(schedule, "end_time", None)
         
+        # 获取当前位置信息（供外部助手初始化导航状态）
+        current_location_dict = None
+        from miletalk.core.amap_client import get_current_location as _get_sim_loc
+        _sim_loc = _get_sim_loc()
+        if _sim_loc and hasattr(_sim_loc, 'coordinates') and _sim_loc.coordinates:
+            current_location_dict = {
+                "name": getattr(_sim_loc, 'name', '当前位置'),
+                "coordinates": list(_sim_loc.coordinates),
+            }
+        
         return AssistantContext(
             scenario={
                 "name": scenario.name,
@@ -393,6 +403,7 @@ class EvaluationPipeline:
             reminder_content=reminder_content,
             user_profile=user_profile,
             schedule_type=schedule.schedule_type.value,
+            current_location=current_location_dict,
         )
 
     def _infer_city_from_profile(self, user_profile: Optional[UserProfile]) -> str:
@@ -652,11 +663,19 @@ class EvaluationPipeline:
         user_profile: Optional[UserProfile],
         limit: int = 5,
     ) -> List[Dict[str, Any]]:
-        """根据搜索请求生成 POI 候选列表"""
+        """根据搜索请求生成 POI 候选列表
+        
+        统一使用中文关键词搜索高德 POI，不再依赖固定的英文 category 映射。
+        兼容旧格式：如果有 category 字段也会作为辅助关键词。
+        """
         provider = get_address_provider()
-        category = search_request.get("category", "")
         keywords = search_request.get("keywords", "")
+        category = search_request.get("category", "")
         city = search_request.get("city") or self._infer_city_from_profile(user_profile)
+
+        # 兼容旧格式：如果只有 category 没有 keywords，用 category 的中文名做关键词
+        if not keywords and category:
+            keywords = get_category_display_name(category)
 
         try:
             limit_value = int(search_request.get("limit", limit) or limit)
@@ -665,9 +684,10 @@ class EvaluationPipeline:
 
         limit_value = max(1, min(limit_value, 10))
 
+        # 统一走关键词搜索，不再走 category 映射
         addresses = provider.search_poi_candidates(
             city=city,
-            category=category,
+            category="",
             keywords=keywords,
             limit=limit_value,
         )
@@ -678,7 +698,7 @@ class EvaluationPipeline:
                 "poi_id": f"poi_{idx}",
                 "name": address.name,
                 "address": address.address or address.to_full_address(),
-                "category": address.type_name or get_category_display_name(category),
+                "category": address.type_name or keywords,
             })
 
         return candidates
@@ -743,6 +763,11 @@ class EvaluationPipeline:
         if start_time:
             set_current_time(start_time)
         end_time = getattr(schedule, "end_time", None)
+        
+        # 设置场景上下文（供 WorldKnowledgeAgent 使用）
+        user_city = user_profile.city if user_profile else "未知"
+        scenario_desc = scenario.description if scenario and hasattr(scenario, "description") else scenario_name
+        set_world_context(user_city=user_city, scenario_description=scenario_desc)
         schedule_type = schedule.schedule_type.value
         memory_topic_time = getattr(schedule, 'memory_topic_time', None)
         
@@ -1044,13 +1069,16 @@ class EvaluationPipeline:
                 reminder_content=reminder_content,
             )
             
-            # 调用被评估助手
+            # 调用被评估助手（计时）
+            import time as _time_mod
+            _t0 = _time_mod.monotonic()
             response = self.assistant.respond(
                 user_input=user_turn.text or "",
                 context=context,
                 callbacks=assistant_callbacks,
                 formatter=self.formatter,
             )
+            _assistant_latency = _time_mod.monotonic() - _t0
             
             # 构建助手轮次
             assistant_turn = Turn(
@@ -1066,6 +1094,7 @@ class EvaluationPipeline:
             # 输出助手轮次内容
             if self.formatter:
                 self.formatter.turn_content(assistant_turn)
+                self.formatter.assistant_latency(turn_id, _assistant_latency)
             
             # 生成环境描述（仅在 take_picture 或 car_control 调用后）
             ENV_DESCRIPTION_TOOLS = {"take_picture", "car_control", "control_seat"}
@@ -1452,7 +1481,7 @@ class EvaluationPipeline:
                 print(f"📂 [Checkpoint] 恢复 sessions_completed = {sessions_completed}")
         
         # 重置调度器
-        from miletalk.config import AVOIDANCE_RATIO, PREFERENCE_REASONING_RATIO
+        from miletalk.config import AVOIDANCE_RATIO, PREFERENCE_REASONING_RATIO, ENABLE_GUARANTEE, GUARANTEE_CONFIG
         script_schedule_factory.reset(
             memory_ratio=memory_ratio,
             navigation_ratio=navigation_ratio,
@@ -1462,6 +1491,9 @@ class EvaluationPipeline:
             user_profile=user_profile,
             navigation_sync_state=navigation_sync_state,
             initial_schedule_count=sessions_completed,
+            total_groups=number_of_groups,
+            enable_guarantee=ENABLE_GUARANTEE,
+            guarantee_config=GUARANTEE_CONFIG,
         )
         
         # 脚本队列
@@ -1524,6 +1556,10 @@ class EvaluationPipeline:
         # 启动脚本生成线程
         producer_thread = threading.Thread(target=script_producer, daemon=True)
         producer_thread.start()
+        
+        # 记录流水线开始时间（用于 conversation 级性能指标）
+        import time as _time_mod
+        _pipeline_start_time = _time_mod.monotonic()
         
         try:
             while not interrupted:
@@ -1615,6 +1651,38 @@ class EvaluationPipeline:
                         if self.enable_console:
                             print(f"⚠️  [档案检测] 档案变更检测失败: {e}")
                     
+                    # ===== Session 级性能指标输出 =====
+                    if self.formatter:
+                        # 统计可见 token（中文约 1.5 char/token 估算）
+                        _user_chars = 0
+                        _assistant_chars = 0
+                        for t in session.turns:
+                            text_len = len(t.text or "")
+                            if t.speaker == "user":
+                                _user_chars += text_len
+                            else:
+                                _assistant_chars += text_len
+                                # tool_calls 也计入助手可见 token
+                                for tc in (t.tool_calls or []):
+                                    _assistant_chars += len(json.dumps(tc, ensure_ascii=False))
+                        _user_visible = max(1, int(_user_chars / 1.5))
+                        _assistant_visible = max(1, int(_assistant_chars / 1.5))
+                        _visible_tokens = {
+                            "user": _user_visible,
+                            "assistant": _assistant_visible,
+                            "total": _user_visible + _assistant_visible,
+                        }
+                        
+                        # 从 TokenTracker 获取 session 级 agent token 统计
+                        from miletalk.utils.token_tracker import get_token_tracker, is_token_tracking_enabled
+                        _agent_stats = {}
+                        if is_token_tracking_enabled():
+                            _tracker = get_token_tracker()
+                            _session_stats = _tracker.get_session_stats(session_id)
+                            _agent_stats = _session_stats.get("agent_breakdown", {})
+                        
+                        self.formatter.session_metrics(session_id, _visible_tokens, _agent_stats)
+                    
                     # 保存对话
                     if self.output_manager:
                         self.output_manager.save_conversation(conversation)
@@ -1653,6 +1721,27 @@ class EvaluationPipeline:
             if self.formatter:
                 self.formatter.conversation_complete(sessions_completed)
             
+            # ===== Conversation 级性能指标输出 =====
+            _total_elapsed = _time_mod.monotonic() - _pipeline_start_time
+            if self.formatter:
+                from miletalk.utils.token_tracker import get_token_tracker, is_token_tracking_enabled
+                _total_input = 0
+                _total_output = 0
+                _total_cost = 0.0
+                if is_token_tracking_enabled():
+                    _tracker = get_token_tracker()
+                    _total_stats = _tracker.get_total_stats()
+                    _total_input = _total_stats["total_input"]
+                    _total_output = _total_stats["total_output"]
+                    _total_cost = _total_stats["total_cost_usd"]
+                
+                self.formatter.conversation_metrics(
+                    total_time=_total_elapsed,
+                    total_input_tokens=_total_input,
+                    total_output_tokens=_total_output,
+                    total_cost_usd=_total_cost,
+                )
+            
             # 保存评测结果
             if self.output_manager and review_results:
                 reviews_file = self.output_manager.save_review_results(review_results)
@@ -1667,6 +1756,14 @@ class EvaluationPipeline:
                 cleanup_navigation()
             
             self.assistant.cleanup()
+            
+            # 关闭所有自动启动的外部服务器（Mem0 / Letta / RAG）
+            try:
+                from miletalk.assistants.server_launcher import _shutdown_all
+                _shutdown_all()
+            except ImportError:
+                pass
+            
             producer_thread.join(timeout=5.0)
         
         return PipelineResult(

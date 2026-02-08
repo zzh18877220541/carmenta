@@ -211,7 +211,7 @@ class AMapClient:
         self, 
         api_key: Optional[str] = None, 
         cache_dir: Optional[Path] = None,
-        enable_cache: bool = True,
+        enable_cache: bool = False,
         timeout: int = 10,
     ):
         """
@@ -220,7 +220,7 @@ class AMapClient:
         Args:
             api_key: 高德地图 API Key，默认从环境变量 AMAP_API_KEY 获取
             cache_dir: 缓存目录，默认为 data/address_cache
-            enable_cache: 是否启用缓存，默认 True
+            enable_cache: 是否启用缓存，默认 False
             timeout: 请求超时时间（秒），默认 10
             
         Raises:
@@ -234,8 +234,9 @@ class AMapClient:
             )
         
         self.cache_dir = cache_dir or (DATA_DIR / "address_cache")
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.enable_cache = enable_cache
+        if self.enable_cache:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.timeout = timeout
     
     # ============================================================
@@ -816,32 +817,33 @@ if TYPE_CHECKING:
 # 模块级状态变量
 _current_stage_index: int = 0
 _stage_locations: List[Any] = []  # List[Location]
-_navigation_initialized: bool = False  # 是否已初始化导航路线
+_navigation_initialized: bool = False  # 是否已设置起点（set_stage_locations 被调用过）
+_waypoints_filled: bool = False         # 途径点是否已填充（首次导航后填充）
 
 
 def set_stage_locations(locations: List[Any]) -> None:
     """
     设置各阶段的位置信息
     
-    在 session 开始时或第一次导航调用后设置所有 stage 的位置。
+    两种调用场景：
+    1. Session 开始时：只设置起点（1 个元素），_waypoints_filled = False
+    2. 首次导航后：填充全部途径点（N 个元素），_waypoints_filled = True
     
     Args:
         locations: Location 对象列表，与 script.stages 一一对应
-        
-    Example:
-        >>> from miletalk.core.models import Location
-        >>> locations = [
-        ...     Location(type="home", name="家", coordinates=(120.1, 30.2)),
-        ...     Location(type="waypoint", name="途中", coordinates=(120.15, 30.22)),
-        ...     Location(type="destination", name="公司", coordinates=(120.2, 30.25)),
-        ... ]
-        >>> set_stage_locations(locations)
     """
-    global _stage_locations, _current_stage_index, _navigation_initialized
+    global _stage_locations, _current_stage_index, _navigation_initialized, _waypoints_filled
+    
+    # 如果之前只有起点，现在传入完整列表，说明途径点已填充
+    if _navigation_initialized and len(locations) > 1 and len(_stage_locations) <= 1:
+        _waypoints_filled = True
+    
     _stage_locations = locations
-    _current_stage_index = 0
+    # 途径点填充时不重置 index（保持当前阶段）
+    if not _navigation_initialized:
+        _current_stage_index = 0
     _navigation_initialized = True
-    logger.debug(f"设置 {len(locations)} 个阶段位置")
+    logger.debug(f"设置 {len(locations)} 个阶段位置 (waypoints_filled={_waypoints_filled})")
 
 
 def get_stage_locations() -> List[Any]:
@@ -880,8 +882,13 @@ def advance_stage() -> None:
     推进到下一个阶段
     
     当 Director 判断阶段变化时调用此函数。
+    如果途径点尚未填充，不推进位置（保持在起点）。
     """
     global _current_stage_index
+    if not _waypoints_filled:
+        # 途径点未填充，保持在起点不动
+        logger.debug(f"途径点未填充，位置保持在起点 (stage_index={_current_stage_index})")
+        return
     if _stage_locations and _current_stage_index < len(_stage_locations) - 1:
         _current_stage_index += 1
         logger.debug(f"位置推进到阶段 {_current_stage_index}")
@@ -891,33 +898,46 @@ def get_current_location() -> Optional[Any]:
     """
     获取当前位置
     
-    根据当前阶段索引返回对应的位置信息。
+    逻辑：
+    - 如果途径点未填充，始终返回起点（index 0）
+    - 如果途径点已填充，返回当前 stage 对应的位置
+    - 索引越界时返回最后一个有效位置（不返回 None）
     
     Returns:
-        当前阶段的 Location 对象，如果未初始化或索引越界则返回 None
-        
-    Example:
-        >>> location = get_current_location()
-        >>> if location:
-        ...     print(f"当前位置: {location.name} ({location.coordinates})")
+        当前阶段的 Location 对象，如果完全未初始化则返回 None
     """
     if not _stage_locations:
         return None
     
+    if not _waypoints_filled:
+        # 途径点未填充，始终返回起点
+        return _stage_locations[0]
+    
     if 0 <= _current_stage_index < len(_stage_locations):
         return _stage_locations[_current_stage_index]
     
-    return None
+    # 索引越界：返回最后一个有效位置
+    return _stage_locations[-1]
 
 
 def is_navigation_initialized() -> bool:
     """
-    检查导航是否已初始化
+    检查导航是否已初始化（起点已设置）
     
     Returns:
         True 如果已调用 set_stage_locations，否则 False
     """
     return _navigation_initialized
+
+
+def are_waypoints_filled() -> bool:
+    """
+    检查途径点是否已填充（首次导航已完成）
+    
+    Returns:
+        True 如果途径点已通过 _fill_navigation_waypoints 填充
+    """
+    return _waypoints_filled
 
 
 def reset_navigation_state() -> None:
@@ -926,8 +946,9 @@ def reset_navigation_state() -> None:
     
     在新的 session 开始时调用，清空位置信息。
     """
-    global _current_stage_index, _stage_locations, _navigation_initialized
+    global _current_stage_index, _stage_locations, _navigation_initialized, _waypoints_filled
     _current_stage_index = 0
     _stage_locations = []
     _navigation_initialized = False
+    _waypoints_filled = False
     logger.debug("导航状态已重置")

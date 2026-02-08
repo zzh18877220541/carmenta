@@ -77,7 +77,7 @@ AGENT_MODELS = {
     "profile": "DEEPSEEK",
     "navigator": "DEEPSEEK",
     "scenario_validator": "DEEPSEEK",
-    "reviewer": "GEMINI3_PRO",
+    "reviewer": "GEMINI",  # 需要支持 response_format: json_object，GEMINI3_PRO 的 thinking 模型在代理 API 下不兼容
     "world_knowledge": "DEEPSEEK",
     "session_quality": "DEEPSEEK",  # 会话质量检测，使用便宜的模型
     "location_planner": "DEEPSEEK",  # 位置规划
@@ -120,8 +120,8 @@ def get_agent_temperature(agent_name: str) -> float:
 # 助手配置
 # ============================================================
 
-# 助手类型: "carmenta" | "evermemos" | "supermate" | "supermate_api" | "mem0" | "generic_api"
-ASSISTANT_TYPE = "carmenta"
+# 助手类型: "carmenta" | "evermemos" | "supermate" | "supermate_api" | "mem0" | "rag" | "letta" | "generic_api"
+ASSISTANT_TYPE = "mem0"
 
 # EverMemOS 配置（仅当 ASSISTANT_TYPE = "evermemos" 时使用）
 EVERMEMOS_API_ENDPOINT = "https://api.evermemos.com/v1"
@@ -146,6 +146,11 @@ RAG_API_ENDPOINT = "http://localhost:8002"  # RAG 服务器地址
 RAG_USER_ID = "eval_user"
 RAG_TIMEOUT = 60.0
 
+# Letta 配置（仅当 ASSISTANT_TYPE = "letta" 时使用）
+LETTA_API_ENDPOINT = "http://localhost:8003"  # Letta 协议服务器地址
+LETTA_USER_ID = "eval_user"
+LETTA_TIMEOUT = 120.0  # Letta Agent 创建可能较慢
+
 
 # ============================================================
 # 流水线配置
@@ -156,10 +161,19 @@ NUMBER_OF_GROUPS = 10  # TODO: 测试完恢复为 20
 
 # 脚本类型概率
 MEMORY_RATIO = 0.5       # 记忆脚本概率（测试期间提高）
-NAVIGATION_RATIO = 0.0   # 导航脚本概率（测试期间关闭，专注新功能）
+NAVIGATION_RATIO = 0.1   # 导航脚本概率
 AVOIDANCE_RATIO = 0.1    # 回避脚本概率（5个会话后可用）
 PREFERENCE_REASONING_RATIO = 0.1  # 偏好推理脚本概率（5个会话后可用）
 INSERT_RANGE = (0, 0)    # 记忆组中插入的标准脚本数量
+
+# 保底调度：确保每种记忆触发模式至少被触发一定次数
+ENABLE_GUARANTEE = True
+GUARANTEE_CONFIG = {
+    "memory": {"min_count": 3, "deadline_ratio": 0.5},           # 50% 进度前至少 3 次
+    "avoidance": {"min_count": 1, "deadline_ratio": 0.8},        # 80% 前至少 1 次
+    "preference_reasoning": {"min_count": 1, "deadline_ratio": 0.8},  # 80% 前至少 1 次
+    "navigation": {"min_count": 1, "deadline_ratio": 0.9},       # 90% 前至少 1 次
+}
 
 # 运行时数据目录
 RUNTIME_DIR = DATA_DIR / "runtime"
@@ -264,6 +278,14 @@ def get_assistant_config() -> dict:
             "user_id": RAG_USER_ID,
             "timeout": RAG_TIMEOUT,
             "assistant_name": "rag",
+        }
+    
+    elif ASSISTANT_TYPE == "letta":
+        return {
+            "api_endpoint": LETTA_API_ENDPOINT,
+            "user_id": LETTA_USER_ID,
+            "timeout": LETTA_TIMEOUT,
+            "assistant_name": "letta",
         }
     
     else:

@@ -3,7 +3,7 @@
 世界知识智能体 - 处理需要外部知识的工具调用
 
 功能：
-1. 为 search_poi、get_weather、get_system_status 等工具生成模拟返回值
+1. 为 get_weather、get_system_status 等工具生成模拟返回值（每个工具独立提示词）
 2. 根据工具调用结果生成用户看到的环境描述
 """
 from __future__ import annotations
@@ -22,11 +22,29 @@ from miletalk.llm import get_llm
 # 提示词加载
 # ============================================================
 
+# 支持独立提示词的工具名称 -> 提示词文件名映射
+TOOL_PROMPT_FILES = {
+    "get_weather": "get_weather.md",
+    "get_system_status": "get_system_status.md",
+    "express_tracking": "express_tracking.md",
+    "ip_location": "ip_location.md",
+    "read_latest_message": "read_latest_message.md",
+    "take_picture": "take_picture.md",
+}
+
+# 提示词缓存（避免重复读取文件）
+_prompt_cache: Dict[str, str] = {}
+
+
 def _load_prompt(filename: str) -> str:
-    """加载提示词文件"""
+    """加载提示词文件（带缓存）"""
+    if filename in _prompt_cache:
+        return _prompt_cache[filename]
     prompt_path = PROMPTS_DIR / "WorldKnowledge" / filename
     with open(prompt_path, "r", encoding="utf-8") as f:
-        return f.read()
+        content = f.read()
+    _prompt_cache[filename] = content
+    return content
 
 
 # ============================================================
@@ -39,25 +57,21 @@ class WorldKnowledgeAgent:
     
     使用 LLM 为需要外部知识的工具调用生成合理的模拟返回值，
     并根据工具调用结果生成环境描述。
+    
+    每个工具有独立的提示词文件，支持传入场景上下文。
     """
     
     def __init__(self, llm=None):
         """初始化世界知识智能体"""
         if llm is None:
-            # 使用快速、便宜的模型
             llm = get_llm(
                 get_agent_model("world_knowledge"),
                 temperature=get_agent_temperature("world_knowledge")
             )
         self.llm = llm
         
-        # 工具结果生成链
-        tool_result_prompt = _load_prompt("tool_result.md")
-        self.tool_result_chain = (
-            ChatPromptTemplate.from_template(tool_result_prompt) 
-            | self.llm 
-            | JsonOutputParser()
-        )
+        # 工具链缓存：tool_name -> chain
+        self._tool_chains: Dict[str, Any] = {}
         
         # 环境描述生成链
         env_desc_prompt = _load_prompt("environment_description.md")
@@ -67,20 +81,42 @@ class WorldKnowledgeAgent:
             | StrOutputParser()
         )
     
+    def _get_tool_chain(self, tool_name: str):
+        """获取指定工具的 LLM 链（延迟创建 + 缓存）"""
+        if tool_name in self._tool_chains:
+            return self._tool_chains[tool_name]
+        
+        prompt_file = TOOL_PROMPT_FILES.get(tool_name)
+        if not prompt_file:
+            raise ValueError(f"不支持的工具: {tool_name}，支持的工具: {list(TOOL_PROMPT_FILES.keys())}")
+        
+        prompt_content = _load_prompt(prompt_file)
+        chain = (
+            ChatPromptTemplate.from_template(prompt_content)
+            | self.llm
+            | JsonOutputParser()
+        )
+        self._tool_chains[tool_name] = chain
+        return chain
+    
     def generate_result(
         self, 
         tool_name: str, 
         tool_args: Dict[str, Any],
         current_time: Optional[datetime] = None,
+        user_city: str = "未知",
+        scenario_description: str = "",
         callbacks: list = None
     ) -> Dict[str, Any]:
         """
         为工具调用生成模拟返回值
         
         Args:
-            tool_name: 工具名称
+            tool_name: 工具名称（必须在 TOOL_PROMPT_FILES 中）
             tool_args: 工具参数
             current_time: 当前时间（用于生成合理的天气等数据）
+            user_city: 用户所在城市
+            scenario_description: 当前场景描述
             callbacks: 回调列表
         
         Returns:
@@ -89,20 +125,22 @@ class WorldKnowledgeAgent:
         if current_time is None:
             current_time = datetime.now()
         
+        chain = self._get_tool_chain(tool_name)
+        
         payload = {
-            "tool_name": tool_name,
             "tool_args": json.dumps(tool_args, ensure_ascii=False),
             "current_date": current_time.strftime("%Y-%m-%d"),
             "current_time": current_time.strftime("%H:%M:%S"),
+            "user_city": user_city or "未知",
+            "scenario_description": scenario_description or "无",
         }
         
         config = {"callbacks": callbacks} if callbacks else {}
         
         try:
-            result = self.tool_result_chain.invoke(payload, config=config)
+            result = chain.invoke(payload, config=config)
             return result
         except Exception as e:
-            # 返回默认错误响应
             return {"error": f"生成失败: {str(e)}"}
     
     def generate_environment_description(

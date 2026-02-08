@@ -76,6 +76,10 @@ class AssistantContext:
     schedule_type: str = "standard"
     """调度类型: standard, memory, pre, navigation"""
     
+    # ========== 位置信息 ==========
+    current_location: Optional[Dict[str, Any]] = None
+    """当前位置 {"name": "xx", "coordinates": [lng, lat]}，供外部助手初始化导航状态"""
+    
     # ========== 扩展字段 ==========
     metadata: Dict[str, Any] = field(default_factory=dict)
     """额外的元数据（用于特定助手类型）"""

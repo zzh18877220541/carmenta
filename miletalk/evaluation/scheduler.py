@@ -57,6 +57,9 @@ class ScriptScheduleFactory:
         user_profile: Any = None,
         navigation_sync_state: Any = None,
         initial_schedule_count: int = 0,
+        total_groups: int = 0,
+        enable_guarantee: bool = False,
+        guarantee_config: Optional[Dict[str, Dict]] = None,
     ) -> None:
         """初始化/重置内部状态
         
@@ -69,6 +72,9 @@ class ScriptScheduleFactory:
             user_profile: 用户档案，用于场景验证
             navigation_sync_state: 导航同步状态，用于 checkpoint 恢复时获取已完成数
             initial_schedule_count: 初始调度计数（用于 checkpoint 恢复）
+            total_groups: 总调度组数量（用于保底检查）
+            enable_guarantee: 是否启用保底调度
+            guarantee_config: 保底规则配置（可选覆盖默认）
         """
         # 清空队列和注册表
         self.schedule_queue = Queue()
@@ -87,6 +93,26 @@ class ScriptScheduleFactory:
         # - 顺利执行时：每创建一个 schedule 就 +1
         # - checkpoint 恢复时：用 sessions_completed 初始化
         self.schedule_count = initial_schedule_count
+        
+        # ========== 保底调度 ==========
+        self.total_groups = total_groups
+        self.enable_guarantee = enable_guarantee
+        
+        # 各类型调度已创建计数
+        self._type_counts: Dict[str, int] = {
+            "memory": 0,
+            "avoidance": 0,
+            "preference_reasoning": 0,
+            "navigation": 0,
+        }
+        
+        # 保底规则：deadline_ratio 表示在进度的百分比前必须至少触发 min_count 次
+        self._guarantee_config: Dict[str, Dict] = guarantee_config or {
+            "memory": {"min_count": 3, "deadline_ratio": 0.5},
+            "avoidance": {"min_count": 1, "deadline_ratio": 0.8},
+            "preference_reasoning": {"min_count": 1, "deadline_ratio": 0.8},
+            "navigation": {"min_count": 1, "deadline_ratio": 0.9},
+        }
 
         # 预先将场景分类（使用副本，避免修改影响下次 reset）
         self.memory_scenarios: List[Scenario] = []
@@ -123,6 +149,9 @@ class ScriptScheduleFactory:
         user_profile: Any = None,
         navigation_sync_state: Any = None,
         initial_schedule_count: int = 0,
+        total_groups: int = 0,
+        enable_guarantee: bool = False,
+        guarantee_config: Optional[Dict[str, Dict]] = None,
     ) -> "ScriptScheduleFactory":
         """原地重置工厂状态
         
@@ -135,6 +164,9 @@ class ScriptScheduleFactory:
             user_profile: 用户档案，用于过滤不适合的场景
             navigation_sync_state: 导航同步状态
             initial_schedule_count: 初始调度计数（用于 checkpoint 恢复，设为 sessions_completed）
+            total_groups: 总调度组数量（用于保底检查）
+            enable_guarantee: 是否启用保底调度
+            guarantee_config: 保底规则配置（可选覆盖默认）
         
         Returns:
             self，支持链式调用
@@ -148,6 +180,9 @@ class ScriptScheduleFactory:
             user_profile=user_profile,
             navigation_sync_state=navigation_sync_state,
             initial_schedule_count=initial_schedule_count,
+            total_groups=total_groups,
+            enable_guarantee=enable_guarantee,
+            guarantee_config=guarantee_config,
         )
         return self
     
@@ -229,16 +264,107 @@ class ScriptScheduleFactory:
         
         return can_use
     
+    def _can_use_type(self, type_name: str) -> bool:
+        """检查指定类型是否当前可用（满足前置条件）
+        
+        Args:
+            type_name: 类型名称 ("memory", "avoidance", "preference_reasoning", "navigation")
+            
+        Returns:
+            bool: 是否可用
+        """
+        if type_name == "memory":
+            return len(self.memory_scenarios) > 0
+        elif type_name == "avoidance":
+            return self._can_use_avoidance()
+        elif type_name == "preference_reasoning":
+            return self._can_use_preference_reasoning()
+        elif type_name == "navigation":
+            return self._can_use_navigation()
+        return False
+    
+    def _check_guarantees(self) -> Optional[str]:
+        """检查是否有类型需要保底触发
+        
+        遍历保底配置，如果某类型在截止进度前还没达到最低触发次数，
+        则返回该类型名称以强制触发。
+        
+        Returns:
+            需要强制触发的类型名，或 None
+        """
+        if not self.enable_guarantee or self.total_groups <= 0:
+            return None
+        
+        for type_name, config in self._guarantee_config.items():
+            deadline = int(self.total_groups * config["deadline_ratio"])
+            if (self.schedule_count >= deadline
+                    and self._type_counts[type_name] < config["min_count"]
+                    and self._can_use_type(type_name)):
+                return type_name
+        return None
+    
+    def _force_create_type(self, type_name: str) -> bool:
+        """强制创建指定类型的调度
+        
+        Args:
+            type_name: 类型名称
+            
+        Returns:
+            bool: 是否成功创建
+        """
+        from miletalk.config import get_verbose_scheduler
+        
+        if get_verbose_scheduler():
+            print(f"🛡️ [保底触发] 强制创建 {type_name} 调度 (已创建 {self._type_counts[type_name]} 次, 要求 {self._guarantee_config[type_name]['min_count']} 次)")
+        
+        if type_name == "navigation":
+            nav_schedule = self.create_navigation_schedule()
+            self.schedule_queue.put(nav_schedule)
+            self.registry[nav_schedule.id] = nav_schedule
+            self._type_counts["navigation"] += 1
+            self.schedule_count += 1
+            return True
+        elif type_name == "avoidance":
+            avoid_schedule = self.create_avoidance_schedule()
+            self.schedule_queue.put(avoid_schedule)
+            self.registry[avoid_schedule.id] = avoid_schedule
+            self._type_counts["avoidance"] += 1
+            self.schedule_count += 1
+            return True
+        elif type_name == "preference_reasoning":
+            try:
+                self.create_preference_reasoning_group()
+                self._type_counts["preference_reasoning"] += 1
+                self.schedule_count += 1
+                return True
+            except ValueError:
+                return False
+        elif type_name == "memory":
+            if self.memory_scenarios:
+                self.create_memory_schedule_group()
+                self._type_counts["memory"] += 1
+                self.schedule_count += 1
+                return True
+        return False
+
     def create_schedule(self):
         """
         创建调度，根据概率选择类型
         
         概率分配逻辑：
-        1. 先判断 navigation 是否可用（需要 sessions_completed >= min_sessions_before）
-        2. 如果可用，三种类型共享 100% 概率
-        3. 如果不可用，memory 和 standard 共享 100% 概率
+        1. 先进行保底检查（如果启用），强制触发未达标的类型
+        2. 判断 navigation 是否可用（需要 sessions_completed >= min_sessions_before）
+        3. 如果可用，各类型共享 100% 概率
+        4. 如果不可用，memory 和 standard 共享 100% 概率
         """
         from miletalk.config import get_verbose_scheduler
+        
+        # ===== 保底检查 =====
+        guaranteed_type = self._check_guarantees()
+        if guaranteed_type:
+            if self._force_create_type(guaranteed_type):
+                return
+            # 保底创建失败，回退到概率调度
         
         # 判断各特殊类型是否可用
         can_nav = self._can_use_navigation()
@@ -261,6 +387,7 @@ class ScriptScheduleFactory:
                 nav_schedule = self.create_navigation_schedule()
                 self.schedule_queue.put(nav_schedule)
                 self.registry[nav_schedule.id] = nav_schedule
+                self._type_counts["navigation"] += 1
                 self.schedule_count += 1
                 return
         
@@ -271,6 +398,7 @@ class ScriptScheduleFactory:
                 avoid_schedule = self.create_avoidance_schedule()
                 self.schedule_queue.put(avoid_schedule)
                 self.registry[avoid_schedule.id] = avoid_schedule
+                self._type_counts["avoidance"] += 1
                 self.schedule_count += 1
                 return
         
@@ -280,6 +408,7 @@ class ScriptScheduleFactory:
             if rand < threshold:
                 try:
                     self.create_preference_reasoning_group()
+                    self._type_counts["preference_reasoning"] += 1
                     self.schedule_count += 1
                     return
                 except ValueError:
@@ -290,6 +419,7 @@ class ScriptScheduleFactory:
         if rand < threshold:
             if self.memory_scenarios:
                 self.create_memory_schedule_group()
+                self._type_counts["memory"] += 1
                 self.schedule_count += 1
                 return
         

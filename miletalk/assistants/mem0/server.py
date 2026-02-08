@@ -124,6 +124,9 @@ class ChatRequest(BaseModel):
     user_id: str = Field(..., description="用户唯一标识")
     session_id: Optional[str] = Field(None, description="会话标识")
     current_time: str = Field(..., description="ISO 8601 格式的模拟时间")
+    current_location: Optional[Dict[str, Any]] = Field(None, description="当前位置 {name, coordinates: [lng, lat]}")
+    user_city: Optional[str] = Field(None, description="用户所在城市")
+    scenario_description: Optional[str] = Field(None, description="当前驾驶场景描述")
 
 
 class ResetRequest(BaseModel):
@@ -186,6 +189,39 @@ async def chat(request: ChatRequest):
         current_time = datetime.fromisoformat(request.current_time)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid current_time format")
+    
+    # ===== 同步跨进程状态（pipeline 进程 → server 子进程） =====
+    try:
+        from miletalk.core.tools import set_current_time, set_world_context, set_navigation_tools, get_navigation_tools
+        
+        # 1. 当前时间
+        set_current_time(current_time)
+        
+        # 2. 场景上下文（城市 + 场景描述，用于世界知识工具）
+        set_world_context(
+            user_city=request.user_city or "未知",
+            scenario_description=request.scenario_description or "",
+        )
+        
+        # 3. 导航位置
+        if request.current_location:
+            from miletalk.core.amap_client import set_stage_locations, is_navigation_initialized
+            from miletalk.core.models import Location
+            coords = request.current_location.get("coordinates")
+            name = request.current_location.get("name", "当前位置")
+            if coords and len(coords) >= 2:
+                loc = Location(type="origin", name=name, coordinates=tuple(coords[:2]))
+                if not is_navigation_initialized():
+                    set_stage_locations([loc])
+        
+        # 4. 导航记录（从文件重新加载）
+        from miletalk.core.navigationtools import NavigationTools
+        if get_navigation_tools() is None:
+            set_navigation_tools(NavigationTools())
+        else:
+            get_navigation_tools().load_records()
+    except Exception as e:
+        logger.warning(f"同步跨进程状态失败: {e}")
     
     mem0 = get_mem0_client()
     llm = get_llm_client()

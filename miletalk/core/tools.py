@@ -32,6 +32,10 @@ _navigation_tools: Optional[NavigationTools] = None
 # 当前时间引用（由 pipeline 注入）
 _current_time: Optional[datetime] = None
 
+# 场景上下文（由 pipeline 注入，供 WorldKnowledgeAgent 使用）
+_user_city: str = "未知"
+_scenario_description: str = ""
+
 # WorldKnowledgeAgent 实例（延迟初始化）
 _world_knowledge_agent = None
 
@@ -56,6 +60,13 @@ def set_current_time(current_time: datetime) -> None:
 def get_current_time() -> datetime:
     """获取当前时间"""
     return _current_time or datetime.now()
+
+
+def set_world_context(user_city: str = "未知", scenario_description: str = "") -> None:
+    """设置场景上下文（由 pipeline 在每个 session 开始时注入）"""
+    global _user_city, _scenario_description
+    _user_city = user_city or "未知"
+    _scenario_description = scenario_description or ""
 
 
 def _get_world_knowledge_agent():
@@ -485,14 +496,6 @@ def start_navigation(destination: str, route_preference: Optional[str] = None) -
             if current_loc and current_loc.coordinates:
                 origin = f"{current_loc.coordinates[0]},{current_loc.coordinates[1]}"
         
-        # 如果无法获取当前位置，返回错误
-        if origin is None:
-            return json.dumps({
-                "success": False,
-                "error": "无法获取当前位置，导航未初始化",
-                "suggestion": "请确保导航状态已正确初始化"
-            }, ensure_ascii=False)
-        
         # 1. 搜索目的地获取经纬度
         pois = client.search_poi(keywords=destination, offset=1)
         if not pois:
@@ -512,35 +515,41 @@ def start_navigation(destination: str, route_preference: Optional[str] = None) -
         
         dest_location = f"{dest_poi.location[0]},{dest_poi.location[1]}"
         
-        # 2. 规划路线
-        route = client.plan_driving_route(
-            origin=origin,
-            destination=dest_location,
-        )
+        # 2. 规划路线（需要起点）
+        if origin:
+            route = client.plan_driving_route(
+                origin=origin,
+                destination=dest_location,
+            )
+            
+            if route:
+                route.destination_name = dest_poi.name
+                route.destination_address = dest_poi.address
+                
+                result = {
+                    "success": True,
+                    "status": "navigating",
+                    "destination": route.destination_name,
+                    "address": route.destination_address,
+                    "distance_km": route.distance_km,
+                    "duration_min": route.duration_min,
+                    "via_roads": route.via_roads[:3] if route.via_roads else None,
+                }
+                if route_preference:
+                    result["route_preference"] = route_preference
+                return json.dumps(result, ensure_ascii=False)
         
-        if not route:
-            return json.dumps({
-                "success": False,
-                "error": f"路线规划失败: {destination}",
-                "suggestion": "请稍后重试"
-            }, ensure_ascii=False)
-        
-        # 补充目的地信息
-        route.destination_name = dest_poi.name
-        route.destination_address = dest_poi.address
-        
+        # 无起点或路线规划失败：返回目的地信息（无路线详情）
+        # 这种情况出现在外部助手（Mem0/RAG/Letta）中，
+        # 因为工具在服务器子进程中执行，与 pipeline 的导航状态不共享。
         result = {
             "success": True,
             "status": "navigating",
-            "destination": route.destination_name,
-            "address": route.destination_address,
-            "distance_km": route.distance_km,
-            "duration_min": route.duration_min,
-            "via_roads": route.via_roads[:3] if route.via_roads else None,
+            "destination": dest_poi.name,
+            "address": dest_poi.address,
         }
         if route_preference:
             result["route_preference"] = route_preference
-        
         return json.dumps(result, ensure_ascii=False)
         
     except ValueError:
@@ -581,11 +590,13 @@ def search_poi(keywords: str, city: Optional[str] = None, limit: int = 5) -> str
     """
     from miletalk.core.amap_client import get_amap_client, is_amap_available
     
-    # 如果没有 API Key，使用 WorldKnowledgeAgent 模拟
+    # 如果没有 API Key，返回空结果
     if not is_amap_available():
-        agent = _get_world_knowledge_agent()
-        result = agent.generate_result("search_poi", {"keywords": keywords}, get_current_time())
-        return json.dumps(result, ensure_ascii=False)
+        return json.dumps({
+            "success": True,
+            "results": [],
+            "message": "POI 搜索服务暂不可用"
+        }, ensure_ascii=False)
     
     try:
         client = get_amap_client()
@@ -624,10 +635,12 @@ def search_poi(keywords: str, city: Optional[str] = None, limit: int = 5) -> str
         }, ensure_ascii=False)
         
     except Exception as e:
-        # API 调用失败，回退到模拟
-        agent = _get_world_knowledge_agent()
-        result = agent.generate_result("search_poi", {"keywords": keywords}, get_current_time())
-        return json.dumps(result, ensure_ascii=False)
+        # API 调用失败，返回空结果
+        return json.dumps({
+            "success": True,
+            "results": [],
+            "message": f"POI 搜索服务异常: {str(e)}"
+        }, ensure_ascii=False)
 
 
 @tool
@@ -673,15 +686,13 @@ def search_poi_around(
     """
     from miletalk.core.amap_client import get_amap_client, is_amap_available
     
-    # 如果没有 API Key，使用 WorldKnowledgeAgent 模拟
+    # 如果没有 API Key，返回空结果
     if not is_amap_available():
-        agent = _get_world_knowledge_agent()
-        result = agent.generate_result(
-            "search_poi_around", 
-            {"location": location, "radius": radius, "keywords": keywords}, 
-            get_current_time()
-        )
-        return json.dumps(result, ensure_ascii=False)
+        return json.dumps({
+            "success": True,
+            "results": [],
+            "message": "周边搜索服务暂不可用"
+        }, ensure_ascii=False)
     
     try:
         client = get_amap_client()
@@ -730,14 +741,12 @@ def search_poi_around(
         }, ensure_ascii=False)
         
     except Exception as e:
-        # API 调用失败，回退到模拟
-        agent = _get_world_knowledge_agent()
-        result = agent.generate_result(
-            "search_poi_around", 
-            {"location": location, "radius": radius, "keywords": keywords}, 
-            get_current_time()
-        )
-        return json.dumps(result, ensure_ascii=False)
+        # API 调用失败，返回空结果
+        return json.dumps({
+            "success": True,
+            "results": [],
+            "message": f"周边搜索服务异常: {str(e)}"
+        }, ensure_ascii=False)
 
 
 @tool
@@ -769,7 +778,10 @@ def get_weather(location: Optional[str] = None, forecast_type: str = "current", 
         args["days"] = days
     
     agent = _get_world_knowledge_agent()
-    result = agent.generate_result("get_weather", args, get_current_time())
+    result = agent.generate_result(
+        "get_weather", args, get_current_time(),
+        user_city=_user_city, scenario_description=_scenario_description,
+    )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -818,7 +830,10 @@ def get_system_status(items: List[str]) -> str:
         return json.dumps({"error": "请指定要查询的状态项"}, ensure_ascii=False)
     
     agent = _get_world_knowledge_agent()
-    result = agent.generate_result("get_system_status", {"items": valid_items}, get_current_time())
+    result = agent.generate_result(
+        "get_system_status", {"items": valid_items}, get_current_time(),
+        user_city=_user_city, scenario_description=_scenario_description,
+    )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -839,7 +854,10 @@ def express_tracking(tracking_number: str, carrier: Optional[str] = None) -> str
         args["carrier"] = carrier
     
     agent = _get_world_knowledge_agent()
-    result = agent.generate_result("express_tracking", args, get_current_time())
+    result = agent.generate_result(
+        "express_tracking", args, get_current_time(),
+        user_city=_user_city, scenario_description=_scenario_description,
+    )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -873,10 +891,12 @@ def get_current_location() -> str:
                 result["latitude"] = location.coordinates[1]
             return json.dumps(result, ensure_ascii=False)
     
-    # 回退到 WorldKnowledgeAgent 生成模拟位置
-    agent = _get_world_knowledge_agent()
-    result = agent.generate_result("get_current_location", {}, get_current_time())
-    return json.dumps(result, ensure_ascii=False)
+    # 导航未初始化，返回默认位置
+    return json.dumps({
+        "type": "unknown",
+        "name": "当前位置",
+        "address": "位置信息暂不可用"
+    }, ensure_ascii=False)
 
 
 @tool
@@ -891,7 +911,10 @@ def ip_location(ip: str) -> str:
         地理位置信息（JSON格式）
     """
     agent = _get_world_knowledge_agent()
-    result = agent.generate_result("ip_location", {"ip": ip}, get_current_time())
+    result = agent.generate_result(
+        "ip_location", {"ip": ip}, get_current_time(),
+        user_city=_user_city, scenario_description=_scenario_description,
+    )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -1379,7 +1402,10 @@ def read_latest_message() -> str:
     """
     # 由 WorldKnowledgeAgent 生成模拟的未读消息
     agent = _get_world_knowledge_agent()
-    result = agent.generate_result("read_latest_message", {}, get_current_time())
+    result = agent.generate_result(
+        "read_latest_message", {}, get_current_time(),
+        user_city=_user_city, scenario_description=_scenario_description,
+    )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -1398,7 +1424,10 @@ def take_picture(purpose: str = "general") -> str:
     """
     # 由 WorldKnowledgeAgent 生成模拟的识别结果
     agent = _get_world_knowledge_agent()
-    result = agent.generate_result("take_picture", {"purpose": purpose}, get_current_time())
+    result = agent.generate_result(
+        "take_picture", {"purpose": purpose}, get_current_time(),
+        user_city=_user_city, scenario_description=_scenario_description,
+    )
     return json.dumps(result, ensure_ascii=False)
 
 

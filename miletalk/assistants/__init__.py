@@ -25,6 +25,7 @@ class AssistantType(Enum):
     GENERIC_API = "generic_api"     # 通用 HTTP API（符合 ASSISTANT_PROTOCOL）
     MEM0 = "mem0"                   # Mem0 记忆助手（mem0 + LLM + Function Calling）
     RAG = "rag"                     # RAG 助手（向量检索增强生成）
+    LETTA = "letta"                 # Letta (MemGPT) 有状态记忆助手
 
 
 def create_assistant(
@@ -125,11 +126,38 @@ def create_assistant(
     
     elif assistant_type == AssistantType.MEM0:
         # Mem0 使用 GenericAPIAdapter，因为 mem0 服务器符合 ASSISTANT_PROTOCOL
+        # 自动启动：如果服务器未运行，自动在后台拉起
+        from miletalk.assistants.mem0.launcher import ensure_server_running
+        api_endpoint = kwargs.get("api_endpoint", "http://localhost:8001")
+        if not ensure_server_running(endpoint=api_endpoint):
+            raise RuntimeError(
+                f"Mem0 服务器无法启动或连接 ({api_endpoint})。"
+                f"请检查 .env.mem0 配置或手动运行: python miletalk/assistants/mem0/server.py"
+            )
         from miletalk.assistants.generic.adapter import GenericAPIAdapter
         return GenericAPIAdapter(**kwargs)
     
     elif assistant_type == AssistantType.RAG:
-        # RAG 使用 GenericAPIAdapter，因为 rag 服务器符合 ASSISTANT_PROTOCOL
+        # RAG 使用 GenericAPIAdapter，自动启动服务器
+        from miletalk.assistants.rag.launcher import ensure_server_running
+        api_endpoint = kwargs.get("api_endpoint", "http://localhost:8002")
+        if not ensure_server_running(endpoint=api_endpoint):
+            raise RuntimeError(
+                f"RAG 服务器无法启动或连接 ({api_endpoint})。"
+                f"请检查 .env.rag 配置或手动运行: python miletalk/assistants/rag/server.py"
+            )
+        from miletalk.assistants.generic.adapter import GenericAPIAdapter
+        return GenericAPIAdapter(**kwargs)
+    
+    elif assistant_type == AssistantType.LETTA:
+        # Letta 使用 GenericAPIAdapter，自动启动服务器
+        from miletalk.assistants.letta.launcher import ensure_server_running
+        api_endpoint = kwargs.get("api_endpoint", "http://localhost:8003")
+        if not ensure_server_running(endpoint=api_endpoint):
+            raise RuntimeError(
+                f"Letta 服务器无法启动或连接 ({api_endpoint})。"
+                f"请检查 .env.letta 配置或手动运行: python miletalk/assistants/letta/server.py"
+            )
         from miletalk.assistants.generic.adapter import GenericAPIAdapter
         return GenericAPIAdapter(**kwargs)
     

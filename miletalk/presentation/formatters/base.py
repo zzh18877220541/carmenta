@@ -5,7 +5,7 @@ Base Output Formatter - 输出格式化器基类
 """
 
 from abc import ABC, abstractmethod
-from typing import Optional
+from typing import Optional, Dict
 from miletalk.core.models import Turn, UserProfile
 
 
@@ -156,6 +156,41 @@ class OutputFormatter(ABC):
             message: 错误信息
         """
         pass
+    
+    # ============================================================
+    # 性能指标输出（可选实现）
+    # ============================================================
+    
+    def assistant_latency(self, turn_id: int, latency_seconds: float):
+        """输出助手回复延迟（可选实现）
+        
+        Args:
+            turn_id: 轮次 ID
+            latency_seconds: 延迟秒数
+        """
+        pass
+    
+    def session_metrics(self, session_id: int, visible_tokens: Dict[str, int], agent_stats: Dict[str, Dict]):
+        """输出 session 级性能指标（可选实现）
+        
+        Args:
+            session_id: 会话 ID
+            visible_tokens: 可见 token 统计 {"user": N, "assistant": N, "total": N}
+            agent_stats: 各 agent 的 token 统计 {"agent_name": {"input": N, "output": N, "cost": F}}
+        """
+        pass
+    
+    def conversation_metrics(self, total_time: float, total_input_tokens: int,
+                             total_output_tokens: int, total_cost_usd: float):
+        """输出 conversation 级性能汇总（可选实现）
+        
+        Args:
+            total_time: 总耗时（秒）
+            total_input_tokens: 总输入 token 数
+            total_output_tokens: 总输出 token 数
+            total_cost_usd: 总花费（美元）
+        """
+        pass
 
 
 class MultiOutputFormatter(OutputFormatter):
@@ -248,4 +283,21 @@ class MultiOutputFormatter(OutputFormatter):
         """所有格式化器的最终化"""
         for formatter in self.formatters:
             formatter.finalize()
+    
+    def assistant_latency(self, turn_id: int, latency_seconds: float):
+        """所有格式化器的助手延迟输出"""
+        for formatter in self.formatters:
+            formatter.assistant_latency(turn_id, latency_seconds)
+    
+    def session_metrics(self, session_id: int, visible_tokens: Dict[str, int], agent_stats: Dict[str, Dict]):
+        """所有格式化器的 session 指标输出"""
+        for formatter in self.formatters:
+            formatter.session_metrics(session_id, visible_tokens, agent_stats)
+    
+    def conversation_metrics(self, total_time: float, total_input_tokens: int,
+                             total_output_tokens: int, total_cost_usd: float):
+        """所有格式化器的 conversation 指标输出"""
+        for formatter in self.formatters:
+            formatter.conversation_metrics(total_time, total_input_tokens,
+                                          total_output_tokens, total_cost_usd)
 
