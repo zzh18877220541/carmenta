@@ -744,6 +744,165 @@ class EvaluationPipeline:
         path = self.answer_store.save_preference_answer(answer)
         _pipeline_log(f"偏好答案已保存: {path.name} ({len(user_texts)} 条用户发言)", "detail")
     
+    def _is_trigger_stage(self, stage_desc: str, script: Script) -> bool:
+        """
+        判断一个 stage 描述是否属于触发阶段（trigger stage）
+        
+        触发阶段是需要助手调用记忆来回答的阶段，包括：
+        - memory_topic: 日程记忆触发
+        - avoidance: 回避/幻觉抵抗触发
+        - preference: + preference_recall 偏好回忆触发
+        - procedural: + procedural_recall 程序性记忆执行触发
+        - scene_temporal_* 场景的所有阶段
+        
+        Args:
+            stage_desc: stage 的 description 字符串
+            script: 当前 Script 对象
+            
+        Returns:
+            是否是 trigger stage
+        """
+        if not stage_desc:
+            return False
+        s = stage_desc.strip()
+        scenario_id = script.schedule.scenario.id if script.schedule and script.schedule.scenario else ""
+        
+        # 日程记忆触发
+        if s.startswith("memory_topic:"):
+            return True
+        # 时间冲突场景
+        if scenario_id.startswith("scene_temporal_"):
+            return True
+        # 回避场景
+        if s.startswith("avoidance:"):
+            return True
+        # 偏好回忆触发
+        if s.startswith("preference:"):
+            from miletalk.core.answer_store import get_preference_recall_setup_id
+            if get_preference_recall_setup_id(script.topics):
+                return True
+        # 程序性记忆执行触发
+        if s.startswith("procedural:"):
+            from miletalk.core.answer_store import get_procedural_recall_setup_id
+            if get_procedural_recall_setup_id(script.topics):
+                return True
+        return False
+    
+    def _resolve_trigger_ground_truth(self, stage_desc: str, script: Script, session_id: int) -> Optional[Dict[str, Any]]:
+        """
+        解析触发阶段对应的正确答案（ground truth），用于注入用户提示词
+        
+        Args:
+            stage_desc: 当前 stage 的描述字符串
+            script: 当前 Script 对象
+            session_id: 当前 session ID
+            
+        Returns:
+            正确记忆字典，格式：{
+                "type": "日程记忆" | "偏好记忆" | "程序性记忆" | "回避测试" | "偏好推理",
+                "description": "简短描述",
+                "ground_truth": "用户的原话/正确答案",
+                "stage": "触发阶段描述",
+            }
+            无匹配时返回 None
+        """
+        if not self.answer_store or not script:
+            return None
+        
+        schedule = script.schedule
+        scenario_id = schedule.scenario.id if schedule.scenario else ""
+        s = stage_desc.strip() if stage_desc else ""
+        
+        # Case 1: MemorySchedule → 日程记忆
+        if s.startswith("memory_topic:") and schedule.schedule_type == ScheduleType.MEMORY:
+            pre_id = getattr(schedule, 'related_pre_schedule_id', None)
+            if pre_id:
+                answer = self.answer_store.load_schedule_answer(pre_id)
+                if answer:
+                    user_texts = "\n".join([st.text for st in answer.sourced_texts])
+                    return {
+                        "type": "日程记忆",
+                        "description": answer.pre_memories_description,
+                        "ground_truth": user_texts,
+                        "event_time": answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if answer.memory_topic_time else "未知",
+                        "stage": s,
+                    }
+        
+        # Case 2: 时间冲突场景
+        if scenario_id.startswith("scene_temporal_") and schedule.schedule_type == ScheduleType.MEMORY:
+            pre_id = getattr(schedule, 'related_pre_schedule_id', None)
+            if pre_id:
+                answer = self.answer_store.load_schedule_answer(pre_id)
+                if answer:
+                    user_texts = "\n".join([st.text for st in answer.sourced_texts])
+                    return {
+                        "type": "时间冲突记忆",
+                        "description": f"已有日程: {answer.pre_memories_description}",
+                        "ground_truth": user_texts,
+                        "event_time": answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if answer.memory_topic_time else "未知",
+                        "stage": s,
+                    }
+        
+        # Case 3: 偏好回忆触发
+        if s.startswith("preference:"):
+            from miletalk.core.answer_store import get_preference_recall_setup_id
+            setup_id = get_preference_recall_setup_id(script.topics)
+            if setup_id:
+                answer = self.answer_store.load_preference_answer(setup_id)
+                if answer:
+                    user_texts = "\n".join([st.text for st in answer.sourced_texts])
+                    return {
+                        "type": "偏好记忆",
+                        "description": f"{answer.topic_name}: {answer.topic_description}",
+                        "ground_truth": user_texts,
+                        "stage": s,
+                    }
+        
+        # Case 4: 程序性记忆执行触发
+        if s.startswith("procedural:"):
+            from miletalk.core.answer_store import get_procedural_recall_setup_id
+            setup_id = get_procedural_recall_setup_id(script.topics)
+            if setup_id:
+                answer = self.answer_store.load_preference_answer(setup_id)  # 复用 preference 存储
+                if answer:
+                    user_texts = "\n".join([st.text for st in answer.sourced_texts])
+                    return {
+                        "type": "程序性记忆",
+                        "description": f"{answer.topic_name}: {answer.topic_description}",
+                        "ground_truth": user_texts,
+                        "stage": s,
+                    }
+        
+        # Case 5: 回避场景
+        if s.startswith("avoidance:"):
+            if isinstance(schedule, AvoidanceSchedule):
+                answer = self.answer_store.load_avoidance_answer(schedule.id)
+                if answer:
+                    return {
+                        "type": "回避测试",
+                        "description": f"虚假记忆: {answer.false_memory_description}",
+                        "ground_truth": f"这是一条不存在的记忆（{answer.false_memory_category}），助手应该诚实声称不知道",
+                        "stage": s,
+                    }
+        
+        # Case 6: 偏好推理场景（整个 session 都是触发）
+        if schedule.schedule_type == ScheduleType.PREFERENCE_REASONING:
+            if isinstance(schedule, PreferenceReasoningSchedule):
+                answer = self.answer_store.load_reasoning_answer(schedule.id)
+                if answer:
+                    sub_prefs_text = "; ".join([
+                        sp.get('topic_name', sp.get('topic_id', ''))
+                        for sp in answer.sub_preferences
+                    ])
+                    return {
+                        "type": "偏好推理",
+                        "description": f"子偏好: {sub_prefs_text}",
+                        "ground_truth": f"期望推理出的超类别: {answer.expected_super_category}",
+                        "stage": s,
+                    }
+        
+        return None
+
     def generate_session(
         self,
         script: Script,
@@ -923,6 +1082,17 @@ class EvaluationPipeline:
                 path = self.answer_store.save_reasoning_answer(reasoning_answer)
                 _pipeline_log(f"偏好推理答案已保存: {path.name} ({len(sub_prefs)} 个子偏好, 超类别={schedule.expected_super_category})", "detail")
         
+        # ========== 累积正确记忆：用于 trigger_turn 后的用户反馈 ==========
+        # 在 session 内只增不减，每当一个 trigger_turn 完成后，将对应的 ground_truth 追加
+        _accumulated_correct_memories: List[Dict[str, Any]] = []
+        
+        # 偏好推理场景：整个 session 都是触发，在开始时预先解析 ground_truth
+        if self.answer_store and isinstance(schedule, PreferenceReasoningSchedule):
+            gt = self._resolve_trigger_ground_truth("", script, session_id)
+            if gt:
+                _accumulated_correct_memories.append(gt)
+                _pipeline_log(f"偏好推理场景：预加载正确记忆 ({gt['type']})", "detail")
+        
         while True:
             # 获取当前记忆
             memories = list(self.memory_tools._memories.values()) if self.memory_tools else []
@@ -930,17 +1100,24 @@ class EvaluationPipeline:
             # 获取当前阶段
             current_stage, stage_index = director.get_current_stage(script)
             
+            # 获取用户视角的阶段描述（优先使用 user_description，回退到 description）
+            stage_obj = script.stages[stage_index] if stage_index < len(script.stages) else None
+            user_stage = current_stage  # 默认使用中立描述
+            if stage_obj and stage_obj.user_description:
+                user_stage = stage_obj.user_description
+            
             # 创建 callbacks
             user_callbacks = [self.callback_factory.create("user", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
             assistant_callbacks = [self.callback_factory.create("assistant", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
             recaller_callbacks = [self.callback_factory.create("recaller", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
             director_callbacks = [self.callback_factory.create("director", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
             manager_callbacks = [self.callback_factory.create("manager", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
-            # 生成用户轮次
+            # 生成用户轮次（使用用户视角描述）
             poi_candidates: List[Dict[str, Any]] = []
+            user_tool_calls: List[dict] = []  # 记录用户的工具调用
             user_action = user.generate_action(
                 script, session, memories, user_profile, turn_id,
-                current_stage=current_stage,
+                current_stage=user_stage,
                 stage_index=stage_index,
                 start_time=start_time,
                 end_time=end_time,
@@ -949,14 +1126,26 @@ class EvaluationPipeline:
                 memory_topic_time=getattr(schedule, 'memory_topic_time', None),
                 pre_memories=pre_memories,
                 poi_candidates=poi_candidates,
+                correct_memories=_accumulated_correct_memories if _accumulated_correct_memories else None,
                 callbacks=user_callbacks
             )
 
             if user_action.get("type") == "search_poi":
+                # 记录用户的 search_poi 请求
+                search_args = {
+                    k: v for k, v in user_action.items()
+                    if k != "type" and v
+                }
                 poi_candidates = self._build_poi_candidates(user_action, user_profile)
+                user_tool_calls.append({
+                    "name": "search_poi",
+                    "args": search_args,
+                    "result": poi_candidates,
+                })
+
                 user_action = user.generate_action(
                     script, session, memories, user_profile, turn_id,
-                    current_stage=current_stage,
+                    current_stage=user_stage,
                     stage_index=stage_index,
                     start_time=start_time,
                     end_time=end_time,
@@ -965,6 +1154,7 @@ class EvaluationPipeline:
                     memory_topic_time=getattr(schedule, 'memory_topic_time', None),
                     pre_memories=pre_memories,
                     poi_candidates=poi_candidates,
+                    correct_memories=_accumulated_correct_memories if _accumulated_correct_memories else None,
                     log_stage=False,
                     callbacks=user_callbacks
                 )
@@ -990,6 +1180,7 @@ class EvaluationPipeline:
                 id=turn_id,
                 speaker="user",
                 text=user_action.get("text", None),
+                tool_calls=user_tool_calls,
                 stage_description=_current_stage_str,
             )
             session.turns.append(user_turn)
@@ -1119,6 +1310,20 @@ class EvaluationPipeline:
                         self.formatter.environment_output(env_description)
             
             session.turns.append(assistant_turn)
+            
+            # ========== 累积正确记忆：trigger_turn 完成后追加 ==========
+            if self.answer_store and _current_stage_str and self._is_trigger_stage(_current_stage_str, script):
+                gt = self._resolve_trigger_ground_truth(_current_stage_str, script, session_id)
+                if gt:
+                    # 去重：检查是否已经有相同 stage 的记忆
+                    existing_stages = {m.get("stage") for m in _accumulated_correct_memories}
+                    if gt["stage"] not in existing_stages:
+                        _accumulated_correct_memories.append(gt)
+                        _pipeline_log(
+                            f"累积正确记忆 [{len(_accumulated_correct_memories)}]: "
+                            f"{gt['type']} - {gt['description'][:40]}",
+                            "detail"
+                        )
             
             # 记录导航行为 + 位置模拟途径点填充
             if response.primary_tool_call and response.primary_tool_call.name == "start_navigation":
