@@ -124,42 +124,50 @@ class LocationPlannerAgent:
         Returns:
             更新后的 Script，其中包含起点和终点位置信息
         """
-        # 准备 LLM 输入
-        start_time = script.schedule.start_time if script.schedule else None
-        stages_desc = [s.description for s in script.stages] if script.stages else []
-        
-        payload = {
-            "scenario": {
-                "name": scenario.name,
-                "description": scenario.description or "",
-            },
-            "start_time": start_time,
-            "user_profile": user_profile,
-            "stages": stages_desc,
-        }
-        
-        # 构建 config
-        config = {}
-        if callbacks:
-            config["callbacks"] = callbacks
-        
-        try:
-            # 调用 LLM 判断起终点类型
-            result = self.chain.invoke(payload, config=config if config else None)
-            
-            origin_type = result.get("origin_type", "home")
-            destination_type = result.get("destination_type")
-            reasoning = result.get("reasoning", "")
-            
-            timestamp = datetime.now().strftime("%H:%M:%S")
-            logger.info(f"[{timestamp}] 位置规划: origin={origin_type}, destination={destination_type}")
-            if reasoning:
-                logger.debug(f"[{timestamp}] 理由: {reasoning}")
-            
-        except Exception as e:
-            logger.warning(f"LLM 位置规划失败，使用默认值: {e}")
-            origin_type = "home"
+        # 如果场景指定了固定 origin_type，直接使用，跳过 LLM 判断
+        scenario_origin_type = getattr(scenario, 'origin_type', None)
+        if scenario_origin_type:
+            origin_type = scenario_origin_type
             destination_type = None
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            logger.info(f"[{timestamp}] 位置规划: 场景指定 origin={origin_type}（跳过 LLM）")
+        else:
+            # 准备 LLM 输入
+            start_time = script.schedule.start_time if script.schedule else None
+            stages_desc = [s.description for s in script.stages] if script.stages else []
+            
+            payload = {
+                "scenario": {
+                    "name": scenario.name,
+                    "description": scenario.description or "",
+                },
+                "start_time": start_time,
+                "user_profile": user_profile,
+                "stages": stages_desc,
+            }
+            
+            # 构建 config
+            config = {}
+            if callbacks:
+                config["callbacks"] = callbacks
+            
+            try:
+                # 调用 LLM 判断起终点类型
+                result = self.chain.invoke(payload, config=config if config else None)
+                
+                origin_type = result.get("origin_type", "home")
+                destination_type = result.get("destination_type")
+                reasoning = result.get("reasoning", "")
+                
+                timestamp = datetime.now().strftime("%H:%M:%S")
+                logger.info(f"[{timestamp}] 位置规划: origin={origin_type}, destination={destination_type}")
+                if reasoning:
+                    logger.debug(f"[{timestamp}] 理由: {reasoning}")
+                
+            except Exception as e:
+                logger.warning(f"LLM 位置规划失败，使用默认值: {e}")
+                origin_type = "home"
+                destination_type = None
         
         # 设置 origin_type
         script.origin_type = origin_type

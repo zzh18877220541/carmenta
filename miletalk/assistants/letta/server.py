@@ -27,6 +27,12 @@ from pydantic import BaseModel, Field
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
+def _t(key: str, **kwargs):
+    """Lazy-import i18n helper to avoid circular import at module load."""
+    from miletalk.i18n import t
+    return t(key, **kwargs)
+
 # ============================================================
 # 配置
 # ============================================================
@@ -72,23 +78,23 @@ def _get_or_create_agent(user_id: str) -> str:
     if client is None:
         raise RuntimeError("Letta 客户端未初始化（检查 LETTA_API_KEY）")
 
-    # 创建带记忆块的 Agent
+    # 加载 persona 提示词
+    from miletalk.configs.paths import get_prompts_dir
+    persona_path = get_prompts_dir("Letta") / "letta_persona.md"
+    with open(persona_path, "r", encoding="utf-8") as f:
+        persona_text = f.read().strip()
+
     agent_state = client.agents.create(
         model=LETTA_MODEL,
         embedding="openai/text-embedding-3-small",
         memory_blocks=[
             {
                 "label": "human",
-                "value": f"用户 ID: {user_id}。这是一位车主，正在使用车载助手。",
+                "value": _t("letta_human_block", user_id=user_id),
             },
             {
                 "label": "persona",
-                "value": (
-                    "我是一位智能车载助手。我会记住用户的偏好、习惯和之前聊过的话题。"
-                    "我的回复简洁、口语化，通常 2-3 句话。"
-                    "我会主动运用记忆为用户提供个性化服务。"
-                    "如果用户提到我不记得的事情，我会诚实地说不记得。"
-                ),
+                "value": persona_text,
             },
         ],
     )
@@ -197,7 +203,7 @@ async def reset(request: ResetRequest):
             except Exception as e:
                 logger.warning(f"删除 Agent 失败: {e}")
 
-    return {"success": True, "message": f"用户 {request.user_id} 数据已重置"}
+    return {"success": True, "message": f"User {request.user_id} data has been reset"}
 
 
 @app.post("/chat")
@@ -214,7 +220,7 @@ async def chat(request: ChatRequest):
         
         set_current_time(current_time)
         set_world_context(
-            user_city=request.user_city or "未知",
+            user_city=request.user_city or _t("unknown"),
             scenario_description=request.scenario_description or "",
         )
         
@@ -222,7 +228,7 @@ async def chat(request: ChatRequest):
             from miletalk.core.amap_client import set_stage_locations, is_navigation_initialized
             from miletalk.core.models import Location
             coords = request.current_location.get("coordinates")
-            name = request.current_location.get("name", "当前位置")
+            name = request.current_location.get("name", _t("current_location"))
             if coords and len(coords) >= 2:
                 loc = Location(type="origin", name=name, coordinates=tuple(coords[:2]))
                 if not is_navigation_initialized():
@@ -240,7 +246,7 @@ async def chat(request: ChatRequest):
     if client is None:
         return {
             "success": False,
-            "response": "Letta 客户端未初始化，请检查 LETTA_API_KEY",
+            "response": "Letta client not initialized, check LETTA_API_KEY",
             "error": "client_not_initialized",
         }
 
@@ -251,12 +257,12 @@ async def chat(request: ChatRequest):
         logger.error(f"创建 Agent 失败: {e}")
         return {
             "success": False,
-            "response": f"创建 Agent 失败: {str(e)}",
+            "response": f"Failed to create Agent: {str(e)}",
             "error": str(e),
         }
 
     # 发送消息（附带时间上下文）
-    message_with_time = f"[当前时间: {current_time.strftime('%Y-%m-%d %H:%M:%S')}]\n{request.message}"
+    message_with_time = f"[{_t('letta_time_prefix')}: {current_time.strftime('%Y-%m-%d %H:%M:%S')}]\n{request.message}"
 
     try:
         response = client.agents.messages.create(
@@ -267,7 +273,7 @@ async def chat(request: ChatRequest):
         logger.error(f"Letta 消息发送失败: {e}")
         return {
             "success": False,
-            "response": f"抱歉，我遇到了问题：{str(e)}",
+            "response": f"{_t('error_prefix')}{str(e)}",
             "error": str(e),
         }
 
@@ -277,7 +283,7 @@ async def chat(request: ChatRequest):
     tool_calls = _extract_tool_calls(msgs)
 
     if not assistant_text:
-        assistant_text = "（Letta 未返回文本回复）"
+        assistant_text = _t("letta_no_text")
 
     return {
         "success": True,
@@ -297,7 +303,7 @@ async def session_start(request: SessionRequest):
 async def session_end(request: SessionRequest):
     """会话结束"""
     logger.info(f"会话结束: {request.user_id}:{request.session_id}")
-    return {"success": True, "session_summary": "会话结束"}
+    return {"success": True, "session_summary": _t("letta_session_end")}
 
 
 @app.get("/capabilities")

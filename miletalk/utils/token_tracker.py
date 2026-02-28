@@ -506,8 +506,8 @@ class TokenTrackingCallback(BaseCallbackHandler):
 # ============================================================
 
 def is_token_tracking_enabled() -> bool:
-    """检查是否启用 Token 追踪"""
-    return os.environ.get("MILETALK_TOKEN_TRACKING", "").lower() in ("1", "true", "yes")
+    """检查是否启用 Token 追踪（默认开启，设置 MILETALK_TOKEN_TRACKING=0 可关闭）"""
+    return os.environ.get("MILETALK_TOKEN_TRACKING", "1").lower() not in ("0", "false", "no")
 
 
 def get_token_tracker() -> TokenTracker:

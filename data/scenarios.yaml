@@ -1,4 +1,15 @@
 scenarios:
+  # ===== 首次对话场景（强制 Session 1）=====
+  - id: scene_new_car_pickup
+    name: 提新车
+    description: >
+      用户刚在交付中心提了新车，第一次启动车载助手。用户会自然地向助手介绍自己的基本情况，
+      包括姓名、家住哪里、在哪上班、家里有没有孩子、平时的驾驶习惯和音乐偏好等。
+      助手需要记录这些信息，为后续服务打好基础。
+    interval: 60
+    is_first_session: true
+    origin_type: random
+
   - id: scene_pickup_airport_arrival
     name: 接人-机场到达
     description: 去机场接家人，需查询航班到达时间并规划最优到达口路线

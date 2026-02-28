@@ -11,9 +11,13 @@ agent_memory_evaluation/
 │
 ├── scripts/
 │   ├── run_pipeline.py              # [入口] 主运行入口
+│   ├── view_conversation.py         # [可视化] 对话 HTML 报告生成
 │   ├── test_new_features.py         # [测试] 强制测试特定记忆场景
 │   ├── test_avoidance.py            # [测试] 回避/幻觉抵抗专项测试
-│   └── test_preference_reasoning.py # [测试] 偏好推理专项测试
+│   ├── test_preference_reasoning.py # [测试] 偏好推理专项测试
+│   ├── test_supermate_api.py        # [测试] SuperMate API 适配器测试
+│   ├── test_mem0_adapter.py         # [测试] Mem0 适配器测试
+│   └── test_memory_refactoring.py   # [测试] 记忆重构验证
 │
 ├── miletalk/                        # [核心包] 业务逻辑实现
 │   │
@@ -22,6 +26,7 @@ agent_memory_evaluation/
 │   │   ├── pipeline.py              # [评估流水线] EvaluationPipeline 类
 │   │   ├── scheduler.py             # [调度器] ScriptScheduleFactory
 │   │   ├── session_checker.py       # [会话质量] 重复/角色互换检测
+│   │   ├── memory_manager.py        # [记忆管理] Carmenta 记忆操作（从 pipeline 分离）
 │   │   └── agents/                  # [评估 Agents]
 │   │       ├── screenwriter.py      # [编剧] 生成对话脚本 + 话题选择
 │   │       ├── time_scheduler.py    # [时间调度] 为脚本填充时间
@@ -35,8 +40,9 @@ agent_memory_evaluation/
 │   │       └── world_knowledge.py   # [世界知识] 生成工具返回值
 │   │
 │   ├── assistants/                  # [助手抽象层] 可插拔的助手实现
-│   │   ├── __init__.py              # 助手工厂 create_assistant()
+│   │   ├── __init__.py              # 助手工厂 create_assistant() + AssistantType 枚举
 │   │   ├── interface.py             # AssistantInterface 抽象基类
+│   │   ├── server_launcher.py       # [服务器启动器] 通用助手服务器进程管理
 │   │   ├── carmenta/                # [Carmenta] 自研白盒助手
 │   │   │   ├── assistant.py         # CarmentaAssistant 实现
 │   │   │   ├── manager.py           # [记忆管理] 判断增删改记忆
@@ -46,10 +52,24 @@ agent_memory_evaluation/
 │   │   │       ├── base.py          # SkillDefinition 基类
 │   │   │       ├── registry.py      # SkillRegistry 注册表
 │   │   │       └── navigation_history/SKILL.md
-│   │   ├── supermate/               # [SuperMate] 通用记忆系统
-│   │   ├── evermemos/               # [EverMemOS] 专用记忆系统
-│   │   ├── mem0/                    # [Mem0] mem0 + LLM
-│   │   └── generic/                 # [GenericAPI] 通用 HTTP API
+│   │   ├── supermate/               # [SuperMate] 黑盒 API 适配器
+│   │   │   ├── adapter.py           # SuperMateAPIAdapter 实现
+│   │   │   ├── api_client.py        # HTTP 客户端
+│   │   │   ├── response_parser.py   # 响应解析器
+│   │   │   └── tool_mapper.py       # 工具格式映射
+│   │   ├── evermemos/               # [EverMemOS] 专用记忆系统适配器
+│   │   │   └── adapter.py           # EverMemOSAdapter 实现
+│   │   ├── mem0/                    # [Mem0] mem0 + LLM（协议兼容服务器）
+│   │   │   ├── server.py            # ASSISTANT_PROTOCOL v1.1 服务器
+│   │   │   └── launcher.py          # 自动启动器
+│   │   ├── rag/                     # [RAG] 向量检索增强生成
+│   │   │   ├── server.py            # ASSISTANT_PROTOCOL v1.1 服务器（Qwen3-Embedding-8B）
+│   │   │   └── launcher.py          # 自动启动器
+│   │   ├── letta/                   # [Letta] MemGPT 有状态记忆
+│   │   │   ├── server.py            # ASSISTANT_PROTOCOL v1.1 服务器
+│   │   │   └── launcher.py          # 自动启动器
+│   │   └── generic/                 # [GenericAPI] 通用 HTTP API 适配器
+│   │       └── adapter.py           # GenericAPIAdapter + ResponseMapper
 │   │
 │   ├── core/                        # [核心层] 数据模型与工具
 │   │   ├── models.py                # [数据模型] 所有 Pydantic 模型
@@ -67,17 +87,27 @@ agent_memory_evaluation/
 │   │
 │   ├── presentation/                # [表现层] 输出管理
 │   │   ├── output_manager.py        # 统一输出 + save_answers()
+│   │   ├── html_report.py           # [HTML报告] 对话可视化报告生成器
 │   │   └── formatters/
 │   │       ├── base.py              # OutputFormatter 抽象类
 │   │       └── console.py           # 彩色控制台输出
 │   │
-│   ├── config.py                    # [配置中心] 路径、LLM、流水线参数
+│   ├── configs/                     # [配置中心] 模块化配置（替代旧 config.py）
+│   │   ├── __init__.py              # 统一导出入口
+│   │   ├── paths.py                 # 路径配置
+│   │   ├── language.py              # 语言配置（zh/en）
+│   │   ├── llm.py                   # LLM 模型与温度参数
+│   │   ├── pipeline.py              # 流水线参数 + Profile（smoke/production）
+│   │   ├── display.py               # 显示与调试配置
+│   │   ├── assistant.py             # 助手类型与 API 端点配置
+│   │   └── topic.py                 # 话题数量与优先级配置
+│   │
 │   ├── llm.py                       # [LLM工厂] get_llm() + KVCache
 │   ├── resgistry.py                 # [注册表] 场景/话题/程序性记忆加载
 │   │
 │   └── utils/
 │       ├── profiler.py              # [性能监控]
-│       ├── token_tracker.py         # [Token追踪]
+│       ├── token_tracker.py         # [Token追踪] 按 Agent/模型/会话统计
 │       └── checkpoint.py            # [状态保存] PipelineState（含 answers）
 │
 ├── prompts/                         # [提示词] 所有 Agent 的提示词模板
@@ -98,6 +128,7 @@ agent_memory_evaluation/
 │   ├── topics.yaml                  # 通用话题
 │   ├── preference_topic.yaml        # 偏好话题（含推理子偏好组）
 │   ├── procedural_topic.yaml        # 程序性记忆话题
+│   ├── schedules.json               # 用户日程记录（测试数据）
 │   └── runtime/
 │       ├── memories.json            # 运行时记忆
 │       ├── navigation.json          # 导航记录
@@ -111,6 +142,7 @@ agent_memory_evaluation/
 ├── output/                          # [输出] 自动生成的时间戳子目录
 │   └── yyyy-mm-dd-hh-mm-ss/
 │       ├── conversation.json        # 对话数据
+│       ├── conversation.html        # 可视化 HTML 报告
 │       ├── user_profile.json        # 用户档案
 │       ├── answers.json             # 答案快照
 │       ├── reviews.json             # 审核结果
@@ -125,7 +157,7 @@ agent_memory_evaluation/
     ├── PROMPT_ROUTING.md            # 提示词路由机制
     ├── CHANGELOG.md                 # 完整更新记录
     ├── TESTING_GUIDE.md             # 测试指南
-    └── ASSISTANT_PROTOCOL.md        # 助手接入协议
+    └── ASSISTANT_PROTOCOL.md        # 助手接入协议（v1.1）
 ```
 
 ---
@@ -134,8 +166,11 @@ agent_memory_evaluation/
 
 > 详细文档：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
-- **评估框架与助手分离**：Pipeline + AssistantInterface 抽象，支持 Carmenta/EverMemOS/SuperMate/Mem0
+- **评估框架与助手分离**：Pipeline + AssistantInterface 抽象，支持 7 种助手类型（Carmenta / SuperMate / EverMemOS / Mem0 / RAG / Letta / GenericAPI）
+- **通用助手接入协议**：[ASSISTANT_PROTOCOL v1.1](docs/ASSISTANT_PROTOCOL.md)，双向黑盒、最小化接口，协议兼容助手（Mem0/RAG/Letta）通过 GenericAPIAdapter 统一接入
+- **服务器自动启动**：`server_launcher.py` 管理协议兼容助手的本地服务器生命周期（启动、健康检查、退出清理）
 - **并行流水线**：Producer-Consumer 模式，Screenwriter 生产脚本，Pipeline 消费生成对话
+- **Pipeline Profile**：支持 `smoke`（冒烟测试）和 `production`（正式测试）两种运行配置
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
 - **答案预存系统**：AnswerStore 保存用户原文作为 ground truth，Reviewer 聚焦 trigger_turns 评估
 - **导航记忆**：隐式埋点 + 阻塞等待触发
@@ -164,11 +199,27 @@ agent_memory_evaluation/
 | 会话质量检测 | `miletalk/evaluation/session_checker.py` | `should_terminate_session()` |
 | 位置规划 | `miletalk/evaluation/agents/location_planner.py` | `LocationPlanner.plan_locations()` |
 
+### 助手适配层
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 助手工厂 | `miletalk/assistants/__init__.py` | `create_assistant()`, `AssistantType` |
+| 抽象接口 | `miletalk/assistants/interface.py` | `AssistantInterface`, `AssistantResponse`, `AssistantContext` |
+| 服务器生命周期 | `miletalk/assistants/server_launcher.py` | `ensure_server_running()`, `shutdown_server()` |
+| Carmenta 白盒助手 | `miletalk/assistants/carmenta/assistant.py` | `CarmentaAssistant` |
+| SuperMate API 适配 | `miletalk/assistants/supermate/adapter.py` | `SuperMateAPIAdapter` |
+| EverMemOS 适配 | `miletalk/assistants/evermemos/adapter.py` | `EverMemOSAdapter` |
+| Mem0 协议服务器 | `miletalk/assistants/mem0/server.py` | FastAPI (端口 8001) |
+| RAG 协议服务器 | `miletalk/assistants/rag/server.py` | FastAPI (端口 8002, Qwen3-Embedding-8B) |
+| Letta 协议服务器 | `miletalk/assistants/letta/server.py` | FastAPI (端口 8003) |
+| 通用 API 适配 | `miletalk/assistants/generic/adapter.py` | `GenericAPIAdapter`, `ResponseMapper` |
+
 ### 记忆管理
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 记忆增删改 | `miletalk/core/memorytools.py` | `MemoryTools.execute_operations()` |
+| 记忆管理调度（Pipeline 层） | `miletalk/evaluation/memory_manager.py` | `process_memory_for_turn()` |
 | 记忆召回（Carmenta） | `miletalk/assistants/carmenta/recaller.py` | `RecallerAgent.recall()` |
 | 记忆管理判断（Carmenta） | `miletalk/assistants/carmenta/manager.py` | `MemAgent.run()` |
 
@@ -210,6 +261,13 @@ agent_memory_evaluation/
 | 记忆调用质量审核 | `miletalk/evaluation/agents/reviewer.py` | `ReviewerAgent.review()` |
 | 答案快照输出 | `miletalk/presentation/output_manager.py` | `OutputManager.save_answers()` |
 
+### 可视化与报告
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| HTML 报告生成 | `miletalk/presentation/html_report.py` | `generate_html_report()`, `save_html_report()` |
+| 对话查看脚本 | `scripts/view_conversation.py` | `main()`（支持单个/批量/最新文件） |
+
 ### 数据加载
 
 | 功能 | 文件 | 变量 |
@@ -242,7 +300,7 @@ agent_memory_evaluation/
 
 1. 在 `miletalk/evaluation/agents/` 下创建文件
 2. 在 `prompts/AgentName/` 下创建提示词
-3. 在 `config.py` 的 `AGENT_MODELS` 和 `AGENT_TEMPERATURES` 中配置
+3. 在 `miletalk/configs/llm.py` 的 `AGENT_MODELS` 和 `AGENT_TEMPERATURES` 中配置
 4. Agent 类需要接受 `callbacks` 参数以支持提示词记录
 
 ### 新增记忆类型规范
@@ -262,11 +320,19 @@ agent_memory_evaluation/
 
 ### 配置修改
 
-所有配置集中在 `miletalk/config.py`，关键参数：
-- `NUMBER_OF_GROUPS` / `MEMORY_RATIO` / `NAVIGATION_RATIO` / `AVOIDANCE_RATIO` / `PREFERENCE_REASONING_RATIO`
-- `INSERT_RANGE` / `TOPIC_COUNTS`
-- `ENABLE_CHECKPOINT` / `CHECKPOINT_INTERVAL`
-- `ANSWER_STORE_DIR` / `ENABLE_ANSWER_STORE`
+配置已模块化拆分到 `miletalk/configs/` 目录，统一通过 `from miletalk.configs import XXX` 导入：
+
+| 模块 | 关键参数 |
+|------|---------|
+| `configs/paths.py` | `PROJECT_ROOT`, `PROMPTS_DIR`, `DATA_DIR`, `OUTPUT_DIR`, `ANSWER_STORE_DIR` |
+| `configs/llm.py` | `AGENT_MODELS`, `AGENT_TEMPERATURES`, `DEFAULT_PROVIDER` |
+| `configs/pipeline.py` | `NUMBER_OF_GROUPS`, `MEMORY_RATIO`, `NAVIGATION_RATIO`, `AVOIDANCE_RATIO`, `ENABLE_CHECKPOINT` |
+| `configs/assistant.py` | `ASSISTANT_TYPE`, Mem0/RAG/Letta API 端点与超时配置 |
+| `configs/topic.py` | `TOPIC_COUNTS`, `RECALL_PRIORITY_PROBABILITY` |
+| `configs/language.py` | `LANGUAGE`（通过 `MILETALK_LANGUAGE` 环境变量控制） |
+| `configs/display.py` | `COLORS`, 调试开关 |
+
+`configs/pipeline.py` 支持 Profile 机制：`smoke`（快速冒烟测试）和 `production`（正式测试），通过环境变量 `MILETALK_PROFILE` 切换。
 
 ---
 
@@ -277,8 +343,9 @@ agent_memory_evaluation/
 - [ ] 是否需要重置 `script_schedule_factory`？→ 调用 `reset()`
 - [ ] 是否涉及文件输出？→ 使用 `OutputManager`
 - [ ] 是否修改了数据模型？→ 检查提示词和 Agent 代码
-- [ ] 是否新增了 Agent？→ 更新 config.py
+- [ ] 是否新增了 Agent？→ 更新 `configs/llm.py`
 - [ ] 是否新增了记忆类型？→ 参考"新增记忆类型规范"
+- [ ] 是否新增了助手类型？→ 更新 `AssistantType` 枚举和 `configs/assistant.py`
 
 ---
 
@@ -289,9 +356,12 @@ agent_memory_evaluation/
 | 脚本 | 用途 | 命令 |
 |------|------|------|
 | `scripts/run_pipeline.py` | 主入口，完整流水线 | `python scripts/run_pipeline.py` |
+| `scripts/view_conversation.py` | 生成 HTML 可视化报告 | `python scripts/view_conversation.py -o` |
 | `scripts/test_new_features.py` | 强制测试特定记忆场景 | `python scripts/test_new_features.py --only temporal` |
 | `scripts/test_avoidance.py` | 最小 token 测试回避 | `python scripts/test_avoidance.py` |
 | `scripts/test_preference_reasoning.py` | 最小 token 测试偏好推理 | `python scripts/test_preference_reasoning.py` |
+| `scripts/test_supermate_api.py` | SuperMate 适配器测试 | `python scripts/test_supermate_api.py` |
+| `scripts/test_mem0_adapter.py` | Mem0 适配器测试 | `python scripts/test_mem0_adapter.py` |
 
 **测试后检查**：
 ```bash
@@ -299,6 +369,8 @@ agent_memory_evaluation/
 find data/runtime/answers/ -name "*.json"
 # 输出目录
 ls output/<timestamp>/answers.json reviews.json conversation.json
+# 生成可视化报告（自动打开浏览器）
+python scripts/view_conversation.py output/<timestamp>/conversation.json -o
 ```
 
 ---
@@ -320,4 +392,4 @@ Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:`
 
 ---
 
-*最后更新：2026-02-06* | [完整更新记录](docs/CHANGELOG.md)
+*最后更新：2026-02-28* | [完整更新记录](docs/CHANGELOG.md)

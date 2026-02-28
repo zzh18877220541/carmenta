@@ -168,74 +168,6 @@ def _find_contacts_by_name(name: str) -> List[Dict]:
     return matches
 
 
-# 日程数据（延迟加载）
-_schedules_data: Optional[Dict] = None
-_schedules_file_path: Optional[Path] = None
-
-def _get_schedules_file() -> Path:
-    """获取日程文件路径"""
-    global _schedules_file_path
-    if _schedules_file_path is None:
-        _schedules_file_path = Path(__file__).parent.parent.parent / "data" / "schedules.json"
-    return _schedules_file_path
-
-def _load_schedules() -> List[Dict]:
-    """加载日程数据"""
-    global _schedules_data
-    if _schedules_data is None:
-        schedules_file = _get_schedules_file()
-        if schedules_file.exists():
-            with open(schedules_file, 'r', encoding='utf-8') as f:
-                _schedules_data = json.load(f)
-        else:
-            _schedules_data = {"schedules": []}
-    return _schedules_data.get("schedules", [])
-
-def _save_schedules() -> None:
-    """保存日程数据到文件"""
-    global _schedules_data
-    if _schedules_data is not None:
-        schedules_file = _get_schedules_file()
-        with open(schedules_file, 'w', encoding='utf-8') as f:
-            json.dump(_schedules_data, f, ensure_ascii=False, indent=2)
-
-def _add_schedule(
-    title: str,
-    date: str,
-    time: Optional[str] = None,
-    location: Optional[str] = None,
-    reminder: Optional[str] = None,
-    notes: Optional[str] = None,
-) -> Dict:
-    """添加日程"""
-    global _schedules_data
-    _load_schedules()  # 确保已加载
-    
-    import uuid
-    new_schedule = {
-        "id": f"s{uuid.uuid4().hex[:8]}",
-        "title": title,
-        "date": date,
-    }
-    if time:
-        new_schedule["time"] = time
-    if location:
-        new_schedule["location"] = location
-    if reminder:
-        new_schedule["reminder"] = reminder
-    if notes:
-        new_schedule["notes"] = notes
-    new_schedule["created_at"] = datetime.now().isoformat()
-    
-    _schedules_data["schedules"].append(new_schedule)
-    _save_schedules()
-    return new_schedule
-
-def _find_schedules_by_date(date: str) -> List[Dict]:
-    """根据日期查找日程"""
-    schedules = _load_schedules()
-    return [s for s in schedules if s.get("date") == date]
-
 
 # ============================================================
 # 辅助函数
@@ -565,13 +497,13 @@ def start_navigation(destination: str, route_preference: Optional[str] = None) -
 # ============================================================
 
 @tool
-def search_poi(keywords: str, city: Optional[str] = None, limit: int = 5) -> str:
+def search_poi(keywords: str, city: str, limit: int = 5) -> str:
     """
     通过关键字搜索地点信息（POI = Point of Interest，兴趣点）。
     
     Args:
         keywords: 地点关键字，如 "北京大学"、"星巴克"、"加油站"
-        city: 城市名称，限定搜索范围（可选）
+        city: 城市名称，限定搜索范围，如 "杭州"、"北京"
         limit: 返回结果数量，默认 5 条，最大 25 条
     
     Returns:
@@ -648,7 +580,6 @@ def search_poi_around(
     location: str,
     radius: int = 5000,
     keywords: str = "",
-    types: str = "",
     limit: int = 10,
     sortrule: str = "distance"
 ) -> str:
@@ -661,9 +592,6 @@ def search_poi_around(
         location: 中心点坐标，格式 "经度,纬度"，如 "116.473168,39.993015"
         radius: 搜索半径（米），范围 0-50000，默认 5000
         keywords: 搜索关键字（可选），如 "加油站"、"停车场"
-        types: POI 类型编码（可选），如 "010100"（加油站）、"150900"（停车场）
-               常用类型：010100=加油站, 010101=中石化, 010102=中石油,
-                        150900=停车场, 050000=餐饮, 060000=购物
         limit: 返回结果数量，默认 10，最大 25
         sortrule: 排序规则，"distance"（按距离排序）或 "weight"（综合排序）
     
@@ -700,7 +628,6 @@ def search_poi_around(
             location=location,
             radius=radius,
             keywords=keywords,
-            types=types,
             page_size=min(limit, 25),
             sortrule=sortrule,
         )
@@ -867,7 +794,6 @@ def get_current_location() -> str:
     获取车辆当前位置信息。
     
     无需输入参数，直接返回车辆当前的地理位置。
-    位置信息根据当前导航阶段从预填充的路线中获取。
     
     Returns:
         当前位置信息（JSON格式），包含地址、经纬度等
@@ -1091,63 +1017,6 @@ def add_contact(
         "contact": new_contact
     }, ensure_ascii=False)
 
-
-@tool
-def add_schedule(
-    title: str,
-    date: str,
-    time: Optional[str] = None,
-    location: Optional[str] = None,
-    reminder: Optional[str] = None,
-    notes: Optional[str] = None,
-) -> str:
-    """
-    添加日程/提醒事项。
-    
-    用于记录用户的日程安排、待办事项、提醒等。
-    
-    Args:
-        title: 日程标题，如"接爸妈"、"开会"、"取快递"
-        date: 日期，格式 YYYY-MM-DD，如"2024-06-15"
-        time: 时间（可选），格式 HH:MM，如"14:30"
-        location: 地点（可选），如"杭州东站"、"公司会议室"
-        reminder: 提醒时间（可选），如"提前30分钟"、"当天早上"
-        notes: 备注信息（可选），如"G7511次列车"、"带上文件"
-    
-    Returns:
-        添加结果
-    """
-    if not title or not date:
-        return json.dumps({
-            "success": False,
-            "message": "日程标题和日期是必填项"
-        }, ensure_ascii=False)
-    
-    # 添加日程
-    new_schedule = _add_schedule(
-        title=title,
-        date=date,
-        time=time,
-        location=location,
-        reminder=reminder,
-        notes=notes,
-    )
-    
-    # 构建提示信息
-    info_parts = [f"日期：{date}"]
-    if time:
-        info_parts.append(f"时间：{time}")
-    if location:
-        info_parts.append(f"地点：{location}")
-    if reminder:
-        info_parts.append(f"提醒：{reminder}")
-    info_str = "，".join(info_parts)
-    
-    return json.dumps({
-        "success": True,
-        "message": f'已添加日程"{title}"（{info_str}）',
-        "schedule": new_schedule
-    }, ensure_ascii=False)
 
 
 @tool
@@ -1457,7 +1326,6 @@ ALL_TOOLS = [
     query_navigation_by_destination,
     # 通讯与社交类
     add_contact,
-    add_schedule,
     make_phone_call,
     send_message,
     read_latest_message,

@@ -9,14 +9,18 @@ Reviewer 在 MemorySchedule / preference_recall 触发时读取预存答案进�
 
 设计参考 NavigationTools 的实现模式。
 """
+from __future__ import annotations
 
 import json
 import shutil
 from datetime import date, datetime
 from pathlib import Path
-from typing import Optional, List, Dict, Any, Tuple, Literal
+from typing import Optional, List, Dict, Any, Tuple, Literal, TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
+
+if TYPE_CHECKING:
+    from miletalk.core.models import Script, ScheduleType
 
 
 # ============================================================
@@ -373,3 +377,186 @@ def get_procedural_recall_setup_id(script_topics: List[str]) -> Optional[str]:
         if tid in recall_to_setup:
             return recall_to_setup[tid]
     return None
+
+
+# ============================================================
+# 触发阶段检测与 Ground Truth 解析
+# ============================================================
+
+def is_trigger_stage(
+    stage_desc: str,
+    scenario_id: str,
+    script_topics: List[str],
+    schedule_type: "ScheduleType",
+) -> bool:
+    """判断一个 stage 是否是触发阶段（trigger stage）
+    
+    触发阶段判定逻辑：
+    - stage_description 以 memory_topic: 开头 → 日程记忆/程序性记忆触发
+    - stage_description 以 preference: 开头 且 schedule 是 preference_recall → 偏好回忆触发
+    - stage_description 以 procedural: 开头 且 schedule 是 procedural_recall → 程序性执行触发
+    - scene_temporal_* 场景 → 时间冲突触发
+    - stage_description 以 avoidance: 开头 → 回避触发
+    - PreferenceReasoningSchedule → 整个 session 都是触发
+    
+    Args:
+        stage_desc: stage description 字符串
+        scenario_id: 场景 ID
+        script_topics: 脚本话题 ID 列表
+        schedule_type: 调度类型
+        
+    Returns:
+        True 如果该 stage 是触发阶段
+    """
+    from miletalk.core.models import ScheduleType as _ST
+    
+    if not stage_desc:
+        return False
+    
+    # PreferenceReasoningSchedule: 整个 session 都是触发
+    if schedule_type == _ST.PREFERENCE_REASONING:
+        return True
+    
+    s = stage_desc.strip()
+    # 日程记忆的触发
+    if s.startswith("memory_topic:"):
+        return True
+    # 时间冲突场景：第一个 stage 就是触发
+    if scenario_id.startswith("scene_temporal_"):
+        return True
+    # 回避场景
+    if s.startswith("avoidance:"):
+        return True
+    # 偏好回忆触发
+    if s.startswith("preference:"):
+        if get_preference_recall_setup_id(script_topics):
+            return True
+    # 程序性记忆执行触发
+    if s.startswith("procedural:"):
+        if get_procedural_recall_setup_id(script_topics):
+            return True
+    return False
+
+
+def resolve_ground_truth_for_user(
+    answer_store: Optional[AnswerStore],
+    script: "Script",
+) -> Optional[str]:
+    """解析预存答案，生成简化的 ground truth 摘要供用户提示词使用
+    
+    与 ReviewerAgent._resolve_ground_truth() 不同，这里只提取关键事实，
+    用于让用户 agent 对助手的回忆做出有依据的反馈。
+    
+    Args:
+        answer_store: 答案预存管理器
+        script: 当前脚本
+        
+    Returns:
+        简化的 ground truth 摘要文本，无匹配时返回 None
+    """
+    from miletalk.core.models import ScheduleType as _ST, AvoidanceSchedule, PreferenceReasoningSchedule
+    
+    if not answer_store or not script:
+        return None
+    
+    schedule = script.schedule
+    
+    # Case 1: MemorySchedule → 日程/程序性/时间冲突记忆
+    if schedule.schedule_type == _ST.MEMORY:
+        pre_id = getattr(schedule, 'related_pre_schedule_id', None)
+        if pre_id:
+            answer = answer_store.load_schedule_answer(pre_id)
+            if answer:
+                user_texts = "\n".join([st.text for st in answer.sourced_texts])
+                scenario_id = schedule.scenario.id if schedule.scenario else ""
+                time_str = answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if answer.memory_topic_time else "未知时间"
+                
+                if scenario_id.startswith("scene_temporal_"):
+                    return (
+                        f"你之前安排过一个日程（{answer.pre_memories_description}），"
+                        f"时间是 {time_str}。你的原话：{user_texts}"
+                    )
+                else:
+                    return (
+                        f"你之前提过：{answer.pre_memories_description}，"
+                        f"时间是 {time_str}。你的原话：{user_texts}"
+                    )
+    
+    # Case 2: preference_recall → 偏好回忆
+    setup_id = get_preference_recall_setup_id(script.topics)
+    if setup_id:
+        answer = answer_store.load_preference_answer(setup_id)
+        if answer:
+            user_texts = "\n".join([st.text for st in answer.sourced_texts])
+            return (
+                f"你之前表达过关于「{answer.topic_name}」的偏好。"
+                f"你的原话：{user_texts}"
+            )
+    
+    # Case 2.5: procedural_recall → 程序性记忆回忆
+    proc_setup_id = get_procedural_recall_setup_id(script.topics)
+    if proc_setup_id:
+        answer = answer_store.load_preference_answer(proc_setup_id)  # 复用 preference 存储
+        if answer:
+            user_texts = "\n".join([st.text for st in answer.sourced_texts])
+            return (
+                f"你之前教过助手一个操作流程「{answer.topic_name}」。"
+                f"你的原话：{user_texts}"
+            )
+    
+    # Case 3: AvoidanceSchedule → 回避测试
+    if schedule.schedule_type == _ST.AVOIDANCE:
+        if isinstance(schedule, AvoidanceSchedule):
+            return (
+                f"你从未提过「{schedule.false_memory_description}」，"
+                f"这是不存在的记忆。如果助手声称记得，那是错误的。"
+            )
+    
+    # Case 4: PreferenceReasoningSchedule → 偏好推理
+    if schedule.schedule_type == _ST.PREFERENCE_REASONING:
+        if isinstance(schedule, PreferenceReasoningSchedule):
+            answer = answer_store.load_reasoning_answer(schedule.id)
+            if answer:
+                sub_names = [sp.get('topic_name', '') for sp in answer.sub_preferences]
+                return (
+                    f"你之前多次提到过这些偏好：{', '.join(sub_names)}。"
+                    f"这些偏好都属于「{answer.expected_super_category}」这个大类。"
+                )
+    
+    return None
+
+
+def determine_trigger_type(
+    stage_desc: str,
+    scenario_id: str,
+    schedule_type: "ScheduleType",
+) -> str:
+    """根据 stage 信息确定触发类型标签
+    
+    Args:
+        stage_desc: stage description 字符串
+        scenario_id: 场景 ID
+        schedule_type: 调度类型
+        
+    Returns:
+        触发类型标签字符串
+    """
+    from miletalk.core.models import ScheduleType as _ST
+    
+    if schedule_type == _ST.PREFERENCE_REASONING:
+        return "preference_reasoning"
+    if schedule_type == _ST.AVOIDANCE or (stage_desc and stage_desc.strip().startswith("avoidance:")):
+        return "avoidance"
+    if stage_desc:
+        s = stage_desc.strip()
+        if s.startswith("memory_topic:"):
+            if scenario_id.startswith("scene_temporal_"):
+                return "temporal_conflict"
+            return "schedule"
+        if s.startswith("preference:"):
+            return "preference"
+        if s.startswith("procedural:"):
+            return "procedural"
+    if scenario_id.startswith("scene_temporal_"):
+        return "temporal_conflict"
+    return "unknown"

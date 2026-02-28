@@ -20,7 +20,6 @@ class AssistantType(Enum):
     """助手类型枚举"""
     CARMENTA = "carmenta"           # 自研白盒助手
     EVERMEMOS = "evermemos"         # EverMemOS 专用记忆系统
-    SUPERMATE = "supermate"         # 通用记忆系统（使用我们的工具）
     SUPERMATE_API = "supermate_api" # SuperMate 远程 API（黑盒）
     GENERIC_API = "generic_api"     # 通用 HTTP API（符合 ASSISTANT_PROTOCOL）
     MEM0 = "mem0"                   # Mem0 记忆助手（mem0 + LLM + Function Calling）
@@ -111,10 +110,6 @@ def create_assistant(
     elif assistant_type == AssistantType.EVERMEMOS:
         from miletalk.assistants.evermemos import EverMemOSAdapter
         return EverMemOSAdapter(**kwargs)
-    
-    elif assistant_type == AssistantType.SUPERMATE:
-        from miletalk.assistants.supermate import SuperMateAssistant
-        return SuperMateAssistant(**kwargs)
     
     elif assistant_type == AssistantType.SUPERMATE_API:
         from miletalk.assistants.supermate import SuperMateAPIAdapter

@@ -82,22 +82,32 @@ def load_prompt_with_kvcache(prompt_path: Path) -> ChatPromptTemplate:
 # ============================================================
 
 def get_llm(
-    provider: str = "DEEPSEEK",
-    temperature: float = 0.7,
-    max_tokens: int = 8192,
+    provider: str = None,
+    temperature: float = None,
+    max_tokens: int = None,
     other_kwargs: dict = {},
-    max_retries: int = 3
+    max_retries: int = None
 ) -> ChatOpenAI:
     """
     获取 LangChain LLM 实例
     
     Args:
-        provider: 模型提供商 (DEEPSEEK, CLAUDE, GPT4 等)
-        temperature: 温度参数
-        max_tokens: 最大生成 token 数
+        provider: 模型提供商 (DEEPSEEK, CLAUDE, GPT4 等)，默认从配置读取
+        temperature: 温度参数，默认从配置读取
+        max_tokens: 最大生成 token 数，默认从配置读取
         other_kwargs: 其他参数
-        max_retries: 网络错误时的最大重试次数
+        max_retries: 网络错误时的最大重试次数，默认从配置读取
     """
+    from miletalk.config import (
+        DEFAULT_PROVIDER, DEFAULT_TEMPERATURE,
+        DEFAULT_MAX_TOKENS, DEFAULT_MAX_RETRIES, DEFAULT_LLM_TIMEOUT,
+    )
+    
+    provider = provider or DEFAULT_PROVIDER
+    temperature = temperature if temperature is not None else DEFAULT_TEMPERATURE
+    max_tokens = max_tokens if max_tokens is not None else DEFAULT_MAX_TOKENS
+    max_retries = max_retries if max_retries is not None else DEFAULT_MAX_RETRIES
+    
     api_key = os.getenv("API_KEY")
     base_url = os.getenv("BASE_URL")
     model = os.getenv(provider)
@@ -116,5 +126,5 @@ def get_llm(
         max_completion_tokens=max_tokens,
         model_kwargs=other_kwargs,
         max_retries=max_retries,
-        timeout=120,
+        timeout=DEFAULT_LLM_TIMEOUT,
     )

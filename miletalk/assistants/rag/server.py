@@ -32,6 +32,12 @@ from pydantic import BaseModel, Field
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
+def _t(key: str, **kwargs):
+    """Lazy-import i18n helper to avoid circular import at module load."""
+    from miletalk.i18n import t
+    return t(key, **kwargs)
+
 # ============================================================
 # 配置
 # ============================================================
@@ -255,13 +261,13 @@ def execute_tool(name: str, arguments: Dict[str, Any], current_time: datetime = 
         
         tool = get_tool_by_name(name)
         if tool is None:
-            return json.dumps({"error": f"未知工具: {name}"}, ensure_ascii=False)
+            return json.dumps({"error": f"{_t('unknown_tool')}: {name}"}, ensure_ascii=False)
         
         result = tool.invoke(arguments)
         return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
     except Exception as e:
         logger.error(f"工具执行失败: {name} - {e}")
-        return json.dumps({"error": f"工具执行失败: {str(e)}"}, ensure_ascii=False)
+        return json.dumps({"error": f"{_t('tool_exec_failed')}: {str(e)}"}, ensure_ascii=False)
 
 
 # ============================================================
@@ -348,7 +354,7 @@ async def reset(request: ResetRequest):
         for k in session_keys:
             del _sessions[k]
     
-    return {"success": True, "message": f"用户 {user_id} 数据已重置"}
+    return {"success": True, "message": f"User {user_id} data has been reset"}
 
 
 @app.post("/chat")
@@ -373,7 +379,7 @@ async def chat(request: ChatRequest):
         
         set_current_time(current_time)
         set_world_context(
-            user_city=request.user_city or "未知",
+            user_city=request.user_city or _t("unknown"),
             scenario_description=request.scenario_description or "",
         )
         
@@ -381,7 +387,7 @@ async def chat(request: ChatRequest):
             from miletalk.core.amap_client import set_stage_locations, is_navigation_initialized
             from miletalk.core.models import Location
             coords = request.current_location.get("coordinates")
-            name = request.current_location.get("name", "当前位置")
+            name = request.current_location.get("name", _t("current_location"))
             if coords and len(coords) >= 2:
                 loc = Location(type="origin", name=name, coordinates=tuple(coords[:2]))
                 if not is_navigation_initialized():
@@ -422,38 +428,15 @@ async def chat(request: ChatRequest):
                     retrieved_context = "\n".join(context_parts)
                     logger.info(f"检索到 {len(context_parts)} 条相关上下文")
     
-    # 2. 构建系统提示词
-    system_prompt = f"""你是一位车机助手：面壁同学，你在和用户进行对话。
+    # 2. 构建系统提示词（从文件加载）
+    from miletalk.configs.paths import get_prompts_dir
+    prompt_path = get_prompts_dir("RAG") / "rag_system.md"
+    with open(prompt_path, "r", encoding="utf-8") as f:
+        system_prompt = f.read()
+    system_prompt = system_prompt.replace("{current_time}", current_time.strftime("%Y-%m-%d %H:%M:%S"))
 
-## 工具调用要求
-1. 所有工具都会真实执行，根据需要调用相应工具
-2. **重要：调用工具时，必须同时输出一句简短的预告，告诉用户你正在做什么**
-   - 例如：调用 `search_poi` 时说 "我帮您搜索一下附近的加油站"
-   - 例如：调用 `start_navigation` 时说 "好的，正在为您规划路线"
-3. 工具执行完成后，根据返回结果给出完整回复
-4. 车辆控制类工具调用后，简洁确认执行结果即可
-
-## 基本要求
-1. **简洁为先**：
-   - 你的表达必须口语化、简短、清晰
-   - 每次回复控制在 2-3 句话以内（除非用户明确要求详细解释）
-   - 禁止使用书面语、列表、编号等冗长格式
-2. **调用工具时必须同时输出文字回复**，不要只调用工具而不说话
-3. **禁止编造信息和假装执行**：
-   - 只能使用工具调用返回的结果来回答用户
-   - 如果没有调用工具查询，不要编造具体数据
-   - **禁止假装执行操作**：如果用户要求执行某个操作，必须实际调用工具
-
-## 当前时间
-{current_time.strftime("%Y-%m-%d %H:%M:%S")}
-"""
-
-    # 添加检索到的上下文
     if retrieved_context:
-        system_prompt += f"""
-## 相关历史对话（供参考）
-{retrieved_context}
-"""
+        system_prompt += f"\n\n## {_t('rag_context_header')}\n{retrieved_context}\n"
 
     # 3. 构建消息
     messages = [{"role": "system", "content": system_prompt}]
@@ -486,7 +469,7 @@ async def chat(request: ChatRequest):
             logger.error(f"LLM 调用失败: {e}")
             return {
                 "success": False,
-                "response": f"抱歉，我遇到了问题：{str(e)}",
+                "response": f"{_t('error_prefix')}{str(e)}",
                 "error": str(e)
             }
         
@@ -541,7 +524,7 @@ async def chat(request: ChatRequest):
     user_embedding = get_embedding(request.message, is_query=False)
     if user_embedding:
         store.add(
-            f"用户: {request.message}",
+            f"{_t('rag_user_prefix')}: {request.message}",
             user_embedding,
             {"role": "user", "time": current_time.isoformat()}
         )
@@ -551,7 +534,7 @@ async def chat(request: ChatRequest):
         assistant_embedding = get_embedding(final_response, is_query=False)
         if assistant_embedding:
             store.add(
-                f"助手: {final_response}",
+                f"{_t('rag_assistant_prefix')}: {final_response}",
                 assistant_embedding,
                 {"role": "assistant", "time": current_time.isoformat()}
             )
@@ -592,7 +575,7 @@ async def session_end(request: SessionRequest):
     logger.info(f"会话结束: {session_key}, 共 {turns} 轮对话")
     return {
         "success": True,
-        "session_summary": f"本次会话共 {turns} 轮对话"
+        "session_summary": _t("session_summary", turns=turns)
     }
 
 

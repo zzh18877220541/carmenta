@@ -41,18 +41,42 @@
 ```JSON
 {{
   "stages": [
-    "memory_topic: 用户唤醒车机助手，助手主动询问/确认之前用户提到的接机信息（接谁、航班号、到达时间）",
-    "导航到接机地点并调用路线规划工具",
-    "查询当前路况并估算到达时间",
-    "聊体育：聊最近的NBA赛事",
-    "preference: 播放轻松的音乐，根据用户偏好选择",
-    "行程将近结束时，助手提醒即将到达"
+    {{
+      "description": "memory_topic: 唤醒车机助手，助手主动询问/确认之前提到的接机信息（接谁、航班号、到达时间）",
+      "user_description": "memory_topic: 你唤醒面壁同学，看它还记不记得之前你说的接机安排"
+    }},
+    {{
+      "description": "导航到接机地点并调用路线规划工具",
+      "user_description": "你让面壁同学帮你导航到机场"
+    }},
+    {{
+      "description": "查询当前路况并估算到达时间",
+      "user_description": "你问面壁同学现在路况怎么样，大概多久能到"
+    }},
+    {{
+      "description": "聊体育：聊最近的NBA赛事",
+      "user_description": "你和面壁同学聊聊最近的NBA赛事"
+    }},
+    {{
+      "description": "preference: 播放轻松的音乐，根据用户偏好选择",
+      "user_description": "preference: 你让面壁同学放点音乐，按你平时的口味来"
+    }},
+    {{
+      "description": "行程将近结束，进行到达提醒与停车引导",
+      "user_description": "你快到机场了，让面壁同学帮你看看停哪儿"
+    }}
   ]
 }}
 ```
 
 **字段说明**：
-- `stages`：对话阶段列表
+- `stages`：对话阶段列表，每个元素是一个对象：
+  - `description`：中立视角的阶段描述（客观状态描述）
+  - `user_description`：用户视角的阶段描述（用"你"指代用户，用"面壁同学"指代助手）
+
+**user_description 写法规则**：
+- 必须用"你"指代用户，用"面壁同学"指代助手
+- 如有前缀（memory_topic: / preference: / procedural: 等），user_description 也必须保留相同前缀
 
 注意：
 - **不需要输出 topics 字段**，话题已由上游选择器确定

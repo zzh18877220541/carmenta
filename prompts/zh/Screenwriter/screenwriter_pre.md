@@ -26,15 +26,42 @@
 ```JSON
 {{
   "stages": [
-    "唤醒车载助手，确认用户是去上班",
-    "导航到上班地点并调用路线规划工具",
-    "pre_memories: 用户提供机场接人信息：要在某天在上海浦东机场接女儿",
-    "聊体育：聊最近的NBA赛事",
-    "preference: 播放轻松的音乐，让用户透露音乐偏好",
-    "行程将近结束时由助手提醒即将到达"
+    {{
+      "description": "唤醒车载助手，确认去上班的出行计划",
+      "user_description": "你唤醒面壁同学，告诉它你要去上班"
+    }},
+    {{
+      "description": "导航到上班地点并调用路线规划工具",
+      "user_description": "你让面壁同学帮你导航到公司"
+    }},
+    {{
+      "description": "pre_memories: 提供机场接人信息，包括时间、航班和接谁",
+      "user_description": "pre_memories: 你顺便告诉面壁同学，某天要去浦东机场接女儿，让它帮你记一下"
+    }},
+    {{
+      "description": "聊体育：聊最近的NBA赛事",
+      "user_description": "你和面壁同学聊聊最近的NBA赛事"
+    }},
+    {{
+      "description": "preference: 播放轻松的音乐，让用户透露音乐偏好",
+      "user_description": "preference: 你告诉面壁同学你喜欢听什么风格的音乐"
+    }},
+    {{
+      "description": "行程将近结束，进行到达提醒与停车引导",
+      "user_description": "你快到了，让面壁同学帮你看看停哪儿"
+    }}
   ]
 }}
 ```
+
+**字段说明**：
+- `stages`：对话阶段列表，每个元素是一个对象：
+  - `description`：中立视角的阶段描述（客观状态描述）
+  - `user_description`：用户视角的阶段描述（用"你"指代用户，用"面壁同学"指代助手）
+
+**user_description 写法规则**：
+- 必须用"你"指代用户，用"面壁同学"指代助手
+- 如有前缀（pre_memories: / preference: / procedural: 等），user_description 也必须保留相同前缀
 
 注意：
 - **不需要输出 topics 字段**，话题已由上游选择器确定

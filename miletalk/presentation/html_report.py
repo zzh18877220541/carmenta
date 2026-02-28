@@ -24,6 +24,7 @@ def generate_html_report(
     conversation_data: Dict[str, Any],
     title: str = "Conversation Report",
     generated_at: Optional[str] = None,
+    reviews_data: Optional[Dict[str, Any]] = None,
 ) -> str:
     """将对话数据转换为 HTML 报告
 
@@ -31,6 +32,7 @@ def generate_html_report(
         conversation_data: conversation.json 的数据（dict 格式）
         title: 报告标题
         generated_at: 生成时间字符串
+        reviews_data: reviews.json 的数据（dict 格式，可选）
 
     Returns:
         完整的 HTML 字符串
@@ -41,6 +43,14 @@ def generate_html_report(
     sessions = conversation_data.get("sessions", [])
     conversation_id = conversation_data.get("id", "N/A")
 
+    # 构建 session_id -> review 的映射
+    reviews_by_session: Dict[int, Dict[str, Any]] = {}
+    if reviews_data:
+        for rs in reviews_data.get("sessions", []):
+            sid = rs.get("session_id")
+            if sid is not None:
+                reviews_by_session[sid] = rs
+
     # 统计信息
     total_sessions = len(sessions)
     total_turns = sum(len(s.get("turns", [])) for s in sessions)
@@ -50,8 +60,30 @@ def generate_html_report(
         for t in s.get("turns", [])
     )
 
+    # 评审统计
+    overall_stats = reviews_data.get("overall_statistics", {}) if reviews_data else {}
+    avg_score = overall_stats.get("average_score")
+    review_stats_html = ""
+    if reviews_data:
+        reviewed_count = overall_stats.get("total_sessions_reviewed", 0)
+        avg_display = f"{avg_score:.1f}" if avg_score is not None else "N/A"
+        min_score = overall_stats.get("min_score")
+        max_score = overall_stats.get("max_score")
+        min_display = f"{min_score:.1f}" if min_score is not None else "N/A"
+        max_display = f"{max_score:.1f}" if max_score is not None else "N/A"
+        review_stats_html = f"""
+        <div class="stat-item">
+            <span class="stat-value">{avg_display}</span>
+            <span class="stat-label">平均评分</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-value">{min_display}-{max_display}</span>
+            <span class="stat-label">评分区间</span>
+        </div>"""
+
     sessions_html = "\n".join(
-        _render_session(session, idx + 1, total_sessions)
+        _render_session(session, idx + 1, total_sessions,
+                        reviews_by_session.get(session.get("id")))
         for idx, session in enumerate(sessions)
     )
 
@@ -62,6 +94,7 @@ def generate_html_report(
         total_sessions=total_sessions,
         total_turns=total_turns,
         total_tool_calls=total_tool_calls,
+        review_stats_html=review_stats_html,
         sessions_html=sessions_html,
     )
 
@@ -69,6 +102,7 @@ def generate_html_report(
 def save_html_report(
     conversation_data: Dict[str, Any],
     output_path: Union[str, Path],
+    reviews_data: Optional[Dict[str, Any]] = None,
     **kwargs,
 ) -> Path:
     """生成并保存 HTML 报告
@@ -76,13 +110,14 @@ def save_html_report(
     Args:
         conversation_data: conversation.json 的数据
         output_path: 输出文件路径
+        reviews_data: reviews.json 的数据（可选）
         **kwargs: 传递给 generate_html_report 的额外参数
 
     Returns:
         保存的文件路径
     """
     output_path = Path(output_path)
-    html = generate_html_report(conversation_data, **kwargs)
+    html = generate_html_report(conversation_data, reviews_data=reviews_data, **kwargs)
     output_path.write_text(html, encoding="utf-8")
     return output_path
 
@@ -103,7 +138,8 @@ def _escape(text: str) -> str:
     )
 
 
-def _render_session(session: Dict, session_num: int, total: int) -> str:
+def _render_session(session: Dict, session_num: int, total: int,
+                    review: Optional[Dict] = None) -> str:
     """渲染单个会话"""
     session_id = session.get("id", session_num)
     started_at = session.get("started_at", "")
@@ -131,15 +167,35 @@ def _render_session(session: Dict, session_num: int, total: int) -> str:
             <span>{reason_text}</span>
         </div>"""
 
+    # 审核结果
+    review_html = _render_review(review) if review else ""
+
+    # session header 中的评审徽章
+    review_badge = ""
+    if review:
+        summary = review.get("session_summary", {})
+        avg = summary.get("average_score")
+        if avg is not None:
+            score_class = "badge-score-high" if avg >= 4 else ("badge-score-mid" if avg >= 3 else "badge-score-low")
+            review_badge = f'<span class="badge {score_class}">&#x2b50; {avg:.1f}/5</span>'
+        elif summary.get("overall_assessment", "").startswith("本 session 无需"):
+            review_badge = '<span class="badge badge-info">&#x23ed; 跳过审核</span>'
+
+    # scenario 名称
+    scenario_name = review.get("scenario", "") if review else ""
+    scenario_badge = f'<span class="badge badge-scenario">{_escape(scenario_name)}</span>' if scenario_name else ""
+
     return f"""
     <div class="session" id="session-{session_id}">
         <div class="session-header" onclick="toggleSession(this)">
             <div class="session-title">
                 <span class="session-icon">&#x1f4cb;</span>
                 <span>会话 {session_num}/{total}</span>
+                {scenario_badge}
                 <span class="session-meta">ID: {session_id} | {_escape(started_at)}</span>
             </div>
             <div class="session-stats">
+                {review_badge}
                 <span class="badge badge-info">{len(turns)} turns</span>
                 <span class="expand-icon">&#x25BC;</span>
             </div>
@@ -147,6 +203,7 @@ def _render_session(session: Dict, session_num: int, total: int) -> str:
         <div class="session-body">
             {turns_html}
             {termination_html}
+            {review_html}
         </div>
     </div>"""
 
@@ -348,6 +405,197 @@ def _render_legacy_tool_call(tool_call: Dict) -> str:
                 <pre class="tool-json">{_escape(args_json)}</pre>
             </details>
         </div>"""
+
+
+# ─── 审核结果渲染 ──────────────────────────────────────────
+
+
+def _render_review(review: Dict) -> str:
+    """渲染单个 session 的审核结果"""
+    reviews = review.get("reviews", [])
+    summary = review.get("session_summary", {})
+
+    if not reviews and not summary:
+        return ""
+
+    # 无需审核的 session
+    assessment = summary.get("overall_assessment", "")
+    if not reviews and "无需审核" in assessment:
+        return f"""
+        <div class="review-section review-skipped">
+            <div class="review-section-header">
+                <span>&#x1f4ca; 评审结果</span>
+                <span class="badge badge-info">跳过</span>
+            </div>
+            <div class="review-summary-text">{_escape(assessment)}</div>
+        </div>"""
+
+    # 渲染每条评审
+    review_items = []
+    for r in reviews:
+        review_items.append(_render_single_review(r))
+    reviews_html = "\n".join(review_items)
+
+    # 渲染 session 总结
+    summary_html = _render_review_summary(summary) if summary else ""
+
+    return f"""
+        <div class="review-section">
+            <div class="review-section-header" onclick="this.parentElement.classList.toggle('collapsed')">
+                <span>&#x1f4ca; 评审结果 ({len(reviews)} 条)</span>
+                <span class="expand-icon">&#x25BC;</span>
+            </div>
+            <div class="review-section-body">
+                {reviews_html}
+                {summary_html}
+            </div>
+        </div>"""
+
+
+def _render_single_review(r: Dict) -> str:
+    """渲染单条评审"""
+    turn_id = r.get("turn_id", "?")
+    user_q = _escape(r.get("user_question", ""))
+    assistant_a = _escape(r.get("assistant_answer", ""))
+    overall_score = r.get("overall_score", 0)
+
+    # 评分星标
+    score_class = "score-high" if overall_score >= 4 else ("score-mid" if overall_score >= 3 else "score-low")
+    stars = "&#x2b50;" * overall_score + "&#x2606;" * (5 - overall_score)
+
+    # 各维度
+    dims = []
+
+    # 工具使用
+    tool_usage = r.get("tool_usage", {})
+    if tool_usage:
+        tu_icon = "&#x2705;" if tool_usage.get("score") else "&#x274c;"
+        tu_calls = tool_usage.get("tool_calls", [])
+        tu_issues = tool_usage.get("issues", [])
+        calls_text = f" ({', '.join(tu_calls)})" if tu_calls else ""
+        issues_html = "".join(f'<div class="review-issue">&#x26a0; {_escape(i)}</div>' for i in tu_issues)
+        dims.append(f"""
+            <div class="review-dim">
+                <span class="review-dim-label">{tu_icon} 工具使用{_escape(calls_text)}</span>
+                {issues_html}
+            </div>""")
+
+    # 记忆使用
+    mem_usage = r.get("memory_usage", {})
+    if mem_usage:
+        mu_icon = "&#x2705;" if mem_usage.get("score") else "&#x274c;"
+        mu_reasoning = mem_usage.get("reasoning", "")
+        mu_issues = mem_usage.get("issues", [])
+        reasoning_html = f'<div class="review-reasoning">{_escape(mu_reasoning)}</div>' if mu_reasoning else ""
+        issues_html = "".join(f'<div class="review-issue">&#x26a0; {_escape(i)}</div>' for i in mu_issues)
+        dims.append(f"""
+            <div class="review-dim">
+                <span class="review-dim-label">{mu_icon} 记忆使用</span>
+                {reasoning_html}
+                {issues_html}
+            </div>""")
+
+    # 回复质量
+    resp_quality = r.get("response_quality", {})
+    if resp_quality:
+        rq_icon = "&#x2705;" if resp_quality.get("score") else "&#x274c;"
+        rq_issues = resp_quality.get("issues", [])
+        issues_html = "".join(f'<div class="review-issue">&#x26a0; {_escape(i)}</div>' for i in rq_issues)
+        dims.append(f"""
+            <div class="review-dim">
+                <span class="review-dim-label">{rq_icon} 回复质量</span>
+                {issues_html}
+            </div>""")
+
+    # 答案准确性
+    answer_acc = r.get("answer_accuracy", {})
+    if answer_acc:
+        acc_score = answer_acc.get("score", "")
+        acc_label_map = {
+            "correct": ("&#x2705;", "正确"),
+            "partially_correct": ("&#x1f7e1;", "部分正确"),
+            "incorrect": ("&#x274c;", "错误"),
+            "not_applicable": ("&#x2796;", "不适用"),
+        }
+        acc_icon, acc_label = acc_label_map.get(acc_score, ("&#x2753;", str(acc_score)))
+        acc_reasoning = answer_acc.get("reasoning", "")
+        acc_issues = answer_acc.get("issues", [])
+        reasoning_html = f'<div class="review-reasoning">{_escape(acc_reasoning)}</div>' if acc_reasoning else ""
+        issues_html = "".join(f'<div class="review-issue">&#x26a0; {_escape(i)}</div>' for i in acc_issues)
+        dims.append(f"""
+            <div class="review-dim">
+                <span class="review-dim-label">{acc_icon} 答案准确性: {acc_label}</span>
+                {reasoning_html}
+                {issues_html}
+            </div>""")
+
+    dims_html = "\n".join(dims)
+
+    # 建议
+    suggestions = r.get("suggestions", [])
+    suggestions_html = ""
+    if suggestions:
+        sug_items = "".join(f"<li>{_escape(s)}</li>" for s in suggestions)
+        suggestions_html = f'<div class="review-suggestions"><strong>&#x1f4a1; 建议：</strong><ul>{sug_items}</ul></div>'
+
+    # answer_flag 标记
+    answer_flag = r.get("answer_flag")
+    flag_badge = '<span class="badge badge-answer">&#x1f4ac; 回答</span>' if answer_flag else ""
+
+    return f"""
+            <div class="review-item">
+                <div class="review-item-header">
+                    <span class="review-turn-id">Turn {turn_id}</span>
+                    {flag_badge}
+                    <span class="review-score {score_class}">{stars} {overall_score}/5</span>
+                </div>
+                <div class="review-qa">
+                    <div class="review-q"><strong>&#x1f464; 用户:</strong> {user_q}</div>
+                    <div class="review-a"><strong>&#x1f916; 助手:</strong> {assistant_a}</div>
+                </div>
+                <div class="review-dims">
+                    {dims_html}
+                </div>
+                {suggestions_html}
+            </div>"""
+
+
+def _render_review_summary(summary: Dict) -> str:
+    """渲染 session 评审总结"""
+    total = summary.get("total_turns_reviewed", 0)
+    avg = summary.get("average_score")
+    mem_errors = summary.get("memory_errors", 0)
+    tool_hall = summary.get("tool_hallucinations", 0)
+    issues = summary.get("common_issues", [])
+    assessment = summary.get("overall_assessment", "")
+    acc_score = summary.get("answer_accuracy_score", "")
+
+    avg_display = f"{avg:.1f}" if avg is not None else "N/A"
+    acc_map = {
+        "correct": "&#x2705; 正确",
+        "partially_correct": "&#x1f7e1; 部分正确",
+        "incorrect": "&#x274c; 错误",
+    }
+    acc_display = acc_map.get(acc_score, "")
+
+    issues_html = ""
+    if issues:
+        issues_items = "".join(f"<li>{_escape(i)}</li>" for i in issues)
+        issues_html = f'<ul class="review-issues-list">{issues_items}</ul>'
+
+    return f"""
+            <div class="review-summary">
+                <div class="review-summary-header">&#x1f4dd; 会话总结</div>
+                <div class="review-summary-stats">
+                    <span>审核轮次: {total}</span>
+                    <span>平均评分: {avg_display}/5</span>
+                    <span>记忆错误: {mem_errors}</span>
+                    <span>工具幻觉: {tool_hall}</span>
+                    {"<span>准确性: " + acc_display + "</span>" if acc_display else ""}
+                </div>
+                {issues_html}
+                <div class="review-summary-text">{_escape(assessment)}</div>
+            </div>"""
 
 
 # ─── HTML 模板 ────────────────────────────────────────────
@@ -733,6 +981,188 @@ body {{
     font-size: 0.9em;
 }}
 
+/* ── Review Section ── */
+.review-section {{
+    margin-top: 20px;
+    border: 2px solid #7c4dff;
+    border-radius: var(--radius);
+    overflow: hidden;
+}}
+.review-section.collapsed .review-section-body {{ display: none; }}
+.review-section.collapsed .expand-icon {{ transform: rotate(-90deg); }}
+.review-section-header {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    background: linear-gradient(135deg, #7c4dff, #448aff);
+    color: white;
+    font-weight: 600;
+    font-size: 0.95em;
+    cursor: pointer;
+    user-select: none;
+}}
+.review-section-header .expand-icon {{
+    transition: transform 0.3s;
+    font-size: 0.8em;
+}}
+.review-section-body {{
+    padding: 12px 16px;
+}}
+.review-section.review-skipped {{
+    border-color: var(--border);
+}}
+.review-section.review-skipped .review-section-header {{
+    background: var(--border);
+    color: var(--text-secondary);
+}}
+
+/* ── Review Item ── */
+.review-item {{
+    padding: 12px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+}}
+.review-item:last-child {{ margin-bottom: 8px; }}
+.review-item-header {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}}
+.review-turn-id {{
+    font-weight: 600;
+    font-size: 0.85em;
+    color: var(--text-secondary);
+    background: var(--border);
+    padding: 2px 8px;
+    border-radius: 10px;
+}}
+.review-score {{
+    margin-left: auto;
+    font-weight: 700;
+    font-size: 0.85em;
+}}
+.score-high {{ color: #2e7d32; }}
+.score-mid {{ color: #f57f17; }}
+.score-low {{ color: #c62828; }}
+
+.review-qa {{
+    font-size: 0.88em;
+    margin-bottom: 8px;
+    padding: 8px;
+    background: var(--bg-card);
+    border-radius: var(--radius-sm);
+}}
+.review-q {{ margin-bottom: 4px; color: var(--user-accent); }}
+.review-a {{ color: var(--assistant-accent); }}
+
+.review-dims {{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.85em;
+}}
+.review-dim {{
+    padding: 4px 0;
+}}
+.review-dim-label {{
+    font-weight: 600;
+}}
+.review-reasoning {{
+    color: var(--text-secondary);
+    font-size: 0.92em;
+    margin: 2px 0 2px 20px;
+    font-style: italic;
+}}
+.review-issue {{
+    color: #e65100;
+    font-size: 0.9em;
+    margin-left: 20px;
+}}
+.review-suggestions {{
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: #e8f5e9;
+    border-radius: var(--radius-sm);
+    font-size: 0.85em;
+}}
+[data-theme="dark"] .review-suggestions {{
+    background: #1b5e2020;
+}}
+.review-suggestions ul {{
+    margin: 4px 0 0 16px;
+    padding: 0;
+}}
+.review-suggestions li {{
+    margin-bottom: 2px;
+}}
+
+/* ── Review Summary ── */
+.review-summary {{
+    padding: 12px;
+    border: 1px dashed #7c4dff;
+    border-radius: var(--radius-sm);
+    margin-top: 4px;
+}}
+.review-summary-header {{
+    font-weight: 700;
+    font-size: 0.95em;
+    margin-bottom: 8px;
+    color: #7c4dff;
+}}
+[data-theme="dark"] .review-summary-header {{
+    color: #b388ff;
+}}
+.review-summary-stats {{
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 0.85em;
+    margin-bottom: 8px;
+    color: var(--text-secondary);
+}}
+.review-summary-stats span {{
+    background: var(--border);
+    padding: 2px 8px;
+    border-radius: 10px;
+}}
+.review-summary-text {{
+    font-size: 0.9em;
+    line-height: 1.6;
+}}
+.review-issues-list {{
+    font-size: 0.85em;
+    color: #e65100;
+    margin: 4px 0 8px 16px;
+    padding: 0;
+}}
+
+/* ── Score Badges ── */
+.badge-score-high {{
+    background: #e8f5e9;
+    color: #2e7d32;
+    border: 1px solid #a5d6a7;
+}}
+.badge-score-mid {{
+    background: #fff8e1;
+    color: #f57f17;
+    border: 1px solid #ffe082;
+}}
+.badge-score-low {{
+    background: #ffebee;
+    color: #c62828;
+    border: 1px solid #ef9a9a;
+}}
+.badge-scenario {{
+    background: rgba(255,255,255,0.2);
+    color: white;
+    font-size: 0.75em;
+}}
+
 /* ── Scroll to top ── */
 .scroll-top {{
     position: fixed;
@@ -785,6 +1215,7 @@ body {{
             <span class="stat-value">{total_tool_calls}</span>
             <span class="stat-label">工具调用</span>
         </div>
+        {review_stats_html}
     </div>
 </div>
 

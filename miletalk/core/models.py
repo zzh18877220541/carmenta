@@ -175,6 +175,8 @@ class Scenario(BaseModel):
     requires_children: bool = Field(default=False, description="是否需要用户有子女才能使用此场景")
     is_navigation: bool = Field(default=False, description="是否为导航回忆场景")
     min_sessions_before: int = Field(default=0, description="最少需要多少个会话后才能被选取")
+    is_first_session: bool = Field(default=False, description="是否为首次对话专属场景（强制 Session 1）")
+    origin_type: Optional[str] = Field(default=None, description="固定起点类型（跳过 LocationPlanner），如 home/work/random")
     model_config = ConfigDict(extra="forbid")
 
 class ToolCall(BaseModel):
@@ -322,14 +324,16 @@ class Stage(BaseModel):
     表示对话脚本中的一个阶段，包含阶段描述和位置信息。
     
     Attributes:
-        description: 阶段描述（原来的 stage 字符串）
+        description: 中立视角的阶段描述（同时发给助手和存档用）
+        user_description: 用户视角的阶段描述（仅发给用户 agent，用第二人称"你"描述）
         location: 该阶段对应的位置信息
         origin_type: 起点类型，仅第一个 stage 有值，可选值：
             - "home": 从家出发
             - "work": 从公司出发
             - "current": 从当前位置出发
     """
-    description: str = Field(description="阶段描述")
+    description: str = Field(description="中立视角的阶段描述")
+    user_description: Optional[str] = Field(default=None, description="用户视角的阶段描述（第二人称）")
     location: Optional[Location] = Field(default=None, description="该阶段对应的位置")
     origin_type: Optional[str] = Field(default=None, description="起点类型，仅第一个 stage 有值: home | work | current")
     model_config = ConfigDict(extra="forbid")

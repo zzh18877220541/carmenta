@@ -26,8 +26,8 @@ from miletalk.utils.token_tracker import is_token_tracking_enabled, get_token_tr
 
 
 def main():
-    # 设置调度器详细输出开关
-    cfg.set_verbose_scheduler(cfg._verbose_scheduler)
+    # 设置调度器详细输出开关（默认关闭，需要时改为 True）
+    cfg.set_verbose_scheduler(False)
     
     # 创建输出管理器
     output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR)

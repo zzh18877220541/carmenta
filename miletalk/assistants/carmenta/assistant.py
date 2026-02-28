@@ -34,6 +34,7 @@ from miletalk.core.tools import (
     ALL_TOOLS,
 )
 from miletalk.assistants.carmenta.skills import get_skill_registry, SkillDefinition
+from miletalk.i18n import t
 
 PROMPTS_DIR = get_prompts_dir("Assistant")
 
@@ -48,14 +49,14 @@ MAX_TOOL_ITERATIONS = 5
 def _format_time(dt) -> str:
     """格式化时间为字符串"""
     if dt is None:
-        return "无"
+        return t("none_value")
     return dt.strftime("%Y-%m-%d %H:%M:%S") if hasattr(dt, 'strftime') else str(dt)
 
 
 def _format_date_only(dt) -> str:
     """只格式化日期部分"""
     if dt is None:
-        return "无"
+        return t("none_value")
     return dt.strftime("%Y-%m-%d") if hasattr(dt, 'strftime') else str(dt)
 
 
@@ -89,7 +90,14 @@ def _build_context_message(context: AssistantContext) -> str:
     parts.append(f"<memories>\n{memories_json}\n</memories>")
     
     # 记忆召回信息
-    parts.append(f"<memory_recall_info>\n是否需要向用户询问信息：{context.needs_user_info}\n缺失的信息：{context.missing_info}\n是否有需要提醒的记忆：{context.has_reminder}\n需要提醒的内容：{context.reminder_content}\n</memory_recall_info>")
+    parts.append(
+        f"<memory_recall_info>\n"
+        f"{t('recall_needs_user_info')}：{context.needs_user_info}\n"
+        f"{t('recall_missing_info')}：{context.missing_info}\n"
+        f"{t('recall_has_reminder')}：{context.has_reminder}\n"
+        f"{t('recall_reminder_content')}：{context.reminder_content}\n"
+        f"</memory_recall_info>"
+    )
     
     return "\n\n".join(parts)
 
@@ -203,16 +211,16 @@ class CarmentaAssistant(AssistantInterface):
         lines = []
         for tool in self.base_tools:
             lines.append(f"- **{tool.name}**: {tool.description}")
-        return "\n".join(lines) if lines else "（无可用工具）"
+        return "\n".join(lines) if lines else t("no_available_tools")
     
     def _format_skills_for_prompt(self) -> str:
         """格式化技能列表用于提示词"""
         if not self.skill_registry:
-            return "（无可用技能）"
+            return t("no_available_skills")
         
         skills = self.skill_registry.get_all_skills()
         if not skills:
-            return "（无可用技能）"
+            return t("no_available_skills")
         
         lines = []
         for skill in skills:
@@ -226,7 +234,7 @@ class CarmentaAssistant(AssistantInterface):
             content = f.read()
         
         # 提取 "## 输入变量" 之前的内容作为 system prompt
-        split_markers = ["## 输入变量", "## 输入信息", "## Input"]
+        split_markers = ["## 输入变量", "## 输入信息", "## Input Variables", "## Input"]
         for marker in split_markers:
             if marker in content:
                 content = content.split(marker)[0].strip()
@@ -244,14 +252,14 @@ class CarmentaAssistant(AssistantInterface):
         tool_args = tool_call.get("args", {})
         
         if tool_name not in tool_map:
-            return f"错误: 未知工具 '{tool_name}'"
+            return f"{t('error_unknown_tool')} '{tool_name}'"
         
         tool = tool_map[tool_name]
         try:
             result = tool.invoke(tool_args)
             return result
         except Exception as e:
-            return f"工具执行错误: {str(e)}"
+            return f"{t('tool_exec_error')}: {str(e)}"
     
     # 导航相关工具名称
     NAVIGATION_TOOLS = {"query_navigation_by_date", "query_navigation_by_destination"}
@@ -364,11 +372,15 @@ class CarmentaAssistant(AssistantInterface):
         skill_tool_map = {t.name: t for t in skill_tools}
         
         if not skill_tools:
-            return f"错误: Skill '{skill.name}' 没有可用的工具"
+            return t("error_skill_no_tools", name=skill.name)
         
         current_date = context.get("current_date", _format_date_only(datetime.now()))
         skill_instructions = skill.instructions.replace("{current_date}", current_date)
-        skill_instructions += f"\n\n## 当前时间\n当前日期: {current_date}"
+        from miletalk.configs.language import LANGUAGE
+        if LANGUAGE == "zh":
+            skill_instructions += f"\n\n## 当前时间\n当前日期: {current_date}"
+        else:
+            skill_instructions += f"\n\n## Current Time\nCurrent date: {current_date}"
         
         messages = [
             SystemMessage(content=skill_instructions),

@@ -952,3 +952,77 @@ def reset_navigation_state() -> None:
     _navigation_initialized = False
     _waypoints_filled = False
     logger.debug("导航状态已重置")
+
+
+def build_stage_locations_from_route(
+    origin_location: Tuple[float, float],
+    origin_name: str,
+    origin_type: str,
+    route: RouteResult,
+    stage_count: int,
+) -> List:
+    """
+    从路线信息构建各阶段的位置
+    
+    根据起点、终点和路线 polyline，为每个 stage 生成对应的位置信息。
+    
+    Args:
+        origin_location: 起点坐标 (lng, lat)
+        origin_name: 起点名称（如 "家"、"公司"）
+        origin_type: 起点类型（"home" | "work" | "random"）
+        route: 路径规划结果（包含 polyline）
+        stage_count: 总阶段数
+        
+    Returns:
+        Location 对象列表，长度等于 stage_count
+    """
+    from miletalk.core.models import Location
+    
+    locations = []
+    
+    # 第一个 stage：起点
+    locations.append(Location(
+        type=origin_type,
+        name=origin_name,
+        coordinates=origin_location,
+    ))
+    
+    if stage_count <= 1:
+        return locations
+    
+    # 中间 stages：途径点（从 polyline 采样）
+    waypoint_count = stage_count - 2  # 排除起点和终点
+    if waypoint_count > 0 and route.polyline:
+        waypoints = route.sample_waypoints(waypoint_count)
+        for i, coords in enumerate(waypoints):
+            locations.append(Location(
+                type="waypoint",
+                name=f"途中{i + 1}",
+                coordinates=coords,
+            ))
+    
+    # 补齐中间位置（如果 polyline 采样不足）
+    while len(locations) < stage_count - 1:
+        locations.append(Location(
+            type="waypoint",
+            name="途中",
+            coordinates=None,
+        ))
+    
+    # 最后一个 stage：终点
+    dest_coords = None
+    if route.destination_location:
+        try:
+            lng, lat = route.destination_location.split(",")
+            dest_coords = (float(lng), float(lat))
+        except (ValueError, AttributeError):
+            pass
+    
+    locations.append(Location(
+        type="destination",
+        name=route.destination_name or "目的地",
+        address=route.destination_address,
+        coordinates=dest_coords,
+    ))
+    
+    return locations

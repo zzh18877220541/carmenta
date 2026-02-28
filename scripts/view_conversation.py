@@ -67,8 +67,18 @@ def convert_one(json_path: Path, open_browser: bool = False) -> Path | None:
         print(f"  错误: JSON 解析失败 {json_path}: {e}")
         return None
 
+    # 尝试加载同目录的 reviews.json
+    reviews_data = None
+    reviews_path = json_path.parent / "reviews.json"
+    if reviews_path.exists():
+        try:
+            reviews_data = json.loads(reviews_path.read_text(encoding="utf-8"))
+            print(f"  ✓ 加载评审数据: {reviews_path.name}")
+        except json.JSONDecodeError:
+            pass
+
     html_path = json_path.with_suffix(".html")
-    save_html_report(data, html_path)
+    save_html_report(data, html_path, reviews_data=reviews_data)
     print(f"  ✓ {html_path}")
 
     if open_browser:

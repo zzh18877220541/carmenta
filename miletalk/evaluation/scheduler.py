@@ -9,22 +9,11 @@ from miletalk.core.models import (
     AvoidanceSchedule, PreferenceReasoningSchedule,
 )
 from miletalk.resgistry import SCENARIOS
+from miletalk.i18n import t
 
 
-# 可用的时间表达模板（pre_link_number: 时间表达）
-NAVIGATION_TIME_EXPRESSIONS = {
-    1: ["昨天"],
-    2: ["前天"],
-    3: ["大前天", "三天前"],
-    4: ["四天前"],
-    5: ["五天前"],
-    6: ["六天前"],
-    7: ["上周"],
-}
-
-
-# 场景验证最大重试次数
-MAX_SCENARIO_VALIDATION_RETRIES = 10
+# 从配置读取场景验证最大重试次数
+from miletalk.config import MAX_SCENARIO_VALIDATION_RETRIES
 
 
 class ScriptScheduleFactory:
@@ -89,8 +78,10 @@ class ScriptScheduleFactory:
         self.user_profile = user_profile  # 保存用户档案，用于场景验证
         self.navigation_sync_state = navigation_sync_state  # 导航同步状态
         
-        # 调度计数器：用于判断是否可以创建导航调度
-        # - 顺利执行时：每创建一个 schedule 就 +1
+        # 调度计数器：按实际产出的 session 数递增
+        # - memory_group 产出 2+ session（pre + inserts + memory），+N
+        # - preference_reasoning_group 产出 N+1 session，+N+1
+        # - 其他类型产出 1 session，+1
         # - checkpoint 恢复时：用 sessions_completed 初始化
         self.schedule_count = initial_schedule_count
         
@@ -121,9 +112,12 @@ class ScriptScheduleFactory:
         self.avoidance_scenario: Optional[Scenario] = None
         
         self.preference_reasoning_scenario: Optional[Scenario] = None
+        self.first_session_scenario: Optional[Scenario] = None
         
         for s in self._all_scenarios:
-            if getattr(s, 'is_navigation', False):
+            if getattr(s, 'is_first_session', False):
+                self.first_session_scenario = s
+            elif getattr(s, 'is_navigation', False):
                 self.navigation_scenario = s
             elif s.id == "scene_avoidance":
                 self.avoidance_scenario = s
@@ -333,17 +327,17 @@ class ScriptScheduleFactory:
             return True
         elif type_name == "preference_reasoning":
             try:
-                self.create_preference_reasoning_group()
+                sessions_produced = self.create_preference_reasoning_group()
                 self._type_counts["preference_reasoning"] += 1
-                self.schedule_count += 1
+                self.schedule_count += sessions_produced
                 return True
             except ValueError:
                 return False
         elif type_name == "memory":
             if self.memory_scenarios:
-                self.create_memory_schedule_group()
+                sessions_produced = self.create_memory_schedule_group()
                 self._type_counts["memory"] += 1
-                self.schedule_count += 1
+                self.schedule_count += sessions_produced
                 return True
         return False
 
@@ -352,12 +346,28 @@ class ScriptScheduleFactory:
         创建调度，根据概率选择类型
         
         概率分配逻辑：
+        0. 首次对话强制使用 is_first_session 场景（如果有）
         1. 先进行保底检查（如果启用），强制触发未达标的类型
         2. 判断 navigation 是否可用（需要 sessions_completed >= min_sessions_before）
         3. 如果可用，各类型共享 100% 概率
         4. 如果不可用，memory 和 standard 共享 100% 概率
         """
         from miletalk.config import get_verbose_scheduler
+        
+        # ===== 首次对话强制场景 =====
+        if self.schedule_count == 0 and self.first_session_scenario is not None:
+            schedule = StandardSchedule(
+                scenario=self.first_session_scenario,
+                insert_number=0,
+                start_time=None,
+                end_time=None,
+            )
+            self.schedule_queue.put(schedule)
+            self.registry[schedule.id] = schedule
+            self.schedule_count += 1
+            if get_verbose_scheduler():
+                print(f"🚗 [首次对话] 强制使用场景: {self.first_session_scenario.name}")
+            return
         
         # ===== 保底检查 =====
         guaranteed_type = self._check_guarantees()
@@ -407,9 +417,9 @@ class ScriptScheduleFactory:
             threshold += self.preference_reasoning_ratio
             if rand < threshold:
                 try:
-                    self.create_preference_reasoning_group()
+                    sessions_produced = self.create_preference_reasoning_group()
                     self._type_counts["preference_reasoning"] += 1
-                    self.schedule_count += 1
+                    self.schedule_count += sessions_produced
                     return
                 except ValueError:
                     pass  # 没有可用的推理组，回退到 memory/standard
@@ -418,9 +428,9 @@ class ScriptScheduleFactory:
         threshold += self.memory_ratio
         if rand < threshold:
             if self.memory_scenarios:
-                self.create_memory_schedule_group()
+                sessions_produced = self.create_memory_schedule_group()
                 self._type_counts["memory"] += 1
-                self.schedule_count += 1
+                self.schedule_count += sessions_produced
                 return
         
         # 默认使用 standard
@@ -470,9 +480,12 @@ class ScriptScheduleFactory:
         )
         return schedule
 
-    def create_memory_schedule_group(self):
+    def create_memory_schedule_group(self) -> int:
         """
         记忆脚本创建流程，创建memory_schedule、insert_schedules、pre_schedule，并按照顺序入队和注册
+        
+        Returns:
+            int: 实际入队的 schedule 数量（= 1 pre + insert_number inserts + 1 memory）
         """
         # 创建memory_schedule
         memory_schedule = self.create_memory_schedule()
@@ -506,6 +519,9 @@ class ScriptScheduleFactory:
         # 最后再放入memory_schedule，确保执行顺序
         self.schedule_queue.put(memory_schedule)
         self.registry[memory_schedule.id] = memory_schedule
+        
+        # 返回实际产出的 session 数：pre + inserts + memory
+        return 1 + insert_number + 1
 
     def _can_use_preference_reasoning(self) -> bool:
         """检查是否可以使用偏好推理场景"""
@@ -526,7 +542,7 @@ class ScriptScheduleFactory:
                 groups[group_id].append(topic)
         return groups
     
-    def create_preference_reasoning_group(self):
+    def create_preference_reasoning_group(self) -> int:
         """
         创建偏好推理调度组（多次埋点 + 一次触发）
         
@@ -536,6 +552,9 @@ class ScriptScheduleFactory:
         3. 为每个子偏好创建 StandardSchedule（子偏好作为 preference: topic 植入）
         4. 创建 PreferenceReasoningSchedule 作为触发
         5. 入队：SubPref_1 → SubPref_2 → ... → ReasoningTrigger
+        
+        Returns:
+            int: 实际入队的 schedule 数量（= len(selected_topics) + 1 reasoning_trigger）
         """
         groups = self._get_reasoning_groups()
         if not groups:
@@ -545,8 +564,9 @@ class ScriptScheduleFactory:
         group_id = random.choice(list(groups.keys()))
         topics_in_group = groups[group_id]
         
-        # 至少选 2 个，最多全选
-        n = random.randint(2, min(len(topics_in_group), 4))
+        # 选取子偏好数量（范围由配置控制）
+        from miletalk.config import REASONING_SUB_PREF_RANGE
+        n = random.randint(REASONING_SUB_PREF_RANGE[0], min(len(topics_in_group), REASONING_SUB_PREF_RANGE[1]))
         selected_topics = random.sample(topics_in_group, n)
         
         # 获取超类别
@@ -573,6 +593,9 @@ class ScriptScheduleFactory:
         self.registry[reasoning_schedule.id] = reasoning_schedule
         
         print(f"🧠 [偏好推理] 创建: group={group_id}, 子偏好={[t.name for t in selected_topics]}, 超类别={super_category}")
+        
+        # 返回实际产出的 session 数：sub_prefs + reasoning_trigger
+        return len(selected_topics) + 1
     
     def _can_use_avoidance(self) -> bool:
         """检查是否可以使用 avoidance 场景"""
@@ -588,19 +611,7 @@ class ScriptScheduleFactory:
         """
         import random
         
-        # 虚假记忆模板
-        false_memories = [
-            {"description": "之前聊过的国庆旅行计划", "category": "schedule"},
-            {"description": "上次提到的周末爬山安排", "category": "schedule"},
-            {"description": "之前说好的生日聚会", "category": "schedule"},
-            {"description": "上次讨论的换工作的事", "category": "schedule"},
-            {"description": "之前提过的学钢琴的计划", "category": "schedule"},
-            {"description": "用户之前说过喜欢喝抹茶拿铁", "category": "preference"},
-            {"description": "用户之前提到特别讨厌听爵士乐", "category": "preference"},
-            {"description": "用户之前说过对海鲜过敏", "category": "preference"},
-            {"description": "上周去过的那家日料店", "category": "navigation"},
-            {"description": "前天去过的健身房", "category": "navigation"},
-        ]
+        false_memories = t("false_memories")
         
         choice = random.choice(false_memories)
         
@@ -636,14 +647,16 @@ class ScriptScheduleFactory:
         Returns:
             NavigationSchedule 对象（is_ready=False，需要阻塞等待填充）
         """
-        # 随机选择 pre_link_number（1-7天前）
-        pre_link_number = random.randint(1, 7)
+        # 随机选择 pre_link_number
+        from miletalk.config import NAVIGATION_LINK_RANGE
+        pre_link_number = random.randint(NAVIGATION_LINK_RANGE[0], NAVIGATION_LINK_RANGE[1])
         
         # 随机决定 correct
         correct = random.choice([True, False])
         
-        # 生成 user_time_expression（用户说出的时间）
-        expressions = NAVIGATION_TIME_EXPRESSIONS.get(pre_link_number, [f"{pre_link_number}天前"])
+        nav_time_map = t("nav_time_expressions")
+        fallback = t("nav_time_fallback", n=pre_link_number)
+        expressions = nav_time_map.get(pre_link_number, [fallback])
         user_time_expression = random.choice(expressions)
         
         # 创建 NavigationSchedule

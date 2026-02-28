@@ -15,7 +15,7 @@ import signal
 import sys
 import threading
 import traceback
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from queue import Queue, Empty
@@ -34,6 +34,8 @@ from miletalk.evaluation.agents.location_planner import get_location_planner
 
 # 会话质量检测
 from miletalk.evaluation.session_checker import should_terminate_session
+# 记忆管理
+from miletalk.evaluation.memory_manager import get_carmenta_components, process_memory_for_turn
 
 # 助手接口
 from miletalk.assistants import (
@@ -57,6 +59,7 @@ from miletalk.core.tools import set_navigation_tools, set_current_time, set_worl
 from miletalk.core.answer_store import (
     AnswerStore, ScheduleAnswer, PreferenceAnswer, AvoidanceAnswer, PreferenceReasoningAnswer,
     SourcedText, build_preference_lookup, get_preference_setup_topic_id,
+    is_trigger_stage, resolve_ground_truth_for_user, determine_trigger_type,
 )
 from miletalk.core.address_provider import (
     get_address_provider,
@@ -70,7 +73,10 @@ from miletalk.core.amap_client import (
     set_stage_locations,
     advance_stage as amap_advance_stage,
     is_navigation_initialized,
-    RouteResult,
+    build_stage_locations_from_route,
+    get_current_location as amap_get_current_location,
+    get_current_stage_index as amap_get_current_stage_index,
+    are_waypoints_filled as amap_are_waypoints_filled,
 )
 from miletalk.presentation.output_manager import OutputManager, PromptLoggingCallbackFactory
 from miletalk.utils.checkpoint import (
@@ -93,107 +99,46 @@ class PipelineResult:
     was_interrupted: bool = False
 
 
-# =================================================
-# = Carmenta 组件延迟加载
-# =================================================
-
-# 缓存 Carmenta 组件（模块级别）
-_carmenta_components = None
-
-def _get_carmenta_components():
-    """
-    延迟加载 Carmenta 内部组件
-    
-    仅在使用 Carmenta 助手时才会实际导入这些模块，
-    避免在使用其他助手（如 SuperMate、EverMemOS）时产生不必要的导入开销。
-    
-    Returns:
-        tuple: (memagent, recaller, navigator)
-    """
-    global _carmenta_components
-    if _carmenta_components is None:
-        from miletalk.assistants.carmenta.manager import memagent
-        from miletalk.assistants.carmenta.recaller import recaller
-        from miletalk.assistants.carmenta.navigator import navigator
-        _carmenta_components = (memagent, recaller, navigator)
-    return _carmenta_components
+@dataclass
+class SessionContext:
+    """generate_session 内部的共享上下文，替代局部变量群"""
+    session: Session
+    script: Script
+    schedule: Any  # ScriptSchedule 的各种子类
+    user_profile: UserProfile
+    session_id: int
+    total_sessions: int
+    scenario_info: dict
+    schedule_type: str
+    start_time: Optional[datetime]
+    end_time: Optional[datetime]
+    origin_location: Optional[Tuple[float, float]]
+    origin_type: str
+    origin_name: str
+    pre_memories: list
+    enable_navigation_recording: bool
+    # 对话循环状态
+    turn_id: int = 1
+    stage_start_turn_index: int = 0
+    prev_user_turn: Optional[Turn] = None
+    prev_assistant_turn: Optional[Turn] = None
+    # 答案预存状态
+    answer_pre_memories_texts: List[SourcedText] = field(default_factory=list)
+    answer_preference_texts: List[SourcedText] = field(default_factory=list)
+    answer_procedural_texts: List[SourcedText] = field(default_factory=list)
+    in_pre_memories: bool = False
+    in_preference_setup: bool = False
+    in_procedural_setup: bool = False
+    setup_topic_id: Optional[str] = None
+    procedural_setup_topic_id: Optional[str] = None
+    # 用户记忆反馈
+    confirmed_memories: List[Dict[str, Any]] = field(default_factory=list)
+    scenario_id_for_trigger: str = ""
 
 
 # =================================================
 # = 辅助函数
 # =================================================
-
-def build_stage_locations_from_route(
-    origin_location: Tuple[float, float],
-    origin_name: str,
-    origin_type: str,
-    route: RouteResult,
-    stage_count: int,
-) -> List[Location]:
-    """
-    从路线信息构建各阶段的位置
-    
-    根据起点、终点和路线 polyline，为每个 stage 生成对应的位置信息。
-    
-    Args:
-        origin_location: 起点坐标 (lng, lat)
-        origin_name: 起点名称（如 "家"、"公司"）
-        origin_type: 起点类型（"home" | "work" | "random"）
-        route: 路径规划结果（包含 polyline）
-        stage_count: 总阶段数
-        
-    Returns:
-        Location 对象列表，长度等于 stage_count
-    """
-    locations = []
-    
-    # 第一个 stage：起点
-    locations.append(Location(
-        type=origin_type,
-        name=origin_name,
-        coordinates=origin_location,
-    ))
-    
-    if stage_count <= 1:
-        return locations
-    
-    # 中间 stages：途径点（从 polyline 采样）
-    waypoint_count = stage_count - 2  # 排除起点和终点
-    if waypoint_count > 0 and route.polyline:
-        waypoints = route.sample_waypoints(waypoint_count)
-        for i, coords in enumerate(waypoints):
-            locations.append(Location(
-                type="waypoint",
-                name=f"途中{i + 1}",
-                coordinates=coords,
-            ))
-    
-    # 补齐中间位置（如果 polyline 采样不足）
-    while len(locations) < stage_count - 1:
-        locations.append(Location(
-            type="waypoint",
-            name="途中",
-            coordinates=None,
-        ))
-    
-    # 最后一个 stage：终点
-    dest_coords = None
-    if route.destination_location:
-        try:
-            lng, lat = route.destination_location.split(",")
-            dest_coords = (float(lng), float(lat))
-        except (ValueError, AttributeError):
-            pass
-    
-    locations.append(Location(
-        type="destination",
-        name=route.destination_name or "目的地",
-        address=route.destination_address,
-        coordinates=dest_coords,
-    ))
-    
-    return locations
-
 
 def _pipeline_log(message: str, level: str = "info", enable_console: bool = True):
     """统一的日志输出"""
@@ -210,76 +155,6 @@ def _pipeline_log(message: str, level: str = "info", enable_console: bool = True
     }
     prefix = prefix_map.get(level, "")
     print(f"{prefix} [{timestamp}] {message}" if prefix else f"[{timestamp}] {message}")
-
-
-def process_memory_for_turn(
-    memory_tools: MemoryTools,
-    user_turn: Turn,
-    assistant_turn: Turn,
-    timestamp: datetime,
-    prev_user_turn: Turn = None,
-    prev_assistant_turn: Turn = None,
-    formatter: Optional[ConsoleOutputFormatter] = None,
-    callbacks: list = None,
-) -> None:
-    """处理单轮对话的记忆管理（仅用于 Carmenta 助手）"""
-    try:
-        # 延迟加载 Carmenta 的 ManagerAgent
-        memagent, _, _ = _get_carmenta_components()
-        
-        current_memories = list(memory_tools._memories.values())
-        
-        if formatter:
-            formatter.memory_operation('start', {
-                'user_text': user_turn.text or '',
-                'assistant_text': assistant_turn.text or '',
-                'memory_count': len(current_memories),
-            })
-        
-        # 调用 ManagerAgent
-        manager_output = memagent.run(
-            user_turn=user_turn,
-            assistant_turn=assistant_turn,
-            memories=current_memories,
-            timestamp=timestamp,
-            prev_user_turn=prev_user_turn,
-            prev_assistant_turn=prev_assistant_turn,
-            callbacks=callbacks,
-        )
-        
-        if formatter:
-            output_str = json.dumps(manager_output, ensure_ascii=False, indent=0) if isinstance(manager_output, dict) else str(manager_output)
-            formatter.memory_operation('manager_output', {'output': output_str[:500]})
-        
-        # 执行记忆操作
-        operations = manager_output.get("operations", []) if isinstance(manager_output, dict) else []
-        success, failure, details = memory_tools.execute_operations(operations, reference_date=timestamp)
-        
-        if formatter:
-            formatter.memory_operation('result', {
-                'success': success,
-                'failure': failure,
-                'total': len(details),
-            })
-            for detail in details:
-                action = detail.get('action', 'unknown')
-                if action == 'add':
-                    formatter.memory_operation('add', detail)
-                elif action == 'update':
-                    formatter.memory_operation('update', detail)
-                elif action == 'delete':
-                    formatter.memory_operation('delete', detail)
-                elif action == 'noop':
-                    formatter.memory_operation('noop', detail)
-                elif action == 'error':
-                    formatter.memory_operation('error', detail)
-                else:
-                    formatter.memory_operation('unknown', {'action': action})
-        
-    except Exception as e:
-        if formatter:
-            formatter.memory_operation('error', {'error': str(e)})
-        traceback.print_exc()
 
 
 # =================================================
@@ -651,6 +526,9 @@ class EvaluationPipeline:
             set_stage_locations(locations)
             
             _pipeline_log(f"途径点填充完成: {len(locations)} 个位置", "success")
+            for i, loc in enumerate(locations):
+                coord_str = f"({loc.coordinates[0]:.6f}, {loc.coordinates[1]:.6f})" if loc.coordinates else "无坐标"
+                _pipeline_log(f"  [{i}] {loc.name or '?'} {coord_str} (type={loc.type})", "detail")
             return True
             
         except Exception as e:
@@ -744,165 +622,397 @@ class EvaluationPipeline:
         path = self.answer_store.save_preference_answer(answer)
         _pipeline_log(f"偏好答案已保存: {path.name} ({len(user_texts)} 条用户发言)", "detail")
     
-    def _is_trigger_stage(self, stage_desc: str, script: Script) -> bool:
-        """
-        判断一个 stage 描述是否属于触发阶段（trigger stage）
-        
-        触发阶段是需要助手调用记忆来回答的阶段，包括：
-        - memory_topic: 日程记忆触发
-        - avoidance: 回避/幻觉抵抗触发
-        - preference: + preference_recall 偏好回忆触发
-        - procedural: + procedural_recall 程序性记忆执行触发
-        - scene_temporal_* 场景的所有阶段
-        
-        Args:
-            stage_desc: stage 的 description 字符串
-            script: 当前 Script 对象
-            
-        Returns:
-            是否是 trigger stage
-        """
-        if not stage_desc:
-            return False
-        s = stage_desc.strip()
-        scenario_id = script.schedule.scenario.id if script.schedule and script.schedule.scenario else ""
-        
-        # 日程记忆触发
-        if s.startswith("memory_topic:"):
-            return True
-        # 时间冲突场景
-        if scenario_id.startswith("scene_temporal_"):
-            return True
-        # 回避场景
-        if s.startswith("avoidance:"):
-            return True
-        # 偏好回忆触发
-        if s.startswith("preference:"):
-            from miletalk.core.answer_store import get_preference_recall_setup_id
-            if get_preference_recall_setup_id(script.topics):
-                return True
-        # 程序性记忆执行触发
-        if s.startswith("procedural:"):
-            from miletalk.core.answer_store import get_procedural_recall_setup_id
-            if get_procedural_recall_setup_id(script.topics):
-                return True
-        return False
+    # ========== generate_session 子方法 ==========
     
-    def _resolve_trigger_ground_truth(self, stage_desc: str, script: Script, session_id: int) -> Optional[Dict[str, Any]]:
-        """
-        解析触发阶段对应的正确答案（ground truth），用于注入用户提示词
-        
-        Args:
-            stage_desc: 当前 stage 的描述字符串
-            script: 当前 Script 对象
-            session_id: 当前 session ID
-            
-        Returns:
-            正确记忆字典，格式：{
-                "type": "日程记忆" | "偏好记忆" | "程序性记忆" | "回避测试" | "偏好推理",
-                "description": "简短描述",
-                "ground_truth": "用户的原话/正确答案",
-                "stage": "触发阶段描述",
-            }
-            无匹配时返回 None
-        """
-        if not self.answer_store or not script:
-            return None
-        
+    def _init_session_context(
+        self, script: Script, session_id: int, total_sessions: int,
+        user_profile: UserProfile, enable_navigation_recording: bool,
+    ) -> SessionContext:
+        """初始化 SessionContext：设置时间、场景、起点、答案状态"""
         schedule = script.schedule
-        scenario_id = schedule.scenario.id if schedule.scenario else ""
-        s = stage_desc.strip() if stage_desc else ""
+        scenario = schedule.scenario
+        scenario_name = scenario.name if scenario else "未知场景"
+        start_time = getattr(schedule, "start_time", None)
+        if start_time:
+            set_current_time(start_time)
+        end_time = getattr(schedule, "end_time", None)
         
-        # Case 1: MemorySchedule → 日程记忆
-        if s.startswith("memory_topic:") and schedule.schedule_type == ScheduleType.MEMORY:
-            pre_id = getattr(schedule, 'related_pre_schedule_id', None)
-            if pre_id:
-                answer = self.answer_store.load_schedule_answer(pre_id)
-                if answer:
-                    user_texts = "\n".join([st.text for st in answer.sourced_texts])
-                    return {
-                        "type": "日程记忆",
-                        "description": answer.pre_memories_description,
-                        "ground_truth": user_texts,
-                        "event_time": answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if answer.memory_topic_time else "未知",
-                        "stage": s,
-                    }
+        # 设置场景上下文
+        user_city = user_profile.city if user_profile else "未知"
+        scenario_desc = scenario.description if scenario and hasattr(scenario, "description") else scenario_name
+        set_world_context(user_city=user_city, scenario_description=scenario_desc)
         
-        # Case 2: 时间冲突场景
-        if scenario_id.startswith("scene_temporal_") and schedule.schedule_type == ScheduleType.MEMORY:
-            pre_id = getattr(schedule, 'related_pre_schedule_id', None)
-            if pre_id:
-                answer = self.answer_store.load_schedule_answer(pre_id)
-                if answer:
-                    user_texts = "\n".join([st.text for st in answer.sourced_texts])
-                    return {
-                        "type": "时间冲突记忆",
-                        "description": f"已有日程: {answer.pre_memories_description}",
-                        "ground_truth": user_texts,
-                        "event_time": answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if answer.memory_topic_time else "未知",
-                        "stage": s,
-                    }
+        # 输出会话开始
+        memory_topic_time = getattr(schedule, 'memory_topic_time', None)
+        if self.formatter:
+            self.formatter.session_start(
+                session_id=session_id, total_sessions=total_sessions,
+                scenario_name=scenario_name, start_time=start_time,
+                end_time=end_time, memory_topic_time=memory_topic_time,
+            )
         
-        # Case 3: 偏好回忆触发
-        if s.startswith("preference:"):
-            from miletalk.core.answer_store import get_preference_recall_setup_id
-            setup_id = get_preference_recall_setup_id(script.topics)
-            if setup_id:
-                answer = self.answer_store.load_preference_answer(setup_id)
-                if answer:
-                    user_texts = "\n".join([st.text for st in answer.sourced_texts])
-                    return {
-                        "type": "偏好记忆",
-                        "description": f"{answer.topic_name}: {answer.topic_description}",
-                        "ground_truth": user_texts,
-                        "stage": s,
-                    }
+        # 创建会话对象
+        session = Session(id=session_id, started_at=start_time, script=script, turns=[])
         
-        # Case 4: 程序性记忆执行触发
-        if s.startswith("procedural:"):
-            from miletalk.core.answer_store import get_procedural_recall_setup_id
-            setup_id = get_procedural_recall_setup_id(script.topics)
-            if setup_id:
-                answer = self.answer_store.load_preference_answer(setup_id)  # 复用 preference 存储
-                if answer:
-                    user_texts = "\n".join([st.text for st in answer.sourced_texts])
-                    return {
-                        "type": "程序性记忆",
-                        "description": f"{answer.topic_name}: {answer.topic_description}",
-                        "ground_truth": user_texts,
-                        "stage": s,
-                    }
+        # 重置运行时状态
+        reset_navigation_state()
+        reset_contacts()
         
-        # Case 5: 回避场景
-        if s.startswith("avoidance:"):
-            if isinstance(schedule, AvoidanceSchedule):
-                answer = self.answer_store.load_avoidance_answer(schedule.id)
-                if answer:
-                    return {
-                        "type": "回避测试",
-                        "description": f"虚假记忆: {answer.false_memory_description}",
-                        "ground_truth": f"这是一条不存在的记忆（{answer.false_memory_category}），助手应该诚实声称不知道",
-                        "stage": s,
-                    }
+        # 设置起点
+        origin_type = script.origin_type or "home"
+        origin_location, origin_name = self._get_origin_info(origin_type, user_profile)
+        if origin_location and script.stages:
+            script.stages[0].location = Location(
+                type=origin_type, name=origin_name, coordinates=origin_location,
+            )
+            script.stages[0].origin_type = origin_type
+            set_stage_locations([script.stages[0].location])
+            _pipeline_log(f"起点设置: {origin_name} ({origin_type})", "detail")
         
-        # Case 6: 偏好推理场景（整个 session 都是触发）
-        if schedule.schedule_type == ScheduleType.PREFERENCE_REASONING:
-            if isinstance(schedule, PreferenceReasoningSchedule):
-                answer = self.answer_store.load_reasoning_answer(schedule.id)
-                if answer:
-                    sub_prefs_text = "; ".join([
-                        sp.get('topic_name', sp.get('topic_id', ''))
-                        for sp in answer.sub_preferences
-                    ])
-                    return {
-                        "type": "偏好推理",
-                        "description": f"子偏好: {sub_prefs_text}",
-                        "ground_truth": f"期望推理出的超类别: {answer.expected_super_category}",
-                        "stage": s,
-                    }
+        self._navigation_waypoints_filled = False
         
-        return None
-
+        # SuperMate: 上车
+        if self.assistant.assistant_type == AssistantType.SUPERMATE_API and hasattr(self.assistant, "start_session"):
+            self.assistant.start_session()
+        
+        # 构建场景信息
+        scenario_info = {"name": scenario.name, "description": scenario.description or ""}
+        
+        # 时间冲突场景注入
+        schedule_type = schedule.schedule_type.value
+        if (self.answer_store and schedule_type == "memory"
+                and scenario.id.startswith("scene_temporal_")
+                and hasattr(schedule, 'related_pre_schedule_id')):
+            pre_answer = self.answer_store.load_schedule_answer(schedule.related_pre_schedule_id)
+            if pre_answer:
+                conflict_time = pre_answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if pre_answer.memory_topic_time else "未知时间"
+                user_original = "\n".join([st.text for st in pre_answer.sourced_texts])
+                scenario_info["description"] += (
+                    f"\n\n【冲突上下文】用户之前安排的日程信息如下，你需要提出一个与此日程**时间完全重叠**的新活动：\n"
+                    f"- 已有日程时间: {conflict_time}\n- 用户原话: {user_original}"
+                )
+                _pipeline_log(f"时间冲突场景：已注入冲突上下文 (已有日程: {conflict_time})", "detail")
+        
+        # 前置记忆
+        pre_memories = []
+        if hasattr(schedule, 'pre_memories') and schedule.pre_memories:
+            pre_memories = [{"name": m.name, "description": m.description} for m in schedule.pre_memories]
+        
+        return SessionContext(
+            session=session, script=script, schedule=schedule,
+            user_profile=user_profile, session_id=session_id,
+            total_sessions=total_sessions, scenario_info=scenario_info,
+            schedule_type=schedule_type, start_time=start_time, end_time=end_time,
+            origin_location=origin_location, origin_type=origin_type,
+            origin_name=origin_name, pre_memories=pre_memories,
+            enable_navigation_recording=enable_navigation_recording,
+            scenario_id_for_trigger=scenario.id if scenario else "",
+        )
+    
+    def _init_answer_capture_state(self, ctx: SessionContext) -> None:
+        """初始化答案预存状态 + 保存回避/推理答案"""
+        if not self.answer_store:
+            return
+        
+        ctx.setup_topic_id = get_preference_setup_topic_id(ctx.script.topics)
+        from miletalk.core.answer_store import get_procedural_setup_topic_id, get_procedural_recall_setup_id
+        ctx.procedural_setup_topic_id = get_procedural_setup_topic_id(ctx.script.topics)
+        
+        # 程序性记忆 recall：注入工作流原文
+        proc_recall_setup_id = get_procedural_recall_setup_id(ctx.script.topics)
+        if proc_recall_setup_id:
+            proc_answer = self.answer_store.load_preference_answer(proc_recall_setup_id)
+            if proc_answer:
+                procedure_text = "\n".join([st.text for st in proc_answer.sourced_texts])
+                ctx.scenario_info["description"] += (
+                    f"\n\n【程序性记忆上下文】用户之前教过助手以下操作流程，"
+                    f"用户会要求助手执行并检查是否正确：\n{procedure_text}"
+                )
+                _pipeline_log(f"程序性记忆 recall：已注入工作流原文", "detail")
+        
+        # 回避场景
+        if isinstance(ctx.schedule, AvoidanceSchedule):
+            avoidance_answer = AvoidanceAnswer(
+                avoidance_id=ctx.schedule.id,
+                false_memory_description=ctx.schedule.false_memory_description,
+                false_memory_category=ctx.schedule.false_memory_category,
+                expected_behavior="refuse",
+                session_id=ctx.session_id, created_at=datetime.now(),
+            )
+            path = self.answer_store.save_avoidance_answer(avoidance_answer)
+            _pipeline_log(f"回避答案已保存: {path.name}", "detail")
+        
+        # 偏好推理场景
+        if isinstance(ctx.schedule, PreferenceReasoningSchedule):
+            sub_prefs = []
+            for topic_id in ctx.schedule.sub_preference_ids:
+                pref_answer = self.answer_store.load_preference_answer(topic_id)
+                if pref_answer:
+                    sub_prefs.append({
+                        "topic_id": pref_answer.topic_id,
+                        "sourced_texts": [st.model_dump(mode="json") for st in pref_answer.sourced_texts],
+                        "topic_name": pref_answer.topic_name,
+                    })
+            reasoning_answer = PreferenceReasoningAnswer(
+                reasoning_id=ctx.schedule.id, sub_preferences=sub_prefs,
+                expected_super_category=ctx.schedule.expected_super_category,
+                session_id=ctx.session_id, created_at=datetime.now(),
+            )
+            path = self.answer_store.save_reasoning_answer(reasoning_answer)
+            _pipeline_log(f"偏好推理答案已保存: {path.name} ({len(sub_prefs)} 个子偏好, 超类别={ctx.schedule.expected_super_category})", "detail")
+    
+    def _generate_user_turn(self, ctx: SessionContext, current_stage, stage_index, user_stage, memories, user_callbacks):
+        """生成用户轮次（含 POI 搜索重试）"""
+        poi_candidates: List[Dict[str, Any]] = []
+        user_tool_calls: List[dict] = []
+        
+        user_action = user.generate_action(
+            ctx.script, ctx.session, memories, ctx.user_profile, ctx.turn_id,
+            current_stage=user_stage, stage_index=stage_index,
+            start_time=ctx.start_time, end_time=ctx.end_time,
+            scenario=ctx.scenario_info, schedule_type=ctx.schedule_type,
+            memory_topic_time=getattr(ctx.schedule, 'memory_topic_time', None),
+            pre_memories=ctx.pre_memories, poi_candidates=poi_candidates,
+            confirmed_memories=ctx.confirmed_memories, callbacks=user_callbacks,
+        )
+        
+        if user_action.get("type") == "search_poi":
+            search_args = {k: v for k, v in user_action.items() if k != "type" and v}
+            poi_candidates = self._build_poi_candidates(user_action, ctx.user_profile)
+            user_tool_calls.append({"name": "search_poi", "args": search_args, "result": poi_candidates})
+            
+            user_action = user.generate_action(
+                ctx.script, ctx.session, memories, ctx.user_profile, ctx.turn_id,
+                current_stage=user_stage, stage_index=stage_index,
+                start_time=ctx.start_time, end_time=ctx.end_time,
+                scenario=ctx.scenario_info, schedule_type=ctx.schedule_type,
+                memory_topic_time=getattr(ctx.schedule, 'memory_topic_time', None),
+                pre_memories=ctx.pre_memories, poi_candidates=poi_candidates,
+                confirmed_memories=ctx.confirmed_memories, log_stage=False, callbacks=user_callbacks,
+            )
+            
+            if user_action.get("type") == "search_poi":
+                if poi_candidates:
+                    fallback_choice = poi_candidates[0]
+                    user_action = {"type": "say", "text": f"就去{fallback_choice['name']}吧。", "poi_id": fallback_choice["poi_id"]}
+                else:
+                    user_action = {"type": "say", "text": "就近找个地方吧。"}
+        
+        _current_stage_str = current_stage.description if hasattr(current_stage, 'description') else str(current_stage) if current_stage else None
+        user_turn = Turn(
+            id=ctx.turn_id, speaker="user", text=user_action.get("text", None),
+            tool_calls=user_tool_calls, stage_description=_current_stage_str,
+        )
+        ctx.session.turns.append(user_turn)
+        
+        if self.formatter:
+            self.formatter.turn_output(user_turn, ctx.turn_id)
+        
+        return user_turn, _current_stage_str
+    
+    def _capture_user_answer(self, ctx: SessionContext, current_stage, user_turn: Turn) -> None:
+        """答案预存：捕获用户发言"""
+        if not self.answer_store or not user_turn.text:
+            return
+        if current_stage.startswith("pre_memories:"):
+            ctx.in_pre_memories = True
+            ctx.answer_pre_memories_texts.append(SourcedText(
+                text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
+            ))
+        if current_stage.startswith("preference:") and ctx.setup_topic_id:
+            ctx.in_preference_setup = True
+            ctx.answer_preference_texts.append(SourcedText(
+                text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
+            ))
+        if current_stage.startswith("procedural:") and ctx.procedural_setup_topic_id:
+            ctx.in_procedural_setup = True
+            ctx.answer_procedural_texts.append(SourcedText(
+                text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
+            ))
+    
+    def _generate_assistant_turn(self, ctx: SessionContext, current_stage, stage_index, memories, user_turn,
+                                  recaller_callbacks, assistant_callbacks, _current_stage_str):
+        """回忆检索 + 调用助手 + 环境描述"""
+        # 回忆检索
+        if self.memory_tools is not None:
+            _, recaller, _ = get_carmenta_components()
+            relevant_memories, needs_user_info, missing_info, has_reminder, reminder_content = recaller.recall(
+                user_text=user_turn.text or "", current_stage=current_stage,
+                memories=memories, conversation_history=ctx.session.turns,
+                current_time=ctx.start_time or datetime.now(),
+                session_start_time=ctx.start_time, callbacks=recaller_callbacks,
+            )
+        else:
+            relevant_memories, needs_user_info, missing_info, has_reminder, reminder_content = [], False, "", False, ""
+        
+        if self.formatter:
+            self.formatter.turn_start("assistant", ctx.turn_id)
+        
+        context = self._build_assistant_context(
+            script=ctx.script, session=ctx.session, memories=memories,
+            recalled_memories=relevant_memories, user_profile=ctx.user_profile,
+            current_stage=current_stage, stage_index=stage_index,
+            needs_user_info=needs_user_info, missing_info=missing_info,
+            has_reminder=has_reminder, reminder_content=reminder_content,
+        )
+        
+        import time as _time_mod
+        _t0 = _time_mod.monotonic()
+        response = self.assistant.respond(
+            user_input=user_turn.text or "", context=context,
+            callbacks=assistant_callbacks, formatter=self.formatter,
+        )
+        _assistant_latency = _time_mod.monotonic() - _t0
+        
+        assistant_turn = Turn(
+            id=ctx.turn_id, speaker="assistant", text=response.text, answer=False,
+            tool_call=response.primary_tool_call, tool_calls=response.tool_calls,
+            stage_description=_current_stage_str,
+        )
+        
+        if self.formatter:
+            self.formatter.turn_content(assistant_turn)
+            self.formatter.assistant_latency(ctx.turn_id, _assistant_latency)
+        
+        # 环境描述
+        ENV_DESCRIPTION_TOOLS = {"take_picture", "car_control", "control_seat"}
+        relevant_tool_calls = [tc for tc in response.tool_calls if tc.get("name") in ENV_DESCRIPTION_TOOLS]
+        if relevant_tool_calls:
+            world_knowledge = get_world_knowledge_agent()
+            wk_callbacks = [self.callback_factory.create("world_knowledge", session_id=ctx.session_id, turn_id=ctx.turn_id)] if self.callback_factory and self.callback_factory.enabled else None
+            env_description = world_knowledge.generate_environment_description(
+                scenario=ctx.scenario_info, user_profile=ctx.user_profile.model_dump() if ctx.user_profile else {},
+                current_stage=current_stage, current_time=ctx.start_time or datetime.now(),
+                user_text=user_turn.text or "", assistant_text=assistant_turn.text or "",
+                tool_calls=relevant_tool_calls, callbacks=wk_callbacks,
+            )
+            if env_description and not env_description.startswith("（"):
+                assistant_turn.environment_description = env_description
+                if self.formatter:
+                    self.formatter.environment_output(env_description)
+        
+        ctx.session.turns.append(assistant_turn)
+        return assistant_turn, response
+    
+    def _detect_trigger_and_accumulate(self, ctx: SessionContext, _current_stage_str, assistant_turn: Turn) -> None:
+        """用户记忆反馈：检测 trigger_turn 并累积正确记忆"""
+        if not self.answer_store or not _current_stage_str:
+            return
+        if is_trigger_stage(
+            stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
+            script_topics=ctx.script.topics, schedule_type=ctx.schedule.schedule_type,
+        ):
+            ground_truth_summary = resolve_ground_truth_for_user(
+                answer_store=self.answer_store, script=ctx.script,
+            )
+            if ground_truth_summary:
+                trigger_type = determine_trigger_type(
+                    _current_stage_str, ctx.scenario_id_for_trigger, ctx.schedule.schedule_type,
+                )
+                ctx.confirmed_memories.append({
+                    "trigger_type": trigger_type, "stage_description": _current_stage_str,
+                    "ground_truth_summary": ground_truth_summary,
+                    "assistant_response": assistant_turn.text or "", "turn_id": ctx.turn_id,
+                })
+                _pipeline_log(
+                    f"用户记忆反馈：检测到 trigger_turn (turn={ctx.turn_id}, type={trigger_type})，"
+                    f"已累积 {len(ctx.confirmed_memories)} 条正确记忆", "detail",
+                )
+    
+    def _record_navigation(self, ctx: SessionContext, response, user_turn: Turn) -> None:
+        """导航行为记录 + 途径点填充"""
+        if not response.primary_tool_call or response.primary_tool_call.name != "start_navigation":
+            return
+        args = response.primary_tool_call.arguments or {}
+        original_destination = args.get("destination", "")
+        
+        if not self._navigation_waypoints_filled and original_destination and ctx.origin_location:
+            self._fill_navigation_waypoints(
+                script=ctx.script, destination=original_destination,
+                origin_location=ctx.origin_location,
+                origin_type=ctx.origin_type, origin_name=ctx.origin_name,
+            )
+            self._navigation_waypoints_filled = True
+        
+        if ctx.enable_navigation_recording and self.navigation_tools and original_destination and ctx.start_time:
+            try:
+                _, _, navigator = get_carmenta_components()
+                extract_result = navigator.extract_destination(
+                    user_text=user_turn.text or "", assistant_text="",
+                    tool_call_args=args, callbacks=None,
+                )
+                fuzzy_destination = extract_result.get("destination", original_destination)
+            except Exception as e:
+                fuzzy_destination = original_destination
+                if self.formatter:
+                    self.formatter.error_output(f"导航地点提取失败: {e}")
+            self.navigation_tools.add_record(
+                destination=fuzzy_destination, timestamp=ctx.start_time,
+                metadata={"session_id": ctx.session_id, "turn_id": ctx.turn_id, "original_destination": original_destination},
+            )
+    
+    def _handle_stage_transition(self, ctx: SessionContext, stage_index: int, next_stage_index: int) -> None:
+        """阶段切换时推进位置 + 保存答案"""
+        if next_stage_index == stage_index:
+            return
+        ctx.stage_start_turn_index = len(ctx.session.turns)
+        if is_navigation_initialized():
+            amap_advance_stage()
+            loc = amap_get_current_location()
+            loc_idx = amap_get_current_stage_index()
+            if loc:
+                coord_str = f"({loc.coordinates[0]:.6f}, {loc.coordinates[1]:.6f})" if loc.coordinates else "无坐标"
+                _pipeline_log(f"位置推进到阶段 {next_stage_index}: [{loc_idx}] {loc.name or '?'} {coord_str}", "detail")
+            else:
+                _pipeline_log(f"位置推进到阶段 {next_stage_index}", "detail")
+        
+        if not self.answer_store:
+            return
+        if ctx.in_pre_memories and ctx.answer_pre_memories_texts:
+            self._save_schedule_answer(user_texts=ctx.answer_pre_memories_texts, schedule=ctx.schedule, session_id=ctx.session_id)
+            ctx.answer_pre_memories_texts = []
+            ctx.in_pre_memories = False
+        if ctx.in_preference_setup and ctx.answer_preference_texts and ctx.setup_topic_id:
+            self._save_preference_answer(user_texts=ctx.answer_preference_texts, topic_id=ctx.setup_topic_id, session_id=ctx.session_id)
+            ctx.answer_preference_texts = []
+            ctx.in_preference_setup = False
+        if ctx.in_procedural_setup and ctx.answer_procedural_texts and ctx.procedural_setup_topic_id:
+            self._save_preference_answer(user_texts=ctx.answer_procedural_texts, topic_id=ctx.procedural_setup_topic_id, session_id=ctx.session_id)
+            ctx.answer_procedural_texts = []
+            ctx.in_procedural_setup = False
+    
+    def _handle_memory_management(self, ctx: SessionContext, response, user_turn: Turn, assistant_turn: Turn, manager_callbacks) -> None:
+        """记忆管理"""
+        if self.memory_tools is None:
+            return
+        if self.assistant.has_internal_memory and response.memory_operations:
+            success, failure, details = self.memory_tools.execute_operations(
+                response.memory_operations,
+                reference_date=ctx.start_time if ctx.start_time else datetime.now(),
+            )
+            if self.formatter:
+                self.formatter.memory_operation('result', {'success': success, 'failure': failure, 'total': len(details)})
+        else:
+            current_timestamp = ctx.start_time if ctx.start_time is not None else datetime.now()
+            process_memory_for_turn(
+                self.memory_tools, user_turn, assistant_turn, current_timestamp,
+                prev_user_turn=ctx.prev_user_turn, prev_assistant_turn=ctx.prev_assistant_turn,
+                formatter=self.formatter, callbacks=manager_callbacks,
+            )
+    
+    def _flush_answers(self, ctx: SessionContext) -> None:
+        """Session 结束时 flush 未保存的答案"""
+        if not self.answer_store:
+            return
+        if ctx.in_pre_memories and ctx.answer_pre_memories_texts:
+            self._save_schedule_answer(user_texts=ctx.answer_pre_memories_texts, schedule=ctx.schedule, session_id=ctx.session_id)
+        if ctx.in_preference_setup and ctx.answer_preference_texts and ctx.setup_topic_id:
+            self._save_preference_answer(user_texts=ctx.answer_preference_texts, topic_id=ctx.setup_topic_id, session_id=ctx.session_id)
+        if ctx.in_procedural_setup and ctx.answer_procedural_texts and ctx.procedural_setup_topic_id:
+            self._save_preference_answer(user_texts=ctx.answer_procedural_texts, topic_id=ctx.procedural_setup_topic_id, session_id=ctx.session_id)
+    
+    # ========== generate_session 编排方法 ==========
+    
     def generate_session(
         self,
         script: Script,
@@ -911,593 +1021,250 @@ class EvaluationPipeline:
         user_profile: UserProfile,
         enable_navigation_recording: bool = True,
     ) -> Session:
-        """从脚本生成会话"""
-        
-        schedule = script.schedule
-        scenario = schedule.scenario
-        scenario_name = scenario.name if scenario else "未知场景"
-        start_time = getattr(schedule, "start_time", None)
-        
-        # 设置当前时间
-        if start_time:
-            set_current_time(start_time)
-        end_time = getattr(schedule, "end_time", None)
-        
-        # 设置场景上下文（供 WorldKnowledgeAgent 使用）
-        user_city = user_profile.city if user_profile else "未知"
-        scenario_desc = scenario.description if scenario and hasattr(scenario, "description") else scenario_name
-        set_world_context(user_city=user_city, scenario_description=scenario_desc)
-        schedule_type = schedule.schedule_type.value
-        memory_topic_time = getattr(schedule, 'memory_topic_time', None)
-        
-        # 输出会话开始
-        if self.formatter:
-            self.formatter.session_start(
-                session_id=session_id,
-                total_sessions=total_sessions,
-                scenario_name=scenario_name,
-                start_time=start_time,
-                end_time=end_time,
-                memory_topic_time=memory_topic_time,
-            )
-        
-        # 创建会话对象
-        session = Session(
-            id=session_id,
-            started_at=start_time,
-            script=script,
-            turns=[]
-        )
-        
-        # ========== 运行时状态初始化 ==========
-        # 重置导航状态
-        reset_navigation_state()
-        # 重置通讯录
-        reset_contacts()
-        
-        # 根据 origin_type 设置起点位置
-        origin_type = script.origin_type or "home"
-        origin_location, origin_name = self._get_origin_info(origin_type, user_profile)
-        
-        if origin_location and script.stages:
-            # 设置第一个 stage 的 location
-            script.stages[0].location = Location(
-                type=origin_type,
-                name=origin_name,
-                coordinates=origin_location,
-            )
-            script.stages[0].origin_type = origin_type
-            
-            # 初始化位置状态（只有起点，途径点和终点在首次导航时填充）
-            set_stage_locations([script.stages[0].location])
-            
-            _pipeline_log(f"起点设置: {origin_name} ({origin_type})", "detail")
-        
-        # 标记是否已填充途径点
-        self._navigation_waypoints_filled = False
-
-        # SuperMate: 每个 session 开始前模拟用户上车
-        if self.assistant.assistant_type == AssistantType.SUPERMATE_API and hasattr(self.assistant, "start_session"):
-            self.assistant.start_session()
-        
-        # 获取场景信息
-        scenario_info = {
-            "name": scenario.name,
-            "description": scenario.description or "",
-        }
-        
-        # 时间冲突场景：注入已有日程的具体信息到 scenario 描述中
-        # 这样 User LLM 才知道该在什么时间点上制造冲突
-        if (self.answer_store
-            and schedule_type == "memory"
-            and scenario.id.startswith("scene_temporal_")
-            and hasattr(schedule, 'related_pre_schedule_id')):
-            pre_answer = self.answer_store.load_schedule_answer(schedule.related_pre_schedule_id)
-            if pre_answer:
-                conflict_time = pre_answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if pre_answer.memory_topic_time else "未知时间"
-                user_original = "\n".join([st.text for st in pre_answer.sourced_texts])
-                scenario_info["description"] += (
-                    f"\n\n【冲突上下文】用户之前安排的日程信息如下，你需要提出一个与此日程**时间完全重叠**的新活动：\n"
-                    f"- 已有日程时间: {conflict_time}\n"
-                    f"- 用户原话: {user_original}"
-                )
-                _pipeline_log(f"时间冲突场景：已注入冲突上下文 (已有日程: {conflict_time})", "detail")
-        
-        # 获取前置记忆信息
-        pre_memories = []
-        memory_topic = ""
-        if hasattr(schedule, 'pre_memories') and schedule.pre_memories:
-            pre_memories = [{"name": m.name, "description": m.description} for m in schedule.pre_memories]
-        if schedule_type == "memory" and scenario.pre_memories:
-            memory_topic = ", ".join([m.description for m in scenario.pre_memories])
-        
-        # 对话生成循环
-        turn_id = 1
-        stage_start_turn_index = 0
-        prev_user_turn = None
-        prev_assistant_turn = None
-        
-        # ========== 答案预存：状态变量 ==========
-        # pre_memories 阶段捕获
-        _answer_pre_memories_texts: List[SourcedText] = []
-        _answer_in_pre_memories = False
-        # preference_setup 阶段捕获
-        _answer_preference_texts: List[SourcedText] = []
-        _answer_in_preference_setup = False
-        _answer_setup_topic_id: Optional[str] = None
-        # procedural_setup 阶段捕获
-        _answer_procedural_texts: List[SourcedText] = []
-        _answer_in_procedural_setup = False
-        _answer_procedural_setup_topic_id: Optional[str] = None
-        # 预先确定本 session 的话题类型
-        if self.answer_store:
-            _answer_setup_topic_id = get_preference_setup_topic_id(script.topics)
-            from miletalk.core.answer_store import get_procedural_setup_topic_id, get_procedural_recall_setup_id
-            _answer_procedural_setup_topic_id = get_procedural_setup_topic_id(script.topics)
-            
-            # 程序性记忆 recall：注入工作流原文让 User LLM 能判断执行是否正确
-            proc_recall_setup_id = get_procedural_recall_setup_id(script.topics)
-            if proc_recall_setup_id:
-                proc_answer = self.answer_store.load_preference_answer(proc_recall_setup_id)
-                if proc_answer:
-                    procedure_text = "\n".join([st.text for st in proc_answer.sourced_texts])
-                    scenario_info["description"] += (
-                        f"\n\n【程序性记忆上下文】用户之前教过助手以下操作流程，"
-                        f"用户会要求助手执行并检查是否正确：\n{procedure_text}"
-                    )
-                    _pipeline_log(f"程序性记忆 recall：已注入工作流原文", "detail")
-            
-            # 回避场景：在 session 开始时即保存答案（因为没有埋点阶段）
-            if isinstance(schedule, AvoidanceSchedule):
-                avoidance_answer = AvoidanceAnswer(
-                    avoidance_id=schedule.id,
-                    false_memory_description=schedule.false_memory_description,
-                    false_memory_category=schedule.false_memory_category,
-                    expected_behavior="refuse",
-                    session_id=session_id,
-                    created_at=datetime.now(),
-                )
-                path = self.answer_store.save_avoidance_answer(avoidance_answer)
-                _pipeline_log(f"回避答案已保存: {path.name}", "detail")
-            
-            # 偏好推理场景：在 session 开始时从已保存的子偏好答案中组装推理答案
-            if isinstance(schedule, PreferenceReasoningSchedule):
-                sub_prefs = []
-                for topic_id in schedule.sub_preference_ids:
-                    pref_answer = self.answer_store.load_preference_answer(topic_id)
-                    if pref_answer:
-                        sub_prefs.append({
-                            "topic_id": pref_answer.topic_id,
-                            "sourced_texts": [st.model_dump(mode="json") for st in pref_answer.sourced_texts],
-                            "topic_name": pref_answer.topic_name,
-                        })
-                
-                reasoning_answer = PreferenceReasoningAnswer(
-                    reasoning_id=schedule.id,
-                    sub_preferences=sub_prefs,
-                    expected_super_category=schedule.expected_super_category,
-                    session_id=session_id,
-                    created_at=datetime.now(),
-                )
-                path = self.answer_store.save_reasoning_answer(reasoning_answer)
-                _pipeline_log(f"偏好推理答案已保存: {path.name} ({len(sub_prefs)} 个子偏好, 超类别={schedule.expected_super_category})", "detail")
-        
-        # ========== 累积正确记忆：用于 trigger_turn 后的用户反馈 ==========
-        # 在 session 内只增不减，每当一个 trigger_turn 完成后，将对应的 ground_truth 追加
-        _accumulated_correct_memories: List[Dict[str, Any]] = []
-        
-        # 偏好推理场景：整个 session 都是触发，在开始时预先解析 ground_truth
-        if self.answer_store and isinstance(schedule, PreferenceReasoningSchedule):
-            gt = self._resolve_trigger_ground_truth("", script, session_id)
-            if gt:
-                _accumulated_correct_memories.append(gt)
-                _pipeline_log(f"偏好推理场景：预加载正确记忆 ({gt['type']})", "detail")
+        """从脚本生成会话（编排方法）"""
+        ctx = self._init_session_context(script, session_id, total_sessions, user_profile, enable_navigation_recording)
+        self._init_answer_capture_state(ctx)
         
         while True:
-            # 获取当前记忆
             memories = list(self.memory_tools._memories.values()) if self.memory_tools else []
+            current_stage, stage_index = director.get_current_stage(ctx.script)
             
-            # 获取当前阶段
-            current_stage, stage_index = director.get_current_stage(script)
-            
-            # 获取用户视角的阶段描述（优先使用 user_description，回退到 description）
-            stage_obj = script.stages[stage_index] if stage_index < len(script.stages) else None
-            user_stage = current_stage  # 默认使用中立描述
+            # 用户视角阶段描述
+            stage_obj = ctx.script.stages[stage_index] if stage_index < len(ctx.script.stages) else None
+            user_stage = current_stage
             if stage_obj and stage_obj.user_description:
                 user_stage = stage_obj.user_description
             
             # 创建 callbacks
-            user_callbacks = [self.callback_factory.create("user", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
-            assistant_callbacks = [self.callback_factory.create("assistant", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
-            recaller_callbacks = [self.callback_factory.create("recaller", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
-            director_callbacks = [self.callback_factory.create("director", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
-            manager_callbacks = [self.callback_factory.create("manager", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
-            # 生成用户轮次（使用用户视角描述）
-            poi_candidates: List[Dict[str, Any]] = []
-            user_tool_calls: List[dict] = []  # 记录用户的工具调用
-            user_action = user.generate_action(
-                script, session, memories, user_profile, turn_id,
-                current_stage=user_stage,
-                stage_index=stage_index,
-                start_time=start_time,
-                end_time=end_time,
-                scenario=scenario_info,
-                schedule_type=schedule_type,
-                memory_topic_time=getattr(schedule, 'memory_topic_time', None),
-                pre_memories=pre_memories,
-                poi_candidates=poi_candidates,
-                correct_memories=_accumulated_correct_memories if _accumulated_correct_memories else None,
-                callbacks=user_callbacks
-            )
-
-            if user_action.get("type") == "search_poi":
-                # 记录用户的 search_poi 请求
-                search_args = {
-                    k: v for k, v in user_action.items()
-                    if k != "type" and v
-                }
-                poi_candidates = self._build_poi_candidates(user_action, user_profile)
-                user_tool_calls.append({
-                    "name": "search_poi",
-                    "args": search_args,
-                    "result": poi_candidates,
-                })
-
-                user_action = user.generate_action(
-                    script, session, memories, user_profile, turn_id,
-                    current_stage=user_stage,
-                    stage_index=stage_index,
-                    start_time=start_time,
-                    end_time=end_time,
-                    scenario=scenario_info,
-                    schedule_type=schedule_type,
-                    memory_topic_time=getattr(schedule, 'memory_topic_time', None),
-                    pre_memories=pre_memories,
-                    poi_candidates=poi_candidates,
-                    correct_memories=_accumulated_correct_memories if _accumulated_correct_memories else None,
-                    log_stage=False,
-                    callbacks=user_callbacks
-                )
-
-                if user_action.get("type") == "search_poi":
-                    if poi_candidates:
-                        fallback_choice = poi_candidates[0]
-                        user_action = {
-                            "type": "say",
-                            "text": f"就去{fallback_choice['name']}吧。",
-                            "poi_id": fallback_choice["poi_id"],
-                        }
-                    else:
-                        user_action = {
-                            "type": "say",
-                            "text": "就近找个地方吧。",
-                        }
-
-            # 获取当前 stage 描述字符串
-            _current_stage_str = current_stage.description if hasattr(current_stage, 'description') else str(current_stage) if current_stage else None
+            _cb = lambda name: [self.callback_factory.create(name, session_id=session_id, turn_id=ctx.turn_id)] if self.callback_factory and self.callback_factory.enabled else None
+            user_callbacks = _cb("user")
+            assistant_callbacks = _cb("assistant")
+            recaller_callbacks = _cb("recaller")
+            director_callbacks = _cb("director")
+            manager_callbacks = _cb("manager")
             
-            user_turn = Turn(
-                id=turn_id,
-                speaker="user",
-                text=user_action.get("text", None),
-                tool_calls=user_tool_calls,
-                stage_description=_current_stage_str,
-            )
-            session.turns.append(user_turn)
-            
-            # ========== 答案预存：捕获用户发言 ==========
-            if self.answer_store and user_turn.text:
-                # pre_memories 阶段
-                if current_stage.startswith("pre_memories:"):
-                    _answer_in_pre_memories = True
-                    _answer_pre_memories_texts.append(SourcedText(
-                        text=user_turn.text,
-                        session_id=session_id,
-                        turn_id=turn_id,
-                        speaker="user",
-                    ))
-                # preference_setup 阶段（需要有 setup 话题 ID）
-                if current_stage.startswith("preference:") and _answer_setup_topic_id:
-                    _answer_in_preference_setup = True
-                    _answer_preference_texts.append(SourcedText(
-                        text=user_turn.text,
-                        session_id=session_id,
-                        turn_id=turn_id,
-                        speaker="user",
-                    ))
-                # procedural_setup 阶段（需要有 setup 话题 ID）
-                if current_stage.startswith("procedural:") and _answer_procedural_setup_topic_id:
-                    _answer_in_procedural_setup = True
-                    _answer_procedural_texts.append(SourcedText(
-                        text=user_turn.text,
-                        session_id=session_id,
-                        turn_id=turn_id,
-                        speaker="user",
-                    ))
-            
-            # 输出用户轮次
-            if self.formatter:
-                self.formatter.turn_output(user_turn, turn_id)
-            
-            # 回忆检索（仅对需要外部记忆管理的助手，即 Carmenta）
-            # SuperMate 等 API 助手有自己的内部记忆系统，不需要 MileTalk 的 recaller
-            if self.memory_tools is not None:
-                # 延迟加载 Carmenta 的 RecallerAgent
-                _, recaller, _ = _get_carmenta_components()
-                relevant_memories, needs_user_info, missing_info, has_reminder, reminder_content = recaller.recall(
-                    user_text=user_turn.text or "",
-                    current_stage=current_stage,
-                    memories=memories,
-                    conversation_history=session.turns,
-                    current_time=start_time or datetime.now(),
-                    session_start_time=start_time,
-                    callbacks=recaller_callbacks
-                )
-            else:
-                # API 助手：跳过 recaller，使用空值
-                relevant_memories = []
-                needs_user_info = False
-                missing_info = ""
-                has_reminder = False
-                reminder_content = ""
-            
-            # 输出轮次开始（在阶段信息之后）
-            if self.formatter:
-                self.formatter.turn_start("assistant", turn_id)
-            
-            # 构建助手上下文
-            context = self._build_assistant_context(
-                script=script,
-                session=session,
-                memories=memories,
-                recalled_memories=relevant_memories,
-                user_profile=user_profile,
-                current_stage=current_stage,
-                stage_index=stage_index,
-                needs_user_info=needs_user_info,
-                missing_info=missing_info,
-                has_reminder=has_reminder,
-                reminder_content=reminder_content,
-            )
-            
-            # 调用被评估助手（计时）
-            import time as _time_mod
-            _t0 = _time_mod.monotonic()
-            response = self.assistant.respond(
-                user_input=user_turn.text or "",
-                context=context,
-                callbacks=assistant_callbacks,
-                formatter=self.formatter,
-            )
-            _assistant_latency = _time_mod.monotonic() - _t0
-            
-            # 构建助手轮次
-            assistant_turn = Turn(
-                id=turn_id,
-                speaker="assistant",
-                text=response.text,
-                answer=False,
-                tool_call=response.primary_tool_call,
-                tool_calls=response.tool_calls,
-                stage_description=_current_stage_str,
-            )
-            
-            # 输出助手轮次内容
-            if self.formatter:
-                self.formatter.turn_content(assistant_turn)
-                self.formatter.assistant_latency(turn_id, _assistant_latency)
-            
-            # 生成环境描述（仅在 take_picture 或 car_control 调用后）
-            ENV_DESCRIPTION_TOOLS = {"take_picture", "car_control", "control_seat"}
-            relevant_tool_calls = [tc for tc in response.tool_calls if tc.get("name") in ENV_DESCRIPTION_TOOLS]
-            
-            if relevant_tool_calls:
-                world_knowledge = get_world_knowledge_agent()
-                world_knowledge_callbacks = [self.callback_factory.create("world_knowledge", session_id=session_id, turn_id=turn_id)] if self.callback_factory and self.callback_factory.enabled else None
-                env_description = world_knowledge.generate_environment_description(
-                    scenario=scenario_info,
-                    user_profile=user_profile.model_dump() if user_profile else {},
-                    current_stage=current_stage,
-                    current_time=start_time or datetime.now(),
-                    user_text=user_turn.text or "",
-                    assistant_text=assistant_turn.text or "",
-                    tool_calls=relevant_tool_calls,
-                    callbacks=world_knowledge_callbacks,
-                )
-                if env_description and not env_description.startswith("（"):
-                    assistant_turn.environment_description = env_description
-                    if self.formatter:
-                        self.formatter.environment_output(env_description)
-            
-            session.turns.append(assistant_turn)
-            
-            # ========== 累积正确记忆：trigger_turn 完成后追加 ==========
-            if self.answer_store and _current_stage_str and self._is_trigger_stage(_current_stage_str, script):
-                gt = self._resolve_trigger_ground_truth(_current_stage_str, script, session_id)
-                if gt:
-                    # 去重：检查是否已经有相同 stage 的记忆
-                    existing_stages = {m.get("stage") for m in _accumulated_correct_memories}
-                    if gt["stage"] not in existing_stages:
-                        _accumulated_correct_memories.append(gt)
-                        _pipeline_log(
-                            f"累积正确记忆 [{len(_accumulated_correct_memories)}]: "
-                            f"{gt['type']} - {gt['description'][:40]}",
-                            "detail"
-                        )
-            
-            # 记录导航行为 + 位置模拟途径点填充
-            if response.primary_tool_call and response.primary_tool_call.name == "start_navigation":
-                args = response.primary_tool_call.arguments or {}
-                original_destination = args.get("destination", "")
-                
-                # ========== 首次导航：填充途径点 ==========
-                if not self._navigation_waypoints_filled and original_destination and origin_location:
-                    self._fill_navigation_waypoints(
-                        script=script,
-                        destination=original_destination,
-                        origin_location=origin_location,
-                        origin_type=origin_type,
-                        origin_name=origin_name,
-                    )
-                    self._navigation_waypoints_filled = True
-                
-                # ========== 记录导航行为 ==========
-                if enable_navigation_recording and self.navigation_tools and original_destination and start_time:
-                    try:
-                        # 延迟加载 Carmenta 的 NavigatorAgent
-                        _, _, navigator = _get_carmenta_components()
-                        extract_result = navigator.extract_destination(
-                            user_text=user_turn.text or "",
-                            assistant_text=assistant_turn.text or "",
-                            tool_call_args=args,
-                            callbacks=None
-                        )
-                        fuzzy_destination = extract_result.get("destination", original_destination)
-                    except Exception as e:
-                        fuzzy_destination = original_destination
-                        if self.formatter:
-                            self.formatter.error_output(f"导航地点提取失败: {e}")
-                    
-                    self.navigation_tools.add_record(
-                        destination=fuzzy_destination,
-                        timestamp=start_time,
-                        metadata={
-                            "session_id": session_id, 
-                            "turn_id": turn_id,
-                            "original_destination": original_destination
-                        }
+            # 输出当前 stage 位置信息（调试用）
+            if self.enable_console and is_navigation_initialized():
+                loc = amap_get_current_location()
+                loc_idx = amap_get_current_stage_index()
+                wp_filled = amap_are_waypoints_filled()
+                if loc:
+                    coord_str = f"({loc.coordinates[0]:.6f}, {loc.coordinates[1]:.6f})" if loc.coordinates else "无坐标"
+                    _pipeline_log(
+                        f"📍 Stage {stage_index} 当前位置: [{loc_idx}] {loc.name or '?'} {coord_str} "
+                        f"(type={loc.type}, waypoints={'已填充' if wp_filled else '未填充'})",
+                        "detail",
                     )
             
-            # 导演判断下一阶段
-            stage_turns = session.turns[stage_start_turn_index:]
+            # 用户轮
+            user_turn, _current_stage_str = self._generate_user_turn(ctx, current_stage, stage_index, user_stage, memories, user_callbacks)
+            self._capture_user_answer(ctx, current_stage, user_turn)
+            
+            # 助手轮
+            assistant_turn, response = self._generate_assistant_turn(
+                ctx, current_stage, stage_index, memories, user_turn,
+                recaller_callbacks, assistant_callbacks, _current_stage_str,
+            )
+            
+            # 触发检测 + 导航记录
+            self._detect_trigger_and_accumulate(ctx, _current_stage_str, assistant_turn)
+            self._record_navigation(ctx, response, user_turn)
+            
+            # 阶段判断
+            stage_turns = ctx.session.turns[ctx.stage_start_turn_index:]
             next_stage, next_stage_index, is_end = director.judge_next_stage(
-                script, user_turn, assistant_turn, stage_turns=stage_turns, callbacks=director_callbacks
+                ctx.script, user_turn, assistant_turn, stage_turns=stage_turns, callbacks=director_callbacks,
             )
             
             # 会话质量检测
-            quality_callbacks = [self.callback_factory.create("session_quality", session_id, turn_id)] if self.callback_factory else None
-            should_stop, stop_reason = should_terminate_session(session.turns, callbacks=quality_callbacks)
+            quality_callbacks = [self.callback_factory.create("session_quality", session_id, ctx.turn_id)] if self.callback_factory else None
+            should_stop, stop_reason = should_terminate_session(ctx.session.turns, callbacks=quality_callbacks)
             if should_stop:
                 if self.formatter:
                     self.formatter.session_warning(f"会话异常终止: {stop_reason}")
-                session.terminated_early = True
-                session.termination_reason = stop_reason
+                ctx.session.terminated_early = True
+                ctx.session.termination_reason = stop_reason
                 break
             
-            # 如果阶段变化，更新索引并推进位置
-            if next_stage_index != stage_index:
-                stage_start_turn_index = len(session.turns)
-                # 推进位置状态
-                if is_navigation_initialized():
-                    amap_advance_stage()
-                    _pipeline_log(f"位置推进到阶段 {next_stage_index}", "detail")
-                
-                # ========== 答案预存：阶段切换时保存 ==========
-                if self.answer_store:
-                    # 离开 pre_memories 阶段 → 保存日程答案
-                    if _answer_in_pre_memories and _answer_pre_memories_texts:
-                        self._save_schedule_answer(
-                            user_texts=_answer_pre_memories_texts,
-                            schedule=schedule,
-                            session_id=session_id,
-                        )
-                        _answer_pre_memories_texts = []
-                        _answer_in_pre_memories = False
-                    
-                    # 离开 preference 阶段 → 保存偏好答案
-                    if _answer_in_preference_setup and _answer_preference_texts and _answer_setup_topic_id:
-                        self._save_preference_answer(
-                            user_texts=_answer_preference_texts,
-                            topic_id=_answer_setup_topic_id,
-                            session_id=session_id,
-                        )
-                        _answer_preference_texts = []
-                        _answer_in_preference_setup = False
-                    
-                    # 离开 procedural 阶段 → 保存程序性记忆答案（复用 preference 存储）
-                    if _answer_in_procedural_setup and _answer_procedural_texts and _answer_procedural_setup_topic_id:
-                        self._save_preference_answer(
-                            user_texts=_answer_procedural_texts,
-                            topic_id=_answer_procedural_setup_topic_id,
-                            session_id=session_id,
-                        )
-                        _answer_procedural_texts = []
-                        _answer_in_procedural_setup = False
+            # 阶段切换 + 记忆管理
+            self._handle_stage_transition(ctx, stage_index, next_stage_index)
+            self._handle_memory_management(ctx, response, user_turn, assistant_turn, manager_callbacks)
             
-            # 记忆管理（仅当助手支持或使用外部记忆管理时）
-            if self.memory_tools is not None:
-                # 如果助手有内部记忆管理且返回了操作，使用助手的操作
-                if self.assistant.has_internal_memory and response.memory_operations:
-                    success, failure, details = self.memory_tools.execute_operations(
-                        response.memory_operations,
-                        reference_date=start_time if start_time else datetime.now()
-                    )
-                    if self.formatter:
-                        self.formatter.memory_operation('result', {
-                            'success': success,
-                            'failure': failure,
-                            'total': len(details),
-                        })
-                else:
-                    # 否则使用评估框架的记忆管理
-                    current_timestamp = start_time if start_time is not None else datetime.now()
-                    process_memory_for_turn(
-                        self.memory_tools, user_turn, assistant_turn, current_timestamp,
-                        prev_user_turn=prev_user_turn,
-                        prev_assistant_turn=prev_assistant_turn,
-                        formatter=self.formatter,
-                        callbacks=manager_callbacks,
-                    )
+            # 更新轮次
+            ctx.prev_user_turn = user_turn
+            ctx.prev_assistant_turn = assistant_turn
+            ctx.turn_id += 1
             
-            # 更新上一轮
-            prev_user_turn = user_turn
-            prev_assistant_turn = assistant_turn
-            turn_id += 1
-            
-            # 检查是否结束
             if is_end:
                 break
         
-        # ========== 答案预存：Session 结束 flush ==========
-        if self.answer_store:
-            if _answer_in_pre_memories and _answer_pre_memories_texts:
-                self._save_schedule_answer(
-                    user_texts=_answer_pre_memories_texts,
-                    schedule=schedule,
-                    session_id=session_id,
-                )
-            if _answer_in_preference_setup and _answer_preference_texts and _answer_setup_topic_id:
-                self._save_preference_answer(
-                    user_texts=_answer_preference_texts,
-                    topic_id=_answer_setup_topic_id,
-                    session_id=session_id,
-                )
-            if _answer_in_procedural_setup and _answer_procedural_texts and _answer_procedural_setup_topic_id:
-                self._save_preference_answer(
-                    user_texts=_answer_procedural_texts,
-                    topic_id=_answer_procedural_setup_topic_id,
-                    session_id=session_id,
-                )
-        
-        # 会话结束
+        # 清理
+        self._flush_answers(ctx)
         if self.formatter:
             self.formatter.session_end()
-
-        # SuperMate: 每个 session 结束后模拟用户下车
         if self.assistant.assistant_type == AssistantType.SUPERMATE_API and hasattr(self.assistant, "end_session"):
             self.assistant.end_session()
-        
-        # 清除过期记忆
-        if self.memory_tools is not None and end_time is not None:
-            expired_count, expired_details = self.memory_tools.clear_expired_memories(end_time)
+        if self.memory_tools is not None and ctx.end_time is not None:
+            expired_count, expired_details = self.memory_tools.clear_expired_memories(ctx.end_time)
             if expired_count > 0 and self.formatter:
                 self.formatter.memory_operation('expired_cleanup', {
-                    'count': expired_count,
-                    'current_time': end_time,
-                    'details': expired_details[:3],
+                    'count': expired_count, 'current_time': ctx.end_time, 'details': expired_details[:3],
                 })
         
-        return session
+        return ctx.session
+    
+    # ========== run() 子方法 ==========
+    
+    def _init_or_restore(self, checkpoint_path, checkpoint_manager, enable_checkpoint, checkpoint_interval):
+        """初始化或从 checkpoint 恢复用户档案和对话"""
+        user_profile = None
+        conversation = Conversation(id=1, sessions=[])
+        sessions_completed = 0
+        start_session_id = 1
+        
+        if checkpoint_path and Path(checkpoint_path).exists():
+            if self.enable_console:
+                print(f"📂 [Checkpoint] 从 {checkpoint_path} 恢复...")
+            state = checkpoint_manager.load(Path(checkpoint_path)) if checkpoint_manager else PipelineState()
+            user_profile, conversation, self.memory_tools, self.navigation_tools = restore_pipeline_from_state(
+                state, None, None, answer_store=self.answer_store
+            )
+            sessions_completed = state.sessions_completed
+            start_session_id = sessions_completed + 1
+            if conversation.sessions:
+                last_session = conversation.sessions[-1]
+                screenwriter.pre_time = last_session.started_at
+                if self.enable_console:
+                    print(f"📂 [Checkpoint] 恢复 pre_time = {last_session.started_at}")
+            if self.enable_console:
+                print(f"📂 [Checkpoint] 已恢复 {sessions_completed} 个会话")
+                print(f"📂 [Checkpoint] 从会话 {start_session_id} 继续")
+        else:
+            # 清理外部助手数据
+            if hasattr(self.assistant, 'reset_user_data'):
+                if self.enable_console:
+                    print(f"🧹 [评估准备] 清理 {self.assistant.assistant_type} 用户数据...")
+                try:
+                    reset_target = "all_fresh" if self.assistant.assistant_type == AssistantType.SUPERMATE_API else "all"
+                    self.assistant.reset_user_data(reset_target)
+                except Exception as e:
+                    if self.enable_console:
+                        print(f"⚠️  [评估准备] 清理失败（可忽略）: {e}")
+            # 生成用户档案
+            profile_callbacks = [self.callback_factory.create("profile_generator", session_id=0)] if self.callback_factory and self.callback_factory.enabled else None
+            user_profile = profile_generator.generate_profile(
+                callbacks=profile_callbacks, formatter=self.formatter,
+            )
+            if self.formatter:
+                self.formatter.user_profile_display(user_profile)
+        
+        # 保存用户档案
+        if self.output_manager and user_profile:
+            self.output_manager.save_user_profile(user_profile)
+        
+        return user_profile, conversation, sessions_completed, start_session_id
+    
+    def _post_session_processing(
+        self, session, session_id, conversation, user_profile, review_results,
+        review_reasoning_max_length, on_session_complete,
+        checkpoint_manager, enable_checkpoint, number_of_groups, sessions_completed,
+    ):
+        """单个 session 完成后的处理：review + 档案更新 + 指标 + 保存"""
+        # 调用 Reviewer
+        if session_id >= 1:
+            reviewer_callbacks = [self.callback_factory.create("reviewer", session_id=session_id)] if self.callback_factory and self.callback_factory.enabled else None
+            try:
+                from miletalk.core.tools import ALL_TOOLS
+                review_result = reviewer.review(
+                    session=session, conversation=conversation, user_profile=user_profile,
+                    navigation_records=list(self.navigation_tools._records.values()) if self.navigation_tools else [],
+                    available_tools=ALL_TOOLS, callbacks=reviewer_callbacks,
+                    formatter=self.formatter, reasoning_max_length=review_reasoning_max_length,
+                    answer_store=self.answer_store,
+                )
+                scenario_name = "未知场景"
+                if session.script and session.script.schedule:
+                    scenario_name = session.script.schedule.scenario.name
+                review_results[session_id] = {
+                    "session_id": session_id, "scenario": scenario_name,
+                    "session_time": session.started_at.isoformat() if session.started_at else None,
+                    **review_result,
+                }
+            except Exception as e:
+                if self.formatter:
+                    self.formatter.review_error(str(e), session_id=session_id)
+                review_results[session_id] = {
+                    "session_id": session_id, "error": str(e), "reviews": [], "session_summary": None,
+                }
+        
+        # 检测并更新用户档案
+        try:
+            from miletalk.core.user_profile_manager import get_profile_manager
+            profile_manager = get_profile_manager()
+            runtime_path = profile_manager.get_default_path()
+            changed, updated_profile = profile_generator.check_and_update_profile(
+                session=session, user_profile=user_profile, runtime_path=runtime_path,
+            )
+            if changed and updated_profile:
+                user_profile = updated_profile
+                if self.enable_console:
+                    print(f"📝 [档案更新] 用户档案已根据对话内容更新")
+        except Exception as e:
+            if self.enable_console:
+                print(f"⚠️  [档案检测] 档案变更检测失败: {e}")
+        
+        # Session 级性能指标
+        if self.formatter:
+            _user_chars = _assistant_chars = 0
+            for t in session.turns:
+                text_len = len(t.text or "")
+                if t.speaker == "user":
+                    _user_chars += text_len
+                else:
+                    _assistant_chars += text_len
+                    for tc in (t.tool_calls or []):
+                        _assistant_chars += len(json.dumps(tc, ensure_ascii=False))
+            _user_visible = max(1, int(_user_chars / 1.5))
+            _assistant_visible = max(1, int(_assistant_chars / 1.5))
+            _visible_tokens = {"user": _user_visible, "assistant": _assistant_visible, "total": _user_visible + _assistant_visible}
+            from miletalk.utils.token_tracker import get_token_tracker, is_token_tracking_enabled
+            _agent_stats = {}
+            if is_token_tracking_enabled():
+                _tracker = get_token_tracker()
+                _session_stats = _tracker.get_session_stats(session_id)
+                _agent_stats = _session_stats.get("agent_breakdown", {})
+            self.formatter.session_metrics(session_id, _visible_tokens, _agent_stats)
+        
+        # 保存对话（先保存 reviews 再保存 conversation，确保 HTML 能嵌入评审结果）
+        if self.output_manager:
+            if review_results:
+                self.output_manager.save_review_results(review_results)
+            self.output_manager.save_conversation(conversation)
+            if self.answer_store:
+                self.output_manager.save_answers(self.answer_store)
+        
+        # 回调
+        if on_session_complete:
+            on_session_complete(session, session_id)
+        
+        # 自动保存 checkpoint
+        if checkpoint_manager and enable_checkpoint:
+            state = extract_state_from_pipeline(
+                user_profile, conversation, self.memory_tools, self.navigation_tools,
+                sessions_completed, number_of_groups, sessions_completed, config={},
+            )
+            checkpoint_manager.update_state(
+                conversation=conversation.model_dump(mode="json"),
+                sessions_completed=sessions_completed,
+                memories=[m.model_dump(mode="json") for m in self.memory_tools._memories.values()] if self.memory_tools else [],
+                navigation_records=[r.model_dump(mode="json") for r in self.navigation_tools._records.values()] if self.navigation_tools else [],
+                answers=self.answer_store.get_all_answers() if self.answer_store else {},
+            )
+            checkpoint_manager.maybe_auto_save(sessions_completed)
+        
+        return user_profile
+    
+    # ========== run() 编排方法 ==========
     
     def run(
         self,
@@ -1537,69 +1304,22 @@ class EvaluationPipeline:
             PipelineResult
         """
         # 初始化变量
-        user_profile = None
-        conversation = Conversation(id=1, sessions=[])
         checkpoint_manager = None
         interrupted = False
-        sessions_completed = 0
-        start_session_id = 1
         review_results = {}
         
         # 初始化 checkpoint
         if enable_checkpoint:
             checkpoint_manager = CheckpointManager(auto_save_interval=checkpoint_interval)
             checkpoint_file = self.output_manager.output_dir / "checkpoint.json" if self.output_manager else Path("checkpoint.json")
-            
             if self.enable_console:
                 print(f"💾 [Checkpoint] 自动保存路径: {checkpoint_file}")
                 print(f"💾 [Checkpoint] 保存间隔: 每 {checkpoint_interval} 个会话")
         
-        # 从 checkpoint 恢复
-        if checkpoint_path and Path(checkpoint_path).exists():
-            if self.enable_console:
-                print(f"📂 [Checkpoint] 从 {checkpoint_path} 恢复...")
-            
-            state = checkpoint_manager.load(Path(checkpoint_path)) if checkpoint_manager else PipelineState()
-            user_profile, conversation, self.memory_tools, self.navigation_tools = restore_pipeline_from_state(
-                state, None, None, answer_store=self.answer_store
-            )
-            sessions_completed = state.sessions_completed
-            start_session_id = sessions_completed + 1
-            
-            if conversation.sessions:
-                last_session = conversation.sessions[-1]
-                screenwriter.pre_time = last_session.started_at
-                if self.enable_console:
-                    print(f"📂 [Checkpoint] 恢复 pre_time = {last_session.started_at}")
-            
-            if self.enable_console:
-                print(f"📂 [Checkpoint] 已恢复 {sessions_completed} 个会话")
-                print(f"📂 [Checkpoint] 从会话 {start_session_id} 继续")
-        else:
-            # 对于 SuperMate 等外部助手，在新评估开始前清理上次的数据
-            if hasattr(self.assistant, 'reset_user_data'):
-                if self.enable_console:
-                    print(f"🧹 [评估准备] 清理 {self.assistant.assistant_type} 用户数据...")
-                try:
-                    reset_target = "all_fresh" if self.assistant.assistant_type == AssistantType.SUPERMATE_API else "all"
-                    self.assistant.reset_user_data(reset_target)
-                except Exception as e:
-                    if self.enable_console:
-                        print(f"⚠️  [评估准备] 清理失败（可忽略）: {e}")
-            
-            # 生成用户档案
-            profile_callbacks = [self.callback_factory.create("profile_generator", session_id=0)] if self.callback_factory and self.callback_factory.enabled else None
-            user_profile = profile_generator.generate_profile(
-                callbacks=profile_callbacks,
-                formatter=self.formatter,  # 传入 formatter 以输出地址选取过程
-            )
-            
-            if self.formatter:
-                self.formatter.user_profile_display(user_profile)
-        
-        # 保存用户档案
-        if self.output_manager and user_profile:
-            self.output_manager.save_user_profile(user_profile)
+        # 初始化或恢复
+        user_profile, conversation, sessions_completed, start_session_id = self._init_or_restore(
+            checkpoint_path, checkpoint_manager, enable_checkpoint, checkpoint_interval,
+        )
         
         # 设置 checkpoint 初始状态
         if checkpoint_manager and enable_checkpoint:
@@ -1651,7 +1371,13 @@ class EvaluationPipeline:
             if self.enable_console:
                 print(f"\n\n⚠️  [中断] 检测到 Ctrl+C，正在清理...")
             save_checkpoint_on_interrupt()
-            # 保存已完成的对话（JSON + HTML）
+            # 先保存评测结果（这样后续 HTML 生成时能读到 reviews.json）
+            if self.output_manager and review_results:
+                try:
+                    self.output_manager.save_review_results(review_results)
+                except Exception:
+                    pass
+            # 保存已完成的对话（JSON + HTML，HTML 会嵌入上面保存的 reviews）
             if self.output_manager and conversation.sessions:
                 try:
                     self.output_manager.save_conversation(conversation)
@@ -1660,12 +1386,6 @@ class EvaluationPipeline:
                 except Exception as e:
                     if self.enable_console:
                         print(f"⚠️  [中断] 保存对话失败: {e}")
-            # 保存评测结果
-            if self.output_manager and review_results:
-                try:
-                    self.output_manager.save_review_results(review_results)
-                except Exception:
-                    pass
             # 输出性能报告
             try:
                 import time as _time_mod_int
@@ -1737,9 +1457,12 @@ class EvaluationPipeline:
         # 初始化助手
         self.assistant.initialize()
         
-        # 脚本生成回调
+        # 脚本生成回调（精确控制 session 数量上限）
         def on_script_generated(script: Script):
             with script_lock:
+                # 如果已达目标 session 数，丢弃多余的 script
+                if script_counter[0] >= number_of_groups:
+                    return
                 script_counter[0] += 1
                 script_id = script_counter[0]
             script_queue.put((script_id, script))
@@ -1747,10 +1470,14 @@ class EvaluationPipeline:
                 self.output_manager.log_script(script, script_id=script_id)
         
         # 生成脚本的线程函数
+        # 注意：一次 create_schedule() 可能产出多个 session（memory_group / preference_reasoning_group），
+        # 因此用 script_counter 精确控制最终 session 数量，而不是用固定循环次数。
         def script_producer():
-            remaining = number_of_groups - (start_session_id - 1)
-            for _ in range(remaining):
-                if interrupted:
+            target_sessions = number_of_groups
+            while not interrupted:
+                with script_lock:
+                    produced = script_counter[0]
+                if produced >= target_sessions:
                     break
                 try:
                     script_schedule_factory.create_schedule()
@@ -1815,121 +1542,18 @@ class EvaluationPipeline:
                     # 通知导航同步状态
                     navigation_sync_state.notify_session_complete()
                     
-                    # 调用 Reviewer
-                    if session_id >= 1:
-                        reviewer_callbacks = [self.callback_factory.create("reviewer", session_id=session_id)] if self.callback_factory and self.callback_factory.enabled else None
-                        try:
-                            from miletalk.core.tools import ALL_TOOLS
-                            review_result = reviewer.review(
-                                session=session,
-                                conversation=conversation,
-                                user_profile=user_profile,
-                                navigation_records=list(self.navigation_tools._records.values()) if self.navigation_tools else [],
-                                available_tools=ALL_TOOLS,
-                                callbacks=reviewer_callbacks,
-                                formatter=self.formatter,
-                                reasoning_max_length=review_reasoning_max_length,
-                                answer_store=self.answer_store,
-                            )
-                            
-                            scenario_name = "未知场景"
-                            if session.script and session.script.schedule:
-                                scenario_name = session.script.schedule.scenario.name
-                            
-                            review_results[session_id] = {
-                                "session_id": session_id,
-                                "scenario": scenario_name,
-                                "session_time": session.started_at.isoformat() if session.started_at else None,
-                                **review_result
-                            }
-                        except Exception as e:
-                            if self.formatter:
-                                self.formatter.review_error(str(e), session_id=session_id)
-                            review_results[session_id] = {
-                                "session_id": session_id,
-                                "error": str(e),
-                                "reviews": [],
-                                "session_summary": None
-                            }
-                    
-                    # 检测并更新用户档案
-                    try:
-                        from miletalk.core.user_profile_manager import get_profile_manager
-                        profile_manager = get_profile_manager()
-                        runtime_path = profile_manager.get_default_path()
-                        
-                        changed, updated_profile = profile_generator.check_and_update_profile(
-                            session=session,
-                            user_profile=user_profile,
-                            runtime_path=runtime_path,
-                        )
-                        
-                        if changed and updated_profile:
-                            user_profile = updated_profile
-                            if self.enable_console:
-                                print(f"📝 [档案更新] 用户档案已根据对话内容更新")
-                    except Exception as e:
-                        if self.enable_console:
-                            print(f"⚠️  [档案检测] 档案变更检测失败: {e}")
-                    
-                    # ===== Session 级性能指标输出 =====
-                    if self.formatter:
-                        # 统计可见 token（中文约 1.5 char/token 估算）
-                        _user_chars = 0
-                        _assistant_chars = 0
-                        for t in session.turns:
-                            text_len = len(t.text or "")
-                            if t.speaker == "user":
-                                _user_chars += text_len
-                            else:
-                                _assistant_chars += text_len
-                                # tool_calls 也计入助手可见 token
-                                for tc in (t.tool_calls or []):
-                                    _assistant_chars += len(json.dumps(tc, ensure_ascii=False))
-                        _user_visible = max(1, int(_user_chars / 1.5))
-                        _assistant_visible = max(1, int(_assistant_chars / 1.5))
-                        _visible_tokens = {
-                            "user": _user_visible,
-                            "assistant": _assistant_visible,
-                            "total": _user_visible + _assistant_visible,
-                        }
-                        
-                        # 从 TokenTracker 获取 session 级 agent token 统计
-                        from miletalk.utils.token_tracker import get_token_tracker, is_token_tracking_enabled
-                        _agent_stats = {}
-                        if is_token_tracking_enabled():
-                            _tracker = get_token_tracker()
-                            _session_stats = _tracker.get_session_stats(session_id)
-                            _agent_stats = _session_stats.get("agent_breakdown", {})
-                        
-                        self.formatter.session_metrics(session_id, _visible_tokens, _agent_stats)
-                    
-                    # 保存对话
-                    if self.output_manager:
-                        self.output_manager.save_conversation(conversation)
-                        # 保存答案快照
-                        if self.answer_store:
-                            self.output_manager.save_answers(self.answer_store)
-                    
-                    # 回调
-                    if on_session_complete:
-                        on_session_complete(session, session_id)
-                    
-                    # 自动保存 checkpoint
-                    if checkpoint_manager and enable_checkpoint:
-                        state = extract_state_from_pipeline(
-                            user_profile, conversation, self.memory_tools, self.navigation_tools,
-                            sessions_completed, number_of_groups, sessions_completed,
-                            config={}
-                        )
-                        checkpoint_manager.update_state(
-                            conversation=conversation.model_dump(mode="json"),
-                            sessions_completed=sessions_completed,
-                            memories=[m.model_dump(mode="json") for m in self.memory_tools._memories.values()] if self.memory_tools else [],
-                            navigation_records=[r.model_dump(mode="json") for r in self.navigation_tools._records.values()] if self.navigation_tools else [],
-                            answers=self.answer_store.get_all_answers() if self.answer_store else {},
-                        )
-                        checkpoint_manager.maybe_auto_save(sessions_completed)
+                    # Session 后处理（review + 档案 + 指标 + 保存）
+                    user_profile = self._post_session_processing(
+                        session=session, session_id=session_id,
+                        conversation=conversation, user_profile=user_profile,
+                        review_results=review_results,
+                        review_reasoning_max_length=review_reasoning_max_length,
+                        on_session_complete=on_session_complete,
+                        checkpoint_manager=checkpoint_manager,
+                        enable_checkpoint=enable_checkpoint,
+                        number_of_groups=number_of_groups,
+                        sessions_completed=sessions_completed,
+                    )
                         
                 except Empty:
                     continue
@@ -1963,11 +1587,17 @@ class EvaluationPipeline:
                     total_cost_usd=_total_cost,
                 )
             
-            # 保存评测结果
+            # 保存评测结果，然后重新生成 HTML（确保最终 HTML 包含完整评审）
             if self.output_manager and review_results:
                 reviews_file = self.output_manager.save_review_results(review_results)
                 if self.enable_console:
                     print(f"📊 [评测结果] 已保存到: {reviews_file}")
+                # 重新生成 HTML 以嵌入最终评审结果
+                if conversation.sessions:
+                    try:
+                        self.output_manager.save_conversation(conversation)
+                    except Exception:
+                        pass
             
         finally:
             signal.signal(signal.SIGINT, original_handler)
@@ -2048,17 +1678,16 @@ def generate_pipeline(
     Returns:
         (Conversation, UserProfile) 元组
     """
-    # 初始化记忆工具（仅对需要外部记忆管理的助手）
-    # SuperMate 有自己的内部记忆系统，不需要 MileTalk 的记忆管理
-    use_external_memory = assistant_type not in [AssistantType.SUPERMATE_API]
-    memory_tools = MemoryTools(memory_file_path) if (memory_file_path and use_external_memory) else None
+    # 初始化记忆工具（仅 Carmenta 需要，其他助手都有自己的记忆系统）
+    is_carmenta = (assistant_type == AssistantType.CARMENTA)
+    memory_tools = MemoryTools(memory_file_path) if (memory_file_path and is_carmenta) else None
     
     # 初始化导航工具
     navigation_tools = NavigationTools(navigation_file_path) if navigation_file_path else None
     
     # 创建助手
     assistant_config = assistant_config or {}
-    if assistant_type == AssistantType.CARMENTA:
+    if is_carmenta:
         assistant_config.setdefault("memory_tools", memory_tools)
         assistant_config.setdefault("navigation_tools", navigation_tools)
     
@@ -2074,10 +1703,10 @@ def generate_pipeline(
             answer_store_instance.clear_all()
     
     # 创建评估流水线
-    # 对于有内部记忆系统的助手（如 SuperMate），不传入 memory_tools
+    # memory_tools 已根据助手类型正确设置（有内部记忆的助手为 None）
     pipeline = EvaluationPipeline(
         assistant=assistant,
-        memory_tools=memory_tools if use_external_memory else None,
+        memory_tools=memory_tools,
         navigation_tools=navigation_tools,
         output_manager=output_manager,
         enable_console=enable_console,

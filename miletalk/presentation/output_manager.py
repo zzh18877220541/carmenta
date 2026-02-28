@@ -158,10 +158,14 @@ class OutputManager:
             with file_path.open("w", encoding="utf-8") as f:
                 f.write(json.dumps(data, indent=2, ensure_ascii=False))
             
-            # 同时生成 HTML 报告
+            # 同时生成 HTML 报告（如有 reviews.json 则一并嵌入）
             try:
                 from miletalk.presentation.html_report import save_html_report
-                save_html_report(data, self.conversation_html_file)
+                reviews_data = None
+                if self.reviews_file.exists():
+                    import json as _json
+                    reviews_data = _json.loads(self.reviews_file.read_text(encoding="utf-8"))
+                save_html_report(data, self.conversation_html_file, reviews_data=reviews_data)
             except Exception:
                 pass  # HTML 生成失败不影响主流程
             

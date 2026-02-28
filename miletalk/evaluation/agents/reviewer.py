@@ -449,27 +449,11 @@ class ReviewerAgent:
         # 解析预存答案
         ground_truth = self._resolve_ground_truth(session, answer_store)
         
-        # 提取触发阶段的 turn（只审核这些 turn）
+        # 提取触发阶段的 turn（用于 ground_truth 比对标记）
         trigger_turns = self._extract_trigger_turns(session)
         
-        # 没有触发 turn 且没有 ground_truth → 跳过审核
-        if not trigger_turns and ground_truth == "无":
-            if formatter:
-                formatter.review_empty(session_id=session_id)
-            return {
-                "reviews": [],
-                "session_summary": {
-                    "total_turns_reviewed": 0,
-                    "average_score": None,
-                    "tool_hallucinations": 0,
-                    "memory_errors": 0,
-                    "common_issues": [],
-                    "overall_assessment": "本 session 无需审核（无触发阶段）"
-                }
-            }
-        
-        # 只审核 trigger_turns，不审核全部 turn
-        turns_to_review = trigger_turns if trigger_turns else self._extract_all_assistant_turns(session)
+        # 审核所有助手回复
+        turns_to_review = self._extract_all_assistant_turns(session)
         
         if not turns_to_review:
             if formatter:

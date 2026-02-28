@@ -578,7 +578,7 @@ class ConsoleOutputFormatter(OutputFormatter):
         # 打印每条评审
         reviews = result.get("reviews", [])
         for review in reviews:
-            pair_id = review.get("pair_id", "?")
+            pair_id = review.get("turn_id", review.get("pair_id", "?"))
             user_q = review.get("user_question", "")[:50]
             assistant_a = review.get("assistant_answer", "")[:80]
             overall_score = review.get("overall_score", 0)

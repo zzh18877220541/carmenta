@@ -89,13 +89,14 @@ def random_select_topics(
         min(tool_count, len(tool_topics))
     )
     
-    # 随机选择偏好话题（优先已解锁话题以保底 recall）
+    # 随机选择偏好话题（概率性优先已解锁话题以触发 recall）
+    from miletalk.config import RECALL_PRIORITY_PROBABILITY
     pref_manager = get_preference_topic_manager()
     selected_preference = []
     
-    # 优先：如果有已解锁的 setup 话题，优先选取以触发 recall
+    # 概率性优先：有已解锁话题时，以一定概率优先选取以触发 recall
     unlocked_pref_ids = pref_manager.get_unlocked_setup_ids()
-    if unlocked_pref_ids:
+    if unlocked_pref_ids and random.random() < RECALL_PRIORITY_PROBABILITY:
         # 从已解锁话题中随机选一个
         priority_id = random.choice(unlocked_pref_ids)
         processed = pref_manager.process_selected_topic(priority_id)
@@ -118,14 +119,14 @@ def random_select_topics(
             if processed:
                 selected_preference.append(processed)
     
-    # 随机选择程序性记忆话题（优先已解锁话题以保底 recall）
+    # 随机选择程序性记忆话题（概率性优先已解锁话题以触发 recall）
     selected_procedural = []
     if procedural_topics and procedural_count > 0:
         proc_manager = get_procedural_topic_manager()
         
-        # 优先：如果有已解锁的 setup 话题，优先选取以触发 recall
+        # 概率性优先：有已解锁话题时，以一定概率优先选取以触发 recall
         unlocked_proc_ids = proc_manager.get_unlocked_setup_ids()
-        if unlocked_proc_ids:
+        if unlocked_proc_ids and random.random() < RECALL_PRIORITY_PROBABILITY:
             priority_id = random.choice(unlocked_proc_ids)
             processed = proc_manager.process_selected_topic(priority_id)
             if processed:
@@ -461,7 +462,8 @@ class ScreenwriterAgent:
         # ========== 阻塞等待 ==========
         with navigation_sync_state.condition:
             while navigation_sync_state.sessions_completed < wait_for_session:
-                navigation_sync_state.condition.wait(timeout=30.0)  # 静默等待
+                from miletalk.config import NAVIGATION_WAIT_TIMEOUT
+                navigation_sync_state.condition.wait(timeout=NAVIGATION_WAIT_TIMEOUT)
         
         _log(f"[编剧] 🧭 等待结束，已完成 {navigation_sync_state.sessions_completed} 个会话", "success")
         
@@ -480,7 +482,7 @@ class ScreenwriterAgent:
             import random
             
             # 固定地点（用户不会记错这些地方的时间）
-            FIXED_DESTINATIONS = {"家", "学校", "公司"}
+            from miletalk.config import FIXED_DESTINATIONS
             
             # 获取参考时间（pre_time后一天的日期）
             reference_time = self.pre_time + timedelta(days=1)
@@ -752,10 +754,19 @@ class ScreenwriterAgent:
             topics = selected.raw_topic_ids
             raw_stages = script_data.get("stages", [])
             
-            # 将 stages (List[str]) 转换为 List[Stage]
+            # 将 stages 转换为 List[Stage]
+            # 支持两种格式：
+            #   新格式: [{"description": "...", "user_description": "..."}, ...]
+            #   旧格式（兼容）: ["stage_desc_str", ...]
             stages = []
-            for stage_desc in raw_stages:
-                stage = Stage(description=stage_desc)
+            for raw_stage in raw_stages:
+                if isinstance(raw_stage, dict):
+                    stage = Stage(
+                        description=raw_stage.get("description", ""),
+                        user_description=raw_stage.get("user_description"),
+                    )
+                else:
+                    stage = Stage(description=str(raw_stage))
                 stages.append(stage)
             
             _log(f"[编剧] stages 数量: {len(stages)}", "detail")

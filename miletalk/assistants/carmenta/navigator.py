@@ -16,6 +16,7 @@ from langchain_core.exceptions import OutputParserException
 from miletalk.config import get_agent_model, get_agent_temperature, get_prompts_dir, colorize
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.output_patches import fix_json_output
+from miletalk.i18n import t
 
 PROMPTS_DIR = get_prompts_dir("Navigator")
 
@@ -112,7 +113,7 @@ class NavigatorAgent:
             
             result = self.extract_chain.invoke(payload, config=config if config else None)
             
-            destination = result.get("destination", "未知地点")
+            destination = result.get("destination", t("unknown_location"))
             print(f"🧭 [{timestamp}] 导航提取: {destination}")
             
             return result
@@ -120,13 +121,13 @@ class NavigatorAgent:
         except OutputParserException as exc:
             print(f"🧭 [{timestamp}] 导航提取解析失败: {exc}")
             return {
-                "destination": "未知地点",
+                "destination": t("unknown_location"),
                 "reasoning": f"解析失败: {exc}"
             }
         except Exception as exc:
             print(f"🧭 [{timestamp}] 导航提取失败: {exc}")
             return {
-                "destination": "未知地点",
+                "destination": t("unknown_location"),
                 "reasoning": f"提取失败: {exc}"
             }
 

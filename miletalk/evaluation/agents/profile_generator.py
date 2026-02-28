@@ -22,6 +22,7 @@ import random
 
 from miletalk.config import get_prompts_dir
 from miletalk.llm import get_llm, load_prompt_with_kvcache
+from miletalk.i18n import t
 from miletalk.core.models import UserProfile, Session, get_school_type_by_age, SCHOOL_TYPE_KEYWORDS
 from miletalk.core.output_patches import fix_json_output
 from miletalk.core.address_provider import get_address_provider, get_random_city, SUPPORTED_CITIES
@@ -120,13 +121,13 @@ class ProfileGeneratorAgent:
             address_count += 1
             if formatter and hasattr(formatter, 'address_selection_result'):
                 formatter.address_selection_result(
-                    address_type="住宅",
+                    address_type=t("addr_residential"),
                     name=home.name,
                     address=home.to_named_address(),
                 )
         
         # 获取办公地址（如果有工作）
-        has_job = profile_data.get("metadata", {}).get("occupation") not in [None, "", "无业", "退休", "自由职业"]
+        has_job = profile_data.get("metadata", {}).get("occupation") not in [None, "", *t("no_job_values")]
         if has_job:
             office = self.address_provider.get_office_address(city)
             if office:
@@ -135,7 +136,7 @@ class ProfileGeneratorAgent:
                 address_count += 1
                 if formatter and hasattr(formatter, 'address_selection_result'):
                     formatter.address_selection_result(
-                        address_type="办公",
+                        address_type=t("addr_office"),
                         name=office.name,
                         address=office.to_named_address(),
                     )
@@ -222,7 +223,7 @@ class ProfileGeneratorAgent:
                 
                 if formatter and hasattr(formatter, 'address_selection_result'):
                     formatter.address_selection_result(
-                        address_type=f"孩子{school_type}",
+                        address_type=t("addr_child_school", school_type=school_type),
                         name=school.name,
                         address=school_address,
                     )
@@ -260,7 +261,7 @@ class ProfileGeneratorAgent:
                 
                 if formatter and hasattr(formatter, 'address_selection_result'):
                     formatter.address_selection_result(
-                        address_type="老家",
+                        address_type=t("addr_hometown"),
                         name=home.name,
                         address=hometown_address,
                     )
@@ -390,7 +391,16 @@ class ProfileGeneratorAgent:
                 logger.warning("检测到变更但无更新后的档案数据")
                 return False, None
             
-            # 创建新的 UserProfile
+            # 创建新的 UserProfile（过滤掉 LLM 可能幻想出的未知字段）
+            known_fields = set(UserProfile.model_fields.keys())
+            extra_fields = set(updated_profile_data.keys()) - known_fields
+            if extra_fields:
+                # 将未知字段移入 metadata
+                metadata = updated_profile_data.get("metadata", {})
+                for f in extra_fields:
+                    metadata[f] = updated_profile_data.pop(f)
+                updated_profile_data["metadata"] = metadata
+                logger.info(f"档案更新：将 LLM 新增的未知字段移入 metadata: {extra_fields}")
             updated_profile = UserProfile.model_validate(updated_profile_data)
             
             # 记录变更内容
@@ -420,7 +430,7 @@ class ProfileGeneratorAgent:
         """
         lines = []
         for turn in session.turns:
-            speaker = "用户" if turn.speaker == "user" else "助手"
+            speaker = t("speaker_user") if turn.speaker == "user" else t("speaker_assistant")
             text = turn.text or ""
             if text:
                 lines.append(f"{speaker}: {text}")

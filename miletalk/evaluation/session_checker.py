@@ -13,10 +13,12 @@ from difflib import SequenceMatcher
 from miletalk.core.models import Turn
 
 
-# 配置常量
-REPETITION_THRESHOLD = 0.85  # 重复检测相似度阈值
-CONSECUTIVE_REPETITIONS = 2  # 连续重复次数阈值
-MIN_TURNS_FOR_CHECK = 4      # 开始检测所需的最小轮次数
+# 从配置读取会话质量检测参数
+from miletalk.config import (
+    REPETITION_THRESHOLD,
+    CONSECUTIVE_REPETITIONS,
+    MIN_TURNS_FOR_CHECK,
+)
 
 
 def _detect_repetition(turns: List[Turn], threshold: float = REPETITION_THRESHOLD) -> Tuple[bool, str]:

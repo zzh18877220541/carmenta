@@ -42,11 +42,19 @@ with TOPICS_PATH.open(encoding="utf-8") as fp:
     TOPICS: List[GeneralTopic] = GeneralTopicListAdapter.validate_python(_topics_raw)
 
 
+# 已由专属 scenario 覆盖的工具，不再生成工具话题
+_EXCLUDED_TOOL_NAMES: set[str] = {
+    "query_navigation_by_date",
+    "query_navigation_by_destination",
+}
+
+
 def _generate_tool_topics_from_tools() -> List[ToolCallTopic]:
     """
     从 tools.py 动态生成工具话题
     
-    每个工具生成一个话题，使用工具的 docstring 第一行作为描述
+    每个工具生成一个话题，使用工具的 docstring 第一行作为描述。
+    已由专属 scenario 覆盖的导航查询类工具会被排除。
     """
     from miletalk.core.tools import ALL_TOOLS
     
@@ -54,6 +62,9 @@ def _generate_tool_topics_from_tools() -> List[ToolCallTopic]:
     for tool in ALL_TOOLS:
         # 获取工具名和描述
         tool_name = tool.name
+        # 跳过已由专属 scenario 覆盖的工具
+        if tool_name in _EXCLUDED_TOOL_NAMES:
+            continue
         # 从 docstring 提取第一行作为简短描述
         full_desc = tool.description or ""
         # 取第一行或第一句
