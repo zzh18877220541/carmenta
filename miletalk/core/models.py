@@ -1,6 +1,6 @@
 # src/core/models.py
 from datetime import datetime
-from typing import Optional, List, Literal, Union, Tuple
+from typing import Dict, Optional, List, Literal, Union, Tuple
 from enum import Enum
 from pydantic import BaseModel, Field, ConfigDict
 import uuid
@@ -140,6 +140,7 @@ class PreferenceTopic(Topic):
     # 偏好推理字段（可选）
     reasoning_group: Optional[str] = Field(default=None, description="偏好推理组 ID，同组子偏好共享一个超类别")
     reasoning_super_category: Optional[str] = Field(default=None, description="期望推理出的超类别，如'日漫'")
+    requires: Optional[Dict[str, str]] = Field(default=None, description="话题适用条件，如 {car_type: electric}，不满足时跳过")
     model_config = ConfigDict(extra="forbid")
 
 
@@ -150,6 +151,10 @@ class ProceduralRecallTopic(BaseModel):
     description: str
     topic_type: TopicType = Field(default=TopicType.PROCEDURAL_RECALL, frozen=True)
     dependency_id: str = Field(description="依赖的程序性记忆教学话题ID")
+    linked_scenario_ids: List[str] = Field(
+        default_factory=list,
+        description="recall 适用的场景 ID 列表，为空表示不限场景",
+    )
     model_config = ConfigDict(extra="forbid")
 
 
@@ -176,7 +181,7 @@ class Scenario(BaseModel):
     is_navigation: bool = Field(default=False, description="是否为导航回忆场景")
     min_sessions_before: int = Field(default=0, description="最少需要多少个会话后才能被选取")
     is_first_session: bool = Field(default=False, description="是否为首次对话专属场景（强制 Session 1）")
-    origin_type: Optional[str] = Field(default=None, description="固定起点类型（跳过 LocationPlanner），如 home/work/random")
+    origin_type: Optional[str] = Field(default=None, description="固定起点类型（跳过 LocationPlanner）: home | work | hometown | random | nearby_4s")
     model_config = ConfigDict(extra="forbid")
 
 class ToolCall(BaseModel):
@@ -330,12 +335,14 @@ class Stage(BaseModel):
         origin_type: 起点类型，仅第一个 stage 有值，可选值：
             - "home": 从家出发
             - "work": 从公司出发
-            - "current": 从当前位置出发
+            - "hometown": 从老家出发
+            - "random": 行驶中/无固定起点
+            - "nearby_4s": 从家附近 4S 店出发
     """
     description: str = Field(description="中立视角的阶段描述")
     user_description: Optional[str] = Field(default=None, description="用户视角的阶段描述（第二人称）")
     location: Optional[Location] = Field(default=None, description="该阶段对应的位置")
-    origin_type: Optional[str] = Field(default=None, description="起点类型，仅第一个 stage 有值: home | work | current")
+    origin_type: Optional[str] = Field(default=None, description="起点类型，仅第一个 stage 有值: home | work | hometown | random | nearby_4s")
     model_config = ConfigDict(extra="forbid")
 
 
@@ -347,12 +354,12 @@ class Script(BaseModel):
         schedule: 脚本调度信息
         topics: 话题 ID 列表
         stages: 对话阶段列表
-        origin_type: 起点类型（从 Screenwriter 输出解析）
+        origin_type: 起点类型（从场景配置或 LocationPlanner 填充）
     """
     schedule: ScriptSchedule
     topics: List[str] = Field(default_factory=list)
     stages: List[Stage] = Field(default_factory=list)
-    origin_type: Optional[str] = Field(default=None, description="起点类型: home | work | current")
+    origin_type: Optional[str] = Field(default=None, description="起点类型: home | work | hometown | random | nearby_4s")
     model_config = ConfigDict(extra="forbid")
 
 class Turn(BaseModel):

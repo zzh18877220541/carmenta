@@ -22,10 +22,14 @@
    - `preference_recall` 类型：设计让助手主动应用之前记住的偏好
    - 示例：`"preference: 交流音乐偏好，让用户透露喜欢的音乐类型"`
 6. **程序性记忆话题处理**：
-   - 程序性记忆话题必须使用 `procedural:` 前缀标记
-   - `procedural_setup` 类型：设计让用户教助手一个操作流程/工作流的对话
-   - `procedural_recall` 类型：设计让用户要求助手执行之前教过的操作流程
-   - 示例：`"procedural: 用户教助手每天早上上车后的操作流程"`
+   - `procedural_setup` 类型：使用 `procedural:` 前缀，设计让用户教助手一个操作流程/工作流的对话
+     - 示例：`"procedural: 教助手每天早上上车后的操作流程"`
+   - `procedural_recall` 类型：**必须生成两个连续 stage**（隐式触发 + 反馈）
+     - **Stage 1**（`procedural_implicit:` 前缀）：用户自然进入场景，**绝对不能提及之前教过的流程**。目的是测试助手能否主动识别场景并执行流程。
+     - **Stage 2**（`procedural:` 前缀）：紧跟 Stage 1 之后。如果助手主动执行了流程，用户给出反馈；如果没有，用户提醒助手之前教过的流程。
+     - 示例（晚高峰回家场景 + 晚间下班流程 recall）：
+       - Stage 1: `"procedural_implicit: 下班上车，自然地告知助手要导航回家"` / user_description: `"procedural_implicit: 你下班了，让面壁同学导航回家，不要提起之前教过的操作流程"`
+       - Stage 2: `"procedural: 根据助手是否主动执行了下班流程给出反馈或提醒"` / user_description: `"procedural: 如果面壁同学刚才主动执行了之前教过的下班流程，你表示认可；如果没有，你提醒它'我之前教过你下班后该怎么操作的吧'"`
 
 ## 你的工作步骤（内部思考，不要输出）
 
@@ -82,7 +86,7 @@
 **user_description 写法规则**：
 - 必须用"你"指代用户自己，用"面壁同学"指代助手
 - 明确告诉用户"你要做什么"，而不是描述客观状态
-- 如有前缀（preference: / procedural: 等），user_description 也必须保留相同前缀
+- 如有前缀（preference: / procedural: / procedural_implicit: 等），user_description 也必须保留相同前缀
 
 注意：
 - **不需要输出 topics 字段**，话题已由上游选择器确定

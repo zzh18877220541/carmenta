@@ -57,10 +57,23 @@ class PipelineState:
     # ===== 配置参数 =====
     config: Dict[str, Any] = field(default_factory=dict)
     
+    # ===== 脚本存档（Bad Case 重放） =====
+    scripts: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    """session_id(str) -> Script JSON，用于回溯时重建 SessionContext"""
+    
+    # ===== 外部助手记忆快照索引 =====
+    memory_snapshots_index: Dict[str, str] = field(default_factory=dict)
+    """'s{S}_t{T}' -> 快照文件相对路径"""
+    
+    # ===== 会话内暂停/恢复位置 =====
+    current_session_id: Optional[int] = None
+    current_turn_id: Optional[int] = None
+    current_script: Optional[Dict[str, Any]] = None
+    
     # ===== 元信息 =====
     created_at: str = ""
     updated_at: str = ""
-    version: str = "1.0"
+    version: str = "2.0"
     
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典"""
@@ -68,8 +81,11 @@ class PipelineState:
     
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "PipelineState":
-        """从字典创建"""
-        return cls(**data)
+        """从字典创建（兼容旧版 checkpoint）"""
+        import dataclasses
+        known_fields = {f.name for f in dataclasses.fields(cls)}
+        filtered = {k: v for k, v in data.items() if k in known_fields}
+        return cls(**filtered)
 
 
 # ============================================================
@@ -172,6 +188,11 @@ class CheckpointManager:
         total_groups: int = None,
         groups_started: int = None,
         config: Dict[str, Any] = None,
+        scripts: Dict[str, Dict[str, Any]] = None,
+        memory_snapshots_index: Dict[str, str] = None,
+        current_session_id: int = None,
+        current_turn_id: int = None,
+        current_script: Dict[str, Any] = None,
     ):
         """
         更新当前状态（增量更新）
@@ -200,6 +221,16 @@ class CheckpointManager:
                 self._current_state.groups_started = groups_started
             if config is not None:
                 self._current_state.config = config
+            if scripts is not None:
+                self._current_state.scripts = scripts
+            if memory_snapshots_index is not None:
+                self._current_state.memory_snapshots_index = memory_snapshots_index
+            if current_session_id is not None:
+                self._current_state.current_session_id = current_session_id
+            if current_turn_id is not None:
+                self._current_state.current_turn_id = current_turn_id
+            if current_script is not None:
+                self._current_state.current_script = current_script
     
     def maybe_auto_save(self, sessions_completed: int) -> bool:
         """
@@ -242,6 +273,11 @@ def extract_state_from_pipeline(
     total_groups: int,
     groups_started: int,
     config: Dict[str, Any],
+    scripts: Dict[str, Dict[str, Any]] = None,
+    memory_snapshots_index: Dict[str, str] = None,
+    current_session_id: int = None,
+    current_turn_id: int = None,
+    current_script=None,
 ) -> PipelineState:
     """
     从 Pipeline 运行时对象提取状态
@@ -255,6 +291,11 @@ def extract_state_from_pipeline(
         total_groups: 总组数
         groups_started: 已开始的组数
         config: 配置参数
+        scripts: session_id(str) -> Script JSON
+        memory_snapshots_index: 记忆快照索引
+        current_session_id: 暂停时的 session id
+        current_turn_id: 暂停时的 turn id
+        current_script: 暂停时的 Script 对象或字典
         
     Returns:
         PipelineState 对象
@@ -287,6 +328,15 @@ def extract_state_from_pipeline(
     if navigation_tools is not None:
         navigation_list = [r.model_dump(mode="json") for r in navigation_tools._records.values()]
     
+    # 序列化 current_script
+    current_script_dict = None
+    if current_script is not None:
+        from pydantic import BaseModel
+        if isinstance(current_script, BaseModel):
+            current_script_dict = current_script.model_dump(mode="json")
+        elif isinstance(current_script, dict):
+            current_script_dict = current_script
+    
     return PipelineState(
         user_profile=user_profile_dict,
         conversation=conversation_dict,
@@ -296,6 +346,11 @@ def extract_state_from_pipeline(
         total_groups=total_groups,
         groups_started=groups_started,
         config=config,
+        scripts=scripts or {},
+        memory_snapshots_index=memory_snapshots_index or {},
+        current_session_id=current_session_id,
+        current_turn_id=current_turn_id,
+        current_script=current_script_dict,
     )
 
 

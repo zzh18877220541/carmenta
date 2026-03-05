@@ -141,7 +141,112 @@ class AssistantInterface(ABC):
 | 回避 | 无埋点 | AvoidanceSchedule | `avoidance:` | AvoidanceAnswer |
 | 偏好推理 | 多个 preference_setup | PreferenceReasoningSchedule | N/A | PreferenceReasoningAnswer |
 
-**Reviewer 行为**：只审核 `trigger_turns`（触发阶段的 turn），Pre session 直接跳过。
+### 6.1 完整数据流
+
+```
+[Setup 阶段] 用户发言
+       │
+       ▼
+  _capture_user_answer()        ← 按 stage 前缀判断类型，逐轮累积 SourcedText
+       │
+       ▼ (stage 切换 / session 结束)
+  _save_schedule_answer()       ← 日程答案写入磁盘
+  _save_preference_answer()     ← 偏好/程序性答案写入磁盘
+  _init_answer_capture_state()  ← 回避/推理答案直接构造并保存
+       │
+       ▼
+   AnswerStore (data/runtime/answers/)
+       │
+       ├──→ ReviewerAgent._resolve_ground_truth()    [session 结束后] 构建完整 ground truth
+       │         用途：LLM-as-Judge 评判助手记忆质量
+       │
+       └──→ resolve_ground_truth_for_user()           [触发阶段实时] 构建简化 ground truth
+                 用途：注入 User Agent 上下文，让模拟用户有据可依地回应助手回忆
+```
+
+### 6.2 两条写入路径
+
+答案写入分两条路径，取决于记忆类型：
+
+**路径 A：逐轮捕获（日程 / 偏好 / 程序性）**
+
+Pipeline 在每轮用户发言后调用 `_capture_user_answer()`，根据当前 stage 前缀决定是否捕获：
+
+- `pre_memories:` → 累积到 `answer_pre_memories_texts`
+- `preference:` 且 `setup_topic_id` 存在 → 累积到 `answer_preference_texts`
+- `procedural:` 且 `procedural_setup_topic_id` 存在 → 累积到 `answer_procedural_texts`
+
+每条文本包装为 `SourcedText`（见 §6.3），在列表中持续累积。**持久化时机**：
+
+1. **Stage 切换时**：`_advance_stage_and_flush_answers()` 检测到 stage 变化时，将累积文本调用 `_save_schedule_answer()` / `_save_preference_answer()` 写入磁盘，然后清空累积列表。
+2. **Session 结束时**：`_flush_answers()` 兜底，确保不因提前结束而丢失未保存的答案。
+
+**路径 B：直接保存（回避 / 偏好推理）**
+
+这两种类型不需要捕获用户原话，在 `_init_answer_capture_state()` 中直接构造并保存：
+
+- **回避**：从 `AvoidanceSchedule` 的 `false_memory_description` 直接构造 `AvoidanceAnswer`。
+- **偏好推理**：从已存在的多个 `PreferenceAnswer` 聚合子偏好 + `expected_super_category`，构造 `PreferenceReasoningAnswer`。
+
+### 6.3 SourcedText 溯源模型
+
+```python
+class SourcedText(BaseModel):
+    text: str                             # 用户原话
+    session_id: int                       # 来源 session
+    turn_id: int                          # 来源 turn
+    speaker: Literal["user", "assistant"] # 发言者
+```
+
+每条被捕获的文本都带溯源信息，用途：
+
+- **Reviewer**：`_format_sourced_texts()` 将溯源信息格式化为 `[Session X, Turn Y]` 标注，帮助 LLM 审核时定位原文出处。
+- **HTML 报告**：答案快照（`output/<timestamp>/answers.json`）中保留完整溯源，便于人工回溯。
+
+### 6.4 双消费者：Reviewer 与 User Agent
+
+**消费者 1：ReviewerAgent（session 结束后）**
+
+Pipeline 在每个 session 结束后调用 `reviewer.review(answer_store=self.answer_store)`。Reviewer 内部：
+
+1. `_resolve_ground_truth(session, answer_store)` 根据 schedule 类型查找对应答案，构建**完整 ground truth 文本**（含类型标记、用户原话、时间信息等）。
+2. `_extract_trigger_turns(session)` 提取触发阶段的对话轮次。
+3. 将 ground truth + trigger turns 注入审核提示词，由 LLM 评判助手表现。
+
+只审核 `trigger_turns`（触发阶段的 turn），Pre session 直接跳过。
+
+**消费者 2：User Agent（触发阶段实时注入）**
+
+Pipeline 在对话过程中，当 `_detect_trigger_and_accumulate()` 检测到当前处于触发阶段时：
+
+1. 调用 `resolve_ground_truth_for_user(answer_store, script)` 生成**简化版 ground truth 摘要**。
+2. 将摘要注入 User Agent 的上下文（`confirmed_memories`），让模拟用户能对助手的回忆做出有依据的反馈（确认正确 / 纠正错误）。
+
+### 6.5 反向查找机制（Recall → Setup 映射）
+
+偏好和程序性记忆的 setup/recall 是分开的话题，recall 阶段需要反查到 setup 才能从 AnswerStore 加载答案：
+
+```
+preference_recall topic ID → get_preference_recall_setup_id() → setup topic ID → load_preference_answer()
+procedural_recall topic ID → get_procedural_recall_setup_id() → setup topic ID → load_preference_answer()
+```
+
+查找表由 `build_preference_lookup()` / `build_procedural_lookup()` 构建（带缓存），遍历 `PREFERENCE_TOPICS` / `PROCEDURAL_TOPICS` 的 `linked_recall_topic` 字段建立 `{recall_id → setup_id}` 映射。
+
+### 6.6 触发阶段判定规则
+
+`is_trigger_stage()` (`answer_store.py`) 判断一个 stage 是否为触发阶段，规则如下：
+
+| 条件 | 触发类型 |
+|------|---------|
+| `schedule_type == PREFERENCE_REASONING` | 整个 session 都是触发 |
+| stage 以 `memory_topic:` 开头 | 日程记忆触发 |
+| `scenario_id` 以 `scene_temporal_` 开头 | 时间冲突触发 |
+| stage 以 `avoidance:` 开头 | 回避触发 |
+| stage 以 `preference:` 开头且存在 recall → setup 映射 | 偏好回忆触发 |
+| stage 以 `procedural:` 开头且存在 recall → setup 映射 | 程序性执行触发 |
+
+> **注意**：`ReviewerAgent._extract_trigger_turns()` 内部有一份近似重复的判定逻辑。两处应保持同步。
 
 ---
 

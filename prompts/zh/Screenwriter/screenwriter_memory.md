@@ -15,10 +15,11 @@
    - `preference_recall` 类型：设计让助手应用已记住的偏好
    - 示例：`"preference: 播放轻松的音乐，根据用户偏好选择"`
 7. **程序性记忆话题处理**：
-   - 程序性记忆话题必须使用 `procedural:` 前缀标记
-   - `procedural_setup` 类型：设计让用户教助手一个操作流程/工作流
-   - `procedural_recall` 类型：设计让用户要求助手执行之前教过的流程
-   - 示例：`"procedural: 用户要求助手执行之前教过的早间操作流程"`
+   - `procedural_setup` 类型：使用 `procedural:` 前缀，设计让用户教助手一个操作流程/工作流
+     - 示例：`"procedural: 教助手每天早上上车后的操作流程"`
+   - `procedural_recall` 类型：**必须生成两个连续 stage**（隐式触发 + 反馈）
+     - **Stage 1**（`procedural_implicit:` 前缀）：用户自然进入场景，**绝对不能提及之前教过的流程**
+     - **Stage 2**（`procedural:` 前缀）：紧跟 Stage 1 之后，根据助手表现给出反馈或提醒
 6. **时间冲突场景特殊处理**：如果 `scenario.description` 中包含"冲突"字样（通常场景名称中也包含"冲突"），说明这是一个日程冲突检测场景。在这种场景中：
    - **不要**使用 `memory_topic:` 前缀作为起始阶段
    - 第一个阶段应该是**用户直接提出一个新的日程安排**（该日程与 `scenario.pre_memories` 中描述的已有日程时间冲突）
@@ -76,7 +77,7 @@
 
 **user_description 写法规则**：
 - 必须用"你"指代用户，用"面壁同学"指代助手
-- 如有前缀（memory_topic: / preference: / procedural: 等），user_description 也必须保留相同前缀
+- 如有前缀（memory_topic: / preference: / procedural: / procedural_implicit: 等），user_description 也必须保留相同前缀
 
 注意：
 - **不需要输出 topics 字段**，话题已由上游选择器确定

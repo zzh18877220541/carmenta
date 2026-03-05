@@ -26,11 +26,13 @@ Determine where the user is departing from based on the following factors:
    - "Leave work", "go home": Usually departing from the office
    - "Airport pickup", "pick someone up": Departing from home or current location
    - "Weekend outing", "holiday": Departing from home
+   - "Return trip", "go back to hometown", "visit family": Departing from hometown
 
 3. **Possible values**:
    - `home`: Departing from home
    - `work`: Departing from the office
-   - `random`: Departing from a random location in the city (for scenarios with no clear origin)
+   - `hometown`: Departing from hometown
+   - `random`: Departing from a random location in the city (for in-transit emergencies or scenarios with no fixed origin)
 
 ### Destination Type (destination_type)
 
@@ -63,7 +65,7 @@ Output must be a JSON object:
 ```
 
 Notes:
-- `origin_type` is required; possible values: `home` | `work` | `random`
+- `origin_type` is required; possible values: `home` | `work` | `hometown` | `random`
 - `destination_type` is optional; possible values: `home` | `work` | `school` | `hometown` | `null`
 - `reasoning` is required; briefly explain the rationale
 - Only use double quotes in JSON

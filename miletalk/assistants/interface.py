@@ -221,6 +221,34 @@ class AssistantInterface(ABC):
         """
         return False
     
+    @property
+    def supports_memory_snapshot(self) -> bool:
+        """是否支持记忆快照（导出/导入），用于 Bad Case 重放"""
+        return False
+    
+    def export_memories(self, user_id: str = "miletalk_eval") -> List[Dict[str, Any]]:
+        """
+        导出当前所有记忆（用于快照）
+        
+        默认返回空列表。外部助手（mem0, Letta 等）应覆盖此方法，
+        通过 API 获取助手当前的全部记忆状态。
+        
+        Returns:
+            记忆条目列表，格式由各助手自行定义
+        """
+        return []
+    
+    def import_memories(self, memories: List[Dict[str, Any]], user_id: str = "miletalk_eval") -> bool:
+        """
+        导入记忆（用于恢复快照）
+        
+        会先清空现有记忆，再写入传入的记忆条目。
+        
+        Returns:
+            是否成功
+        """
+        return False
+    
     def initialize(self, **kwargs) -> None:
         """
         初始化助手（可选）

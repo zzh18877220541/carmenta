@@ -68,7 +68,10 @@
   - 晚间下班流程（`proc_setup_evening`）
   - 接娃放学流程（`proc_setup_school_pickup`）
   - 自驾游出发准备（`proc_setup_road_trip`）
-- 两阶段触发：Setup（用户教助手工作流）-> Recall（要求助手执行工作流）。
+- 两阶段触发：Setup（用户教助手工作流）-> Recall（隐式触发 + 反馈）。
+- **隐式触发测试**（`procedural_implicit:` 阶段）：用户自然进入场景，不提及工作流，观察助手是否主动执行；未执行则进入反馈阶段（`procedural:`）提醒。
+- **场景绑定**：Recall 话题绑定到特定场景（如 `proc_recall_morning` -> `scene_commute_morning`），避免不相关场景中出现。
+- **解锁时序修复**：话题解锁从脚本生成时推迟到 session 实际执行后。
 - 通过 `ProceduralTopicManager` 管理解锁状态。
 - 文件：`data/procedural_topic.yaml`、`miletalk/core/preference_manager.py`
 
@@ -121,6 +124,22 @@
 - `scripts/test_supermate_api.py`：SuperMate 适配器端到端测试。
 - `scripts/test_mem0_adapter.py`：Mem0 适配器端到端测试。
 - `scripts/test_memory_refactoring.py`：记忆重构验证。
+
+### 3.6 交通态势查询 + 导航途经点
+- 接入高德交通态势 v3 API（道路/圆形区域查询），新增 `query_traffic` 工具。
+- `start_navigation` 新增 `waypoints` 参数（最多 16 个途经点），用于绕行场景。
+- `route_preference` 新增 `avoid_congestion` 选项（躲避拥堵）。
+- 文件：`miletalk/core/amap_client.py`、`miletalk/core/tools.py`
+
+### 3.7 提示词国际化 (i18n)
+- 构建中英文双语支持，通过 `MILETALK_LANGUAGE` 环境变量切换（默认 `zh`）。
+- 新增 `miletalk/i18n.py`，提供 `t(key)` 函数统一管理硬编码字符串。
+- 提示词目录从 `prompts/` 迁移到 `prompts/zh/` + `prompts/en/`（完全镜像，17 个子目录）。
+- Mem0/RAG/Letta 系统提示词从内联代码提取到独立文件，随语言切换。
+
+### 3.8 偏好话题画像兼容
+- `PreferenceTopic` 新增 `requires` 条件字段，选题时基于 `UserProfile` 过滤不兼容话题。
+- 从 `car_model` 推断车辆动力类型（燃油/电车），避免电车用户被选中加油话题等矛盾。
 
 ---
 

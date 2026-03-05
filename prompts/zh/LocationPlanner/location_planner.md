@@ -26,11 +26,13 @@
    - "下班"、"回家"：通常从公司出发
    - "接机"、"接人"：从家或当前位置出发
    - "周末出行"、"假期"：从家出发
+   - "返程"、"回老家"、"探亲"：从老家出发
 
 3. **可选值**：
    - `home`：从家出发
    - `work`：从公司出发
-   - `random`：从市内随机位置出发（用于无明确起点的场景）
+   - `hometown`：从老家出发
+   - `random`：从市内随机位置出发（用于行驶中突发或无固定起点的场景）
 
 ### 终点类型 (destination_type)
 
@@ -63,7 +65,7 @@
 ```
 
 注意：
-- `origin_type` 必填，可选值：`home` | `work` | `random`
+- `origin_type` 必填，可选值：`home` | `work` | `hometown` | `random`
 - `destination_type` 可选，可选值：`home` | `work` | `school` | `hometown` | `null`
 - `reasoning` 必填，简要说明判断理由
 - JSON 中只能使用英文双引号

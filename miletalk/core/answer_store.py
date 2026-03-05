@@ -431,8 +431,8 @@ def is_trigger_stage(
     if s.startswith("preference:"):
         if get_preference_recall_setup_id(script_topics):
             return True
-    # 程序性记忆执行触发
-    if s.startswith("procedural:"):
+    # 程序性记忆执行触发（显式要求 / 隐式场景触发）
+    if s.startswith("procedural:") or s.startswith("procedural_implicit:"):
         if get_procedural_recall_setup_id(script_topics):
             return True
     return False

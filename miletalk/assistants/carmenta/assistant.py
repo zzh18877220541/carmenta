@@ -29,6 +29,7 @@ from miletalk.core.output_patches import fix_json_output
 from miletalk.core.tools import (
     set_navigation_tools,
     set_current_time,
+    set_recent_conversation,
     TOOL_MAP,
     get_tool_by_name,
     ALL_TOOLS,
@@ -453,6 +454,9 @@ class CarmentaAssistant(AssistantInterface):
         # 设置当前时间
         if context.current_time:
             set_current_time(context.current_time)
+        
+        # 设置最近对话历史（供路况等需要上下文的工具使用）
+        set_recent_conversation(context.turns)
         
         # 打印阶段信息
         timestamp = datetime.now().strftime("%H:%M:%S")

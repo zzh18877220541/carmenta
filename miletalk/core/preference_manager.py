@@ -34,6 +34,7 @@ class PreferenceTopicManager:
         self._unlocked: Dict[str, bool] = {
             topic.id: topic.is_unlocked for topic in preference_topics
         }
+        self._assigned: set[str] = set()
     
     @property
     def topics(self) -> List[PreferenceTopic]:
@@ -48,6 +49,14 @@ class PreferenceTopicManager:
         """检查话题是否已解锁"""
         return self._unlocked.get(topic_id, False)
     
+    def is_assigned(self, topic_id: str) -> bool:
+        """检查话题是否已被分配到某个脚本（但对话尚未完成）"""
+        return topic_id in self._assigned
+    
+    def mark_assigned(self, topic_id: str) -> None:
+        """标记话题已被分配到脚本，防止 Producer 线程重复选择"""
+        self._assigned.add(topic_id)
+    
     def unlock(self, topic_id: str) -> bool:
         """
         解锁指定话题
@@ -57,6 +66,7 @@ class PreferenceTopicManager:
         """
         if topic_id in self._unlocked:
             self._unlocked[topic_id] = True
+            self._assigned.discard(topic_id)
             return True
         return False
     
@@ -64,6 +74,7 @@ class PreferenceTopicManager:
         """重置所有话题为初始状态"""
         for topic_id, topic in self._topics.items():
             self._unlocked[topic_id] = topic.is_unlocked
+        self._assigned.clear()
     
     def get_unlocked_setup_ids(self) -> List[str]:
         """获取所有已解锁且有 linked_recall_topic 的 setup 话题 ID
@@ -165,23 +176,38 @@ class ProceduralTopicManager:
         self._unlocked: Dict[str, bool] = {
             topic.id: topic.is_unlocked for topic in procedural_topics
         }
+        self._assigned: set[str] = set()
     
     @property
     def topics(self) -> List[ProceduralTopic]:
         return list(self._topics.values())
     
+    def get_topic(self, topic_id: str) -> Optional[ProceduralTopic]:
+        """根据 ID 获取程序性话题"""
+        return self._topics.get(topic_id)
+    
     def is_unlocked(self, topic_id: str) -> bool:
         return self._unlocked.get(topic_id, False)
+    
+    def is_assigned(self, topic_id: str) -> bool:
+        """检查话题是否已被分配到某个脚本（但对话尚未完成）"""
+        return topic_id in self._assigned
+    
+    def mark_assigned(self, topic_id: str) -> None:
+        """标记话题已被分配到脚本，防止 Producer 线程重复选择"""
+        self._assigned.add(topic_id)
     
     def unlock(self, topic_id: str) -> bool:
         if topic_id in self._unlocked:
             self._unlocked[topic_id] = True
+            self._assigned.discard(topic_id)
             return True
         return False
     
     def reset(self) -> None:
         for topic_id, topic in self._topics.items():
             self._unlocked[topic_id] = topic.is_unlocked
+        self._assigned.clear()
     
     def get_unlocked_setup_ids(self) -> List[str]:
         """获取所有已解锁且有 linked_recall_topic 的 setup 话题 ID

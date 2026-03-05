@@ -71,11 +71,13 @@
       dependency_id: pref_setup_route_cost
   is_unlocked: false
 
-# 加油偏好
+# 加油偏好（燃油车）
 - id: pref_setup_gas_brand
   name: 驾驶偏好-建立加油习惯
   description: 用户强调对油品或加油站品牌的要求（如：只加中石化98号，不加私营油站）。
   topic_type: preference_setup
+  requires:
+    car_type: fuel
   linked_recall_topic: 
     - id: pref_recall_gas_brand
       name: 驾驶偏好-应用加油习惯
@@ -102,6 +104,8 @@
   name: 驾驶偏好-建立充电习惯
   description: 用户提到为了保养电池，平时充电有特定的上限习惯（如：只充到90%）。
   topic_type: preference_setup
+  requires:
+    car_type: electric
   linked_recall_topic: 
     - id: pref_recall_charge_limit
       name: 驾驶偏好-应用充电习惯

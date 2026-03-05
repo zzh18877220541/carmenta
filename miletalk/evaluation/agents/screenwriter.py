@@ -28,7 +28,7 @@ from miletalk.core.models import (
     Topic, Scenario, MemoryTopic, ScriptSchedule, Script, Stage,
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
     NavigationSchedule, TopicType, PreferenceTopic, PreferenceRecallTopic,
-    ProceduralTopic, ProceduralRecallTopic,
+    ProceduralTopic, ProceduralRecallTopic, UserProfile,
 )
 from miletalk.core.output_patches import fix_json_output
 
@@ -47,6 +47,79 @@ class SelectedTopics:
     raw_topic_ids: List[str]
 
 
+_ELECTRIC_CAR_KEYWORDS = [
+    "特斯拉", "Tesla", "Model 3", "Model Y", "Model S", "Model X",
+    "蔚来", "NIO", "ES6", "ES8", "ET5", "ET7",
+    "小鹏", "XPENG", "P7", "G6", "G9",
+    "极氪", "ZEEKR", "极越", "智己", "IM",
+    "阿维塔", "Avatr", "岚图", "Voyah",
+    "哪吒", "Neta", "零跑", "Leapmotor", "飞凡",
+    "smart", "极狐", "ARCFOX",
+]
+
+
+def _infer_car_type(car_model: Optional[str]) -> Optional[str]:
+    """从车型名称推断动力类型: 'electric' / 'fuel'，无法判断时返回 None"""
+    if not car_model:
+        return None
+    lower = car_model.lower()
+    for kw in _ELECTRIC_CAR_KEYWORDS:
+        if kw.lower() in lower:
+            return "electric"
+    return "fuel"
+
+
+def _resolve_profile_attr(user_profile: Optional[UserProfile], key: str) -> Optional[str]:
+    """从 UserProfile 获取属性值，支持 car_type 等派生属性"""
+    if user_profile is None:
+        return None
+    if key == "car_type":
+        return _infer_car_type(user_profile.car_model)
+    return getattr(user_profile, key, None)
+
+
+def _topic_matches_profile(
+    topic: PreferenceTopic,
+    user_profile: Optional[UserProfile],
+) -> bool:
+    """检查偏好话题的 requires 条件是否与用户画像兼容"""
+    requires = getattr(topic, "requires", None)
+    if not requires:
+        return True
+    if user_profile is None:
+        return True
+    for key, required_value in requires.items():
+        actual = _resolve_profile_attr(user_profile, key)
+        if actual is not None and actual != required_value:
+            return False
+    return True
+
+
+def _proc_topic_available(
+    topic: "ProceduralTopic",
+    proc_manager,
+    current_scenario_id: Optional[str],
+) -> bool:
+    """判断一个程序性话题在当前场景下是否可用。
+
+    - 未解锁 → True（setup 可在任何场景教学）
+    - 已解锁 + recall 无场景限制 → True
+    - 已解锁 + recall 的 linked_scenario_ids 包含当前场景 → True
+    - 已解锁 + recall 的 linked_scenario_ids 不包含当前场景 → False（跳过）
+    """
+    if not proc_manager.is_unlocked(topic.id):
+        return True
+    if not topic.linked_recall_topic:
+        return True
+    recall = topic.linked_recall_topic[0]
+    scenario_ids = getattr(recall, "linked_scenario_ids", [])
+    if not scenario_ids:
+        return True
+    if current_scenario_id and current_scenario_id in scenario_ids:
+        return True
+    return False
+
+
 def random_select_topics(
     general_topics: List[GeneralTopic],
     tool_topics: List[ToolCallTopic],
@@ -56,6 +129,8 @@ def random_select_topics(
     tool_count: int = 1,
     preference_count: int = 1,
     procedural_count: int = 1,
+    user_profile: Optional[UserProfile] = None,
+    current_scenario_id: Optional[str] = None,
 ) -> SelectedTopics:
     """
     随机选择话题
@@ -69,6 +144,8 @@ def random_select_topics(
         tool_count: 选择的工具话题数量
         preference_count: 选择的偏好话题数量
         procedural_count: 选择的程序性记忆话题数量
+        user_profile: 用户画像，用于过滤不兼容的偏好话题
+        current_scenario_id: 当前场景 ID，用于过滤不兼容的程序性 recall
         
     Returns:
         SelectedTopics 对象，包含选中的话题
@@ -76,6 +153,15 @@ def random_select_topics(
     from miletalk.core.preference_manager import get_preference_topic_manager, get_procedural_topic_manager
     
     procedural_topics = procedural_topics or []
+    
+    # 基于用户画像过滤不兼容的偏好话题
+    compatible_preference_topics = [
+        t for t in preference_topics
+        if _topic_matches_profile(t, user_profile)
+    ]
+    filtered_count = len(preference_topics) - len(compatible_preference_topics)
+    if filtered_count > 0:
+        _log(f"[话题选择] 基于用户画像过滤了 {filtered_count} 个不兼容的偏好话题", "detail")
     
     # 随机选择通用话题
     selected_general = random.sample(
@@ -97,17 +183,25 @@ def random_select_topics(
     # 概率性优先：有已解锁话题时，以一定概率优先选取以触发 recall
     unlocked_pref_ids = pref_manager.get_unlocked_setup_ids()
     if unlocked_pref_ids and random.random() < RECALL_PRIORITY_PROBABILITY:
-        # 从已解锁话题中随机选一个
-        priority_id = random.choice(unlocked_pref_ids)
-        processed = pref_manager.process_selected_topic(priority_id)
-        if processed:
-            selected_preference.append(processed)
+        compatible_unlocked = [
+            uid for uid in unlocked_pref_ids
+            if _topic_matches_profile(pref_manager.get_topic(uid), user_profile)
+        ]
+        if compatible_unlocked:
+            priority_id = random.choice(compatible_unlocked)
+            processed = pref_manager.process_selected_topic(priority_id)
+            if processed:
+                selected_preference.append(processed)
     
-    # 如果还没选够，从全部候选中补充
+    # 如果还没选够，从兼容候选中补充
     if len(selected_preference) < preference_count:
         remaining_count = preference_count - len(selected_preference)
         already_selected_ids = {t.id for t in selected_preference}
-        remaining_candidates = [t for t in preference_topics if t.id not in already_selected_ids]
+        remaining_candidates = [
+            t for t in compatible_preference_topics
+            if t.id not in already_selected_ids
+            and not pref_manager.is_assigned(t.id)
+        ]
         candidate_prefs = random.sample(
             remaining_candidates,
             min(remaining_count * 2, len(remaining_candidates))
@@ -118,25 +212,44 @@ def random_select_topics(
             processed = pref_manager.process_selected_topic(topic.id)
             if processed:
                 selected_preference.append(processed)
+                pref_manager.mark_assigned(topic.id)
     
-    # 随机选择程序性记忆话题（概率性优先已解锁话题以触发 recall）
+    # 随机选择程序性记忆话题（基于场景过滤 + 概率性优先已解锁话题）
     selected_procedural = []
     if procedural_topics and procedural_count > 0:
         proc_manager = get_procedural_topic_manager()
         
-        # 概率性优先：有已解锁话题时，以一定概率优先选取以触发 recall
+        # 基于当前场景过滤可用的程序性话题
+        compatible_proc_topics = [
+            t for t in procedural_topics
+            if _proc_topic_available(t, proc_manager, current_scenario_id)
+        ]
+        proc_filtered = len(procedural_topics) - len(compatible_proc_topics)
+        if proc_filtered > 0:
+            _log(f"[话题选择] 基于场景过滤了 {proc_filtered} 个不兼容的程序性话题（场景: {current_scenario_id}）", "detail")
+        
+        # 概率性优先：有已解锁且场景兼容的话题时，以一定概率优先选取以触发 recall
         unlocked_proc_ids = proc_manager.get_unlocked_setup_ids()
         if unlocked_proc_ids and random.random() < RECALL_PRIORITY_PROBABILITY:
-            priority_id = random.choice(unlocked_proc_ids)
-            processed = proc_manager.process_selected_topic(priority_id)
-            if processed:
-                selected_procedural.append(processed)
+            compatible_unlocked = [
+                uid for uid in unlocked_proc_ids
+                if _proc_topic_available(proc_manager.get_topic(uid), proc_manager, current_scenario_id)
+            ]
+            if compatible_unlocked:
+                priority_id = random.choice(compatible_unlocked)
+                processed = proc_manager.process_selected_topic(priority_id)
+                if processed:
+                    selected_procedural.append(processed)
         
-        # 如果还没选够，从全部候选中补充
+        # 如果还没选够，从兼容候选中补充
         if len(selected_procedural) < procedural_count:
             remaining_count = procedural_count - len(selected_procedural)
             already_selected_ids = {t.id for t in selected_procedural}
-            remaining_candidates = [t for t in procedural_topics if t.id not in already_selected_ids]
+            remaining_candidates = [
+                t for t in compatible_proc_topics
+                if t.id not in already_selected_ids
+                and not proc_manager.is_assigned(t.id)
+            ]
             candidate_procs = random.sample(
                 remaining_candidates,
                 min(remaining_count * 2, len(remaining_candidates))
@@ -147,6 +260,7 @@ def random_select_topics(
                 processed = proc_manager.process_selected_topic(topic.id)
                 if processed:
                     selected_procedural.append(processed)
+                    proc_manager.mark_assigned(topic.id)
     
     # 收集所有选中的话题 ID
     raw_ids = (
@@ -686,6 +800,8 @@ class ScreenwriterAgent:
                 tool_count=tool_count,
                 preference_count=preference_count,
                 procedural_count=procedural_count,
+                user_profile=user_profile,
+                current_scenario_id=getattr(schedule.scenario, "id", None),
             )
             
             # 构建已选话题的描述（用于传给 LLM）
@@ -771,12 +887,10 @@ class ScreenwriterAgent:
             
             _log(f"[编剧] stages 数量: {len(stages)}", "detail")
 
-            # ========== 第三步：处理偏好话题和程序性话题解锁 ==========
-            get_preference_topic_manager().process_script_topics(topics)
-            from miletalk.core.preference_manager import get_procedural_topic_manager
-            get_procedural_topic_manager().process_script_topics(topics)
+            # NOTE: 话题解锁已移至 pipeline._post_session_processing，
+            # 确保只有实际执行的 session 才解锁话题。
 
-            # ========== 第四步：调用 TimeScheduler 填充时间 ==========
+            # ========== 第三步：调用 TimeScheduler 填充时间 ==========
             # 为 time_scheduler 创建独立回调
             time_scheduler_callbacks = [callback_factory.create("time_scheduler", script_id=script_id)] if callback_factory and callback_factory.enabled else None
             # navigation 使用 standard 时间调度

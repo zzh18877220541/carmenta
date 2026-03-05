@@ -225,6 +225,21 @@ class LocationPlannerAgent:
                 coordinates=coords,
             )
         
+        elif origin_type == "hometown" and user_profile.hometown_address:
+            coords = self._geocode_address(
+                user_profile.hometown_address,
+                user_profile.hometown_city or user_profile.city,
+            )
+            return Location(
+                type="hometown",
+                name="老家",
+                address=user_profile.hometown_address,
+                coordinates=coords,
+            )
+        
+        elif origin_type == "nearby_4s":
+            return self._get_nearby_4s_location(user_profile)
+        
         elif origin_type == "random":
             return self._get_random_location(user_profile.city or "杭州")
         
@@ -324,6 +339,53 @@ class LocationPlannerAgent:
         except Exception as e:
             logger.warning(f"地理编码失败: {address}, 错误: {e}")
             return None
+    
+    def _get_nearby_4s_location(self, user_profile: UserProfile) -> Optional[Location]:
+        """在用户家附近搜索 4S 店作为起点"""
+        try:
+            from miletalk.core.amap_client import get_amap_client, is_amap_available
+            
+            if not is_amap_available():
+                return None
+            
+            client = get_amap_client()
+            city = user_profile.city or "杭州"
+            
+            # 优先：基于用户家的坐标做周边搜索
+            if user_profile.home_address:
+                home_coords = self._geocode_address(user_profile.home_address, city)
+                if home_coords:
+                    location_str = f"{home_coords[0]},{home_coords[1]}"
+                    pois = client.search_poi_around(
+                        location=location_str,
+                        radius=10000,
+                        types="010700",
+                        page_size=10,
+                    )
+                    if pois:
+                        poi = random.choice(pois)
+                        return Location(
+                            type="nearby_4s",
+                            name=poi.name,
+                            address=poi.address,
+                            coordinates=poi.location,
+                        )
+            
+            # 回退：按城市搜索 4S 店
+            pois = client.search_poi_by_type(city=city, poi_type="car_dealer", limit=10)
+            if pois:
+                poi = random.choice(pois)
+                return Location(
+                    type="nearby_4s",
+                    name=poi.name,
+                    address=poi.address,
+                    coordinates=poi.location,
+                )
+            
+        except Exception as e:
+            logger.warning(f"搜索附近 4S 店失败: {e}")
+        
+        return None
     
     def _get_random_location(self, city: str) -> Optional[Location]:
         """

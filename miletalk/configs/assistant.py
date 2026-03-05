@@ -2,14 +2,17 @@
 助手配置
 
 助手类型选择及各助手实现的 API 配置。
+支持通过环境变量 MILETALK_ASSISTANT_TYPE 覆盖默认值，
+以便多个 pipeline 实例并行运行不同助手。
 """
+import os
 
 # ============================================================
 # 助手类型
 # ============================================================
 
 # 可选值: "carmenta" | "evermemos" | "supermate_api" | "mem0" | "rag" | "letta" | "generic_api"
-ASSISTANT_TYPE = "carmenta"
+ASSISTANT_TYPE = os.environ.get("MILETALK_ASSISTANT_TYPE", "carmenta")
 
 
 # ============================================================
@@ -61,54 +64,55 @@ LETTA_TIMEOUT = 120.0  # Letta Agent 创建可能较慢
 # 辅助函数
 # ============================================================
 
-def get_assistant_config() -> dict:
+def get_assistant_config(assistant_type: str = None) -> dict:
     """
     获取助手配置
-    
-    根据 ASSISTANT_TYPE 返回对应的配置字典
+
+    Args:
+        assistant_type: 显式指定助手类型，为 None 时使用模块级 ASSISTANT_TYPE
     """
-    import os
-    
-    if ASSISTANT_TYPE == "carmenta":
-        return {}  # Carmenta 使用默认配置
-    
-    elif ASSISTANT_TYPE == "evermemos":
+    at = assistant_type or ASSISTANT_TYPE
+
+    if at == "carmenta":
+        return {}
+
+    elif at == "evermemos":
         return {
             "api_endpoint": EVERMEMOS_API_ENDPOINT,
             "api_key": os.environ.get("EVERMEMOS_API_KEY", EVERMEMOS_API_KEY),
         }
-    
-    elif ASSISTANT_TYPE == "supermate_api":
+
+    elif at == "supermate_api":
         return {
             "api_endpoint": SUPERMATE_API_ENDPOINT,
             "face_id": SUPERMATE_API_FACE_ID,
             "seat": SUPERMATE_API_SEAT,
             "timeout": SUPERMATE_API_TIMEOUT,
         }
-    
-    elif ASSISTANT_TYPE == "mem0":
+
+    elif at == "mem0":
         return {
             "api_endpoint": MEM0_API_ENDPOINT,
             "user_id": MEM0_USER_ID,
             "timeout": MEM0_TIMEOUT,
             "assistant_name": "mem0",
         }
-    
-    elif ASSISTANT_TYPE == "rag":
+
+    elif at == "rag":
         return {
             "api_endpoint": RAG_API_ENDPOINT,
             "user_id": RAG_USER_ID,
             "timeout": RAG_TIMEOUT,
             "assistant_name": "rag",
         }
-    
-    elif ASSISTANT_TYPE == "letta":
+
+    elif at == "letta":
         return {
             "api_endpoint": LETTA_API_ENDPOINT,
             "user_id": LETTA_USER_ID,
             "timeout": LETTA_TIMEOUT,
             "assistant_name": "letta",
         }
-    
+
     else:
-        raise ValueError(f"Unknown assistant type: {ASSISTANT_TYPE}")
+        raise ValueError(f"Unknown assistant type: {at}")

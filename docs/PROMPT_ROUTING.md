@@ -1,5 +1,7 @@
 # 提示词路由机制
 
+提示词按语言存放在 `prompts/zh/` 和 `prompts/en/` 下，通过 `get_prompts_dir("AgentName")` 自动按 `MILETALK_LANGUAGE` 环境变量路由到对应语言目录。
+
 以下 Agent 根据 `schedule_type` 使用不同的提示词：
 
 ## Screenwriter
@@ -40,3 +42,19 @@
 - `preference:` — 偏好相关（setup 或 recall）
 - `procedural:` — 程序性记忆相关（setup 或 recall）
 - `avoidance:` — 回避/幻觉抵抗测试
+
+### Stage 前缀与 AnswerStore 的关系
+
+Stage 前缀在 Pipeline 中同时承担两个职责：**提示词路由**和**答案捕获触发**。
+
+`_capture_user_answer()` 根据前缀决定是否捕获用户发言：
+
+| stage 前缀 | 捕获行为 | 累积目标 | 持久化方法 |
+|-----------|---------|---------|-----------|
+| `pre_memories:` | 每轮用户发言 → `SourcedText` | `answer_pre_memories_texts` | `_save_schedule_answer()` |
+| `preference:` + 有 `setup_topic_id` | 每轮用户发言 → `SourcedText` | `answer_preference_texts` | `_save_preference_answer()` |
+| `procedural:` + 有 `procedural_setup_topic_id` | 每轮用户发言 → `SourcedText` | `answer_procedural_texts` | `_save_preference_answer()`（复用） |
+| `memory_topic:` | 不捕获（触发阶段，读取答案） | — | — |
+| `avoidance:` | 不捕获（答案在 session 初始化时直接构造） | — | — |
+
+`is_trigger_stage()` 根据前缀判断是否为触发阶段（触发时读取答案供 Reviewer 和 User Agent 使用）。详见 [ARCHITECTURE.md §6.6](ARCHITECTURE.md)。

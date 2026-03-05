@@ -609,6 +609,56 @@ class GenericAPIAdapter(AssistantInterface):
             self._current_session_id = None
             return False
     
+    # ========== 记忆快照（Bad Case 重放） ==========
+    
+    @property
+    def supports_memory_snapshot(self) -> bool:
+        """通过探测 /memories/export 端点判断是否支持"""
+        try:
+            resp = self._session.get(
+                f"{self.api_endpoint}/memories/export",
+                params={"user_id": self.user_id},
+                timeout=5,
+            )
+            return resp.status_code == 200
+        except Exception:
+            return False
+    
+    def export_memories(self, user_id: str = "miletalk_eval") -> List[Dict[str, Any]]:
+        """GET /memories/export"""
+        try:
+            resp = self._session.get(
+                f"{self.api_endpoint}/memories/export",
+                params={"user_id": user_id or self.user_id},
+                timeout=30,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                if data.get("success"):
+                    return data.get("memories", [])
+            logger.warning(f"[{self.assistant_name}] 导出记忆失败: HTTP {resp.status_code}")
+            return []
+        except Exception as e:
+            logger.warning(f"[{self.assistant_name}] 导出记忆请求失败: {e}")
+            return []
+    
+    def import_memories(self, memories: List[Dict[str, Any]], user_id: str = "miletalk_eval") -> bool:
+        """POST /memories/import"""
+        try:
+            resp = self._session.post(
+                f"{self.api_endpoint}/memories/import",
+                json={"user_id": user_id or self.user_id, "memories": memories},
+                timeout=60,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                return data.get("success", False)
+            logger.warning(f"[{self.assistant_name}] 导入记忆失败: HTTP {resp.status_code}")
+            return False
+        except Exception as e:
+            logger.warning(f"[{self.assistant_name}] 导入记忆请求失败: {e}")
+            return False
+    
     def get_capabilities(self) -> Optional[Dict]:
         """
         获取能力声明 (GET /capabilities)
@@ -663,6 +713,18 @@ class GenericAPIAdapter(AssistantInterface):
             payload["scenario_description"] = context.scenario.get("description", "")
         if context.user_profile and context.user_profile.city:
             payload["user_city"] = context.user_profile.city
+        
+        # 最近对话历史（供路况等需要上下文的工具）
+        if context.turns:
+            recent = context.turns[-4:]
+            lines = []
+            for t in recent:
+                speaker = "用户" if getattr(t, "speaker", "") == "user" else "助手"
+                text = getattr(t, "text", "") or ""
+                if text:
+                    lines.append(f"{speaker}: {text}")
+            if lines:
+                payload["recent_conversation"] = "\n".join(lines)
         
         return payload
     

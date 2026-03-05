@@ -109,6 +109,10 @@ def ensure_server_running(
 
     # 构建环境变量
     env = os.environ.copy()
+    existing_pp = env.get("PYTHONPATH", "")
+    project_root = str(_PROJECT_ROOT)
+    if project_root not in existing_pp.split(os.pathsep):
+        env["PYTHONPATH"] = f"{project_root}{os.pathsep}{existing_pp}" if existing_pp else project_root
     if env_file and env_file.exists():
         file_vars = _load_env_file(env_file)
         for k, v in file_vars.items():

@@ -228,6 +228,11 @@ class EvaluationPipeline:
         
         # 创建回调工厂
         self.callback_factory = PromptLoggingCallbackFactory(output_manager) if output_manager else None
+        
+        # Bad Case 重放：脚本存档 + 控制器 + 记忆追踪器
+        self._scripts_archive: Dict[str, Dict] = {}
+        self.controller = None  # KeyboardController, set in run()
+        self.memory_tracker = None  # MemoryTracker, set in run()
     
     def _build_assistant_context(
         self,
@@ -314,7 +319,7 @@ class EvaluationPipeline:
         根据起点类型获取起点坐标和名称
         
         Args:
-            origin_type: 起点类型 ("home" | "work" | "random")
+            origin_type: 起点类型 ("home" | "work" | "hometown" | "random" | "nearby_4s")
             user_profile: 用户档案
             
         Returns:
@@ -325,6 +330,10 @@ class EvaluationPipeline:
         # random 类型：使用高德 API 随机获取市内真实地址
         if origin_type == "random":
             return self._get_random_origin(user_profile)
+        
+        # nearby_4s 类型：在用户家附近搜索 4S 店作为起点
+        if origin_type == "nearby_4s":
+            return self._get_nearby_4s_origin(user_profile)
         
         # home/work 类型：从用户档案获取
         if not user_profile:
@@ -340,6 +349,9 @@ class EvaluationPipeline:
         elif origin_type == "work" and user_profile.work_address:
             address = user_profile.work_address
             name = "公司"
+        elif origin_type == "hometown" and user_profile.hometown_address:
+            address = user_profile.hometown_address
+            name = "老家"
         else:
             # 无法匹配的类型，回退到 random
             _pipeline_log(f"origin_type '{origin_type}' 无法匹配用户档案地址，使用随机地址", "warning")
@@ -361,6 +373,62 @@ class EvaluationPipeline:
         
         # 返回默认坐标（杭州市中心）
         return (120.153576, 30.287459), name
+    
+    def _get_nearby_4s_origin(
+        self,
+        user_profile: Optional[UserProfile]
+    ) -> Tuple[Optional[Tuple[float, float]], str]:
+        """
+        在用户家附近搜索 4S 店（汽车销售）作为起点。
+        
+        先获取用户家的坐标，然后在周边搜索 4S 店；
+        如果用户没有家庭地址或搜索失败，回退到按城市搜索。
+        """
+        if not is_amap_available():
+            _pipeline_log("高德 API 不可用，无法搜索附近 4S 店", "warning")
+            return (120.153576, 30.287459), "4S店"
+        
+        try:
+            from miletalk.core.amap_client import get_amap_client
+            import random
+            
+            client = get_amap_client()
+            city = self._infer_city_from_profile(user_profile)
+            
+            # 优先：基于用户家的坐标做周边搜索
+            home_coords = None
+            if user_profile and user_profile.home_address:
+                try:
+                    home_coords = client.geocode(user_profile.home_address)
+                except Exception:
+                    pass
+            
+            if home_coords:
+                location_str = f"{home_coords[0]},{home_coords[1]}"
+                pois = client.search_poi_around(
+                    location=location_str,
+                    radius=10000,
+                    types="010700",
+                    page_size=10,
+                )
+                if pois:
+                    poi = random.choice(pois)
+                    if poi.location:
+                        _pipeline_log(f"家附近 4S 店起点: {poi.name} ({city})", "detail")
+                        return poi.location, poi.name
+            
+            # 回退：按城市搜索 4S 店
+            pois = client.search_poi_by_type(city=city, poi_type="car_dealer", limit=10)
+            if pois:
+                poi = random.choice(pois)
+                if poi.location:
+                    _pipeline_log(f"城市 4S 店起点: {poi.name} ({city})", "detail")
+                    return poi.location, poi.name
+                    
+        except Exception as e:
+            _pipeline_log(f"搜索附近 4S 店失败: {e}", "warning")
+        
+        return (120.153576, 30.287459), "4S店"
     
     def _get_random_origin(
         self, 
@@ -419,7 +487,7 @@ class EvaluationPipeline:
         根据起点类型从用户档案获取起点坐标（兼容旧接口）
         
         Args:
-            origin_type: 起点类型 ("home" | "work" | "random")
+            origin_type: 起点类型 ("home" | "work" | "hometown" | "random" | "nearby_4s")
             user_profile: 用户档案
             
         Returns:
@@ -443,7 +511,9 @@ class EvaluationPipeline:
         name_map = {
             "home": "家",
             "work": "公司",
+            "hometown": "老家",
             "random": "当前位置",
+            "nearby_4s": "4S店",
         }
         return name_map.get(origin_type, "起点")
     
@@ -902,6 +972,15 @@ class EvaluationPipeline:
             stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
             script_topics=ctx.script.topics, schedule_type=ctx.schedule.schedule_type,
         ):
+            # procedural_implicit 阶段：不传递 ground truth 给用户，防止信息泄露。
+            # 该阶段仍是 trigger（reviewer 会评分），但 user agent 不应知道流程步骤。
+            if _current_stage_str.strip().startswith("procedural_implicit:"):
+                _pipeline_log(
+                    f"procedural_implicit 阶段 (turn={ctx.turn_id})：跳过 confirmed_memories（防止信息泄露）",
+                    "detail",
+                )
+                return
+            
             ground_truth_summary = resolve_ground_truth_for_user(
                 answer_store=self.answer_store, script=ctx.script,
             )
@@ -1090,6 +1169,24 @@ class EvaluationPipeline:
             self._handle_stage_transition(ctx, stage_index, next_stage_index)
             self._handle_memory_management(ctx, response, user_turn, assistant_turn, manager_callbacks)
             
+            # ===== Turn 边界：记忆快照 + 交互控制 =====
+            if self.memory_tracker:
+                self.memory_tracker.check_and_snapshot(session_id, ctx.turn_id)
+            if self.controller:
+                self.controller.update_position(session_id, ctx.turn_id)
+                if self.memory_tracker:
+                    self.controller.update_snapshot_labels(list(self.memory_tracker.index.keys()))
+                cmd = self.controller.check_at_turn_boundary()
+                if cmd is not None:
+                    cmd_name, cmd_payload = cmd
+                    if cmd_name == "rewind":
+                        from miletalk.utils.pipeline_controller import RewindRequest
+                        raise RewindRequest(session_id=cmd_payload[0], turn_id=cmd_payload[1])
+                    elif cmd_name == "quit":
+                        ctx.session.terminated_early = True
+                        ctx.session.termination_reason = "user_quit"
+                        break
+            
             # 更新轮次
             ctx.prev_user_turn = user_turn
             ctx.prev_assistant_turn = assistant_turn
@@ -1136,9 +1233,16 @@ class EvaluationPipeline:
                 screenwriter.pre_time = last_session.started_at
                 if self.enable_console:
                     print(f"📂 [Checkpoint] 恢复 pre_time = {last_session.started_at}")
+            # 恢复 Bad Case 重放状态
+            if state.scripts:
+                self._scripts_archive = state.scripts
+            if state.memory_snapshots_index and self.memory_tracker:
+                self.memory_tracker.restore_index(state.memory_snapshots_index)
             if self.enable_console:
                 print(f"📂 [Checkpoint] 已恢复 {sessions_completed} 个会话")
                 print(f"📂 [Checkpoint] 从会话 {start_session_id} 继续")
+                if state.scripts:
+                    print(f"📂 [Checkpoint] 已恢复 {len(state.scripts)} 个 Script 存档")
         else:
             # 清理外部助手数据
             if hasattr(self.assistant, 'reset_user_data'):
@@ -1213,6 +1317,28 @@ class EvaluationPipeline:
             if self.enable_console:
                 print(f"⚠️  [档案检测] 档案变更检测失败: {e}")
         
+        # 硬编码：搬家接驳场景完成后，用 script destination 更新 home_address
+        if session.script and session.script.schedule:
+            scenario = session.script.schedule.scenario
+            if scenario and scenario.id == "scene_move_house_shuttle":
+                for stage in reversed(session.script.stages):
+                    if stage.location and stage.location.type == "destination" and stage.location.address:
+                        old_addr = user_profile.home_address
+                        user_profile.home_address = stage.location.address
+                        if self.enable_console:
+                            print(f"🏠 [搬家] home_address 已更新: {old_addr} → {stage.location.address}")
+                        if self.output_manager:
+                            self.output_manager.save_user_profile(user_profile)
+                        break
+        
+        # 话题解锁：只有实际执行过的 session 才解锁偏好/程序性话题
+        if session.script and session.script.topics:
+            from miletalk.core.preference_manager import (
+                get_preference_topic_manager, get_procedural_topic_manager,
+            )
+            get_preference_topic_manager().process_script_topics(session.script.topics)
+            get_procedural_topic_manager().process_script_topics(session.script.topics)
+        
         # Session 级性能指标
         if self.formatter:
             _user_chars = _assistant_chars = 0
@@ -1249,16 +1375,14 @@ class EvaluationPipeline:
         
         # 自动保存 checkpoint
         if checkpoint_manager and enable_checkpoint:
-            state = extract_state_from_pipeline(
-                user_profile, conversation, self.memory_tools, self.navigation_tools,
-                sessions_completed, number_of_groups, sessions_completed, config={},
-            )
             checkpoint_manager.update_state(
                 conversation=conversation.model_dump(mode="json"),
                 sessions_completed=sessions_completed,
                 memories=[m.model_dump(mode="json") for m in self.memory_tools._memories.values()] if self.memory_tools else [],
                 navigation_records=[r.model_dump(mode="json") for r in self.navigation_tools._records.values()] if self.navigation_tools else [],
                 answers=self.answer_store.get_all_answers() if self.answer_store else {},
+                scripts=self._scripts_archive,
+                memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
             )
             checkpoint_manager.maybe_auto_save(sessions_completed)
         
@@ -1281,6 +1405,7 @@ class EvaluationPipeline:
         clear_navigation_on_exit: bool = True,
         review_reasoning_max_length: int = 100,
         on_session_complete: Optional[Callable] = None,
+        rewind_target: Optional[Tuple[int, int]] = None,
     ) -> PipelineResult:
         """
         运行评估流水线
@@ -1316,6 +1441,20 @@ class EvaluationPipeline:
                 print(f"💾 [Checkpoint] 自动保存路径: {checkpoint_file}")
                 print(f"💾 [Checkpoint] 保存间隔: 每 {checkpoint_interval} 个会话")
         
+        # ===== Bad Case 重放基础设施（在 _init_or_restore 之前，因为恢复时需要） =====
+        from miletalk.utils.pipeline_controller import KeyboardController
+        from miletalk.utils.memory_tracker import MemoryTracker
+
+        self.controller = KeyboardController()
+        self.controller.start()
+
+        snapshot_dir = self.output_manager.output_dir / "memory_snapshots" if self.output_manager else Path("memory_snapshots")
+        self.memory_tracker = MemoryTracker(
+            assistant=self.assistant,
+            memory_tools=self.memory_tools,
+            snapshot_dir=snapshot_dir,
+        )
+        
         # 初始化或恢复
         user_profile, conversation, sessions_completed, start_session_id = self._init_or_restore(
             checkpoint_path, checkpoint_manager, enable_checkpoint, checkpoint_interval,
@@ -1340,6 +1479,38 @@ class EvaluationPipeline:
                 total_groups=number_of_groups,
             )
         
+        # ===== CLI 回溯：在 checkpoint 加载后立即执行 =====
+        if rewind_target and checkpoint_path:
+            from miletalk.utils.rewind import RewindEngine
+            target_s, target_t = rewind_target
+            current_state = checkpoint_manager.get_current_state() if checkpoint_manager else None
+            if current_state is None:
+                current_state = extract_state_from_pipeline(
+                    user_profile, conversation, self.memory_tools, self.navigation_tools,
+                    sessions_completed, number_of_groups, sessions_completed,
+                    config={}, scripts=self._scripts_archive,
+                )
+            rw = RewindEngine()
+            rw_result = rw.rewind_to(
+                state=current_state,
+                target_session=target_s, target_turn=target_t,
+                assistant=self.assistant,
+                memory_tracker=self.memory_tracker,
+                memory_tools=self.memory_tools,
+                navigation_tools=self.navigation_tools,
+                answer_store=self.answer_store,
+            )
+            if rw_result.success:
+                user_profile = rw_result.user_profile
+                conversation = rw_result.conversation
+                sessions_completed = rw_result.sessions_completed
+                start_session_id = rw_result.start_session_id
+                if self.enable_console:
+                    print(f"⏪ [CLI 回溯] {rw_result.message}")
+            else:
+                if self.enable_console:
+                    print(f"❌ [CLI 回溯] 失败: {rw_result.message}")
+        
         # 清理函数
         def cleanup_memory():
             if self.memory_tools is not None and clear_memory_on_exit:
@@ -1354,9 +1525,10 @@ class EvaluationPipeline:
                 state = extract_state_from_pipeline(
                     user_profile, conversation, self.memory_tools, self.navigation_tools,
                     sessions_completed, number_of_groups, sessions_completed,
-                    config={"interrupted": True}
+                    config={"interrupted": True},
+                    scripts=self._scripts_archive,
+                    memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
                 )
-                # 保存答案预存状态
                 if self.answer_store:
                     state.answers = self.answer_store.get_all_answers()
                 checkpoint_file = self.output_manager.output_dir / "checkpoint.json" if self.output_manager else Path("checkpoint.json")
@@ -1509,6 +1681,10 @@ class EvaluationPipeline:
         import time as _time_mod
         _pipeline_start_time = _time_mod.monotonic()
         
+        from miletalk.utils.pipeline_controller import RewindRequest
+        from miletalk.utils.rewind import RewindEngine
+        rewind_engine = RewindEngine()
+        
         try:
             while not interrupted:
                 try:
@@ -1526,6 +1702,9 @@ class EvaluationPipeline:
                         script=script,
                         user_profile=user_profile,
                     )
+                    
+                    # 存档 Script（Bad Case 重放用）
+                    self._scripts_archive[str(session_id)] = script.model_dump(mode="json")
                     
                     # 生成会话
                     session = self.generate_session(
@@ -1554,7 +1733,51 @@ class EvaluationPipeline:
                         number_of_groups=number_of_groups,
                         sessions_completed=sessions_completed,
                     )
+                
+                except RewindRequest as rr:
+                    if self.enable_console:
+                        print(f"\n⏪ [回溯] 执行回溯 -> Session {rr.session_id}, Turn {rr.turn_id}")
+                    
+                    current_state = checkpoint_manager.get_current_state() if checkpoint_manager else None
+                    if current_state is None:
+                        current_state = extract_state_from_pipeline(
+                            user_profile, conversation, self.memory_tools, self.navigation_tools,
+                            sessions_completed, number_of_groups, sessions_completed,
+                            config={}, scripts=self._scripts_archive,
+                            memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
+                        )
+                        if self.answer_store:
+                            current_state.answers = self.answer_store.get_all_answers()
+                        current_state.scripts = self._scripts_archive
+                        if self.memory_tracker:
+                            current_state.memory_snapshots_index = self.memory_tracker.index
+                    
+                    result = rewind_engine.rewind_to(
+                        state=current_state,
+                        target_session=rr.session_id,
+                        target_turn=rr.turn_id,
+                        assistant=self.assistant,
+                        memory_tracker=self.memory_tracker,
+                        memory_tools=self.memory_tools,
+                        navigation_tools=self.navigation_tools,
+                        answer_store=self.answer_store,
+                    )
+                    
+                    if result.success:
+                        user_profile = result.user_profile
+                        conversation = result.conversation
+                        sessions_completed = result.sessions_completed
                         
+                        if result.target_script:
+                            script_queue.put((rr.session_id, result.target_script))
+                        
+                        if self.enable_console:
+                            print(f"✅ [回溯] {result.message}")
+                    else:
+                        if self.enable_console:
+                            print(f"❌ [回溯] 失败: {result.message}")
+                    continue
+                    
                 except Empty:
                     continue
                 except Exception as e:
@@ -1602,6 +1825,9 @@ class EvaluationPipeline:
         finally:
             signal.signal(signal.SIGINT, original_handler)
             
+            if self.controller:
+                self.controller.stop()
+            
             if not interrupted:
                 cleanup_memory()
                 cleanup_navigation()
@@ -1647,9 +1873,9 @@ def generate_pipeline(
     checkpoint_interval: int = 5,
     enable_checkpoint: bool = True,
     review_reasoning_max_length: int = 100,
-    # 新增参数
     assistant_type: AssistantType = AssistantType.CARMENTA,
     assistant_config: Optional[Dict[str, Any]] = None,
+    rewind_target: Optional[Tuple[int, int]] = None,
 ) -> Tuple[Conversation, UserProfile]:
     """
     并行流水线主入口（向后兼容）
@@ -1728,6 +1954,7 @@ def generate_pipeline(
         clear_navigation_on_exit=clear_navigation_on_exit,
         review_reasoning_max_length=review_reasoning_max_length,
         on_session_complete=on_session_complete,
+        rewind_target=rewind_target,
     )
     
     return result.conversation, result.user_profile

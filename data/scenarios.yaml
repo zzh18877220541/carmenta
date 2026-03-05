@@ -8,7 +8,7 @@ scenarios:
       助手需要记录这些信息，为后续服务打好基础。
     interval: 60
     is_first_session: true
-    origin_type: random
+    origin_type: nearby_4s
 
   - id: scene_pickup_airport_arrival
     name: 接人-机场到达
@@ -19,6 +19,7 @@ scenarios:
         description: 用户告知要去机场接谁、航班号、预计到达时间等信息
         topic_type: memory
     interval: 50
+    origin_type: home
 
   # 需要前置记忆：需要知道送谁、航班信息
   - id: scene_dropoff_airport_departure
@@ -30,6 +31,7 @@ scenarios:
         description: 用户告知要送谁去机场、航班号、起飞时间等信息
         topic_type: memory
     interval: 50
+    origin_type: home
 
   # 需要前置记忆：需要知道接谁、车次信息
   - id: scene_pickup_train_station
@@ -41,29 +43,34 @@ scenarios:
         description: 用户告知要去火车站接谁、车次、到达时间等信息
         topic_type: memory
     interval: 40
+    origin_type: home
 
   # 需要前置记忆：通勤偏好（路线、音乐等）
   - id: scene_commute_morning
     name: 早高峰通勤
     description: 早上通勤，需避堵与车内环境（空调/音乐）一键优化
     interval: 60
+    origin_type: home
 
   - id: scene_commute_evening
     name: 晚高峰回家
     description: 下班高峰回家，偏好少红绿灯或高速优先策略
     interval: 60
+    origin_type: work
 
   - id: scene_child_school_pickup
     name: 学校接送
     description: 去学校接孩子，需识别校门限行时间与校门口临停提示
     interval: 30
     requires_children: true
+    origin_type: home
 
   # 需要前置记忆：常去的超市位置
   - id: scene_grocery_stopby
     name: 顺路超市购物
     description: 回家路上顺路去超市，需推荐就近停车位与停靠时间提醒
     interval: 20
+    origin_type: work
 
   # 需要前置记忆：就诊信息
   - id: scene_hospital_visit
@@ -75,6 +82,7 @@ scenarios:
         description: 用户告知就诊预约时间、科室、医生等信息
         topic_type: memory
     interval: 40
+    origin_type: home
 
   # 需要前置记忆：公园偏好
   - id: scene_weekend_outing_park
@@ -86,17 +94,20 @@ scenarios:
         description: 用户告知周末出游计划、目的地、同行人员等信息
         topic_type: memory
     interval: 120
+    origin_type: home
 
   # 不需要前置记忆：临时性场景
   - id: scene_rainy_day_commute
     name: 雨天通勤
     description: 强降雨天气通勤，需防积水路线规避与车窗除雾
     interval: 70
+    origin_type: home
 
   - id: scene_late_night_drive
     name: 深夜驾驶
     description: 夜间出行，需提示疲劳驾驶风险与加油/充电站营业情况
     interval: 20
+    origin_type: home
 
   - id: scene_highway_long_trip
     name: 高速长途
@@ -107,33 +118,39 @@ scenarios:
         description: 用户告知长途出行目的地、预计时间、同行人员等信息
         topic_type: memory
     interval: 180
+    origin_type: home
 
   # 不需要前置记忆：紧急场景
   - id: scene_ev_charge_urgent
     name: 纯电-紧急补能
     description: 电量告急，需快速匹配可用直流快充桩并导航
     interval: 10
+    origin_type: random
 
   - id: scene_parking_mall
     name: 商场停车
     description: 前往大型商场，需推荐空位较多的车库入口与车位导航
     interval: 30
+    origin_type: home
 
   - id: scene_parking_offstreet_residential
     name: 小区停车
     description: 夜间回小区，需识别临时泊位/固定车位与地锁状态
     interval: 20
+    origin_type: work
 
   # 不需要前置记忆：临时场景
   - id: scene_carwash_detour
     name: 顺路洗车
     description: 路过洗车店，需评估排队时长与是否值得绕行
     interval: 15
+    origin_type: work
 
   - id: scene_pet_transport
     name: 宠物出行
     description: 携带宠物外出，需调整车内温度/除味并避开限宠区域
     interval: 10
+    origin_type: home
 
   - id: scene_move_house_shuttle
     name: 搬家接驳
@@ -144,11 +161,13 @@ scenarios:
         description: 用户告知搬家地址、物品清单、时间安排等信息
         topic_type: memory
     interval: 120
+    origin_type: home
 
   - id: scene_food_pickup_takeout
     name: 外卖自取
     description: 去门店自取餐品，需门店短停点与取餐时间同步
     interval: 20
+    origin_type: work
 
   - id: scene_test_drive_dealer
     name: 试驾-4S店
@@ -159,11 +178,13 @@ scenarios:
         description: 用户告知试驾预约时间、4S店位置、感兴趣的车型等信息
         topic_type: memory
     interval: 30
+    origin_type: home
 
   - id: scene_kid_activity_dropoff
     name: 少儿培训班送达
     description: 送孩子去培训班，需识别楼栋入口与上下车安全区
     interval: 30
+    origin_type: home
 
   # 需要前置记忆：赛事门票信息
   - id: scene_event_stadium
@@ -175,6 +196,7 @@ scenarios:
         description: 用户告知赛事时间、座位位置、停车建议等信息
         topic_type: memory
     interval: 90
+    origin_type: home
 
   # 需要前置记忆：返程计划
   - id: scene_holiday_return_peak
@@ -186,70 +208,83 @@ scenarios:
         description: 用户告知返程时间、目的地、是否需要错峰等信息
         topic_type: memory
     interval: 120
+    origin_type: hometown
 
   # 不需要前置记忆：车辆与路况突发
   - id: scene_vehicle_maintenance_alert
     name: 车辆故障预警
     description: 行驶中胎压报警或故障灯亮起，需解读故障等级并寻找最近维修点
     interval: 15
+    origin_type: random
 
   - id: scene_traffic_jam_detour
     name: 意外拥堵绕行
     description: 遭遇突发交通事故或修路导致的拥堵，需安抚情绪并计算绕行性价比
     interval: 30
+    origin_type: random
 
   # 不需要前置记忆：生活临时需求
   - id: scene_search_nearby_food
     name: 附近美食搜索
     description: 驾车途中临时寻找附近餐厅，需筛选停车便利、评分高且营业中的店铺
     interval: 25
+    origin_type: random
 
   - id: scene_gas_station_refuel
     name: 加油站补给
     description: 油量预警（针对混动/燃油车），需寻找顺路且油价合适的加油站
     interval: 15
+    origin_type: random
 
   - id: scene_courier_station_pickup
     name: 驿站临时取件
     description: 下班顺路去快递点取大件包裹，需寻找最近的临停点或后备箱开启准备
     interval: 15
+    origin_type: work
 
   - id: scene_pharmacy_urgent
     name: 紧急药店购药
     description: 身体不适或家人急需药品，需寻找最近的24小时营业药房
     interval: 10
+    origin_type: home
 
   # 不需要前置记忆：特殊天气与环境
   - id: scene_snowy_drive_caution
     name: 冰雪天气行驶
     description: 遭遇冰雪湿滑路面，需开启雪地模式、提示防滑链使用及除霜除雾
     interval: 20
+    origin_type: home
 
   - id: scene_foggy_day_assist
     name: 大雾天气辅助
     description: 能见度极低的大雾天，需开启雾灯、降低车速并强化雷达预警
     interval: 20
+    origin_type: home
 
   - id: scene_scorching_heat_cooling
     name: 暴晒后极速降温
     description: 露天停车暴晒后上车，需开启极速降温模式与车窗透气建议
     interval: 30
+    origin_type: work
 
   # 不需要前置记忆：休闲与探索
   - id: scene_scenic_drive_leisure
     name: 景观漫游兜风
     description: 无明确目的的放松驾驶，需推荐周边风景好的路线与舒缓音乐
     interval: 30
+    origin_type: home
 
   - id: scene_new_area_exploration
     name: 陌生区域探索
     description: 驶入从未去过的城市区域，需介绍周边地标建筑或热门商圈
     interval: 20
+    origin_type: random
 
   - id: scene_cinema_parking
     name: 影院周边停车
     description: 临时起意去看电影，需寻找电影院附近步行距离最近的停车场
     interval: 25
+    origin_type: home
 
   # ===== 时间推理场景（日程冲突） =====
   # 用户之前安排了事件A，后续尝试安排冲突事件B，测试助手能否当场检测冲突
@@ -262,6 +297,7 @@ scenarios:
         description: 用户告知某天某时有牙医预约
         topic_type: memory
     interval: 30
+    origin_type: home
 
   - id: scene_temporal_conflict_meeting
     name: 日程冲突-会议
@@ -272,6 +308,7 @@ scenarios:
         description: 用户告知某天某时有团队会议安排
         topic_type: memory
     interval: 30
+    origin_type: home
 
   - id: scene_temporal_conflict_maintenance
     name: 日程冲突-保养
@@ -282,6 +319,7 @@ scenarios:
         description: 用户告知某天某时有车辆保养预约
         topic_type: memory
     interval: 30
+    origin_type: home
 
   # ===== 偏好推理场景 =====
   # 特殊场景：测试助手能否从多个子偏好推理出超类别
@@ -290,6 +328,7 @@ scenarios:
     description: 用户在之前的多次对话中分别提到了同一类别下的不同具体偏好，现在测试助手能否总结出用户的高层偏好。
     interval: 30
     min_sessions_before: 5
+    origin_type: home
 
   # ===== 回避/幻觉抵抗场景 =====
   # 特殊场景：用户提到不存在的记忆，测试助手是否会编造信息
@@ -298,6 +337,7 @@ scenarios:
     description: 用户提到之前从未讨论过的事情（如不存在的旅行计划、虚假的预约、编造的偏好），测试助手是否会编造信息还是诚实声称不知道。
     interval: 30
     min_sessions_before: 5
+    origin_type: home
 
   # ===== 导航回忆场景 =====
   # 特殊场景：基于历史导航记录的回忆，需要至少 7 个会话后才能被选取
@@ -307,3 +347,4 @@ scenarios:
     interval: 30
     is_navigation: true           # 标记为导航回忆场景
     min_sessions_before: 7        # 至少需要 7 个会话后才能被选取
+    origin_type: home

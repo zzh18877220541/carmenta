@@ -14,13 +14,15 @@ import json
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser, StrOutputParser
 
-from miletalk.config import PROMPTS_DIR, get_agent_model, get_agent_temperature
+from miletalk.config import get_prompts_dir, get_agent_model, get_agent_temperature
 from miletalk.llm import get_llm
 
 
 # ============================================================
 # 提示词加载
 # ============================================================
+
+PROMPTS_DIR = get_prompts_dir("WorldKnowledge")
 
 # 支持独立提示词的工具名称 -> 提示词文件名映射
 TOOL_PROMPT_FILES = {
@@ -30,6 +32,7 @@ TOOL_PROMPT_FILES = {
     "ip_location": "ip_location.md",
     "read_latest_message": "read_latest_message.md",
     "take_picture": "take_picture.md",
+    "query_traffic": "query_traffic.md",
 }
 
 # 提示词缓存（避免重复读取文件）
@@ -40,7 +43,7 @@ def _load_prompt(filename: str) -> str:
     """加载提示词文件（带缓存）"""
     if filename in _prompt_cache:
         return _prompt_cache[filename]
-    prompt_path = PROMPTS_DIR / "WorldKnowledge" / filename
+    prompt_path = PROMPTS_DIR / filename
     with open(prompt_path, "r", encoding="utf-8") as f:
         content = f.read()
     _prompt_cache[filename] = content
@@ -106,6 +109,7 @@ class WorldKnowledgeAgent:
         current_time: Optional[datetime] = None,
         user_city: str = "未知",
         scenario_description: str = "",
+        conversation_history: str = "",
         callbacks: list = None
     ) -> Dict[str, Any]:
         """
@@ -117,6 +121,7 @@ class WorldKnowledgeAgent:
             current_time: 当前时间（用于生成合理的天气等数据）
             user_city: 用户所在城市
             scenario_description: 当前场景描述
+            conversation_history: 最近对话历史（格式化文本），供需要上下文的工具使用
             callbacks: 回调列表
         
         Returns:
@@ -133,6 +138,7 @@ class WorldKnowledgeAgent:
             "current_time": current_time.strftime("%H:%M:%S"),
             "user_city": user_city or "未知",
             "scenario_description": scenario_description or "无",
+            "conversation_history": conversation_history or "无",
         }
         
         config = {"callbacks": callbacks} if callbacks else {}

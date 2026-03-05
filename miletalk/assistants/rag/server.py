@@ -282,6 +282,7 @@ class ChatRequest(BaseModel):
     current_location: Optional[Dict[str, Any]] = Field(None, description="当前位置 {name, coordinates: [lng, lat]}")
     user_city: Optional[str] = Field(None, description="用户所在城市")
     scenario_description: Optional[str] = Field(None, description="当前驾驶场景描述")
+    recent_conversation: Optional[str] = Field(None, description="最近 2 轮对话历史（格式化文本）")
 
 
 class ResetRequest(BaseModel):
@@ -375,13 +376,14 @@ async def chat(request: ChatRequest):
     
     # ===== 同步跨进程状态（pipeline 进程 → server 子进程） =====
     try:
-        from miletalk.core.tools import set_current_time, set_world_context, set_navigation_tools, get_navigation_tools
+        from miletalk.core.tools import set_current_time, set_world_context, set_recent_conversation, set_navigation_tools, get_navigation_tools
         
         set_current_time(current_time)
         set_world_context(
             user_city=request.user_city or _t("unknown"),
             scenario_description=request.scenario_description or "",
         )
+        set_recent_conversation(request.recent_conversation or "")
         
         if request.current_location:
             from miletalk.core.amap_client import set_stage_locations, is_navigation_initialized

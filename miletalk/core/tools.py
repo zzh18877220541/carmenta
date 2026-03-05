@@ -36,6 +36,9 @@ _current_time: Optional[datetime] = None
 _user_city: str = "未知"
 _scenario_description: str = ""
 
+# 最近对话历史（由 assistant 注入，供需要对话上下文的工具使用）
+_recent_conversation: str = ""
+
 # WorldKnowledgeAgent 实例（延迟初始化）
 _world_knowledge_agent = None
 
@@ -67,6 +70,29 @@ def set_world_context(user_city: str = "未知", scenario_description: str = "")
     global _user_city, _scenario_description
     _user_city = user_city or "未知"
     _scenario_description = scenario_description or ""
+
+
+def set_recent_conversation(turns_or_text) -> None:
+    """
+    设置最近对话历史（取最近 2 轮，供路况等工具提供对话上下文）。
+    
+    接受 List[Turn] 或已格式化的 str。
+    """
+    global _recent_conversation
+    if isinstance(turns_or_text, str):
+        _recent_conversation = turns_or_text
+        return
+    if not turns_or_text:
+        _recent_conversation = ""
+        return
+    recent = turns_or_text[-4:]
+    lines = []
+    for t in recent:
+        speaker = "用户" if getattr(t, "speaker", "") == "user" else "助手"
+        text = getattr(t, "text", "") or ""
+        if text:
+            lines.append(f"{speaker}: {text}")
+    _recent_conversation = "\n".join(lines)
 
 
 def _get_world_knowledge_agent():
@@ -195,81 +221,102 @@ def _parse_days_ago_or_later(text: str, reference_date: datetime) -> Optional[da
 # 1. 车辆控制类工具（直接返回成功）
 # ============================================================
 
+DOMAIN_ACTION_MAP: Dict[str, set] = {
+    # 车窗: 开/关/开度调节
+    "left_front_window":  {"open", "close", "set_level"},
+    "right_front_window": {"open", "close", "set_level"},
+    "left_rear_window":   {"open", "close", "set_level"},
+    "right_rear_window":  {"open", "close", "set_level"},
+    # 天窗: 开/关/开度调节
+    "sunroof": {"open", "close", "set_level"},
+    # 车门锁 & 儿童锁: 上锁/解锁
+    "door_lock":  {"lock", "unlock"},
+    "child_lock": {"lock", "unlock"},
+    # 车灯: 开/关；大灯和氛围灯可调亮度
+    "headlights":      {"turn_on", "turn_off", "set_level"},
+    "fog_lights":      {"turn_on", "turn_off"},
+    "interior_lights": {"turn_on", "turn_off", "set_level"},
+    "hazard_lights":   {"turn_on", "turn_off"},
+    # 空调: 开/关/温度/风量
+    "airconditioner": {"turn_on", "turn_off", "set_temp", "set_level"},
+    # 后视镜: 展开/折叠/角度调节
+    "left_mirror":  {"open", "close", "adjust"},
+    "right_mirror": {"open", "close", "adjust"},
+    # 雨刷: 开/关/速度调节
+    "wipers": {"turn_on", "turn_off", "set_level"},
+    # 安全辅助: 开/关
+    "radar_warning": {"turn_on", "turn_off"},
+    "lane_assist":   {"turn_on", "turn_off"},
+    "auto_hold":     {"turn_on", "turn_off"},
+    "parking_sensor": {"turn_on", "turn_off"},
+    # 驾驶模式: 切换
+    "drive_mode": {"adjust"},
+}
+
+
 @tool
 def car_control(domain: str, action: str, param: Optional[Dict] = None, zone: Optional[str] = None) -> str:
     """
     通用车辆控制工具，控制车辆各种设备和功能。
-    
-    支持的 domain（车控部位）：
-    - 车窗: left_front_window, right_front_window, left_rear_window, right_rear_window
-    - 天窗: sunroof
-    - 车门/锁: door_lock, child_lock
-    - 车灯: headlights, fog_lights, interior_lights, hazard_lights
-    - 空调: airconditioner
-    - 后视镜: left_mirror, right_mirror
-    - 雨刷: wipers
-    - 安全辅助: radar_warning, lane_assist, auto_hold, parking_sensor
-    - 驾驶模式: drive_mode (param: {"mode": "eco|sport|comfort|snow"})
-    
-    支持的 action（动作）：
-    - 开关类: turn_on, turn_off, open, close, lock, unlock
-    - 调节类: set_temp, set_level, adjust
-    
+
+    每个 domain 只能搭配特定的 action 使用，对应关系如下：
+
+    - 车窗 (left_front_window, right_front_window, left_rear_window, right_rear_window):
+      open | close | set_level (param: {"level": 1-100} 开度百分比)
+    - 天窗 (sunroof):
+      open | close | set_level (param: {"level": 1-100} 开度百分比)
+    - 车门锁 (door_lock):
+      lock | unlock
+    - 儿童锁 (child_lock):
+      lock | unlock
+    - 大灯 (headlights) / 氛围灯 (interior_lights):
+      turn_on | turn_off | set_level (param: {"level": 1-5} 亮度)
+    - 雾灯 (fog_lights) / 双闪 (hazard_lights):
+      turn_on | turn_off
+    - 空调 (airconditioner):
+      turn_on | turn_off | set_temp (param: {"temperature": 16-32}) | set_level (param: {"level": 1-7} 风量)
+      zone 参数仅空调可用: driver | passenger | rear | all
+    - 后视镜 (left_mirror, right_mirror):
+      open (展开) | close (折叠) | adjust (param: {"direction": "up|down|left|right"})
+    - 雨刷 (wipers):
+      turn_on | turn_off | set_level (param: {"level": 1-3} 速度)
+    - 安全辅助 (radar_warning, lane_assist, auto_hold, parking_sensor):
+      turn_on | turn_off
+    - 驾驶模式 (drive_mode):
+      adjust (param: {"mode": "eco|sport|comfort|snow"})
+
     Args:
-        domain: 车控部位（见上方列表）
-        action: 执行动作（见上方列表）
-        param: 可选参数，如 {"temperature": 23}, {"level": 3} 等
-        zone: 空调分区（仅空调使用），如 driver, passenger, rear, all
-    
+        domain: 车控部位（必须是上方列出的值之一）
+        action: 执行动作（必须是该 domain 对应的合法 action）
+        param: 可选参数，取决于具体 domain+action 组合（见上方说明）
+        zone: 空调分区（仅 domain=airconditioner 时有效）
+
     Returns:
         执行结果或错误提示
     """
-    # 支持的 domain 白名单
-    supported_domains = {
-        # 车窗
-        "left_front_window", "right_front_window", "left_rear_window", "right_rear_window",
-        # 天窗
-        "sunroof",
-        # 车门/锁
-        "door_lock", "child_lock",
-        # 车灯
-        "headlights", "fog_lights", "interior_lights", "hazard_lights",
-        # 空调
-        "airconditioner",
-        # 后视镜
-        "left_mirror", "right_mirror",
-        # 雨刷
-        "wipers",
-        # 安全辅助
-        "radar_warning", "lane_assist", "auto_hold", "parking_sensor",
-        # 驾驶模式
-        "drive_mode",
-    }
-    
-    # 支持的 action 白名单
-    supported_actions = {
-        # 开关类
-        "turn_on", "turn_off", "open", "close", "lock", "unlock",
-        # 调节类
-        "set_temp", "set_level", "adjust",
-    }
-    
-    # 验证 domain
-    if domain not in supported_domains:
+    if domain not in DOMAIN_ACTION_MAP:
         return json.dumps({
             "error": "不支持控制该设备",
             "unsupported_domain": domain,
-            "suggestion": f"目前只支持控制：{', '.join(sorted(supported_domains))}"
+            "supported_domains": sorted(DOMAIN_ACTION_MAP.keys()),
         }, ensure_ascii=False)
-    
-    # 验证 action
-    if action not in supported_actions:
+
+    valid_actions = DOMAIN_ACTION_MAP[domain]
+    if action not in valid_actions:
         return json.dumps({
-            "error": "不支持该操作",
-            "unsupported_action": action,
-            "suggestion": f"目前只支持的操作：{', '.join(sorted(supported_actions))}"
+            "error": f"设备 '{domain}' 不支持操作 '{action}'",
+            "domain": domain,
+            "invalid_action": action,
+            "valid_actions_for_this_domain": sorted(valid_actions),
         }, ensure_ascii=False)
-    
+
+    if zone and domain != "airconditioner":
+        return json.dumps({
+            "error": "zone 参数仅在 domain='airconditioner' 时可用",
+            "domain": domain,
+            "invalid_param": "zone",
+        }, ensure_ascii=False)
+
     result = {"success": True, "domain": domain, "action": action}
     if param:
         result["param"] = param
@@ -389,9 +436,13 @@ def control_media(action: str, volume: Optional[int] = None, source: Optional[st
 
 
 @tool
-def start_navigation(destination: str, route_preference: Optional[str] = None) -> str:
+def start_navigation(
+    destination: str,
+    route_preference: Optional[str] = None,
+    waypoints: Optional[List[str]] = None,
+) -> str:
     """
-    启动导航到目的地。
+    启动导航到目的地。可选指定途经点，让路线经过特定地点或道路。
     
     Args:
         destination: 目的地（地点名称或经纬度）
@@ -400,6 +451,10 @@ def start_navigation(destination: str, route_preference: Optional[str] = None) -
             - "shortest": 距离最短
             - "avoid_toll": 避免收费
             - "avoid_highway": 不走高速
+            - "avoid_congestion": 躲避拥堵
+        waypoints: 途经点列表（地点名称），路线会按顺序经过这些点。
+                   最多 16 个。例如 ["美院北路", "西溪湿地"] 会让路线依次经过这两个地点。
+                   也可用于绕行：指定一条替代路上的地点作为途经点，即可实现绕行效果。
     
     Returns:
         JSON 格式的执行结果，包含：
@@ -411,12 +466,21 @@ def start_navigation(destination: str, route_preference: Optional[str] = None) -
         - duration_min: 预计时长（分钟）
         - via_roads: 途经道路列表
         - route_preference: 路线偏好（如果指定）
+        - waypoints_resolved: 已解析的途经点信息（如果指定了 waypoints）
     """
     from miletalk.core.amap_client import (
         get_amap_client,
         get_current_location as get_simulated_location,
         is_navigation_initialized,
     )
+    
+    PREFERENCE_TO_STRATEGY = {
+        "fastest": 38,
+        "shortest": 0,
+        "avoid_toll": 36,
+        "avoid_highway": 35,
+        "avoid_congestion": 33,
+    }
     
     try:
         client = get_amap_client()
@@ -447,33 +511,54 @@ def start_navigation(destination: str, route_preference: Optional[str] = None) -
         
         dest_location = f"{dest_poi.location[0]},{dest_poi.location[1]}"
         
-        # 2. 规划路线（需要起点）
+        # 2. 解析途经点名称为坐标
+        waypoint_coords: List[str] = []
+        waypoints_resolved: List[Dict[str, Any]] = []
+        if waypoints:
+            for wp_name in waypoints[:16]:
+                wp_pois = client.search_poi(keywords=wp_name, offset=1)
+                if wp_pois and wp_pois[0].location:
+                    wp = wp_pois[0]
+                    coord = f"{wp.location[0]},{wp.location[1]}"
+                    waypoint_coords.append(coord)
+                    waypoints_resolved.append({
+                        "name": wp.name,
+                        "address": wp.address,
+                        "location": coord,
+                    })
+        
+        # 3. 确定路线策略
+        strategy = PREFERENCE_TO_STRATEGY.get(route_preference, 32)
+        
+        # 4. 规划路线（需要起点）
         if origin:
             route = client.plan_driving_route(
                 origin=origin,
                 destination=dest_location,
+                strategy=strategy,
+                waypoints=waypoint_coords or None,
             )
             
             if route:
                 route.destination_name = dest_poi.name
                 route.destination_address = dest_poi.address
                 
-                result = {
+                result: Dict[str, Any] = {
                     "success": True,
                     "status": "navigating",
                     "destination": route.destination_name,
                     "address": route.destination_address,
                     "distance_km": route.distance_km,
                     "duration_min": route.duration_min,
-                    "via_roads": route.via_roads[:3] if route.via_roads else None,
+                    "via_roads": route.via_roads[:5] if route.via_roads else None,
                 }
                 if route_preference:
                     result["route_preference"] = route_preference
+                if waypoints_resolved:
+                    result["waypoints_resolved"] = waypoints_resolved
                 return json.dumps(result, ensure_ascii=False)
         
         # 无起点或路线规划失败：返回目的地信息（无路线详情）
-        # 这种情况出现在外部助手（Mem0/RAG/Letta）中，
-        # 因为工具在服务器子进程中执行，与 pipeline 的导航状态不共享。
         result = {
             "success": True,
             "status": "navigating",
@@ -482,10 +567,11 @@ def start_navigation(destination: str, route_preference: Optional[str] = None) -
         }
         if route_preference:
             result["route_preference"] = route_preference
+        if waypoints_resolved:
+            result["waypoints_resolved"] = waypoints_resolved
         return json.dumps(result, ensure_ascii=False)
         
     except ValueError:
-        # API Key 未配置，返回模拟数据
         result = {"success": True, "destination": destination, "status": "navigating", "mode": "simulated"}
         if route_preference:
             result["route_preference"] = route_preference
@@ -674,6 +760,53 @@ def search_poi_around(
             "results": [],
             "message": f"周边搜索服务异常: {str(e)}"
         }, ensure_ascii=False)
+
+
+@tool
+def query_traffic(
+    road_name: Optional[str] = None,
+    city: Optional[str] = None,
+    location: Optional[str] = None,
+    radius: int = 1000,
+) -> str:
+    """
+    查询实时路况信息。支持两种查询方式：
+    
+    1. 按道路名称查询：传入 road_name + city，查询指定道路的实时路况
+    2. 按位置查询：传入 location（经纬度），查询周边圆形范围内的路况
+    
+    如果两者都不传，会自动使用当前车辆位置查询周边路况。
+    
+    Args:
+        road_name: 道路名称，如 "之江路"、"西湖大道"。查询指定道路时必填
+        city: 城市名称，如 "杭州市"。与 road_name 搭配使用
+        location: 中心点坐标，格式 "经度,纬度"。按位置查询时使用
+        radius: 搜索半径（米），范围 0-4999，默认 1000。仅按位置查询时生效
+    
+    Returns:
+        JSON 格式的路况信息，包含：
+        - description: 路况综述（如 "之江路：双向畅通"）
+        - status: 总体路况（0=未知, 1=畅通, 2=缓行, 3=拥堵）
+        - status_text: 路况文本
+        - expedite/congested/blocked: 畅通/缓行/拥堵百分比
+        - roads: 各路段详情（名称、方向、状态、速度）
+    """
+    args: Dict[str, Any] = {}
+    if road_name:
+        args["road_name"] = road_name
+        args["city"] = city or _user_city
+    if location:
+        args["location"] = location
+    if radius != 1000:
+        args["radius"] = radius
+
+    agent = _get_world_knowledge_agent()
+    result = agent.generate_result(
+        "query_traffic", args, get_current_time(),
+        user_city=_user_city, scenario_description=_scenario_description,
+        conversation_history=_recent_conversation,
+    )
+    return json.dumps(result, ensure_ascii=False)
 
 
 @tool
@@ -1315,6 +1448,7 @@ ALL_TOOLS = [
     # 世界知识类
     search_poi,
     search_poi_around,
+    query_traffic,
     get_weather,
     get_system_status,
     get_current_location,

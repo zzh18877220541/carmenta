@@ -134,6 +134,7 @@ class ChatRequest(BaseModel):
     current_location: Optional[Dict[str, Any]] = Field(None, description="当前位置 {name, coordinates: [lng, lat]}")
     user_city: Optional[str] = Field(None, description="用户所在城市")
     scenario_description: Optional[str] = Field(None, description="当前驾驶场景描述")
+    recent_conversation: Optional[str] = Field(None, description="最近 2 轮对话历史（格式化文本）")
 
 
 class ResetRequest(BaseModel):
@@ -199,7 +200,7 @@ async def chat(request: ChatRequest):
     
     # ===== 同步跨进程状态（pipeline 进程 → server 子进程） =====
     try:
-        from miletalk.core.tools import set_current_time, set_world_context, set_navigation_tools, get_navigation_tools
+        from miletalk.core.tools import set_current_time, set_world_context, set_recent_conversation, set_navigation_tools, get_navigation_tools
         
         # 1. 当前时间
         set_current_time(current_time)
@@ -210,7 +211,10 @@ async def chat(request: ChatRequest):
             scenario_description=request.scenario_description or "",
         )
         
-        # 3. 导航位置
+        # 3. 最近对话历史（供路况等需要上下文的工具）
+        set_recent_conversation(request.recent_conversation or "")
+        
+        # 4. 导航位置
         if request.current_location:
             from miletalk.core.amap_client import set_stage_locations, is_navigation_initialized
             from miletalk.core.models import Location
@@ -395,6 +399,68 @@ async def capabilities():
             "session_management": True
         }
     }
+
+
+# ============================================================
+# 记忆快照端点（Bad Case 重放）
+# ============================================================
+
+class MemoryImportRequest(BaseModel):
+    user_id: str = Field(..., description="用户 ID")
+    memories: List[Dict[str, Any]] = Field(..., description="要导入的记忆列表")
+
+
+@app.get("/memories/export")
+async def memories_export(user_id: str):
+    """导出用户全部记忆（用于 Bad Case 重放快照）"""
+    mem0 = get_mem0_client()
+    if not mem0:
+        return {"success": False, "memories": [], "error": "mem0 client not initialized"}
+
+    try:
+        result = mem0.get_all(user_id=user_id)
+        memories = result.get("results", []) if isinstance(result, dict) else (result if isinstance(result, list) else [])
+        logger.info(f"导出用户 {user_id} 的 {len(memories)} 条记忆")
+        return {"success": True, "memories": memories, "count": len(memories)}
+    except Exception as e:
+        logger.error(f"导出记忆失败: {e}")
+        return {"success": False, "memories": [], "error": str(e)}
+
+
+@app.post("/memories/import")
+async def memories_import(request: MemoryImportRequest):
+    """导入记忆快照（先清空再逐条写入，使用 infer=False 跳过推理，导入前去重）"""
+    mem0 = get_mem0_client()
+    if not mem0:
+        return {"success": False, "error": "mem0 client not initialized"}
+
+    try:
+        mem0.delete_all(user_id=request.user_id)
+        logger.info(f"已清空用户 {request.user_id} 的记忆")
+
+        seen_texts: set = set()
+        imported = 0
+        skipped = 0
+        for mem in request.memories:
+            text = mem.get("memory", "").strip()
+            if not text:
+                continue
+            if text in seen_texts:
+                skipped += 1
+                continue
+            seen_texts.add(text)
+            mem0.add(
+                [{"role": "user", "content": text}],
+                user_id=request.user_id,
+                infer=False,
+            )
+            imported += 1
+
+        logger.info(f"为用户 {request.user_id} 导入了 {imported} 条记忆 (去重跳过 {skipped} 条)")
+        return {"success": True, "imported": imported, "skipped_duplicates": skipped}
+    except Exception as e:
+        logger.error(f"导入记忆失败: {e}")
+        return {"success": False, "error": str(e)}
 
 
 # ============================================================

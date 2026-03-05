@@ -76,11 +76,11 @@ agent_memory_evaluation/
 │   │   ├── memorytools.py           # [记忆工具] 记忆的增删改查
 │   │   ├── navigationtools.py       # [导航工具] 导航记录管理
 │   │   ├── answer_store.py          # [答案预存] AnswerStore + SourcedText
-│   │   ├── tools.py                 # [助手工具] 所有 assistant 可调用的工具
+│   │   ├── tools.py                 # [助手工具] 所有 assistant 可调用的工具（含路况查询）
 │   │   ├── preference_manager.py    # [偏好/程序性管理] 话题解锁状态
 │   │   ├── user_profile_manager.py  # [档案管理] 运行时档案更新
 │   │   ├── address_provider.py      # [地址提供] 高德 API + 本地数据
-│   │   ├── amap_client.py           # [高德客户端] API 调用 + 位置模拟
+│   │   ├── amap_client.py           # [高德客户端] POI/路径规划/交通态势 API + 位置模拟
 │   │   ├── time_utils.py            # [时间工具] 相对日期解析
 │   │   ├── repair.py                # [修复] JSON 修复工具
 │   │   └── output_patches.py        # [补丁] LLM 输出修复链
@@ -94,34 +94,38 @@ agent_memory_evaluation/
 │   │
 │   ├── configs/                     # [配置中心] 模块化配置（替代旧 config.py）
 │   │   ├── __init__.py              # 统一导出入口
-│   │   ├── paths.py                 # 路径配置
-│   │   ├── language.py              # 语言配置（zh/en）
+│   │   ├── paths.py                 # 路径配置 + get_prompts_dir()（自动语言路由）
+│   │   ├── language.py              # 语言配置（MILETALK_LANGUAGE → zh/en）
 │   │   ├── llm.py                   # LLM 模型与温度参数
 │   │   ├── pipeline.py              # 流水线参数 + Profile（smoke/production）
 │   │   ├── display.py               # 显示与调试配置
 │   │   ├── assistant.py             # 助手类型与 API 端点配置
 │   │   └── topic.py                 # 话题数量与优先级配置
 │   │
+│   ├── i18n.py                      # [国际化] 硬编码字符串中英映射，t(key) 函数
 │   ├── llm.py                       # [LLM工厂] get_llm() + KVCache
 │   ├── resgistry.py                 # [注册表] 场景/话题/程序性记忆加载
 │   │
 │   └── utils/
 │       ├── profiler.py              # [性能监控]
 │       ├── token_tracker.py         # [Token追踪] 按 Agent/模型/会话统计
-│       └── checkpoint.py            # [状态保存] PipelineState（含 answers）
+│       ├── checkpoint.py            # [状态保存] PipelineState（含 answers + scripts + 记忆快照索引）
+│       ├── pipeline_controller.py   # [Bad Case 重放] 键盘交互控制器（暂停/恢复/回溯）
+│       ├── memory_tracker.py        # [Bad Case 重放] 按需记忆快照（变化检测 + hash 比较）
+│       └── rewind.py                # [Bad Case 重放] 回溯引擎（截断/恢复/继续）
 │
-├── prompts/                         # [提示词] 所有 Agent 的提示词模板
-│   ├── Screenwriter/                # screenwriter_standard/pre/memory.md
-│   ├── TimeScheduler/               # time_scheduler_standard/pre/memory.md
-│   ├── User/                        # user_standard.md, user_pre.md
-│   ├── Assistant/                   # assistant.md
-│   ├── Director/                    # director.md
-│   ├── Manager/                     # manager.md
-│   ├── Recaller/                    # recaller.md
-│   ├── Reviewer/                    # reviewer.md（含 ground_truth + trigger_turns）
-│   ├── SessionQuality/              # session_quality.md
-│   ├── LocationPlanner/             # location_planner.md
-│   └── ...
+├── prompts/                         # [提示词] 按语言分层的提示词模板
+│   ├── zh/                          # 中文提示词
+│   │   ├── Assistant/               # assistant.md
+│   │   ├── Screenwriter/            # screenwriter_standard/pre/memory.md
+│   │   ├── User/                    # user_standard.md, user_pre.md
+│   │   ├── Reviewer/                # reviewer.md（含 ground_truth + trigger_turns）
+│   │   ├── Mem0/                    # mem0_system.md（从 server.py 提取）
+│   │   ├── RAG/                     # rag_system.md（从 server.py 提取）
+│   │   ├── Letta/                   # letta_persona.md（从 server.py 提取）
+│   │   └── ...                      # Director, Manager, Recaller 等共 17 个子目录
+│   └── en/                          # 英文提示词（与 zh/ 完全镜像）
+│       └── ...                      # 同上 17 个子目录
 │
 ├── data/                            # [静态数据]
 │   ├── scenarios.yaml               # 场景（含时间冲突、回避、偏好推理）
@@ -146,8 +150,9 @@ agent_memory_evaluation/
 │       ├── user_profile.json        # 用户档案
 │       ├── answers.json             # 答案快照
 │       ├── reviews.json             # 审核结果
-│       ├── checkpoint.json          # 断点恢复
+│       ├── checkpoint.json          # 断点恢复（含 scripts 存档 + 记忆快照索引）
 │       ├── script.log               # 脚本日志
+│       ├── memory_snapshots/        # 记忆快照（按需保存，s{S}_t{T}.json）
 │       └── agents/                  # 各 Agent 的提示词记录
 │
 └── docs/
@@ -172,11 +177,14 @@ agent_memory_evaluation/
 - **并行流水线**：Producer-Consumer 模式，Screenwriter 生产脚本，Pipeline 消费生成对话
 - **Pipeline Profile**：支持 `smoke`（冒烟测试）和 `production`（正式测试）两种运行配置
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
-- **答案预存系统**：AnswerStore 保存用户原文作为 ground truth，Reviewer 聚焦 trigger_turns 评估
+- **答案预存系统**：AnswerStore 在 setup 阶段按 stage 前缀逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth 做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
 - **导航记忆**：隐式埋点 + 阻塞等待触发
 - **程序性记忆**：ProceduralTopic（setup/recall），与偏好同构的解锁机制，触发时注入工作流原文
 - **Skill 系统**：Router → Specialist 模式
 - **POI 搜索**：两阶段交互协议，防止 LLM 编造地址
+- **实时路况**：接入高德交通态势 v3 API（道路/圆形区域查询），`query_traffic` 工具供助手在回复前获取真实路况
+- **导航途经点**：`start_navigation` 支持 `waypoints` 参数（地点名称自动解析为坐标），用于绕行/途经场景
+- **Bad Case 重放**：支持在任意 turn 暂停（按 `p`）、交互式回溯到指定 session/turn、从 checkpoint 直接回溯启动。记忆快照按需保存（hash 变化检测），回溯时自动恢复内部记忆（Carmenta）或外部助手记忆（Mem0 通过 `delete_all` + `add(infer=False)` 去重导入，Letta 通过删除/重建 Agent + 写入 blocks/passages）。CLI: `python scripts/run_pipeline.py --checkpoint <path> --rewind <S> <T>`
 
 ---
 
@@ -204,7 +212,7 @@ agent_memory_evaluation/
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 助手工厂 | `miletalk/assistants/__init__.py` | `create_assistant()`, `AssistantType` |
-| 抽象接口 | `miletalk/assistants/interface.py` | `AssistantInterface`, `AssistantResponse`, `AssistantContext` |
+| 抽象接口 | `miletalk/assistants/interface.py` | `AssistantInterface`（含 `export_memories`/`import_memories`/`supports_memory_snapshot`）, `AssistantResponse`, `AssistantContext` |
 | 服务器生命周期 | `miletalk/assistants/server_launcher.py` | `ensure_server_running()`, `shutdown_server()` |
 | Carmenta 白盒助手 | `miletalk/assistants/carmenta/assistant.py` | `CarmentaAssistant` |
 | SuperMate API 适配 | `miletalk/assistants/supermate/adapter.py` | `SuperMateAPIAdapter` |
@@ -223,7 +231,7 @@ agent_memory_evaluation/
 | 记忆召回（Carmenta） | `miletalk/assistants/carmenta/recaller.py` | `RecallerAgent.recall()` |
 | 记忆管理判断（Carmenta） | `miletalk/assistants/carmenta/manager.py` | `MemAgent.run()` |
 
-### 导航管理
+### 导航与路况
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
@@ -231,6 +239,10 @@ agent_memory_evaluation/
 | 目的地提取 | `miletalk/assistants/carmenta/navigator.py` | `NavigatorAgent.extract_destination()` |
 | 导航回忆调度 | `miletalk/evaluation/scheduler.py` | `create_navigation_schedule()` |
 | 导航脚本生成 | `miletalk/evaluation/agents/screenwriter.py` | `run_navigation_schedule()` |
+| 实时路况查询（道路/区域） | `miletalk/core/amap_client.py` | `AMapClient.query_traffic_road()`, `query_traffic_circle()` |
+| 路况查询工具 | `miletalk/core/tools.py` | `query_traffic()` |
+| 导航启动（含途经点） | `miletalk/core/tools.py` | `start_navigation(waypoints=...)` |
+| 驾车路径规划（含途经点） | `miletalk/core/amap_client.py` | `AMapClient.plan_driving_route(waypoints=...)` |
 
 ### 答案预存评估
 
@@ -261,12 +273,38 @@ agent_memory_evaluation/
 | 记忆调用质量审核 | `miletalk/evaluation/agents/reviewer.py` | `ReviewerAgent.review()` |
 | 答案快照输出 | `miletalk/presentation/output_manager.py` | `OutputManager.save_answers()` |
 
+### Bad Case 重放
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 键盘交互控制器 | `miletalk/utils/pipeline_controller.py` | `KeyboardController`（暂停/恢复/回溯命令） |
+| 回溯请求异常 | `miletalk/utils/pipeline_controller.py` | `RewindRequest` |
+| 按需记忆快照 | `miletalk/utils/memory_tracker.py` | `MemoryTracker.check_and_snapshot()` |
+| 回溯引擎 | `miletalk/utils/rewind.py` | `RewindEngine.rewind_to()` |
+| Script 多态反序列化 | `miletalk/utils/rewind.py` | `_deserialize_script()` |
+| 助手记忆导出 | `miletalk/assistants/interface.py` | `AssistantInterface.export_memories()` |
+| 助手记忆导入 | `miletalk/assistants/interface.py` | `AssistantInterface.import_memories()` |
+| Mem0 记忆快照端点 | `miletalk/assistants/mem0/server.py` | `GET /memories/export`, `POST /memories/import` |
+| Letta 记忆快照端点 | `miletalk/assistants/letta/server.py` | `GET /memories/export`, `POST /memories/import` |
+| GenericAPI 快照调用 | `miletalk/assistants/generic/adapter.py` | `export_memories()`, `import_memories()` |
+| Pipeline 集成 | `miletalk/evaluation/pipeline.py` | turn 边界检查 + `RewindRequest` 捕获 |
+| CLI 回溯参数 | `scripts/run_pipeline.py` | `--checkpoint <path> --rewind <S> <T>` |
+
 ### 可视化与报告
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | HTML 报告生成 | `miletalk/presentation/html_report.py` | `generate_html_report()`, `save_html_report()` |
 | 对话查看脚本 | `scripts/view_conversation.py` | `main()`（支持单个/批量/最新文件） |
+
+### 国际化 (i18n)
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 语言配置 | `miletalk/configs/language.py` | `LANGUAGE`（环境变量 `MILETALK_LANGUAGE`） |
+| 提示词路径路由 | `miletalk/configs/paths.py` | `get_prompts_dir(agent_name)` → `prompts/{lang}/{agent}/` |
+| 硬编码字符串映射 | `miletalk/i18n.py` | `t(key, **kwargs)` — 中英双语字典 |
+| 服务器惰性导入版 | `miletalk/assistants/*/server.py` | `_t(key, **kwargs)` — 避免循环依赖 |
 
 ### 数据加载
 
@@ -299,7 +337,7 @@ agent_memory_evaluation/
 ### 新增 Agent 规范
 
 1. 在 `miletalk/evaluation/agents/` 下创建文件
-2. 在 `prompts/AgentName/` 下创建提示词
+2. 在 `prompts/zh/AgentName/` 和 `prompts/en/AgentName/` 下创建中英双语提示词
 3. 在 `miletalk/configs/llm.py` 的 `AGENT_MODELS` 和 `AGENT_TEMPERATURES` 中配置
 4. Agent 类需要接受 `callbacks` 参数以支持提示词记录
 
@@ -315,8 +353,11 @@ agent_memory_evaluation/
 ### 提示词规范
 
 - Jinja2 模板语法，变量用 `{variable_name}`
-- KVCache 结构：`## 输入信息` 之前为静态（缓存），之后为动态（XML 标签）
+- KVCache 结构：`## 输入信息`（中文）/ `## Input Variables`（英文）之前为静态（缓存），之后为动态（XML 标签）
 - Pydantic JSON 序列化：`json.dumps(obj.model_dump(mode="json"), ensure_ascii=False)`
+- 提示词文件存放在 `prompts/zh/` 和 `prompts/en/` 下，通过 `get_prompts_dir("AgentName")` 自动按语言加载
+- 代码中影响 LLM 行为的硬编码字符串使用 `from miletalk.i18n import t` 的 `t(key)` 函数获取，禁止直接写中文字面量
+- 助手服务器（mem0/rag/letta）中使用 `_t(key)` 惰性导入版本避免循环依赖
 
 ### 配置修改
 
@@ -324,13 +365,14 @@ agent_memory_evaluation/
 
 | 模块 | 关键参数 |
 |------|---------|
-| `configs/paths.py` | `PROJECT_ROOT`, `PROMPTS_DIR`, `DATA_DIR`, `OUTPUT_DIR`, `ANSWER_STORE_DIR` |
+| `configs/paths.py` | `PROJECT_ROOT`, `PROMPTS_DIR`, `DATA_DIR`, `OUTPUT_DIR`, `ANSWER_STORE_DIR`, `get_prompts_dir()` |
 | `configs/llm.py` | `AGENT_MODELS`, `AGENT_TEMPERATURES`, `DEFAULT_PROVIDER` |
 | `configs/pipeline.py` | `NUMBER_OF_GROUPS`, `MEMORY_RATIO`, `NAVIGATION_RATIO`, `AVOIDANCE_RATIO`, `ENABLE_CHECKPOINT` |
 | `configs/assistant.py` | `ASSISTANT_TYPE`, Mem0/RAG/Letta API 端点与超时配置 |
 | `configs/topic.py` | `TOPIC_COUNTS`, `RECALL_PRIORITY_PROBABILITY` |
-| `configs/language.py` | `LANGUAGE`（通过 `MILETALK_LANGUAGE` 环境变量控制） |
+| `configs/language.py` | `LANGUAGE`（`MILETALK_LANGUAGE` 环境变量，`zh`/`en`，默认 `zh`） |
 | `configs/display.py` | `COLORS`, 调试开关 |
+| `i18n.py` | `t(key, **kwargs)` — 硬编码字符串国际化映射（唤醒词、时间表达、虚假记忆等） |
 
 `configs/pipeline.py` 支持 Profile 机制：`smoke`（快速冒烟测试）和 `production`（正式测试），通过环境变量 `MILETALK_PROFILE` 切换。
 
@@ -346,6 +388,9 @@ agent_memory_evaluation/
 - [ ] 是否新增了 Agent？→ 更新 `configs/llm.py`
 - [ ] 是否新增了记忆类型？→ 参考"新增记忆类型规范"
 - [ ] 是否新增了助手类型？→ 更新 `AssistantType` 枚举和 `configs/assistant.py`
+- [ ] 是否新增了面向 LLM 的中文字符串？→ 添加到 `i18n.py` 并使用 `t()` 调用，同时提供英文翻译
+- [ ] 是否新增了提示词文件？→ 在 `prompts/zh/` 和 `prompts/en/` 下同时创建
+- [ ] 是否新增了外部助手类型？→ 考虑实现 `/memories/export` 和 `/memories/import` 端点以支持 Bad Case 重放
 
 ---
 
@@ -355,7 +400,8 @@ agent_memory_evaluation/
 
 | 脚本 | 用途 | 命令 |
 |------|------|------|
-| `scripts/run_pipeline.py` | 主入口，完整流水线 | `python scripts/run_pipeline.py` |
+| `scripts/run_pipeline.py` | 主入口，完整流水线（运行时按 `p` 暂停） | `python scripts/run_pipeline.py` |
+| `scripts/run_pipeline.py` | 从 checkpoint 回溯到指定位置继续 | `python scripts/run_pipeline.py --checkpoint <path> --rewind <S> <T>` |
 | `scripts/view_conversation.py` | 生成 HTML 可视化报告 | `python scripts/view_conversation.py -o` |
 | `scripts/test_new_features.py` | 强制测试特定记忆场景 | `python scripts/test_new_features.py --only temporal` |
 | `scripts/test_avoidance.py` | 最小 token 测试回避 | `python scripts/test_avoidance.py` |
@@ -379,8 +425,9 @@ python scripts/view_conversation.py output/<timestamp>/conversation.json -o
 
 > 详细文档：[docs/PATCHES.md](docs/PATCHES.md) | [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md)
 
-- 唤醒词硬编码（user.py）、导航固定地点排除、reason 字段双引号预处理
-- 已修复：NavigationSchedule 死锁、sourced_texts 改名遗漏、Reviewer list 返回处理
+- 导航固定地点排除、reason 字段双引号预处理
+- 已修复：唤醒词硬编码（→ `i18n.t("wake_word")`）、NavigationSchedule 死锁、sourced_texts 改名遗漏、Reviewer list 返回处理
+- **搬家场景住址硬编码更新**：`pipeline.py` `_post_session_processing` 中，当 `scenario.id == "scene_move_house_shuttle"` 时，从 script stages 的 destination location 提取新地址写入 `user_profile.home_address`，并同步保存到 output 目录。后续若有更多场景需要类似档案更新（如换工作→work_address），应考虑抽成通用机制
 
 ---
 
@@ -388,7 +435,7 @@ python scripts/view_conversation.py output/<timestamp>/conversation.json -o
 
 > 详细文档：[docs/PROMPT_ROUTING.md](docs/PROMPT_ROUTING.md)
 
-Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:` / `avoidance:`
+Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:` / `procedural_implicit:` / `avoidance:`
 
 ---
 
