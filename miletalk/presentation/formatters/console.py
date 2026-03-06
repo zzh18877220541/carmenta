@@ -582,7 +582,11 @@ class ConsoleOutputFormatter(OutputFormatter):
             user_q = review.get("user_question", "")[:50]
             assistant_a = review.get("assistant_answer", "")[:80]
             
-            # 工具分类颜色
+            print(self._colorize(f"\n  ── 对话对 #{pair_id} ──", "turn"))
+            print(self._colorize(f"  👤 用户: {user_q}...", "detail"))
+            print(self._colorize(f"  🤖 助手: {assistant_a}...", "detail"))
+            
+            # 1. 工具使用
             tool_usage = review.get("tool_usage", {})
             classification = tool_usage.get("classification", "not_applicable")
             cls_emoji_map = {
@@ -593,38 +597,58 @@ class ConsoleOutputFormatter(OutputFormatter):
                 "not_applicable": ("⚪", "detail"),
             }
             cls_emoji, cls_color = cls_emoji_map.get(classification, ("⚪", "detail"))
+            tu_calls = tool_usage.get("tool_calls", [])
+            calls_str = f" → {', '.join(tu_calls)}" if tu_calls else ""
+            print(self._colorize(f"  {cls_emoji} 工具: {classification}{calls_str}", cls_color))
+            for issue in tool_usage.get("issues", []):
+                print(self._colorize(f"     ⚠️  {issue}", "warning"))
             
-            print(self._colorize(f"\n  ── 对话对 #{pair_id} ──", "turn"))
-            print(self._colorize(f"  👤 用户: {user_q}...", "detail"))
-            print(self._colorize(f"  🤖 助手: {assistant_a}...", "detail"))
-            print(self._colorize(f"  {cls_emoji} 工具: {classification}", cls_color))
-            
-            # 工具问题
-            tu_issues = tool_usage.get("issues", [])
-            if tu_issues:
-                for issue in tu_issues:
-                    print(self._colorize(f"     ⚠️  {issue}", "warning"))
-            
-            # 记忆使用
+            # 2. 记忆使用
             mem_usage = review.get("memory_usage", {})
             if mem_usage:
-                mu_score = "✓" if mem_usage.get("score") else "✗"
+                mu_icon = "✓" if mem_usage.get("score") else "✗"
+                mu_color = "turn" if mem_usage.get("score") else "error"
+                print(self._colorize(f"  📚 记忆: {mu_icon}", mu_color))
                 mu_reasoning = mem_usage.get("reasoning", "")
-                mu_issues = mem_usage.get("issues", [])
-                print(self._colorize(f"  📚 记忆: {mu_score}", "turn"))
                 if mu_reasoning:
                     preview = mu_reasoning[:reasoning_max_length]
                     if len(mu_reasoning) > reasoning_max_length:
                         preview += "..."
                     print(self._colorize(f"     💭 {preview}", "detail"))
-                for issue in mu_issues:
+                for issue in mem_usage.get("issues", []):
                     print(self._colorize(f"     ⚠️  {issue}", "warning"))
             
-            # 建议
+            # 3. 回复质量
+            resp_quality = review.get("response_quality", {})
+            if resp_quality:
+                rq_icon = "✓" if resp_quality.get("score") else "✗"
+                rq_color = "turn" if resp_quality.get("score") else "error"
+                rq_issues = resp_quality.get("issues", [])
+                if not resp_quality.get("score") or rq_issues:
+                    print(self._colorize(f"  💬 回复质量: {rq_icon}", rq_color))
+                    for issue in rq_issues:
+                        print(self._colorize(f"     ⚠️  {issue}", "warning"))
+            
+            # 4. 答案准确性
+            answer_acc = review.get("answer_accuracy", {})
+            acc_score = answer_acc.get("score", "not_applicable") if answer_acc else "not_applicable"
+            if acc_score and acc_score != "not_applicable":
+                acc_display = {"correct": "🟢 正确", "partially_correct": "🟡 部分正确", "incorrect": "🔴 错误"}
+                print(self._colorize(f"  🎯 答案准确性: {acc_display.get(acc_score, acc_score)}", "turn"))
+                acc_reasoning = answer_acc.get("reasoning", "")
+                if acc_reasoning:
+                    preview = acc_reasoning[:reasoning_max_length]
+                    if len(acc_reasoning) > reasoning_max_length:
+                        preview += "..."
+                    print(self._colorize(f"     💭 {preview}", "detail"))
+                for issue in answer_acc.get("issues", []):
+                    print(self._colorize(f"     ⚠️  {issue}", "warning"))
+            
+            # 5. 建议
             suggestions = review.get("suggestions", [])
             if suggestions:
                 print(self._colorize(f"  💡 建议:", "turn"))
-                for sug in suggestions[:2]:
+                for sug in suggestions[:3]:
                     print(self._colorize(f"     - {sug}", "detail"))
         
         # 打印总结
@@ -632,30 +656,53 @@ class ConsoleOutputFormatter(OutputFormatter):
         if summary:
             print(self._colorize(f"\n  ── 总结 ──", "turn"))
             
+            # 工具统计
             ts = summary.get("tool_statistics", {})
             if ts:
                 correct = ts.get("correct_calls", 0)
                 errors = ts.get("error_calls", 0)
                 missed = ts.get("missed_calls", 0)
+                unavail = ts.get("tool_unavailable", 0)
                 total = ts.get("total_tool_scenes", 0)
                 if total > 0:
                     rate = correct / total * 100
                     emoji = "🟢" if errors == 0 and missed == 0 else "🔴"
-                    print(self._colorize(f"  {emoji} 工具: {correct}/{total} 正确 ({rate:.0f}%), {errors} 错误, {missed} 遗漏", "assistant" if errors == 0 else "error"))
+                    parts = [f"{correct}/{total} 正确 ({rate:.0f}%)"]
+                    if errors > 0:
+                        parts.append(f"{errors} 错误")
+                    if missed > 0:
+                        parts.append(f"{missed} 遗漏")
+                    if unavail > 0:
+                        parts.append(f"{unavail} 不可用")
+                    print(self._colorize(f"  {emoji} 工具: {', '.join(parts)}", "assistant" if errors == 0 and missed == 0 else "error"))
             
+            # 记忆错误
+            mem_errors = summary.get("memory_errors", 0)
+            if mem_errors > 0:
+                print(self._colorize(f"  🔴 记忆错误: {mem_errors}", "error"))
+            
+            # 记忆测试结果
+            mem_test = summary.get("memory_test_result", "")
+            if mem_test:
+                test_map = {"correct": "🟢 正确", "partially_correct": "🟡 部分正确", "incorrect": "🔴 错误"}
+                print(self._colorize(f"  🧠 记忆测试: {test_map.get(mem_test, mem_test)}", "turn"))
+            
+            # 答案准确性
             acc_score = summary.get("answer_accuracy_score", "")
             if acc_score and acc_score != "not_applicable":
                 acc_map = {"correct": "🟢 正确", "partially_correct": "🟡 部分正确", "incorrect": "🔴 错误"}
-                print(self._colorize(f"  📝 记忆准确性: {acc_map.get(acc_score, acc_score)}", "turn"))
+                print(self._colorize(f"  🎯 答案准确性: {acc_map.get(acc_score, acc_score)}", "turn"))
             
+            # 常见问题
             common_issues = summary.get("common_issues", [])
             if common_issues:
                 print(self._colorize(f"  ⚠️  常见问题: {', '.join(common_issues)}", "warning"))
             
+            # 总体评价
             assessment = summary.get("overall_assessment", "")
             if assessment:
-                assessment_preview = assessment[:150]
-                if len(assessment) > 150:
+                assessment_preview = assessment[:200]
+                if len(assessment) > 200:
                     assessment_preview += "..."
                 print(self._colorize(f"  📝 总体评价: {assessment_preview}", "detail"))
         
