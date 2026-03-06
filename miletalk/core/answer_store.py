@@ -250,6 +250,19 @@ class AnswerStore:
             answer = PreferenceReasoningAnswer(**item)
             self.save_reasoning_answer(answer)
     
+    def list_all_preference_answers(self) -> List[PreferenceAnswer]:
+        """加载所有已存储的偏好答案（供 Reviewer 作为已知偏好上下文）"""
+        results = []
+        if self.preferences_dir.exists():
+            for file_path in sorted(self.preferences_dir.glob("*.json")):
+                try:
+                    with open(file_path, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                    results.append(PreferenceAnswer(**data))
+                except Exception:
+                    pass
+        return results
+
     def clear_all(self):
         """清空所有答案（每次 pipeline 开始时调用）"""
         for directory in [self.schedules_dir, self.preferences_dir, self.avoidance_dir, self.reasoning_dir]:

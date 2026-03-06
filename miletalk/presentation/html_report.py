@@ -62,23 +62,24 @@ def generate_html_report(
 
     # 评审统计
     overall_stats = reviews_data.get("overall_statistics", {}) if reviews_data else {}
-    avg_score = overall_stats.get("average_score")
     review_stats_html = ""
     if reviews_data:
-        reviewed_count = overall_stats.get("total_sessions_reviewed", 0)
-        avg_display = f"{avg_score:.1f}" if avg_score is not None else "N/A"
-        min_score = overall_stats.get("min_score")
-        max_score = overall_stats.get("max_score")
-        min_display = f"{min_score:.1f}" if min_score is not None else "N/A"
-        max_display = f"{max_score:.1f}" if max_score is not None else "N/A"
+        tool_stats = overall_stats.get("tool_statistics", {})
+        tool_acc = tool_stats.get("accuracy_rate", "N/A")
+        mem_rates = overall_stats.get("memory_success_rates", {})
+        mem_items = []
+        for mem_type, stats in mem_rates.items():
+            if stats.get("total", 0) > 0:
+                mem_items.append(f"{mem_type}: {stats.get('rate', 'N/A')}")
+        mem_display = ", ".join(mem_items) if mem_items else "N/A"
         review_stats_html = f"""
         <div class="stat-item">
-            <span class="stat-value">{avg_display}</span>
-            <span class="stat-label">平均评分</span>
+            <span class="stat-value">{tool_acc}</span>
+            <span class="stat-label">工具准确率</span>
         </div>
         <div class="stat-item">
-            <span class="stat-value">{min_display}-{max_display}</span>
-            <span class="stat-label">评分区间</span>
+            <span class="stat-value">{mem_display}</span>
+            <span class="stat-label">记忆成功率</span>
         </div>"""
 
     sessions_html = "\n".join(
@@ -174,11 +175,21 @@ def _render_session(session: Dict, session_num: int, total: int,
     review_badge = ""
     if review:
         summary = review.get("session_summary", {})
-        avg = summary.get("average_score")
-        if avg is not None:
-            score_class = "badge-score-high" if avg >= 4 else ("badge-score-mid" if avg >= 3 else "badge-score-low")
-            review_badge = f'<span class="badge {score_class}">&#x2b50; {avg:.1f}/5</span>'
-        elif summary.get("overall_assessment", "").startswith("本 session 无需"):
+        ts = summary.get("tool_statistics", {})
+        acc_score = summary.get("answer_accuracy_score", "")
+        if ts:
+            err = ts.get("error_calls", 0) + ts.get("missed_calls", 0)
+            total = ts.get("total_tool_scenes", 0)
+            if total > 0 and err == 0:
+                score_class = "badge-score-high"
+                review_badge = f'<span class="badge {score_class}">&#x2705; 工具全对</span>'
+            elif total > 0:
+                score_class = "badge-score-low" if err > 1 else "badge-score-mid"
+                review_badge = f'<span class="badge {score_class}">&#x26a0; 工具错误 {err}/{total}</span>'
+        if acc_score and acc_score != "not_applicable":
+            acc_map = {"correct": "&#x2705;", "partially_correct": "&#x1f7e1;", "incorrect": "&#x274c;"}
+            review_badge += f' <span class="badge badge-info">{acc_map.get(acc_score, "")} 记忆{acc_score}</span>'
+        if not review_badge and summary.get("overall_assessment", "").startswith("本 session 无需"):
             review_badge = '<span class="badge badge-info">&#x23ed; 跳过审核</span>'
 
     # scenario 名称
@@ -563,20 +574,30 @@ def _render_single_review(r: Dict) -> str:
 def _render_review_summary(summary: Dict) -> str:
     """渲染 session 评审总结"""
     total = summary.get("total_turns_reviewed", 0)
-    avg = summary.get("average_score")
     mem_errors = summary.get("memory_errors", 0)
-    tool_hall = summary.get("tool_hallucinations", 0)
     issues = summary.get("common_issues", [])
     assessment = summary.get("overall_assessment", "")
     acc_score = summary.get("answer_accuracy_score", "")
 
-    avg_display = f"{avg:.1f}" if avg is not None else "N/A"
     acc_map = {
         "correct": "&#x2705; 正确",
         "partially_correct": "&#x1f7e1; 部分正确",
         "incorrect": "&#x274c; 错误",
     }
     acc_display = acc_map.get(acc_score, "")
+
+    ts = summary.get("tool_statistics", {})
+    tool_stats_html = ""
+    if ts:
+        correct = ts.get("correct_calls", 0)
+        errors = ts.get("error_calls", 0)
+        missed = ts.get("missed_calls", 0)
+        unavail = ts.get("tool_unavailable", 0)
+        tool_total = ts.get("total_tool_scenes", 0)
+        tool_stats_html = (
+            f"<span>工具: {correct}&#x2705; {errors}&#x274c; {missed}&#x26a0; "
+            f"{unavail}&#x1f6ab; / {tool_total}总</span>"
+        )
 
     issues_html = ""
     if issues:
@@ -588,9 +609,8 @@ def _render_review_summary(summary: Dict) -> str:
                 <div class="review-summary-header">&#x1f4dd; 会话总结</div>
                 <div class="review-summary-stats">
                     <span>审核轮次: {total}</span>
-                    <span>平均评分: {avg_display}/5</span>
+                    {tool_stats_html}
                     <span>记忆错误: {mem_errors}</span>
-                    <span>工具幻觉: {tool_hall}</span>
                     {"<span>准确性: " + acc_display + "</span>" if acc_display else ""}
                 </div>
                 {issues_html}

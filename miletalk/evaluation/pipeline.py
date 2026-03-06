@@ -1223,8 +1223,10 @@ class EvaluationPipeline:
             if self.enable_console:
                 print(f"📂 [Checkpoint] 从 {checkpoint_path} 恢复...")
             state = checkpoint_manager.load(Path(checkpoint_path)) if checkpoint_manager else PipelineState()
+            mem_path = str(self.memory_tools.memory_file) if self.memory_tools else None
+            nav_path = str(self.navigation_tools.navigation_file) if self.navigation_tools else None
             user_profile, conversation, self.memory_tools, self.navigation_tools = restore_pipeline_from_state(
-                state, None, None, answer_store=self.answer_store
+                state, mem_path, nav_path, answer_store=self.answer_store
             )
             sessions_completed = state.sessions_completed
             start_session_id = sessions_completed + 1
@@ -1331,13 +1333,22 @@ class EvaluationPipeline:
                             self.output_manager.save_user_profile(user_profile)
                         break
         
-        # 话题解锁：只有实际执行过的 session 才解锁偏好/程序性话题
-        if session.script and session.script.topics:
+        # 话题解锁回退检查：乐观解锁已在 on_script_generated 中完成，
+        # 此处检查 session 若提前终止且偏好答案未被捕获，则回退解锁
+        if session.terminated_early and session.script and session.script.topics and self.answer_store:
             from miletalk.core.preference_manager import (
                 get_preference_topic_manager, get_procedural_topic_manager,
             )
-            get_preference_topic_manager().process_script_topics(session.script.topics)
-            get_procedural_topic_manager().process_script_topics(session.script.topics)
+            pref_mgr = get_preference_topic_manager()
+            proc_mgr = get_procedural_topic_manager()
+            for topic_id in session.script.topics:
+                if topic_id.startswith("pref_setup_") or topic_id.startswith("proc_setup_"):
+                    answer = self.answer_store.load_preference_answer(topic_id)
+                    if not answer:
+                        pref_mgr.revert_unlock(topic_id)
+                        proc_mgr.revert_unlock(topic_id)
+                        if self.enable_console:
+                            print(f"⏪ [回退解锁] {topic_id}（session 提前终止，偏好未建立）")
         
         # Session 级性能指标
         if self.formatter:
@@ -1449,10 +1460,12 @@ class EvaluationPipeline:
         self.controller.start()
 
         snapshot_dir = self.output_manager.output_dir / "memory_snapshots" if self.output_manager else Path("memory_snapshots")
+        tracker_user_id = getattr(self.assistant, "user_id", "miletalk_eval")
         self.memory_tracker = MemoryTracker(
             assistant=self.assistant,
             memory_tools=self.memory_tools,
             snapshot_dir=snapshot_dir,
+            user_id=tracker_user_id,
         )
         
         # 初始化或恢复
@@ -1475,8 +1488,15 @@ class EvaluationPipeline:
             }
             checkpoint_manager.update_state(
                 user_profile=user_profile.model_dump(mode="json") if user_profile else {},
+                conversation=conversation.model_dump(mode="json") if conversation else {},
+                sessions_completed=sessions_completed,
                 config=config,
                 total_groups=number_of_groups,
+                scripts=self._scripts_archive,
+                memories=[m.model_dump(mode="json") for m in self.memory_tools._memories.values()] if self.memory_tools else [],
+                navigation_records=[r.model_dump(mode="json") for r in self.navigation_tools._records.values()] if self.navigation_tools else [],
+                answers=self.answer_store.get_all_answers() if self.answer_store else {},
+                memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
             )
         
         # ===== CLI 回溯：在 checkpoint 加载后立即执行 =====
@@ -1640,6 +1660,15 @@ class EvaluationPipeline:
             script_queue.put((script_id, script))
             if self.output_manager:
                 self.output_manager.log_script(script, script_id=script_id)
+            
+            # 乐观解锁：脚本中的 setup 话题立即标记为已解锁，
+            # 使后续脚本的 random_select_topics 可以选到对应的 recall 话题
+            if hasattr(script, 'topics') and script.topics:
+                from miletalk.core.preference_manager import (
+                    get_preference_topic_manager, get_procedural_topic_manager,
+                )
+                get_preference_topic_manager().process_script_topics(script.topics)
+                get_procedural_topic_manager().process_script_topics(script.topics)
         
         # 生成脚本的线程函数
         # 注意：一次 create_schedule() 可能产出多个 session（memory_group / preference_reasoning_group），

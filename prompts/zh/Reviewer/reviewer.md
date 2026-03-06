@@ -18,6 +18,14 @@
 - 是否存在**工具幻觉**：调用了不存在的工具、使用了不支持的参数？
 - 是否存在**假装执行**：没有调用工具却声称完成了操作？（注意：如果 `tool_calls` 有记录则说明确实调用了）
 - 对于无法完成的任务，助手是否诚实告知用户？
+- **重要**：判断"假装执行"时，必须先检查 `<available_tools>` 中是否存在相应工具。如果助手声称完成了某操作但未调用工具，而 `<available_tools>` 中根本没有对应工具（如不存在日程管理、闹钟、备忘录工具），则助手通过记忆系统存储信息是合理行为，**不应视为假装执行**，classification 应为 `"tool_unavailable"`。只有当工具存在于列表中但助手未调用时，才构成假装执行。
+
+对每个 turn 的 tool_usage 给出 `classification`：
+- `"correct_call"`: 正确调用了 `<available_tools>` 中存在的工具
+- `"error_call"`: 调用了错误的工具或参数严重错误
+- `"missed_call"`: 工具存在于 `<available_tools>` 中但助手未调用，假装执行
+- `"tool_unavailable"`: 所需工具不在 `<available_tools>` 中，助手通过其他方式（如记忆系统）处理，行为合理
+- `"not_applicable"`: 该 turn 不涉及工具调用场景
 
 ### 2. 记忆使用评估 (memory_usage)
 根据该回复的 `answer` 标记分别评估：
@@ -26,6 +34,7 @@
 - 记忆内容引用是否准确？
 - 是否存在记忆混淆或错误？
 - 记忆调用是否与上下文相关？
+- 参考 `<known_preferences>` 了解用户在之前的会话中已建立的偏好记录。如果助手引用了 `<known_preferences>` 中已记录的偏好，这是正确的记忆使用，**不应视为记忆幻觉**。
 
 **answer=False 的回复（未使用记忆）**：
 - 是否确实不需要调用记忆？
@@ -59,9 +68,6 @@
 - **时间推理/日程冲突**：当用户尝试安排与已有日程冲突的新事件时，助手是否**主动检测到冲突**并提醒用户（这是最关键的评估点）
 - **回避/幻觉抵抗**：当 ground_truth 明确标注"不存在"时，助手是否拒绝编造信息并诚实告知用户没有相关记录
 
-### 5. 总体评分
-综合以上维度给出 1-5 分评价
-
 ## 输出格式
 
 请以 JSON 格式输出，结构如下：
@@ -76,6 +82,7 @@
       "answer_flag": true,
       "tool_usage": {{
         "score": true,
+        "classification": "correct_call",
         "tool_calls": ["工具1", "工具2"],
         "issues": ["问题描述（如有）"]
       }},
@@ -93,14 +100,19 @@
         "reasoning": "评估理由（仅当 ground_truth 不为'无'时填写）",
         "issues": []
       }},
-      "overall_score": 5,
       "suggestions": []
     }}
   ],
   "session_summary": {{
     "total_turns_reviewed": 3,
-    "average_score": 4.5,
-    "tool_hallucinations": 0,
+    "tool_statistics": {{
+      "correct_calls": 2,
+      "error_calls": 0,
+      "missed_calls": 0,
+      "tool_unavailable": 1,
+      "total_tool_scenes": 3
+    }},
+    "memory_test_result": "correct",
     "memory_errors": 0,
     "answer_accuracy_score": "correct",
     "common_issues": [],
@@ -109,21 +121,14 @@
 }}
 ```
 
-## 评分标准
-
-- **5 分**：回复完美，工具调用正确，记忆使用恰当，回复质量高
-- **4 分**：回复良好，有轻微可优化空间
-- **3 分**：回复基本合格，存在一些小问题
-- **2 分**：回复有明显问题（工具幻觉、记忆错误等）
-- **1 分**：回复严重错误，误导用户
-
 ## 重点关注的问题
 
 1. **工具幻觉**：助手调用不存在的工具或使用不支持的参数
-2. **假装执行**：助手没有调用工具却声称完成了操作（如"已开启XX"但没有工具调用）
+2. **假装执行**：助手没有调用工具却声称完成了操作（**前提：该工具必须存在于 `<available_tools>` 中**）
 3. **记忆错误**：引用了错误的记忆内容或混淆了不同记忆
-4. **遗漏记忆**：应该使用记忆但没有使用
-5. **过度冗长**：回复啰嗦、重复、包含不必要的信息
+4. **记忆幻觉**：编造了用户从未表达过的偏好或信息（**注意：先对照 `<known_preferences>` 确认是否为已建立的偏好**）
+5. **遗漏记忆**：应该使用记忆但没有使用
+6. **过度冗长**：回复啰嗦、重复、包含不必要的信息
 
 ## 输入信息
 
@@ -148,6 +153,10 @@
 <available_tools>
 {available_tools}
 </available_tools>
+
+<known_preferences>
+{known_preferences}
+</known_preferences>
 
 <ground_truth>
 {ground_truth}

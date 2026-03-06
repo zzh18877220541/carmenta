@@ -70,6 +70,13 @@ class PreferenceTopicManager:
             return True
         return False
     
+    def revert_unlock(self, topic_id: str) -> bool:
+        """回退解锁（用于 session 提前终止时，偏好实际未建立的情况）"""
+        if topic_id in self._unlocked and self._unlocked[topic_id]:
+            self._unlocked[topic_id] = False
+            return True
+        return False
+    
     def reset(self) -> None:
         """重置所有话题为初始状态"""
         for topic_id, topic in self._topics.items():
@@ -201,6 +208,13 @@ class ProceduralTopicManager:
         if topic_id in self._unlocked:
             self._unlocked[topic_id] = True
             self._assigned.discard(topic_id)
+            return True
+        return False
+    
+    def revert_unlock(self, topic_id: str) -> bool:
+        """回退解锁（用于 session 提前终止时，程序性记忆实际未建立的情况）"""
+        if topic_id in self._unlocked and self._unlocked[topic_id]:
+            self._unlocked[topic_id] = False
             return True
         return False
     

@@ -233,19 +233,74 @@ class OutputManager:
             for session_id in sorted(review_results.keys()):
                 output_data["sessions"].append(review_results[session_id])
             
-            # 计算总体统计
-            all_scores = []
+            # 聚合工具调用统计
+            tool_stats_total = {
+                "correct_calls": 0, "error_calls": 0,
+                "missed_calls": 0, "tool_unavailable": 0,
+                "total_tool_scenes": 0,
+            }
             for session_data in output_data["sessions"]:
                 summary = session_data.get("session_summary", {})
-                avg_score = summary.get("average_score")
-                if avg_score is not None:
-                    all_scores.append(avg_score)
+                ts = summary.get("tool_statistics", {})
+                for key in tool_stats_total:
+                    tool_stats_total[key] += ts.get(key, 0)
+            
+            denominator = tool_stats_total["total_tool_scenes"]
+            tool_stats_total["accuracy_rate"] = (
+                f"{tool_stats_total['correct_calls'] / denominator * 100:.1f}%"
+                if denominator > 0 else "N/A"
+            )
+            
+            # 聚合记忆成功率（按 answer_accuracy_score 分类统计）
+            memory_results = {
+                "schedule_recall": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+                "preference_recall": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+                "procedural_recall": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+                "avoidance": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+                "reasoning": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+            }
+            for session_data in output_data["sessions"]:
+                summary = session_data.get("session_summary", {})
+                acc_score = summary.get("answer_accuracy_score", "not_applicable")
+                if acc_score == "not_applicable":
+                    continue
+                mem_result = summary.get("memory_test_result", "")
+                scenario = session_data.get("scenario", "")
+                
+                # 根据 memory_test_result 或场景名称推断记忆类型
+                mem_type = "schedule_recall"
+                if mem_result:
+                    type_map = {
+                        "preference": "preference_recall",
+                        "procedural": "procedural_recall",
+                        "avoidance": "avoidance",
+                        "reasoning": "reasoning",
+                    }
+                    for key, val in type_map.items():
+                        if key in mem_result:
+                            mem_type = val
+                            break
+                
+                if mem_type in memory_results:
+                    memory_results[mem_type]["total"] += 1
+                    if acc_score == "correct":
+                        memory_results[mem_type]["correct"] += 1
+                    elif acc_score == "partially_correct":
+                        memory_results[mem_type]["partial"] += 1
+                    elif acc_score == "incorrect":
+                        memory_results[mem_type]["incorrect"] += 1
+            
+            for mem_type, stats in memory_results.items():
+                total = stats["total"]
+                stats["rate"] = (
+                    f"{stats['correct'] / total * 100:.0f}%"
+                    if total > 0 else "N/A"
+                )
             
             output_data["overall_statistics"] = {
                 "total_sessions_reviewed": len(review_results),
-                "average_score": sum(all_scores) / len(all_scores) if all_scores else None,
-                "min_score": min(all_scores) if all_scores else None,
-                "max_score": max(all_scores) if all_scores else None,
+                "memory_success_rates": memory_results,
+                "tool_statistics": tool_stats_total,
             }
             
             with file_path.open("w", encoding="utf-8") as f:

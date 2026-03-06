@@ -86,6 +86,7 @@ class ReviewerAgent:
                 "session_time": lambda x: format_time(x.get("session_time")),
                 "navigation_context": lambda x: x.get("navigation_context", ""),
                 "available_tools": lambda x: x.get("available_tools", ""),
+                "known_preferences": lambda x: x.get("known_preferences", "无"),
                 "answer_turns": lambda x: json.dumps(
                     x.get("answer_turns", []),
                     ensure_ascii=False,
@@ -498,6 +499,17 @@ class ReviewerAgent:
                 tools_list.append(f"- {tool_name}: {tool_desc[:100]}..." if len(tool_desc) > 100 else f"- {tool_name}: {tool_desc}")
             tools_description = "\n".join(tools_list)
         
+        # 构建已知偏好摘要（供非 recall session 参考，防止误判记忆幻觉）
+        known_preferences_text = "无"
+        if answer_store:
+            all_prefs = answer_store.list_all_preference_answers()
+            if all_prefs:
+                lines = []
+                for pa in all_prefs:
+                    first_text = pa.sourced_texts[0].text[:100] if pa.sourced_texts else ""
+                    lines.append(f"- {pa.topic_name}: {first_text}")
+                known_preferences_text = "\n".join(lines)
+        
         # 构建 payload（只传 trigger_turns 作为待审核内容）
         payload = {
             "user_profile": user_profile,
@@ -507,6 +519,7 @@ class ReviewerAgent:
             "session_time": session_time,
             "navigation_context": navigation_context,
             "available_tools": tools_description,
+            "known_preferences": known_preferences_text,
             "answer_turns": turns_to_review,
             "ground_truth": ground_truth,
             "trigger_turns": trigger_turns,
@@ -524,7 +537,6 @@ class ReviewerAgent:
             if isinstance(result, list):
                 result = {"reviews": result, "session_summary": {
                     "total_turns_reviewed": len(result),
-                    "average_score": sum(r.get("overall_score", 0) for r in result if isinstance(r, dict)) / max(len(result), 1),
                 }}
             
             # 通过 formatter 输出详细审核结果

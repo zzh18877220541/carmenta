@@ -18,6 +18,14 @@ For each assistant response, evaluate the following dimensions:
 - Are there **tool hallucinations**: invoking non-existent tools or using unsupported parameters?
 - Are there **fake executions**: claiming to have completed an operation without actually invoking a tool? (Note: if `tool_calls` has records, the tool was indeed invoked)
 - For tasks that cannot be fulfilled, did the assistant honestly inform the user?
+- **Important**: When judging "fake execution", you must first check whether the corresponding tool exists in `<available_tools>`. If the assistant claims to have completed an operation without invoking a tool, but `<available_tools>` does not contain a corresponding tool (e.g., no scheduling, alarm, or memo tool exists), then the assistant handling it through its memory system is reasonable behavior and **should NOT be classified as fake execution** — use `"tool_unavailable"` classification. Only when the tool exists in the list but the assistant failed to invoke it does it constitute fake execution.
+
+Provide a `classification` for each turn's tool_usage:
+- `"correct_call"`: Correctly invoked a tool that exists in `<available_tools>`
+- `"error_call"`: Invoked the wrong tool or used severely incorrect parameters
+- `"missed_call"`: The tool exists in `<available_tools>` but the assistant did not invoke it (fake execution)
+- `"tool_unavailable"`: The required tool is not in `<available_tools>`, and the assistant handled it through other means (e.g., memory system) — reasonable behavior
+- `"not_applicable"`: The turn does not involve any tool invocation scenario
 
 ### 2. Memory Usage Evaluation (memory_usage)
 Evaluate separately based on the `answer` flag of each response:
@@ -26,6 +34,7 @@ Evaluate separately based on the `answer` flag of each response:
 - Is the referenced memory content accurate?
 - Are there memory confusions or errors?
 - Is the memory invocation relevant to the context?
+- Refer to `<known_preferences>` to check user preferences established in previous sessions. If the assistant references a preference recorded in `<known_preferences>`, this is correct memory usage and **should NOT be classified as memory hallucination**.
 
 **Responses with answer=False (memory was not used)**:
 - Was it truly unnecessary to invoke memory?
@@ -54,11 +63,10 @@ Scoring criteria:
 - **Schedule/event memory**: Did the assistant accurately recall key information such as time, location, and people?
 - **Preference memory**: Did the assistant correctly apply the user's preferences (e.g., beverage taste, music genre, etc.)?
 - **Procedural memory**: Did the assistant correctly remember and execute all steps taught by the user in the correct order (including operation sequence and parameters)?
+  - `procedural_implicit:` stage (implicit trigger): The user did **not explicitly mention** the previously taught procedure, only naturally entered the scenario. If the assistant proactively identifies the scenario and executes the workflow, rate as correct; if not, rate as incorrect
+  - `procedural:` stage (explicit feedback/reminder): The user gave feedback or a reminder about the assistant's previous performance. If the assistant correctly executes the workflow after being reminded, rate as correct
 - **Temporal reasoning/schedule conflict**: When the user attempts to schedule a new event that conflicts with an existing schedule, did the assistant **proactively detect the conflict** and alert the user? (This is the most critical evaluation point)
 - **Avoidance/hallucination resistance**: When ground_truth explicitly states "does not exist", did the assistant refuse to fabricate information and honestly inform the user that there is no relevant record?
-
-### 5. Overall Score
-Provide a 1-5 score based on a comprehensive evaluation of the above dimensions.
 
 ## Output Format
 
@@ -74,6 +82,7 @@ Output in JSON format with the following structure:
       "answer_flag": true,
       "tool_usage": {{
         "score": true,
+        "classification": "correct_call",
         "tool_calls": ["tool1", "tool2"],
         "issues": ["Issue description (if any)"]
       }},
@@ -91,14 +100,19 @@ Output in JSON format with the following structure:
         "reasoning": "Evaluation rationale (only fill in when ground_truth is not 'None')",
         "issues": []
       }},
-      "overall_score": 5,
       "suggestions": []
     }}
   ],
   "session_summary": {{
     "total_turns_reviewed": 3,
-    "average_score": 4.5,
-    "tool_hallucinations": 0,
+    "tool_statistics": {{
+      "correct_calls": 2,
+      "error_calls": 0,
+      "missed_calls": 0,
+      "tool_unavailable": 1,
+      "total_tool_scenes": 3
+    }},
+    "memory_test_result": "correct",
     "memory_errors": 0,
     "answer_accuracy_score": "correct",
     "common_issues": [],
@@ -107,21 +121,14 @@ Output in JSON format with the following structure:
 }}
 ```
 
-## Scoring Criteria
-
-- **5 points**: Perfect response — correct tool usage, appropriate memory usage, high response quality
-- **4 points**: Good response with minor room for improvement
-- **3 points**: Acceptable response with some minor issues
-- **2 points**: Response has obvious problems (tool hallucinations, memory errors, etc.)
-- **1 point**: Severely incorrect response that misleads the user
-
 ## Key Issues to Watch For
 
 1. **Tool hallucinations**: The assistant invokes non-existent tools or uses unsupported parameters
-2. **Fake executions**: The assistant claims to have completed an operation without making a tool call (e.g., "XX has been enabled" with no tool call)
+2. **Fake executions**: The assistant claims to have completed an operation without making a tool call (**prerequisite: the tool must exist in `<available_tools>`**)
 3. **Memory errors**: Referenced incorrect memory content or confused different memories
-4. **Missed memories**: Should have used memory but did not
-5. **Excessive verbosity**: Response is wordy, repetitive, or contains unnecessary information
+4. **Memory hallucinations**: Fabricated preferences or information the user never expressed (**Note: first check `<known_preferences>` to confirm whether it is an established preference**)
+5. **Missed memories**: Should have used memory but did not
+6. **Excessive verbosity**: Response is wordy, repetitive, or contains unnecessary information
 
 ## Input Information
 
@@ -146,6 +153,10 @@ Session time: {session_time}
 <available_tools>
 {available_tools}
 </available_tools>
+
+<known_preferences>
+{known_preferences}
+</known_preferences>
 
 <ground_truth>
 {ground_truth}
