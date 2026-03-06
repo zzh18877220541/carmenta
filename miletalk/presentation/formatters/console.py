@@ -581,56 +581,44 @@ class ConsoleOutputFormatter(OutputFormatter):
             pair_id = review.get("turn_id", review.get("pair_id", "?"))
             user_q = review.get("user_question", "")[:50]
             assistant_a = review.get("assistant_answer", "")[:80]
-            overall_score = review.get("overall_score", 0)
             
-            # 评分颜色
-            if overall_score >= 4:
-                score_color = "assistant"  # 绿色
-                score_emoji = "🟢"
-            elif overall_score >= 3:
-                score_color = "warning"  # 黄色
-                score_emoji = "🟡"
-            else:
-                score_color = "error"  # 红色
-                score_emoji = "🔴"
+            # 工具分类颜色
+            tool_usage = review.get("tool_usage", {})
+            classification = tool_usage.get("classification", "not_applicable")
+            cls_emoji_map = {
+                "correct_call": ("🟢", "assistant"),
+                "error_call": ("🔴", "error"),
+                "missed_call": ("🔴", "error"),
+                "tool_unavailable": ("🟡", "warning"),
+                "not_applicable": ("⚪", "detail"),
+            }
+            cls_emoji, cls_color = cls_emoji_map.get(classification, ("⚪", "detail"))
             
             print(self._colorize(f"\n  ── 对话对 #{pair_id} ──", "turn"))
             print(self._colorize(f"  👤 用户: {user_q}...", "detail"))
             print(self._colorize(f"  🤖 助手: {assistant_a}...", "detail"))
-            print(self._colorize(f"  {score_emoji} 评分: {overall_score}/5", score_color))
+            print(self._colorize(f"  {cls_emoji} 工具: {classification}", cls_color))
             
-            # 记忆调用正确性
-            correct = review.get("memory_usage_correct", {})
-            correct_score = "✓" if correct.get("score") else "✗"
-            used_memories = correct.get("used_memories", [])
-            issues = correct.get("issues", [])
-            
-            print(self._colorize(f"  📚 记忆正确性: {correct_score}", "turn"))
-            if used_memories:
-                for mem in used_memories[:3]:
-                    mem_preview = mem[:60] if len(mem) > 60 else mem
-                    print(self._colorize(f"     - {mem_preview}...", "detail"))
-            if issues:
-                for issue in issues:
+            # 工具问题
+            tu_issues = tool_usage.get("issues", [])
+            if tu_issues:
+                for issue in tu_issues:
                     print(self._colorize(f"     ⚠️  {issue}", "warning"))
             
-            # 记忆调用合理性
-            reasonable = review.get("memory_usage_reasonable", {})
-            reasonable_score = "✓" if reasonable.get("score") else "✗"
-            reasoning = reasonable.get("reasoning", "")
-            missed = reasonable.get("missed_memories", [])
-            unnecessary = reasonable.get("unnecessary_memories", [])
-            
-            print(self._colorize(f"  🎯 记忆合理性: {reasonable_score}", "turn"))
-            if reasoning:
-                reasoning_preview = reasoning[:reasoning_max_length]
-                if len(reasoning) > reasoning_max_length:
-                    reasoning_preview += "..."
-                print(self._colorize(f"     💭 推理: {reasoning_preview}", "detail"))
-            if missed:
-                print(self._colorize(f"     ❌ 遗漏: {', '.join(missed[:3])}", "warning"))
-            if unnecessary:
-                print(self._colorize(f"     ❌ 多余: {', '.join(unnecessary[:3])}", "warning"))
+            # 记忆使用
+            mem_usage = review.get("memory_usage", {})
+            if mem_usage:
+                mu_score = "✓" if mem_usage.get("score") else "✗"
+                mu_reasoning = mem_usage.get("reasoning", "")
+                mu_issues = mem_usage.get("issues", [])
+                print(self._colorize(f"  📚 记忆: {mu_score}", "turn"))
+                if mu_reasoning:
+                    preview = mu_reasoning[:reasoning_max_length]
+                    if len(mu_reasoning) > reasoning_max_length:
+                        preview += "..."
+                    print(self._colorize(f"     💭 {preview}", "detail"))
+                for issue in mu_issues:
+                    print(self._colorize(f"     ⚠️  {issue}", "warning"))
             
             # 建议
             suggestions = review.get("suggestions", [])
@@ -643,18 +631,22 @@ class ConsoleOutputFormatter(OutputFormatter):
         summary = result.get("session_summary", {})
         if summary:
             print(self._colorize(f"\n  ── 总结 ──", "turn"))
-            avg_score = summary.get("average_score")
-            if avg_score is not None:
-                if avg_score >= 4:
-                    score_emoji = "🟢"
-                    score_color = "assistant"
-                elif avg_score >= 3:
-                    score_emoji = "🟡"
-                    score_color = "warning"
-                else:
-                    score_emoji = "🔴"
-                    score_color = "error"
-                print(self._colorize(f"  {score_emoji} 平均分: {avg_score:.1f}/5", score_color))
+            
+            ts = summary.get("tool_statistics", {})
+            if ts:
+                correct = ts.get("correct_calls", 0)
+                errors = ts.get("error_calls", 0)
+                missed = ts.get("missed_calls", 0)
+                total = ts.get("total_tool_scenes", 0)
+                if total > 0:
+                    rate = correct / total * 100
+                    emoji = "🟢" if errors == 0 and missed == 0 else "🔴"
+                    print(self._colorize(f"  {emoji} 工具: {correct}/{total} 正确 ({rate:.0f}%), {errors} 错误, {missed} 遗漏", "assistant" if errors == 0 else "error"))
+            
+            acc_score = summary.get("answer_accuracy_score", "")
+            if acc_score and acc_score != "not_applicable":
+                acc_map = {"correct": "🟢 正确", "partially_correct": "🟡 部分正确", "incorrect": "🔴 错误"}
+                print(self._colorize(f"  📝 记忆准确性: {acc_map.get(acc_score, acc_score)}", "turn"))
             
             common_issues = summary.get("common_issues", [])
             if common_issues:

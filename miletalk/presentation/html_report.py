@@ -468,26 +468,33 @@ def _render_single_review(r: Dict) -> str:
     turn_id = r.get("turn_id", "?")
     user_q = _escape(r.get("user_question", ""))
     assistant_a = _escape(r.get("assistant_answer", ""))
-    overall_score = r.get("overall_score", 0)
 
-    # 评分星标
-    score_class = "score-high" if overall_score >= 4 else ("score-mid" if overall_score >= 3 else "score-low")
-    stars = "&#x2b50;" * overall_score + "&#x2606;" * (5 - overall_score)
+    # 工具 classification 徽章
+    tool_usage = r.get("tool_usage", {})
+    classification = tool_usage.get("classification", "not_applicable")
+    cls_map = {
+        "correct_call": ("score-high", "&#x2705; 工具正确"),
+        "error_call": ("score-low", "&#x274c; 工具错误"),
+        "missed_call": ("score-low", "&#x26a0; 假装执行"),
+        "tool_unavailable": ("score-mid", "&#x1f6ab; 工具不可用"),
+        "not_applicable": ("score-na", ""),
+    }
+    score_class, cls_label = cls_map.get(classification, ("score-na", ""))
 
     # 各维度
     dims = []
 
     # 工具使用
-    tool_usage = r.get("tool_usage", {})
     if tool_usage:
         tu_icon = "&#x2705;" if tool_usage.get("score") else "&#x274c;"
         tu_calls = tool_usage.get("tool_calls", [])
         tu_issues = tool_usage.get("issues", [])
         calls_text = f" ({', '.join(tu_calls)})" if tu_calls else ""
+        cls_badge = f' <span class="badge badge-info">{_escape(classification)}</span>' if classification != "not_applicable" else ""
         issues_html = "".join(f'<div class="review-issue">&#x26a0; {_escape(i)}</div>' for i in tu_issues)
         dims.append(f"""
             <div class="review-dim">
-                <span class="review-dim-label">{tu_icon} 工具使用{_escape(calls_text)}</span>
+                <span class="review-dim-label">{tu_icon} 工具使用{_escape(calls_text)}{cls_badge}</span>
                 {issues_html}
             </div>""")
 
@@ -558,7 +565,7 @@ def _render_single_review(r: Dict) -> str:
                 <div class="review-item-header">
                     <span class="review-turn-id">Turn {turn_id}</span>
                     {flag_badge}
-                    <span class="review-score {score_class}">{stars} {overall_score}/5</span>
+                    {"<span class='review-score " + score_class + "'>" + cls_label + "</span>" if cls_label else ""}
                 </div>
                 <div class="review-qa">
                     <div class="review-q"><strong>&#x1f464; 用户:</strong> {user_q}</div>

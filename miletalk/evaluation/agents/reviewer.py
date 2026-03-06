@@ -463,8 +463,7 @@ class ReviewerAgent:
                 "reviews": [],
                 "session_summary": {
                     "total_turns_reviewed": 0,
-                    "average_score": None,
-                    "tool_hallucinations": 0,
+                    "tool_statistics": {"correct_calls": 0, "error_calls": 0, "missed_calls": 0, "tool_unavailable": 0, "total_tool_scenes": 0},
                     "memory_errors": 0,
                     "common_issues": [],
                     "overall_assessment": "本 session 没有助手回复"
@@ -552,8 +551,7 @@ class ReviewerAgent:
                 "reviews": [],
                 "session_summary": {
                     "total_turns_reviewed": len(turns_to_review),
-                    "average_score": None,
-                    "tool_hallucinations": 0,
+                    "tool_statistics": {"correct_calls": 0, "error_calls": 0, "missed_calls": 0, "tool_unavailable": 0, "total_tool_scenes": 0},
                     "memory_errors": 0,
                     "common_issues": ["解析失败"],
                     "overall_assessment": f"审核结果解析失败: {str(exc)}"
@@ -567,8 +565,7 @@ class ReviewerAgent:
                 "reviews": [],
                 "session_summary": {
                     "total_turns_reviewed": len(turns_to_review),
-                    "average_score": None,
-                    "tool_hallucinations": 0,
+                    "tool_statistics": {"correct_calls": 0, "error_calls": 0, "missed_calls": 0, "tool_unavailable": 0, "total_tool_scenes": 0},
                     "memory_errors": 0,
                     "common_issues": ["调用失败"],
                     "overall_assessment": f"审核调用失败: {str(exc)}"
