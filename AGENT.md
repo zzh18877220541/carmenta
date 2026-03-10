@@ -68,6 +68,9 @@ agent_memory_evaluation/
 │   │   ├── letta/                   # [Letta] MemGPT 有状态记忆
 │   │   │   ├── server.py            # ASSISTANT_PROTOCOL v1.1 服务器
 │   │   │   └── launcher.py          # 自动启动器
+│   │   ├── fullcontext/             # [FullContext] 长上下文基线（全量历史加载）
+│   │   │   ├── server.py            # ASSISTANT_PROTOCOL v1.1 服务器（端口 8004）
+│   │   │   └── launcher.py          # 自动启动器
 │   │   └── generic/                 # [GenericAPI] 通用 HTTP API 适配器
 │   │       └── adapter.py           # GenericAPIAdapter + ResponseMapper
 │   │
@@ -141,7 +144,8 @@ agent_memory_evaluation/
 │           ├── schedules/           # 日程答案
 │           ├── preferences/         # 偏好答案
 │           ├── avoidance/           # 回避答案
-│           └── reasoning/           # 偏好推理答案
+│           ├── reasoning/           # 偏好推理答案
+│           └── memory_updates/      # 记忆更新答案（新旧版本 truth）
 │
 ├── output/                          # [输出] 自动生成的时间戳子目录
 │   └── yyyy-mm-dd-hh-mm-ss/
@@ -149,7 +153,10 @@ agent_memory_evaluation/
 │       ├── conversation.html        # 可视化 HTML 报告
 │       ├── user_profile.json        # 用户档案
 │       ├── answers.json             # 答案快照
-│       ├── reviews.json             # 审核结果
+│       ├── reviews.json             # 审核结果（含 overall_statistics）
+│       ├── scoring_report.json      # 正式评分报告
+│       ├── case_scores.json         # 每个 case 的明细分数
+│       ├── case_annotations.json    # 每个 case 的标注信息
 │       ├── checkpoint.json          # 断点恢复（含 scripts 存档 + 记忆快照索引）
 │       ├── script.log               # 脚本日志
 │       ├── memory_snapshots/        # 记忆快照（按需保存，s{S}_t{T}.json）
@@ -157,6 +164,7 @@ agent_memory_evaluation/
 │
 └── docs/
     ├── ARCHITECTURE.md              # 核心架构详解
+    ├── EVALUATION_SYSTEM.md         # 评审指标体系（成功率 + 工具分类 + 反幻觉）
     ├── PATCHES.md                   # 技术债与硬编码
     ├── KNOWN_ISSUES.md              # 已知问题与修复
     ├── PROMPT_ROUTING.md            # 提示词路由机制
@@ -171,13 +179,16 @@ agent_memory_evaluation/
 
 > 详细文档：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
-- **评估框架与助手分离**：Pipeline + AssistantInterface 抽象，支持 7 种助手类型（Carmenta / SuperMate / EverMemOS / Mem0 / RAG / Letta / GenericAPI）
+- **评估框架与助手分离**：Pipeline + AssistantInterface 抽象，支持 8 种助手类型（Carmenta / SuperMate / EverMemOS / Mem0 / RAG / Letta / FullContext / GenericAPI）
 - **通用助手接入协议**：[ASSISTANT_PROTOCOL v1.1](docs/ASSISTANT_PROTOCOL.md)，双向黑盒、最小化接口，协议兼容助手（Mem0/RAG/Letta）通过 GenericAPIAdapter 统一接入
 - **服务器自动启动**：`server_launcher.py` 管理协议兼容助手的本地服务器生命周期（启动、健康检查、退出清理）
 - **并行流水线**：Producer-Consumer 模式，Screenwriter 生产脚本，Pipeline 消费生成对话
 - **Pipeline Profile**：支持 `smoke`（冒烟测试）和 `production`（正式测试）两种运行配置
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
+- **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。`PreferenceTopicManager` / `ProceduralTopicManager` 的 `process_selected_topic()` 根据话题状态（`_unlocked` / `_recalled` / `_updated`）自动路由到对应变体（`*UpdateTopic` / `*VerifyTopic`）。Update 阶段用户表达新值替代旧值，Verify 阶段验证助手是否正确使用更新后的值。话题需 `is_updatable=True` 才可进入 update 流程
+- **乐观解锁与回退**：Pipeline `on_script_generated` 中对 setup 话题立即乐观解锁，使后续脚本可选到 recall 话题；`_post_session_processing` 中检测 session 提前终止时通过 `revert_unlock()` 回退
 - **答案预存系统**：AnswerStore 在 setup 阶段按 stage 前缀逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth 做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
+- **评审指标体系**：多维度分类指标替代旧版 1-5 分制。按记忆类型统计 `memory_success_rates`（correct/partial/incorrect），按工具调用分类统计 `tool_statistics`（5种 classification）。Reviewer 注入 `<known_preferences>` 防止已建立偏好被误判为幻觉。详见 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
 - **导航记忆**：隐式埋点 + 阻塞等待触发
 - **程序性记忆**：ProceduralTopic（setup/recall），与偏好同构的解锁机制，触发时注入工作流原文
 - **Skill 系统**：Router → Specialist 模式
@@ -220,6 +231,7 @@ agent_memory_evaluation/
 | Mem0 协议服务器 | `miletalk/assistants/mem0/server.py` | FastAPI (端口 8001) |
 | RAG 协议服务器 | `miletalk/assistants/rag/server.py` | FastAPI (端口 8002, Qwen3-Embedding-8B) |
 | Letta 协议服务器 | `miletalk/assistants/letta/server.py` | FastAPI (端口 8003) |
+| FullContext 协议服务器 | `miletalk/assistants/fullcontext/server.py` | FastAPI (端口 8004, 全量历史加载) |
 | 通用 API 适配 | `miletalk/assistants/generic/adapter.py` | `GenericAPIAdapter`, `ResponseMapper` |
 
 ### 记忆管理
@@ -230,6 +242,16 @@ agent_memory_evaluation/
 | 记忆管理调度（Pipeline 层） | `miletalk/evaluation/memory_manager.py` | `process_memory_for_turn()` |
 | 记忆召回（Carmenta） | `miletalk/assistants/carmenta/recaller.py` | `RecallerAgent.recall()` |
 | 记忆管理判断（Carmenta） | `miletalk/assistants/carmenta/manager.py` | `MemAgent.run()` |
+
+### 记忆更新（Memory Update）
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 话题模型（Update/Verify 变体） | `miletalk/core/models.py` | `Preference{Update,Verify}Topic`, `Procedural{Update,Verify}Topic`, `TopicType.*_UPDATE/*_VERIFY` |
+| 答案 & Truth 解析 | `miletalk/core/answer_store.py` | `MemoryUpdateAnswer`, `resolve_effective_truth()`, `resolve_truth_versions()` |
+| 生命周期路由 & 解锁 | `miletalk/core/preference_manager.py` | `*.process_selected_topic()`, `get_updatable_topics()`, `mark_updated()`, `revert_unlock()` |
+| Pipeline 集成 | `miletalk/evaluation/pipeline.py` | `_capture_user_answer()`, `_apply_topic_manager_lifecycle()`, 乐观解锁 & 回退 |
+| Reviewer 集成 | `miletalk/evaluation/agents/reviewer.py` | `_extract_trigger_turns()`, `_resolve_ground_truth()` |
 
 ### 导航与路况
 
@@ -249,7 +271,7 @@ agent_memory_evaluation/
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 答案存储管理器 | `miletalk/core/answer_store.py` | `AnswerStore` |
-| 答案数据模型 | `miletalk/core/answer_store.py` | `ScheduleAnswer`, `PreferenceAnswer`, `AvoidanceAnswer`, `PreferenceReasoningAnswer`, `SourcedText` |
+| 答案数据模型 | `miletalk/core/answer_store.py` | `ScheduleAnswer`, `PreferenceAnswer`, `AvoidanceAnswer`, `PreferenceReasoningAnswer`, `MemoryUpdateAnswer`, `SourcedText` |
 | 偏好话题查找 | `miletalk/core/answer_store.py` | `build_preference_lookup()`, `get_preference_recall_setup_id()` |
 | 程序性话题查找 | `miletalk/core/answer_store.py` | `build_procedural_lookup()`, `get_procedural_recall_setup_id()` |
 | 答案捕获(日程) | `miletalk/evaluation/pipeline.py` | `_save_schedule_answer()` |
@@ -266,29 +288,28 @@ agent_memory_evaluation/
 | 偏好管理器 | `miletalk/core/preference_manager.py` | `PreferenceTopicManager` |
 | 程序性管理器 | `miletalk/core/preference_manager.py` | `ProceduralTopicManager` |
 
-### 质量审核
+### 质量审核与评审指标
+
+> 详细文档：[docs/EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 记忆调用质量审核 | `miletalk/evaluation/agents/reviewer.py` | `ReviewerAgent.review()` |
+| 已知偏好反幻觉 | `miletalk/evaluation/agents/reviewer.py` | `review()` 中构建 `known_preferences_text` |
+| 已知偏好查询 | `miletalk/core/answer_store.py` | `AnswerStore.list_all_preference_answers()` |
+| 全局聚合（成功率+工具统计） | `miletalk/presentation/output_manager.py` | `save_reviews()` → `overall_statistics` |
+| 正式评分报告 | `miletalk/presentation/output_manager.py` | `save_scoring_report()` |
 | 答案快照输出 | `miletalk/presentation/output_manager.py` | `OutputManager.save_answers()` |
 
 ### Bad Case 重放
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
-| 键盘交互控制器 | `miletalk/utils/pipeline_controller.py` | `KeyboardController`（暂停/恢复/回溯命令） |
-| 回溯请求异常 | `miletalk/utils/pipeline_controller.py` | `RewindRequest` |
-| 按需记忆快照 | `miletalk/utils/memory_tracker.py` | `MemoryTracker.check_and_snapshot()` |
-| 回溯引擎 | `miletalk/utils/rewind.py` | `RewindEngine.rewind_to()` |
-| Script 多态反序列化 | `miletalk/utils/rewind.py` | `_deserialize_script()` |
-| 助手记忆导出 | `miletalk/assistants/interface.py` | `AssistantInterface.export_memories()` |
-| 助手记忆导入 | `miletalk/assistants/interface.py` | `AssistantInterface.import_memories()` |
-| Mem0 记忆快照端点 | `miletalk/assistants/mem0/server.py` | `GET /memories/export`, `POST /memories/import` |
-| Letta 记忆快照端点 | `miletalk/assistants/letta/server.py` | `GET /memories/export`, `POST /memories/import` |
-| GenericAPI 快照调用 | `miletalk/assistants/generic/adapter.py` | `export_memories()`, `import_memories()` |
+| 交互控制 & 回溯引擎 | `miletalk/utils/pipeline_controller.py`, `rewind.py` | `KeyboardController`, `RewindEngine.rewind_to()` |
+| 记忆快照 | `miletalk/utils/memory_tracker.py` | `MemoryTracker.check_and_snapshot()` |
+| 助手记忆导入导出 | `miletalk/assistants/interface.py` + 各 server | `export_memories()`, `import_memories()`, `/memories/export`, `/memories/import` |
 | Pipeline 集成 | `miletalk/evaluation/pipeline.py` | turn 边界检查 + `RewindRequest` 捕获 |
-| CLI 回溯参数 | `scripts/run_pipeline.py` | `--checkpoint <path> --rewind <S> <T>` |
+| CLI 入口 | `scripts/run_pipeline.py` | `--checkpoint <path> --rewind <S> <T>` |
 
 ### 可视化与报告
 
@@ -368,7 +389,7 @@ agent_memory_evaluation/
 | `configs/paths.py` | `PROJECT_ROOT`, `PROMPTS_DIR`, `DATA_DIR`, `OUTPUT_DIR`, `ANSWER_STORE_DIR`, `get_prompts_dir()` |
 | `configs/llm.py` | `AGENT_MODELS`, `AGENT_TEMPERATURES`, `DEFAULT_PROVIDER` |
 | `configs/pipeline.py` | `NUMBER_OF_GROUPS`, `MEMORY_RATIO`, `NAVIGATION_RATIO`, `AVOIDANCE_RATIO`, `ENABLE_CHECKPOINT` |
-| `configs/assistant.py` | `ASSISTANT_TYPE`, Mem0/RAG/Letta API 端点与超时配置 |
+| `configs/assistant.py` | `ASSISTANT_TYPE`, Mem0/RAG/Letta/FullContext API 端点与超时，RAG v2 环境变量（`RAG_EMBEDDING_BACKEND`/`RAG_RETRIEVAL_MODE`/`RAG_CHUNK_STRATEGY` 等） |
 | `configs/topic.py` | `TOPIC_COUNTS`, `RECALL_PRIORITY_PROBABILITY` |
 | `configs/language.py` | `LANGUAGE`（`MILETALK_LANGUAGE` 环境变量，`zh`/`en`，默认 `zh`） |
 | `configs/display.py` | `COLORS`, 调试开关 |
@@ -387,10 +408,11 @@ agent_memory_evaluation/
 - [ ] 是否修改了数据模型？→ 检查提示词和 Agent 代码
 - [ ] 是否新增了 Agent？→ 更新 `configs/llm.py`
 - [ ] 是否新增了记忆类型？→ 参考"新增记忆类型规范"
-- [ ] 是否新增了助手类型？→ 更新 `AssistantType` 枚举和 `configs/assistant.py`
+- [ ] 是否新增了助手类型？→ 更新 `AssistantType` 枚举、`configs/assistant.py` 和 [ARCHITECTURE.md](docs/ARCHITECTURE.md) 助手类型表
 - [ ] 是否新增了面向 LLM 的中文字符串？→ 添加到 `i18n.py` 并使用 `t()` 调用，同时提供英文翻译
 - [ ] 是否新增了提示词文件？→ 在 `prompts/zh/` 和 `prompts/en/` 下同时创建
 - [ ] 是否新增了外部助手类型？→ 考虑实现 `/memories/export` 和 `/memories/import` 端点以支持 Bad Case 重放
+- [ ] 是否修改了评审维度或指标？→ 同步更新 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)、Reviewer 提示词、`output_manager.py` 聚合逻辑和 `console.py`/`html_report.py` 展示逻辑
 
 ---
 
@@ -435,8 +457,8 @@ python scripts/view_conversation.py output/<timestamp>/conversation.json -o
 
 > 详细文档：[docs/PROMPT_ROUTING.md](docs/PROMPT_ROUTING.md)
 
-Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:` / `procedural_implicit:` / `avoidance:`
+Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:` / `procedural_implicit:` / `avoidance:` / `memory_update:` / `memory_update_verify:`
 
 ---
 
-*最后更新：2026-02-28* | [完整更新记录](docs/CHANGELOG.md)
+*最后更新：2026-03-10* | [完整更新记录](docs/CHANGELOG.md)
