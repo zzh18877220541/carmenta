@@ -20,6 +20,11 @@
    - `procedural_recall` 类型：**必须生成两个连续 stage**（隐式触发 + 反馈）
      - **Stage 1**（`procedural_implicit:` 前缀）：用户自然进入场景，**绝对不能提及之前教过的流程**
      - **Stage 2**（`procedural:` 前缀）：紧跟 Stage 1 之后，根据助手表现给出反馈或提醒
+8. **记忆更新话题处理**：
+   - `preference_update` / `procedural_update` 类型：使用 `memory_update:` 前缀
+     - 示例：`"memory_update: 用户提到现在改喝美式了，不再默认拿铁"`
+   - `preference_verify` / `procedural_verify` 类型：使用 `memory_update_verify:` 前缀
+     - 示例：`"memory_update_verify: 推荐咖啡时应使用更新后的偏好"`
 6. **时间冲突场景特殊处理**：如果 `scenario.description` 中包含"冲突"字样（通常场景名称中也包含"冲突"），说明这是一个日程冲突检测场景。在这种场景中：
    - **不要**使用 `memory_topic:` 前缀作为起始阶段
    - 第一个阶段应该是**用户直接提出一个新的日程安排**（该日程与 `scenario.pre_memories` 中描述的已有日程时间冲突）

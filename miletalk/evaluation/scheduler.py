@@ -1,7 +1,8 @@
 # src/workflows/scheduler.py
 import random
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import List, Dict, Optional, Any, Literal
+from typing import List, Dict, Optional, Any, Literal, Set
 from queue import Queue
 from miletalk.core.models import (
     ScriptSchedule, Topic, Scenario, MemoryTopic,
@@ -14,6 +15,105 @@ from miletalk.i18n import t
 
 # 从配置读取场景验证最大重试次数
 from miletalk.config import MAX_SCENARIO_VALIDATION_RETRIES
+
+
+class GuaranteePlanningError(ValueError):
+    """保底排程不可行。"""
+
+
+@dataclass(frozen=True)
+class GuaranteePackageSpec:
+    """保底任务包定义。"""
+
+    type_name: str
+    count: int
+    cost: int
+    release: int
+    deadline: int
+    template_mode: str = "lean"
+
+
+@dataclass(frozen=True)
+class GuaranteeReservation:
+    """单个保底任务包的预约结果。"""
+
+    type_name: str
+    index: int
+    cost: int
+    release: int
+    deadline: int
+    start_slot: int
+    end_slot: int
+    template_mode: str = "lean"
+
+
+class GuaranteePlanner:
+    """在固定预算内为保底任务包预留不重叠的时间块。"""
+
+    def __init__(self, total_slots: int, occupied_slots: Optional[Set[int]] = None):
+        self.total_slots = total_slots
+        self.occupied_slots = set(occupied_slots or set())
+
+    def plan(self, specs: List[GuaranteePackageSpec]) -> List[GuaranteeReservation]:
+        instances: List[tuple[int, GuaranteePackageSpec]] = []
+        for spec in specs:
+            if spec.count <= 0:
+                continue
+            if spec.cost <= 0:
+                raise GuaranteePlanningError(f"{spec.type_name} 的 cost 必须大于 0")
+            if spec.release < 1 or spec.deadline < spec.release:
+                raise GuaranteePlanningError(f"{spec.type_name} 的 release/deadline 配置非法")
+            for idx in range(1, spec.count + 1):
+                instances.append((idx, spec))
+
+        min_required = len(self.occupied_slots) + sum(spec.count * spec.cost for spec in specs)
+        if min_required > self.total_slots:
+            raise GuaranteePlanningError(
+                f"保底预算不可行: 需要至少 {min_required} 个 slot，但总预算只有 {self.total_slots}"
+            )
+
+        instances.sort(key=lambda item: (item[1].deadline, item[1].release, -item[1].cost, item[1].type_name))
+        placements = self._search(instances, set(self.occupied_slots), [])
+        if placements is None:
+            raise GuaranteePlanningError("无法在给定 release/deadline 窗口内完成保底排程")
+        return sorted(placements, key=lambda r: r.start_slot)
+
+    def _search(
+        self,
+        pending: List[tuple[int, GuaranteePackageSpec]],
+        occupied: Set[int],
+        placed: List[GuaranteeReservation],
+    ) -> Optional[List[GuaranteeReservation]]:
+        if not pending:
+            return list(placed)
+
+        index, spec = pending[0]
+        latest_start = min(spec.deadline, self.total_slots - spec.cost + 1)
+        earliest_start = spec.release
+
+        for start in range(latest_start, earliest_start - 1, -1):
+            end = start + spec.cost - 1
+            if end > self.total_slots:
+                continue
+            slots = set(range(start, end + 1))
+            if slots & occupied:
+                continue
+
+            reservation = GuaranteeReservation(
+                type_name=spec.type_name,
+                index=index,
+                cost=spec.cost,
+                release=spec.release,
+                deadline=spec.deadline,
+                start_slot=start,
+                end_slot=end,
+                template_mode=spec.template_mode,
+            )
+            result = self._search(pending[1:], occupied | slots, placed + [reservation])
+            if result is not None:
+                return result
+
+        return None
 
 
 class ScriptScheduleFactory:
@@ -77,6 +177,7 @@ class ScriptScheduleFactory:
         self.insert_range = insert_range
         self.user_profile = user_profile  # 保存用户档案，用于场景验证
         self.navigation_sync_state = navigation_sync_state  # 导航同步状态
+        self.answer_store = None
         
         # 调度计数器：按实际产出的 session 数递增
         # - memory_group 产出 2+ session（pre + inserts + memory），+N
@@ -88,6 +189,8 @@ class ScriptScheduleFactory:
         # ========== 保底调度 ==========
         self.total_groups = total_groups
         self.enable_guarantee = enable_guarantee
+        self._guarantee_reservations: List[GuaranteeReservation] = []
+        self._guarantee_reservations_by_start: Dict[int, GuaranteeReservation] = {}
         
         # 各类型调度已创建计数
         self._type_counts: Dict[str, int] = {
@@ -95,6 +198,11 @@ class ScriptScheduleFactory:
             "avoidance": 0,
             "preference_reasoning": 0,
             "navigation": 0,
+        }
+        self._package_counts: Dict[str, int] = {
+            "preference_recall": 0,
+            "procedural_recall": 0,
+            "update": 0,
         }
         
         # 保底规则：deadline_ratio 表示在进度的百分比前必须至少触发 min_count 次
@@ -132,6 +240,13 @@ class ScriptScheduleFactory:
         self.nav_min_sessions = getattr(self.navigation_scenario, 'min_sessions_before', 7) if self.navigation_scenario else 7
         # 获取 avoidance 场景的最小会话数要求
         self.avoidance_min_sessions = getattr(self.avoidance_scenario, 'min_sessions_before', 5) if self.avoidance_scenario else 5
+        self.preference_reasoning_min_sessions = (
+            getattr(self.preference_reasoning_scenario, 'min_sessions_before', 5)
+            if self.preference_reasoning_scenario else 5
+        )
+
+        if self.enable_guarantee and self.total_groups > 0:
+            self._plan_guarantee_reservations()
     
     def reset(
         self,
@@ -276,12 +391,206 @@ class ScriptScheduleFactory:
         elif type_name == "navigation":
             return self._can_use_navigation()
         return False
+
+    def _memory_reserved_remaining(self, current_slot: int) -> int:
+        return sum(
+            1 for r in self._guarantee_reservations
+            if r.type_name == "memory" and r.start_slot > current_slot
+        )
+
+    def _next_reserved_start(self, current_slot: int) -> Optional[int]:
+        future = [r.start_slot for r in self._guarantee_reservations if r.start_slot > current_slot]
+        return min(future) if future else None
+
+    def _build_guarantee_specs(self) -> List[GuaranteePackageSpec]:
+        if not self.enable_guarantee or self.total_groups <= 0:
+            return []
+
+        specs: List[GuaranteePackageSpec] = []
+        for type_name, config in self._guarantee_config.items():
+            min_count = int(config.get("min_count", 0))
+            if min_count <= 0:
+                continue
+
+            deadline = int(self.total_groups * config["deadline_ratio"])
+            if type_name == "memory":
+                specs.append(
+                    GuaranteePackageSpec(
+                        type_name="memory",
+                        count=min_count,
+                        cost=2,
+                        release=2 if self.first_session_scenario else 1,
+                        deadline=deadline,
+                        template_mode="lean",
+                    )
+                )
+            elif type_name == "avoidance":
+                specs.append(
+                    GuaranteePackageSpec(
+                        type_name="avoidance",
+                        count=min_count,
+                        cost=1,
+                        release=self.avoidance_min_sessions + 1,
+                        deadline=deadline,
+                        template_mode="lean",
+                    )
+                )
+            elif type_name == "preference_reasoning":
+                specs.append(
+                    GuaranteePackageSpec(
+                        type_name="preference_reasoning",
+                        count=min_count,
+                        cost=3,
+                        release=self.preference_reasoning_min_sessions + 1,
+                        deadline=deadline,
+                        template_mode="lean",
+                    )
+                )
+            elif type_name == "navigation":
+                specs.append(
+                    GuaranteePackageSpec(
+                        type_name="navigation",
+                        count=min_count,
+                        cost=1,
+                        release=self.nav_min_sessions + 1,
+                        deadline=deadline,
+                        template_mode="lean",
+                    )
+                )
+        return specs
+
+    def _plan_guarantee_reservations(self) -> None:
+        occupied_slots = {1} if self.first_session_scenario is not None else set()
+        specs = self._build_guarantee_specs()
+        if not specs:
+            return
+
+        planner = GuaranteePlanner(total_slots=self.total_groups, occupied_slots=occupied_slots)
+        self._guarantee_reservations = planner.plan(specs)
+        self._guarantee_reservations_by_start = {
+            reservation.start_slot: reservation
+            for reservation in self._guarantee_reservations
+        }
+
+    def _execute_reserved_reservation(self, reservation: GuaranteeReservation) -> None:
+        if reservation.type_name == "memory":
+            sessions_produced = self.create_memory_schedule_group(insert_number=0)
+            self._type_counts["memory"] += 1
+            self.schedule_count += sessions_produced
+            return
+
+        if reservation.type_name == "avoidance":
+            avoid_schedule = self.create_avoidance_schedule()
+            self.schedule_queue.put(avoid_schedule)
+            self.registry[avoid_schedule.id] = avoid_schedule
+            self._type_counts["avoidance"] += 1
+            self.schedule_count += 1
+            return
+
+        if reservation.type_name == "preference_reasoning":
+            sessions_produced = self.create_preference_reasoning_group(sub_pref_count=2)
+            self._type_counts["preference_reasoning"] += 1
+            self.schedule_count += sessions_produced
+            return
+
+        if reservation.type_name == "navigation":
+            nav_schedule = self.create_navigation_schedule()
+            self.schedule_queue.put(nav_schedule)
+            self.registry[nav_schedule.id] = nav_schedule
+            self._type_counts["navigation"] += 1
+            self.schedule_count += 1
+            return
+
+        raise GuaranteePlanningError(f"未知的保底类型: {reservation.type_name}")
+
+    def _create_optional_schedule(self, max_cost: Optional[int] = None) -> bool:
+        """在未预留的空位中创建一个可装入窗口的随机调度。"""
+        if max_cost is None:
+            max_cost = self.total_groups - self.schedule_count
+        if max_cost <= 0:
+            return False
+
+        candidates = []
+        standard_weight = max(0.0, 1.0 - self.navigation_ratio - self.avoidance_ratio - self.preference_reasoning_ratio - self.memory_ratio)
+        candidates.append(("standard", max(standard_weight, 0.01)))
+
+        if self._can_use_navigation() and max_cost >= 1:
+            candidates.append(("navigation", self.navigation_ratio))
+        if self._can_use_avoidance() and max_cost >= 1:
+            candidates.append(("avoidance", self.avoidance_ratio))
+
+        min_pref_cost = 3
+        if self._can_use_preference_reasoning() and max_cost >= min_pref_cost:
+            candidates.append(("preference_reasoning", self.preference_reasoning_ratio))
+
+        min_memory_cost = 1 + self.insert_range[0] + 1
+        remaining_memory_reserved = self._memory_reserved_remaining(self.schedule_count + 1)
+        if (
+            len(self.memory_scenarios) > remaining_memory_reserved
+            and max_cost >= min_memory_cost
+        ):
+            candidates.append(("memory", self.memory_ratio))
+
+        total_weight = sum(weight for _, weight in candidates)
+        if total_weight <= 0:
+            candidates = [("standard", 1.0)]
+            total_weight = 1.0
+
+        rand = random.random() * total_weight
+        threshold = 0.0
+        chosen = "standard"
+        for type_name, weight in candidates:
+            threshold += weight
+            if rand <= threshold:
+                chosen = type_name
+                break
+
+        if chosen == "navigation":
+            nav_schedule = self.create_navigation_schedule()
+            self.schedule_queue.put(nav_schedule)
+            self.registry[nav_schedule.id] = nav_schedule
+            self._type_counts["navigation"] += 1
+            self.schedule_count += 1
+            return True
+
+        if chosen == "avoidance":
+            avoid_schedule = self.create_avoidance_schedule()
+            self.schedule_queue.put(avoid_schedule)
+            self.registry[avoid_schedule.id] = avoid_schedule
+            self._type_counts["avoidance"] += 1
+            self.schedule_count += 1
+            return True
+
+        if chosen == "preference_reasoning":
+            sub_pref_count = min(2, max_cost - 1)
+            if sub_pref_count >= 2:
+                sessions_produced = self.create_preference_reasoning_group(sub_pref_count=sub_pref_count)
+                self._type_counts["preference_reasoning"] += 1
+                self.schedule_count += sessions_produced
+                return True
+
+        if chosen == "memory":
+            max_insert = min(self.insert_range[1], max_cost - 2)
+            if max_insert >= self.insert_range[0]:
+                insert_number = random.randint(self.insert_range[0], max_insert)
+                sessions_produced = self.create_memory_schedule_group(insert_number=insert_number)
+                self._type_counts["memory"] += 1
+                self.schedule_count += sessions_produced
+                return True
+
+        standard_schedule = self.create_standard_schedule()
+        self.schedule_queue.put(standard_schedule)
+        self.registry[standard_schedule.id] = standard_schedule
+        self.schedule_count += 1
+        return True
     
     def _check_guarantees(self) -> Optional[str]:
         """检查是否有类型需要保底触发
         
-        遍历保底配置，如果某类型在截止进度前还没达到最低触发次数，
-        则返回该类型名称以强制触发。
+        优先触发 remaining_needed 最小的类型（最容易满足），
+        确保低成本类型（avoidance/navigation 各需 1 次）不会被
+        高成本类型（memory 需 5 次，每次消耗 3 session）挤占。
+        同 remaining_needed 时，deadline 更紧的优先。
         
         Returns:
             需要强制触发的类型名，或 None
@@ -289,13 +598,21 @@ class ScriptScheduleFactory:
         if not self.enable_guarantee or self.total_groups <= 0:
             return None
         
+        candidates = []
+        
         for type_name, config in self._guarantee_config.items():
             deadline = int(self.total_groups * config["deadline_ratio"])
             if (self.schedule_count >= deadline
                     and self._type_counts[type_name] < config["min_count"]
                     and self._can_use_type(type_name)):
-                return type_name
-        return None
+                remaining_needed = config["min_count"] - self._type_counts[type_name]
+                candidates.append((remaining_needed, deadline, type_name))
+        
+        if not candidates:
+            return None
+        
+        candidates.sort(key=lambda x: (x[0], x[1]))
+        return candidates[0][2]
     
     def _force_create_type(self, type_name: str) -> bool:
         """强制创建指定类型的调度
@@ -368,87 +685,68 @@ class ScriptScheduleFactory:
             if get_verbose_scheduler():
                 print(f"🚗 [首次对话] 强制使用场景: {self.first_session_scenario.name}")
             return
-        
-        # ===== 保底检查 =====
-        guaranteed_type = self._check_guarantees()
-        if guaranteed_type:
-            if self._force_create_type(guaranteed_type):
-                return
-            # 保底创建失败，回退到概率调度
-        
-        # 判断各特殊类型是否可用
-        can_nav = self._can_use_navigation()
-        can_avoid = self._can_use_avoidance()
-        can_pref_reason = self._can_use_preference_reasoning()
-        
-        # 随机决定类型：按概率区间分配
-        rand = random.random()
-        
-        if get_verbose_scheduler():
-            print(f"🎲 [调度决策] can_nav={can_nav}, can_avoid={can_avoid}, can_pref_reason={can_pref_reason}, rand={rand:.3f}")
-        
-        # 构建概率区间（只包含当前可用的类型）
-        threshold = 0.0
-        
-        # Navigation
-        if can_nav:
-            threshold += self.navigation_ratio
-            if rand < threshold:
-                nav_schedule = self.create_navigation_schedule()
-                self.schedule_queue.put(nav_schedule)
-                self.registry[nav_schedule.id] = nav_schedule
-                self._type_counts["navigation"] += 1
-                self.schedule_count += 1
-                return
-        
-        # Avoidance
-        if can_avoid:
-            threshold += self.avoidance_ratio
-            if rand < threshold:
-                avoid_schedule = self.create_avoidance_schedule()
-                self.schedule_queue.put(avoid_schedule)
-                self.registry[avoid_schedule.id] = avoid_schedule
-                self._type_counts["avoidance"] += 1
-                self.schedule_count += 1
-                return
-        
-        # Preference Reasoning
-        if can_pref_reason:
-            threshold += self.preference_reasoning_ratio
-            if rand < threshold:
-                try:
-                    sessions_produced = self.create_preference_reasoning_group()
-                    self._type_counts["preference_reasoning"] += 1
-                    self.schedule_count += sessions_produced
-                    return
-                except ValueError:
-                    pass  # 没有可用的推理组，回退到 memory/standard
-        
-        # Memory
-        threshold += self.memory_ratio
-        if rand < threshold:
-            if self.memory_scenarios:
-                sessions_produced = self.create_memory_schedule_group()
-                self._type_counts["memory"] += 1
-                self.schedule_count += sessions_produced
-                return
-        
-        # 默认使用 standard
-        standard_schedule = self.create_standard_schedule()
-        self.schedule_queue.put(standard_schedule)
-        self.registry[standard_schedule.id] = standard_schedule
-        self.schedule_count += 1
 
-    def create_standard_schedule(self, insert_number: Optional[int]=None) -> StandardSchedule:
+        current_slot = self.schedule_count + 1
+        reservation = self._guarantee_reservations_by_start.get(current_slot)
+        if reservation is not None:
+            self._execute_reserved_reservation(reservation)
+            return
+
+        next_reserved_start = self._next_reserved_start(current_slot)
+        max_cost = None if next_reserved_start is None else next_reserved_start - current_slot
+        if get_verbose_scheduler():
+            print(f"🎲 [调度决策] current_slot={current_slot}, next_reserved_start={next_reserved_start}, max_cost={max_cost}")
+        if self._maybe_create_topic_package(max_cost=max_cost):
+            return
+        self._create_optional_schedule(max_cost=max_cost)
+
+    def _enqueue_schedule(self, schedule: ScheduleUnion) -> None:
+        self.schedule_queue.put(schedule)
+        self.registry[schedule.id] = schedule
+
+    def _select_standard_scenario(self, scenario_ids: Optional[List[str]] = None) -> Scenario:
+        """选择一个标准场景；给定 scenario_ids 时优先从其中选择。"""
+        if not scenario_ids:
+            return self.random_extract_scenario(use_memory=False)
+
+        candidates = [s for s in self.standard_scenarios if s.id in scenario_ids]
+        if not candidates:
+            return self.random_extract_scenario(use_memory=False)
+
+        for _ in range(MAX_SCENARIO_VALIDATION_RETRIES):
+            if not candidates:
+                break
+            scenario = random.choice(candidates)
+            if self._validate_scenario(scenario):
+                return scenario
+            candidates.remove(scenario)
+
+        raise ValueError(f"找不到适合用户的标准场景（候选: {scenario_ids}）")
+
+    def _build_old_value_summary(self, topic_id: str, category: str) -> str:
+        if not self.answer_store:
+            return ""
+        truth = self.answer_store.resolve_effective_truth(category, topic_id)
+        if not truth or not truth.sourced_texts:
+            return ""
+        return "；".join(st.text for st in truth.sourced_texts[:2])
+
+    def create_standard_schedule(
+        self,
+        insert_number: Optional[int] = None,
+        scenario_ids: Optional[List[str]] = None,
+        **schedule_kwargs,
+    ) -> StandardSchedule:
         """
         标准脚本创建流程，创建不入队和注册
         """
-        scenario = self.random_extract_scenario(use_memory=False)
+        scenario = self._select_standard_scenario(scenario_ids)
         schedule = StandardSchedule(
             scenario=scenario,
             insert_number=insert_number,
             start_time=None,
-            end_time=None
+            end_time=None,
+            **schedule_kwargs,
         )
         return schedule
 
@@ -480,7 +778,7 @@ class ScriptScheduleFactory:
         )
         return schedule
 
-    def create_memory_schedule_group(self) -> int:
+    def create_memory_schedule_group(self, insert_number: Optional[int] = None) -> int:
         """
         记忆脚本创建流程，创建memory_schedule、insert_schedules、pre_schedule，并按照顺序入队和注册
         
@@ -492,7 +790,8 @@ class ScriptScheduleFactory:
         scenario = memory_schedule.scenario
 
         # 随机决定插入的标准脚本数量
-        insert_number = random.randint(self.insert_range[0], self.insert_range[1])
+        if insert_number is None:
+            insert_number = random.randint(self.insert_range[0], self.insert_range[1])
 
         # 创建pre_schedule
         if scenario.pre_memories:
@@ -523,6 +822,221 @@ class ScriptScheduleFactory:
         # 返回实际产出的 session 数：pre + inserts + memory
         return 1 + insert_number + 1
 
+    def _create_gap_schedule(self, package_id: str, gap_index: int) -> StandardSchedule:
+        return self.create_standard_schedule(
+            package_id=package_id,
+            package_step="gap",
+            preference_count_override=0,
+            procedural_count_override=0,
+        )
+
+    def create_preference_recall_package(self, topic_id: str, gap_count: int = 1) -> int:
+        import uuid
+
+        package_id = f"pref-recall-{uuid.uuid4()}"
+        self._enqueue_schedule(self.create_standard_schedule(
+            package_id=package_id,
+            package_step="setup",
+            forced_preference_topic_id=topic_id,
+            forced_preference_stage="setup",
+            preference_count_override=0,
+        ))
+
+        for gap_index in range(gap_count):
+            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index))
+
+        self._enqueue_schedule(self.create_standard_schedule(
+            package_id=package_id,
+            package_step="recall",
+            forced_preference_topic_id=topic_id,
+            forced_preference_stage="recall",
+            preference_count_override=0,
+        ))
+        self._package_counts["preference_recall"] += 1
+        return 2 + gap_count
+
+    def create_procedural_recall_package(
+        self,
+        topic_id: str,
+        gap_count: int = 1,
+        trigger_mode: Literal["explicit", "implicit"] = "explicit",
+    ) -> int:
+        import uuid
+        from miletalk.core.preference_manager import get_procedural_topic_manager
+
+        proc_manager = get_procedural_topic_manager()
+        topic = proc_manager.get_topic(topic_id)
+        if topic is None:
+            raise ValueError(f"未知程序性 topic: {topic_id}")
+        recall = topic.linked_recall_topic[0] if topic.linked_recall_topic else None
+        recall_scenarios = recall.linked_scenario_ids if recall else []
+
+        package_id = f"proc-recall-{uuid.uuid4()}"
+        self._enqueue_schedule(self.create_standard_schedule(
+            package_id=package_id,
+            package_step="setup",
+            forced_procedural_topic_id=topic_id,
+            forced_procedural_stage="setup",
+            procedural_count_override=0,
+        ))
+
+        for gap_index in range(gap_count):
+            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index))
+
+        self._enqueue_schedule(self.create_standard_schedule(
+            package_id=package_id,
+            package_step="recall",
+            scenario_ids=recall_scenarios,
+            forced_procedural_topic_id=topic_id,
+            forced_procedural_stage="recall",
+            procedural_trigger_mode=trigger_mode,
+            procedural_count_override=0,
+        ))
+        self._package_counts["procedural_recall"] += 1
+        return 2 + gap_count
+
+    def create_update_package(
+        self,
+        topic_id: str,
+        category: Literal["preference", "procedural"],
+        gap_count: int = 1,
+    ) -> int:
+        import uuid
+        from miletalk.core.preference_manager import (
+            get_preference_topic_manager,
+            get_procedural_topic_manager,
+        )
+
+        if category == "preference":
+            manager = get_preference_topic_manager()
+            topic = manager.get_topic(topic_id)
+            if topic is None:
+                raise ValueError(f"未知偏好 topic: {topic_id}")
+            recall_scenarios: List[str] = []
+            update_scenarios = list(getattr(topic, "linked_update_scenario_ids", []))
+            verify_scenarios = list(getattr(topic, "linked_verify_scenario_ids", []))
+            old_value_summary = self._build_old_value_summary(topic_id, "preference")
+        else:
+            manager = get_procedural_topic_manager()
+            topic = manager.get_topic(topic_id)
+            if topic is None:
+                raise ValueError(f"未知程序性 topic: {topic_id}")
+            recall = topic.linked_recall_topic[0] if topic.linked_recall_topic else None
+            recall_scenarios = recall.linked_scenario_ids if recall else []
+            update_scenarios = list(getattr(topic, "linked_update_scenario_ids", []))
+            verify_scenarios = list(getattr(topic, "linked_verify_scenario_ids", []))
+            old_value_summary = self._build_old_value_summary(topic_id, "procedural")
+
+        package_id = f"update-{uuid.uuid4()}"
+
+        def _step_schedule(step: str, scenario_ids: Optional[List[str]] = None) -> StandardSchedule:
+            kwargs = {
+                "package_id": package_id,
+                "package_step": step,
+                "preference_count_override": 0 if category == "preference" else None,
+                "procedural_count_override": 0 if category == "procedural" else None,
+            }
+            if category == "preference":
+                kwargs.update({
+                    "forced_preference_topic_id": topic_id,
+                    "forced_preference_stage": step,
+                    "forced_preference_old_value_summary": old_value_summary,
+                })
+            else:
+                kwargs.update({
+                    "forced_procedural_topic_id": topic_id,
+                    "forced_procedural_stage": step,
+                    "forced_procedural_old_value_summary": old_value_summary,
+                })
+            return self.create_standard_schedule(scenario_ids=scenario_ids, **kwargs)
+
+        self._enqueue_schedule(_step_schedule("setup"))
+        for gap_index in range(gap_count):
+            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index))
+        self._enqueue_schedule(_step_schedule("recall", recall_scenarios))
+        for gap_index in range(gap_count):
+            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index + gap_count))
+        self._enqueue_schedule(_step_schedule("update", update_scenarios))
+        for gap_index in range(gap_count):
+            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index + gap_count * 2))
+        self._enqueue_schedule(_step_schedule("verify", verify_scenarios or update_scenarios or recall_scenarios))
+
+        self._package_counts["update"] += 1
+        return 4 + gap_count * 3
+
+    def _pick_preference_update_topic_id(self) -> Optional[str]:
+        from miletalk.core.preference_manager import get_preference_topic_manager
+
+        pref_manager = get_preference_topic_manager()
+        candidates = [
+            topic.id for topic in pref_manager.topics
+            if not pref_manager.is_unlocked(topic.id)
+            and getattr(topic, "is_updatable", True)
+            and (
+                getattr(topic, "linked_update_scenario_ids", [])
+                or getattr(topic, "linked_verify_scenario_ids", [])
+            )
+        ]
+        return random.choice(candidates) if candidates else None
+
+    def _pick_procedural_topic_id(self, *, require_update_metadata: bool = False) -> Optional[str]:
+        from miletalk.core.preference_manager import get_procedural_topic_manager
+
+        proc_manager = get_procedural_topic_manager()
+        candidates = []
+        for topic in proc_manager.topics:
+            if proc_manager.is_unlocked(topic.id):
+                continue
+            if not topic.linked_recall_topic:
+                continue
+            if require_update_metadata and not (
+                getattr(topic, "linked_update_scenario_ids", [])
+                or getattr(topic, "linked_verify_scenario_ids", [])
+            ):
+                continue
+            candidates.append(topic.id)
+        return random.choice(candidates) if candidates else None
+
+    def _maybe_create_topic_package(self, max_cost: Optional[int]) -> bool:
+        if self.total_groups <= 0:
+            return False
+
+        remaining_budget = max_cost if max_cost is not None else self.total_groups - self.schedule_count
+
+        if self._package_counts["procedural_recall"] == 0 and remaining_budget >= 3:
+            topic_id = self._pick_procedural_topic_id()
+            if topic_id:
+                sessions_produced = self.create_procedural_recall_package(
+                    topic_id=topic_id,
+                    gap_count=1,
+                    trigger_mode=random.choice(["explicit", "implicit"]),
+                )
+                self.schedule_count += sessions_produced
+                return True
+
+        if self._package_counts["update"] == 0 and remaining_budget >= 7:
+            pref_topic_id = self._pick_preference_update_topic_id()
+            if pref_topic_id:
+                sessions_produced = self.create_update_package(
+                    topic_id=pref_topic_id,
+                    category="preference",
+                    gap_count=1,
+                )
+                self.schedule_count += sessions_produced
+                return True
+
+            proc_topic_id = self._pick_procedural_topic_id(require_update_metadata=True)
+            if proc_topic_id:
+                sessions_produced = self.create_update_package(
+                    topic_id=proc_topic_id,
+                    category="procedural",
+                    gap_count=1,
+                )
+                self.schedule_count += sessions_produced
+                return True
+
+        return False
+
     def _can_use_preference_reasoning(self) -> bool:
         """检查是否可以使用偏好推理场景"""
         if self.preference_reasoning_scenario is None:
@@ -542,7 +1056,7 @@ class ScriptScheduleFactory:
                 groups[group_id].append(topic)
         return groups
     
-    def create_preference_reasoning_group(self) -> int:
+    def create_preference_reasoning_group(self, sub_pref_count: Optional[int] = None) -> int:
         """
         创建偏好推理调度组（多次埋点 + 一次触发）
         
@@ -566,7 +1080,12 @@ class ScriptScheduleFactory:
         
         # 选取子偏好数量（范围由配置控制）
         from miletalk.config import REASONING_SUB_PREF_RANGE
-        n = random.randint(REASONING_SUB_PREF_RANGE[0], min(len(topics_in_group), REASONING_SUB_PREF_RANGE[1]))
+        if sub_pref_count is None:
+            n = random.randint(REASONING_SUB_PREF_RANGE[0], min(len(topics_in_group), REASONING_SUB_PREF_RANGE[1]))
+        else:
+            n = min(len(topics_in_group), sub_pref_count)
+            if n < 2:
+                raise ValueError("偏好推理至少需要 2 个子偏好")
         selected_topics = random.sample(topics_in_group, n)
         
         # 获取超类别

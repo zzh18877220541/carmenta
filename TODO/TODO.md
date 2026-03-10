@@ -54,4 +54,4 @@
 - [x] 优化角色互换的避免和检查
 
 - [ ] bad case的重放
-- [ ] rag letta mem0  SuperMate 目前就做这四个的实验
+- [ ] rag letta mem0 SuperMate 目前就做这四个的实验

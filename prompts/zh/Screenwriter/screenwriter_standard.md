@@ -30,6 +30,12 @@
      - 示例（晚高峰回家场景 + 晚间下班流程 recall）：
        - Stage 1: `"procedural_implicit: 下班上车，自然地告知助手要导航回家"` / user_description: `"procedural_implicit: 你下班了，让面壁同学导航回家，不要提起之前教过的操作流程"`
        - Stage 2: `"procedural: 根据助手是否主动执行了下班流程给出反馈或提醒"` / user_description: `"procedural: 如果面壁同学刚才主动执行了之前教过的下班流程，你表示认可；如果没有，你提醒它'我之前教过你下班后该怎么操作的吧'"`
+7. **记忆更新话题处理**：
+   - `preference_update` / `procedural_update` 类型：使用 `memory_update:` 前缀，设计让用户自然提到偏好或流程发生了变化
+     - 话题描述中包含旧值信息，用于让你知道"用户以前说的是什么"
+     - 示例：`"memory_update: 用户提到现在改喝美式了，不再默认拿铁"`
+   - `preference_verify` / `procedural_verify` 类型：使用 `memory_update_verify:` 前缀，测试助手是否使用了更新后的值
+     - 示例：`"memory_update_verify: 推荐咖啡时，助手应使用更新后的偏好"`
 
 ## 你的工作步骤（内部思考，不要输出）
 

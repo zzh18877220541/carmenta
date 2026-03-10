@@ -1,30 +1,37 @@
 """
-RAG 协议兼容服务器 - 基于向量检索的车机助手
+RAG 协议兼容服务器 — 基于向量检索 + BM25 混合检索的车机助手
 
 符合 ASSISTANT_PROTOCOL.md v1.1 协议的 HTTP 服务器。
-使用 TEI (Text Embeddings Inference) + Qwen3-Embedding-8B 进行向量检索。
 
-依赖：pip install openai fastapi uvicorn requests
+架构改造依据 27 篇论文实验配置的最佳实践：
+- Embedding: text-embedding-3-small (OpenAI) 或 bge-base-en-v1.5 (本地)
+- 向量存储: FAISS (持久化)
+- 检索: Dense + BM25 + RRF 混合 (可配置)
+- 分块: turn / session / fixed_token 三种策略 (可配置)
 
-端口：8002（避免与 mem0 的 8001 冲突）
+依赖：pip install openai fastapi uvicorn faiss-cpu rank-bm25 numpy
 
-启动步骤：
-1. 先启动 TEI 服务（Qwen3-Embedding-8B）：
-   docker run --gpus all -p 8080:80 -v hf_cache:/data \\
-       ghcr.io/huggingface/text-embeddings-inference:1.7.2 \\
-       --model-id Qwen/Qwen3-Embedding-8B --dtype float16
+端口：8002
 
-2. 再启动 RAG 服务：
-   python -m miletalk.assistants.rag.server
+环境变量：
+    BASE_URL            LLM API 地址
+    API_KEY             LLM API Key
+    LLM_MODEL           LLM 模型名称
+    RAG_EMBEDDING_BACKEND   embedding 后端: openai (默认) | bge
+    RAG_RETRIEVAL_MODE      检索模式: dense | sparse | hybrid (默认)
+    RAG_CHUNK_STRATEGY      分块策略: turn (默认) | session | fixed_token
+    RAG_CHUNK_SIZE          fixed_token 分块大小 (默认 512)
+    RAG_CHUNK_OVERLAP       fixed_token 重叠大小 (默认 64)
+    RAG_TOP_K               检索 top-k (默认 5)
+    RAG_PERSIST_DIR         FAISS 持久化目录 (默认 .rag_data)
 """
 
 import os
 import json
-import math
 import logging
-import requests
 from datetime import datetime
-from typing import Dict, Any, Optional, List, Tuple
+from typing import Dict, Any, Optional, List
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -38,183 +45,62 @@ def _t(key: str, **kwargs):
     from miletalk.i18n import t
     return t(key, **kwargs)
 
+
 # ============================================================
 # 配置
 # ============================================================
 
-# LLM 配置
 BASE_URL = os.getenv("BASE_URL", "https://api.openai.com/v1")
 API_KEY = os.getenv("API_KEY")
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
-
-# TEI 服务地址（Qwen3-Embedding-8B）
-TEI_ENDPOINT = os.getenv("TEI_ENDPOINT", "http://localhost:8080")
-
 RAG_TOP_K = int(os.getenv("RAG_TOP_K", "5"))
+RAG_PERSIST_DIR = os.getenv("RAG_PERSIST_DIR", ".rag_data")
 
 # ============================================================
-# 客户端初始化（延迟加载）
+# 延迟初始化的全局对象
 # ============================================================
 
 _llm_client = None
+_embedding_backend = None
 
 
 def get_llm_client():
-    """延迟初始化 LLM 客户端"""
     global _llm_client
     if _llm_client is None:
         from openai import OpenAI
         _llm_client = OpenAI(base_url=BASE_URL, api_key=API_KEY)
-        logger.info(f"LLM 客户端初始化成功: {BASE_URL}")
+        logger.info(f"LLM 客户端初始化: {BASE_URL} / {LLM_MODEL}")
     return _llm_client
 
 
-# ============================================================
-# 简单向量存储（内存）
-# ============================================================
-
-class SimpleVectorStore:
-    """
-    简单的内存向量存储
-    使用余弦相似度进行检索
-    """
-    
-    def __init__(self):
-        self.documents: List[str] = []
-        self.embeddings: List[List[float]] = []
-        self.metadata: List[Dict] = []
-    
-    def add(self, text: str, embedding: List[float], metadata: Dict = None):
-        """添加文档到存储"""
-        self.documents.append(text)
-        self.embeddings.append(embedding)
-        self.metadata.append(metadata or {})
-    
-    def search(self, query_embedding: List[float], top_k: int = 3) -> List[Tuple[str, float, Dict]]:
-        """
-        使用余弦相似度搜索最相关的文档
-        
-        Returns:
-            List of (document, similarity_score, metadata)
-        """
-        if not self.embeddings:
-            return []
-        
-        similarities = []
-        for i, doc_embedding in enumerate(self.embeddings):
-            sim = self._cosine_similarity(query_embedding, doc_embedding)
-            similarities.append((self.documents[i], sim, self.metadata[i], i))
-        
-        # 按相似度降序排序
-        similarities.sort(key=lambda x: x[1], reverse=True)
-        
-        # 返回 top_k 结果
-        return [(doc, sim, meta) for doc, sim, meta, _ in similarities[:top_k]]
-    
-    def clear(self):
-        """清空存储"""
-        self.documents = []
-        self.embeddings = []
-        self.metadata = []
-    
-    def __len__(self):
-        return len(self.documents)
-    
-    @staticmethod
-    def _cosine_similarity(vec1: List[float], vec2: List[float]) -> float:
-        """计算余弦相似度"""
-        if len(vec1) != len(vec2):
-            return 0.0
-        
-        dot_product = sum(a * b for a, b in zip(vec1, vec2))
-        norm1 = math.sqrt(sum(a * a for a in vec1))
-        norm2 = math.sqrt(sum(b * b for b in vec2))
-        
-        if norm1 == 0 or norm2 == 0:
-            return 0.0
-        
-        return dot_product / (norm1 * norm2)
-
-
-# 用户向量存储（每个用户一个独立的存储）
-_user_stores: Dict[str, SimpleVectorStore] = {}
-
-
-def get_user_store(user_id: str) -> SimpleVectorStore:
-    """获取用户的向量存储（不存在则创建）"""
-    if user_id not in _user_stores:
-        _user_stores[user_id] = SimpleVectorStore()
-    return _user_stores[user_id]
+def get_embedding():
+    global _embedding_backend
+    if _embedding_backend is None:
+        from miletalk.assistants.rag.embedding import get_embedding_backend
+        _embedding_backend = get_embedding_backend()
+    return _embedding_backend
 
 
 # ============================================================
-# Embedding 函数（TEI + Qwen3-Embedding-8B）
+# 用户级检索器管理
 # ============================================================
 
-# Qwen3 推荐的检索指令
-QUERY_INSTRUCT = "Given a user query, retrieve relevant conversation history"
+_user_retrievers: Dict[str, "HybridRetriever"] = {}
 
 
-def get_embedding(text: str, is_query: bool = False) -> List[float]:
-    """
-    通过 TEI 获取 embedding（Qwen3-Embedding-8B）
-    
-    Args:
-        text: 要编码的文本
-        is_query: 是否是查询文本（查询使用 instruct-aware 功能）
-    """
-    try:
-        # Qwen3 推荐：查询使用 instruct，文档不使用
-        if is_query:
-            input_text = f"Instruct: {QUERY_INSTRUCT}\nQuery: {text}"
-        else:
-            input_text = text
-        
-        response = requests.post(
-            f"{TEI_ENDPOINT}/embed",
-            json={"inputs": input_text},
-            headers={"Content-Type": "application/json"},
-            timeout=30
+def get_user_retriever(user_id: str):
+    from miletalk.assistants.rag.retriever import HybridRetriever
+    if user_id not in _user_retrievers:
+        emb = get_embedding()
+        persist = Path(RAG_PERSIST_DIR) / user_id if RAG_PERSIST_DIR else None
+        retriever = HybridRetriever(
+            dimension=emb.dimension,
+            persist_dir=str(persist) if persist else None,
         )
-        response.raise_for_status()
-        
-        # TEI 返回格式: [[embedding]] 或 [embedding]
-        result = response.json()
-        if isinstance(result, list) and len(result) > 0:
-            if isinstance(result[0], list):
-                return result[0]
-            return result
-        return []
-    except Exception as e:
-        logger.error(f"TEI Embedding 获取失败: {e}")
-        return []
-
-
-def get_embeddings_batch(texts: List[str], is_query: bool = False) -> List[List[float]]:
-    """
-    通过 TEI 批量获取 embeddings
-    """
-    if not texts:
-        return []
-    
-    try:
-        # 应用指令格式
-        if is_query:
-            input_texts = [f"Instruct: {QUERY_INSTRUCT}\nQuery: {t}" for t in texts]
-        else:
-            input_texts = texts
-        
-        response = requests.post(
-            f"{TEI_ENDPOINT}/embed",
-            json={"inputs": input_texts},
-            headers={"Content-Type": "application/json"},
-            timeout=60
-        )
-        response.raise_for_status()
-        return response.json()
-    except Exception as e:
-        logger.error(f"TEI 批量 Embedding 获取失败: {e}")
-        return [[] for _ in texts]
+        if persist:
+            retriever.load()
+        _user_retrievers[user_id] = retriever
+    return _user_retrievers[user_id]
 
 
 # ============================================================
@@ -225,15 +111,14 @@ _tools_cache = None
 
 
 def get_openai_tools():
-    """从 miletalk.core.tools 获取工具并转换为 OpenAI Function Calling 格式"""
     global _tools_cache
     if _tools_cache is not None:
         return _tools_cache
-    
+
     try:
         from langchain_core.utils.function_calling import convert_to_openai_function
         from miletalk.core.tools import get_all_tools
-        
+
         tools = get_all_tools()
         openai_tools = []
         for tool in tools:
@@ -242,7 +127,7 @@ def get_openai_tools():
                 openai_tools.append({"type": "function", "function": openai_func})
             except Exception as e:
                 logger.warning(f"工具 {tool.name} 转换失败: {e}")
-        
+
         logger.info(f"加载了 {len(openai_tools)} 个工具")
         _tools_cache = openai_tools
         return openai_tools
@@ -252,22 +137,49 @@ def get_openai_tools():
 
 
 def execute_tool(name: str, arguments: Dict[str, Any], current_time: datetime = None) -> str:
-    """执行工具调用"""
     try:
         from miletalk.core.tools import get_tool_by_name, set_current_time
-        
+
         if current_time:
             set_current_time(current_time)
-        
+
         tool = get_tool_by_name(name)
         if tool is None:
             return json.dumps({"error": f"{_t('unknown_tool')}: {name}"}, ensure_ascii=False)
-        
+
         result = tool.invoke(arguments)
         return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
     except Exception as e:
         logger.error(f"工具执行失败: {name} - {e}")
         return json.dumps({"error": f"{_t('tool_exec_failed')}: {str(e)}"}, ensure_ascii=False)
+
+
+# ============================================================
+# 分块辅助
+# ============================================================
+
+def _index_chunks(user_id: str, chunks):
+    """将 chunks 批量索引到检索器"""
+    if not chunks:
+        return
+    retriever = get_user_retriever(user_id)
+    emb = get_embedding()
+
+    texts = [c.text for c in chunks]
+    embeddings = emb.embed_batch(texts)
+
+    valid_texts = []
+    valid_embeddings = []
+    valid_metadata = []
+    for text, embedding, chunk in zip(texts, embeddings, chunks):
+        if embedding:
+            valid_texts.append(text)
+            valid_embeddings.append(embedding)
+            valid_metadata.append(chunk.metadata)
+
+    if valid_texts:
+        retriever.add_batch(valid_texts, valid_embeddings, valid_metadata)
+        logger.info(f"索引 {len(valid_texts)} 个 chunk (user={user_id}, 总量={len(retriever)})")
 
 
 # ============================================================
@@ -302,89 +214,77 @@ class SessionRequest(BaseModel):
 
 app = FastAPI(
     title="RAG Assistant Protocol Server",
-    description="基于向量检索的车机助手服务，符合 MileTalk Assistant Protocol v1.1",
-    version="1.0.0",
+    description="基于混合检索 (FAISS + BM25 + RRF) 的车机助手，符合 MileTalk Assistant Protocol v1.1",
+    version="2.0.0",
 )
 
-# 会话状态
 _sessions: Dict[str, Dict] = {}
-# 会话历史（用于 RAG 索引）
 _session_history: Dict[str, List[Dict]] = {}
 
 
 @app.get("/health")
 async def health():
-    """健康检查端点"""
-    health_info = {
+    emb = get_embedding()
+    retrieval_mode = os.getenv("RAG_RETRIEVAL_MODE", "hybrid")
+    chunk_strategy = os.getenv("RAG_CHUNK_STRATEGY", "turn")
+    return {
         "status": "ok",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "llm_model": LLM_MODEL,
-        "embedding": "Qwen3-Embedding-8B (TEI)",
-        "tei_endpoint": TEI_ENDPOINT,
+        "embedding": emb.name,
+        "retrieval_mode": retrieval_mode,
+        "chunk_strategy": chunk_strategy,
+        "top_k": RAG_TOP_K,
     }
-    
-    # 检查 TEI 服务状态
-    try:
-        resp = requests.get(f"{TEI_ENDPOINT}/health", timeout=5)
-        health_info["tei_status"] = "ok" if resp.status_code == 200 else "error"
-    except Exception as e:
-        health_info["tei_status"] = f"unreachable: {str(e)}"
-    
-    return health_info
 
 
 @app.post("/reset")
 async def reset(request: ResetRequest):
-    """重置用户数据"""
     user_id = request.user_id
-    
+
     if request.target in ["all", "memory"]:
-        # 清空向量存储
-        if user_id in _user_stores:
-            _user_stores[user_id].clear()
-            logger.info(f"已清空用户 {user_id} 的向量存储")
-    
+        if user_id in _user_retrievers:
+            _user_retrievers[user_id].clear()
+            logger.info(f"已清空用户 {user_id} 的检索器")
+
     if request.target in ["all", "conversation"]:
-        # 清空会话历史
         keys_to_delete = [k for k in _session_history if k.startswith(user_id)]
         for k in keys_to_delete:
             del _session_history[k]
-        
-        # 清空会话状态
         session_keys = [k for k in _sessions if k.startswith(user_id)]
         for k in session_keys:
             del _sessions[k]
-    
+
     return {"success": True, "message": f"User {user_id} data has been reset"}
 
 
 @app.post("/chat")
 async def chat(request: ChatRequest):
     """
-    核心对话接口 - RAG 增强
-    
+    核心对话接口 — RAG 增强
+
     流程：
-    1. 索引历史对话到向量存储
-    2. 检索相关上下文
-    3. 构建增强提示词
-    4. LLM 生成回复（支持 Function Calling）
+    1. 检索相关历史上下文 (Dense + BM25 + RRF)
+    2. 构建增强 prompt
+    3. LLM 生成回复 (Function Calling)
+    4. 按分块策略索引当前轮次
     """
     try:
         current_time = datetime.fromisoformat(request.current_time)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid current_time format")
-    
-    # ===== 同步跨进程状态（pipeline 进程 → server 子进程） =====
+
+    # ===== 同步跨进程状态 =====
     try:
         from miletalk.core.tools import set_current_time, set_world_context, set_recent_conversation, set_navigation_tools, get_navigation_tools
-        
+
         set_current_time(current_time)
         set_world_context(
             user_city=request.user_city or _t("unknown"),
             scenario_description=request.scenario_description or "",
         )
         set_recent_conversation(request.recent_conversation or "")
-        
+
         if request.current_location:
             from miletalk.core.amap_client import set_stage_locations, is_navigation_initialized
             from miletalk.core.models import Location
@@ -394,7 +294,7 @@ async def chat(request: ChatRequest):
                 loc = Location(type="origin", name=name, coordinates=tuple(coords[:2]))
                 if not is_navigation_initialized():
                     set_stage_locations([loc])
-        
+
         from miletalk.core.navigationtools import NavigationTools
         if get_navigation_tools() is None:
             set_navigation_tools(NavigationTools())
@@ -402,35 +302,33 @@ async def chat(request: ChatRequest):
             get_navigation_tools().load_records()
     except Exception as e:
         logger.warning(f"同步跨进程状态失败: {e}")
-    
+
     user_id = request.user_id
     session_key = f"{user_id}:{request.session_id}" if request.session_id else user_id
-    
-    # 获取用户的向量存储
-    store = get_user_store(user_id)
-    
-    # 获取会话历史
+
+    retriever = get_user_retriever(user_id)
+
     if session_key not in _session_history:
         _session_history[session_key] = []
     history = _session_history[session_key]
-    
-    # 1. 检索相关上下文（如果有历史数据）
+
+    # ===== 1. 检索相关上下文 =====
     retrieved_context = ""
-    if len(store) > 0:
-        # 使用 is_query=True 来启用 Qwen3 的 instruct-aware 功能
-        query_embedding = get_embedding(request.message, is_query=True)
+    if len(retriever) > 0:
+        emb = get_embedding()
+        query_embedding = emb.embed(request.message)
         if query_embedding:
-            results = store.search(query_embedding, top_k=RAG_TOP_K)
+            results = retriever.search(
+                query=request.message,
+                query_embedding=query_embedding,
+                top_k=RAG_TOP_K,
+            )
             if results:
-                context_parts = []
-                for doc, score, meta in results:
-                    if score > 0.3:  # 降低阈值，Qwen3 的相似度分布可能不同
-                        context_parts.append(f"- {doc} (相似度: {score:.2f})")
-                if context_parts:
-                    retrieved_context = "\n".join(context_parts)
-                    logger.info(f"检索到 {len(context_parts)} 条相关上下文")
-    
-    # 2. 构建系统提示词（从文件加载）
+                context_parts = [f"- {doc}" for doc, score, meta in results]
+                retrieved_context = "\n".join(context_parts)
+                logger.info(f"检索到 {len(results)} 条上下文 (mode={retriever.mode})")
+
+    # ===== 2. 构建系统提示词 =====
     from miletalk.configs.paths import get_prompts_dir
     prompt_path = get_prompts_dir("RAG") / "rag_system.md"
     with open(prompt_path, "r", encoding="utf-8") as f:
@@ -440,24 +338,19 @@ async def chat(request: ChatRequest):
     if retrieved_context:
         system_prompt += f"\n\n## {_t('rag_context_header')}\n{retrieved_context}\n"
 
-    # 3. 构建消息
+    # ===== 3. 构建消息 =====
     messages = [{"role": "system", "content": system_prompt}]
-    
-    # 添加近几轮对话历史（保持连贯性）
     recent_history = history[-6:] if len(history) > 6 else history
     for turn in recent_history:
         messages.append(turn)
-    
-    # 添加当前用户消息
     messages.append({"role": "user", "content": request.message})
-    
-    # 4. LLM 调用 + Function Calling
+
+    # ===== 4. LLM 调用 + Function Calling =====
     llm = get_llm_client()
     tool_calls_log = []
     max_iterations = 5
-    
     tools = get_openai_tools()
-    
+
     for _ in range(max_iterations):
         try:
             response = llm.chat.completions.create(
@@ -472,77 +365,71 @@ async def chat(request: ChatRequest):
             return {
                 "success": False,
                 "response": f"{_t('error_prefix')}{str(e)}",
-                "error": str(e)
+                "error": str(e),
             }
-        
+
         assistant_message = response.choices[0].message
-        
-        # 如果没有工具调用，结束循环
+
         if not assistant_message.tool_calls:
             break
-        
-        # 处理工具调用
+
         messages.append(assistant_message)
-        
+
         for tool_call in assistant_message.tool_calls:
             tool_name = tool_call.function.name
             try:
                 tool_args = json.loads(tool_call.function.arguments)
             except json.JSONDecodeError:
                 tool_args = {}
-            
-            # 执行工具
+
             tool_result_str = execute_tool(tool_name, tool_args, current_time)
-            
-            # 解析结果用于记录
+
             try:
                 tool_result = json.loads(tool_result_str)
             except json.JSONDecodeError:
                 tool_result = tool_result_str
-            
+
             tool_calls_log.append({
                 "name": tool_name,
                 "arguments": tool_args,
-                "result": tool_result
+                "result": tool_result,
             })
-            
+
             logger.info(f"工具调用: {tool_name}({tool_args}) -> {tool_result_str[:200]}")
-            
+
             messages.append({
                 "role": "tool",
                 "tool_call_id": tool_call.id,
-                "content": tool_result_str
+                "content": tool_result_str,
             })
-    
-    # 5. 提取最终回复
+
+    # ===== 5. 提取回复 =====
     final_response = assistant_message.content or ""
-    
-    # 6. 保存对话到历史
+
+    # ===== 6. 保存对话历史 =====
     history.append({"role": "user", "content": request.message})
     history.append({"role": "assistant", "content": final_response})
-    
-    # 7. 将对话添加到向量存储（用于后续检索）
-    # 索引用户消息（is_query=False，作为文档存储）
-    user_embedding = get_embedding(request.message, is_query=False)
-    if user_embedding:
-        store.add(
-            f"{_t('rag_user_prefix')}: {request.message}",
-            user_embedding,
-            {"role": "user", "time": current_time.isoformat()}
-        )
-    
-    # 索引助手回复
-    if final_response:
-        assistant_embedding = get_embedding(final_response, is_query=False)
-        if assistant_embedding:
-            store.add(
-                f"{_t('rag_assistant_prefix')}: {final_response}",
-                assistant_embedding,
-                {"role": "assistant", "time": current_time.isoformat()}
-            )
-    
-    logger.info(f"向量存储大小: {len(store)}")
-    
+
+    # ===== 7. 按分块策略索引 =====
+    from miletalk.assistants.rag.chunking import (
+        get_chunk_strategy, ChunkStrategy,
+        chunk_turn, chunk_session, chunk_fixed_token,
+        get_chunk_size, get_chunk_overlap,
+    )
+
+    strategy = get_chunk_strategy()
+    turn_meta = {"time": current_time.isoformat(), "session": session_key}
+
+    if strategy == ChunkStrategy.TURN:
+        chunks = chunk_turn(request.message, final_response, turn_meta)
+        _index_chunks(user_id, chunks)
+    # session 和 fixed_token 在 /session/end 时索引
+
+    # 持久化
+    retriever.save()
+
+    logger.info(f"检索器大小: {len(retriever)}")
+
     return {
         "success": True,
         "response": final_response,
@@ -552,42 +439,66 @@ async def chat(request: ChatRequest):
 
 @app.post("/session/start")
 async def session_start(request: SessionRequest):
-    """会话开始"""
     session_key = f"{request.user_id}:{request.session_id}"
     _sessions[session_key] = {
         "start_time": request.current_time or datetime.now().isoformat(),
-        "turns": 0
+        "turns": 0,
     }
-    
-    # 初始化会话历史
     if session_key not in _session_history:
         _session_history[session_key] = []
-    
+
     logger.info(f"会话开始: {session_key}")
     return {"success": True, "session_id": request.session_id}
 
 
 @app.post("/session/end")
 async def session_end(request: SessionRequest):
-    """会话结束"""
     session_key = f"{request.user_id}:{request.session_id}"
-    session_info = _sessions.pop(session_key, {})
-    turns = len(_session_history.get(session_key, [])) // 2
-    
-    logger.info(f"会话结束: {session_key}, 共 {turns} 轮对话")
+    _sessions.pop(session_key, {})
+    history = _session_history.get(session_key, [])
+    turns = len(history) // 2
+
+    # session / fixed_token 策略在会话结束时索引
+    from miletalk.assistants.rag.chunking import (
+        get_chunk_strategy, ChunkStrategy,
+        chunk_session, chunk_fixed_token,
+        get_chunk_size, get_chunk_overlap,
+    )
+
+    strategy = get_chunk_strategy()
+    session_meta = {"session": session_key, "time": request.current_time or datetime.now().isoformat()}
+
+    if strategy == ChunkStrategy.SESSION and history:
+        chunks = chunk_session(history, session_meta)
+        _index_chunks(request.user_id, chunks)
+        retriever = get_user_retriever(request.user_id)
+        retriever.save()
+    elif strategy == ChunkStrategy.FIXED_TOKEN and history:
+        chunks = chunk_fixed_token(
+            history, session_meta,
+            chunk_size=get_chunk_size(),
+            chunk_overlap=get_chunk_overlap(),
+        )
+        _index_chunks(request.user_id, chunks)
+        retriever = get_user_retriever(request.user_id)
+        retriever.save()
+
+    logger.info(f"会话结束: {session_key}, {turns} 轮, 分块策略={strategy.value}")
     return {
         "success": True,
-        "session_summary": _t("session_summary", turns=turns)
+        "session_summary": _t("session_summary", turns=turns),
     }
 
 
 @app.get("/capabilities")
 async def capabilities():
-    """能力声明端点"""
+    emb = get_embedding()
+    retrieval_mode = os.getenv("RAG_RETRIEVAL_MODE", "hybrid")
+    chunk_strategy = os.getenv("RAG_CHUNK_STRATEGY", "turn")
     return {
         "protocol_version": "1.1",
         "assistant_name": "RAGAssistant",
-        "assistant_version": "1.0.0",
+        "assistant_version": "2.0.0",
         "response_format": {
             "text_field": "response",
             "tool_calls": {
@@ -596,23 +507,19 @@ async def capabilities():
                 "structure": {
                     "name_field": "name",
                     "args_fields": ["arguments"],
-                    "result_field": "result"
-                }
+                    "result_field": "result",
+                },
             },
-            "memory_operations": {
-                "enabled": False
-            }
+            "memory_operations": {"enabled": False},
         },
         "features": {
             "time_injection": True,
             "session_management": True,
             "rag_retrieval": True,
-            "embedding": {
-                "model": "Qwen/Qwen3-Embedding-8B",
-                "tei_endpoint": TEI_ENDPOINT,
-                "instruct_aware": True,
-            },
-        }
+            "embedding": {"model": emb.name, "dimension": emb.dimension},
+            "retrieval_mode": retrieval_mode,
+            "chunk_strategy": chunk_strategy,
+        },
     }
 
 
@@ -622,16 +529,22 @@ async def capabilities():
 
 if __name__ == "__main__":
     import uvicorn
-    
+
     if not API_KEY:
         logger.warning("API_KEY 未设置，LLM 调用可能失败")
-    
-    logger.info("=" * 50)
-    logger.info("启动 RAG Assistant 服务...")
-    logger.info(f"LLM: {BASE_URL} / {LLM_MODEL}")
-    logger.info(f"Embedding: Qwen3-Embedding-8B (TEI)")
-    logger.info(f"TEI 端点: {TEI_ENDPOINT}")
-    logger.info(f"RAG Top-K: {RAG_TOP_K}")
-    logger.info("=" * 50)
-    
+
+    emb = get_embedding()
+    retrieval_mode = os.getenv("RAG_RETRIEVAL_MODE", "hybrid")
+    chunk_strategy = os.getenv("RAG_CHUNK_STRATEGY", "turn")
+
+    logger.info("=" * 60)
+    logger.info("启动 RAG Assistant v2.0 服务...")
+    logger.info(f"  LLM:       {BASE_URL} / {LLM_MODEL}")
+    logger.info(f"  Embedding: {emb.name} ({emb.dimension}维)")
+    logger.info(f"  检索模式:  {retrieval_mode}")
+    logger.info(f"  分块策略:  {chunk_strategy}")
+    logger.info(f"  Top-K:     {RAG_TOP_K}")
+    logger.info(f"  持久化:    {RAG_PERSIST_DIR}")
+    logger.info("=" * 60)
+
     uvicorn.run(app, host="0.0.0.0", port=8002)

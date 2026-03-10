@@ -403,7 +403,7 @@ class ConsoleOutputFormatter(OutputFormatter):
         
         Args:
             tool_call: 工具调用字典（任意格式，直接 JSON 输出）
-            prefix: 前缀（如 "[Router]" 或 "[SuperMate]"）
+            prefix: 前缀标识（如 "[Router]"）
         """
         import json
         from datetime import datetime
@@ -417,7 +417,7 @@ class ConsoleOutputFormatter(OutputFormatter):
         
         Args:
             result: 工具执行结果（dict 或 str，dict 会 JSON 序列化）
-            prefix: 前缀（如 "[Router]" 或 "[SuperMate]"）
+            prefix: 前缀标识（如 "[Router]"）
             max_length: 结果预览最大长度（默认300字符）
         """
         import json
@@ -817,6 +817,51 @@ class ConsoleOutputFormatter(OutputFormatter):
             print(self._colorize(f"  Total cost:     ${total_cost_usd:.4f} (input: ${input_cost:.4f}, output: ${output_cost:.4f})", "detail"))
             print(self._colorize(divider, "divider"))
     
+    def scoring_summary(self, report):
+        """输出正式评分报告摘要（线程安全）"""
+        with self._output_lock:
+            divider = "═" * 60
+            print(self._colorize(f"\n{divider}", "divider"))
+            print(self._colorize("  MileTalk Scoring Report", "session"))
+            print(self._colorize(divider, "divider"))
+
+            print(self._colorize(f"  Total cases: {report.total_cases}", "detail"))
+
+            # C1-C7 能力分数
+            cap_scores = report.capability_scores or {}
+            from miletalk.evaluation.scoring import ALL_CAPABILITIES, CAPABILITY_NAMES
+            for cap in ALL_CAPABILITIES:
+                cr = cap_scores.get(cap)
+                name = CAPABILITY_NAMES.get(cap, "")
+                if cr:
+                    bar = "█" * int(cr.score * 20) + "░" * (20 - int(cr.score * 20))
+                    print(self._colorize(
+                        f"  {cap} {name:<10} {bar} {cr.score:.2f}  ({cr.case_count} cases)",
+                        "assistant" if cr.score >= 0.7 else ("warning" if cr.score >= 0.4 else "error"),
+                    ))
+                else:
+                    print(self._colorize(f"  {cap} {name:<10} {'·' * 20} N/A   (0 cases)", "detail"))
+
+            # Overall Score
+            print(self._colorize(f"\n  {'─' * 40}", "divider"))
+            if report.coverage_complete and report.overall_score is not None:
+                print(self._colorize(
+                    f"  Overall Score: {report.overall_score:.4f}",
+                    "assistant" if report.overall_score >= 0.7 else "error",
+                ))
+            else:
+                missing = ", ".join(report.missing_capabilities) if report.missing_capabilities else "none"
+                print(self._colorize(f"  Overall Score: N/A (missing: {missing})", "warning"))
+
+            # 维度分解
+            if report.dimension_breakdown:
+                print(self._colorize(f"\n  Dimension Breakdown:", "turn"))
+                for dim, val in report.dimension_breakdown.items():
+                    val_str = f"{val:.4f}" if val is not None else "N/A"
+                    print(self._colorize(f"    {dim}: {val_str}", "detail"))
+
+            print(self._colorize(divider, "divider"))
+
     def finalize(self):
         """完成所有输出 - 控制台不需要额外操作"""
         pass

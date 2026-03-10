@@ -10,7 +10,7 @@ LLM 模型配置
 
 AGENT_MODELS = {
     "user": "GEMINI",
-    "assistant": "GEMINI",
+    "assistant": "GPT4O_MINI",
     "director": "GEMINI",
     "screenwriter": "DEEPSEEK",
     "time_scheduler": "DEEPSEEK",

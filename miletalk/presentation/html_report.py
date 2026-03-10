@@ -179,13 +179,13 @@ def _render_session(session: Dict, session_num: int, total: int,
         acc_score = summary.get("answer_accuracy_score", "")
         if ts:
             err = ts.get("error_calls", 0) + ts.get("missed_calls", 0)
-            total = ts.get("total_tool_scenes", 0)
-            if total > 0 and err == 0:
+            tool_total = ts.get("total_tool_scenes", 0)
+            if tool_total > 0 and err == 0:
                 score_class = "badge-score-high"
                 review_badge = f'<span class="badge {score_class}">&#x2705; 工具全对</span>'
-            elif total > 0:
+            elif tool_total > 0:
                 score_class = "badge-score-low" if err > 1 else "badge-score-mid"
-                review_badge = f'<span class="badge {score_class}">&#x26a0; 工具错误 {err}/{total}</span>'
+                review_badge = f'<span class="badge {score_class}">&#x26a0; 工具错误 {err}/{tool_total}</span>'
         if acc_score and acc_score != "not_applicable":
             acc_map = {"correct": "&#x2705;", "partially_correct": "&#x1f7e1;", "incorrect": "&#x274c;"}
             review_badge += f' <span class="badge badge-info">{acc_map.get(acc_score, "")} 记忆{acc_score}</span>'

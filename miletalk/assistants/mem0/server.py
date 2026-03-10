@@ -241,7 +241,7 @@ async def chat(request: ChatRequest):
     memories = []
     if mem0:
         try:
-            result = mem0.search(request.message, user_id=request.user_id, limit=5)
+            result = mem0.search(request.message, filters={"user_id": request.user_id}, limit=5)
             memories = result.get("results", []) if isinstance(result, dict) else result
             logger.info(f"检索到 {len(memories)} 条记忆")
         except Exception as e:
@@ -418,7 +418,7 @@ async def memories_export(user_id: str):
         return {"success": False, "memories": [], "error": "mem0 client not initialized"}
 
     try:
-        result = mem0.get_all(user_id=user_id)
+        result = mem0.get_all(filters={"user_id": user_id})
         memories = result.get("results", []) if isinstance(result, dict) else (result if isinstance(result, list) else [])
         logger.info(f"导出用户 {user_id} 的 {len(memories)} 条记忆")
         return {"success": True, "memories": memories, "count": len(memories)}

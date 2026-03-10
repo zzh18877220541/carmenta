@@ -28,7 +28,8 @@ from miletalk.core.models import (
     Topic, Scenario, MemoryTopic, ScriptSchedule, Script, Stage,
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
     NavigationSchedule, TopicType, PreferenceTopic, PreferenceRecallTopic,
-    ProceduralTopic, ProceduralRecallTopic, UserProfile,
+    PreferenceUpdateTopic, PreferenceVerifyTopic, ProceduralTopic,
+    ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic, UserProfile,
 )
 from miletalk.core.output_patches import fix_json_output
 
@@ -42,8 +43,8 @@ class SelectedTopics:
     """选择的话题结果"""
     general_topics: List[GeneralTopic]
     tool_topics: List[ToolCallTopic]
-    preference_topics: List[Union[PreferenceTopic, PreferenceRecallTopic]]
-    procedural_topics: List[Union[ProceduralTopic, ProceduralRecallTopic]]
+    preference_topics: List[Union[PreferenceTopic, PreferenceRecallTopic, PreferenceUpdateTopic, PreferenceVerifyTopic]]
+    procedural_topics: List[Union[ProceduralTopic, ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic]]
     raw_topic_ids: List[str]
 
 
@@ -95,6 +96,33 @@ def _topic_matches_profile(
     return True
 
 
+def _scenario_matches(
+    scenario_ids: List[str],
+    current_scenario_id: Optional[str],
+) -> bool:
+    if not scenario_ids:
+        return True
+    if not current_scenario_id:
+        return False
+    return current_scenario_id in scenario_ids
+
+
+def _pref_topic_available(
+    topic: PreferenceTopic,
+    pref_manager,
+    current_scenario_id: Optional[str],
+) -> bool:
+    """判断一个偏好话题在当前场景下是否可用。"""
+    stage = pref_manager.get_lifecycle_stage(topic.id)
+    if stage in ("setup", "recall"):
+        return True
+    if stage == "update":
+        return _scenario_matches(getattr(topic, "linked_update_scenario_ids", []), current_scenario_id)
+    if stage == "verify":
+        return _scenario_matches(getattr(topic, "linked_verify_scenario_ids", []), current_scenario_id)
+    return True
+
+
 def _proc_topic_available(
     topic: "ProceduralTopic",
     proc_manager,
@@ -107,17 +135,67 @@ def _proc_topic_available(
     - 已解锁 + recall 的 linked_scenario_ids 包含当前场景 → True
     - 已解锁 + recall 的 linked_scenario_ids 不包含当前场景 → False（跳过）
     """
-    if not proc_manager.is_unlocked(topic.id):
+    stage = proc_manager.get_lifecycle_stage(topic.id)
+    if stage == "setup":
         return True
+    if stage == "update":
+        return _scenario_matches(getattr(topic, "linked_update_scenario_ids", []), current_scenario_id)
+    if stage == "verify":
+        return _scenario_matches(getattr(topic, "linked_verify_scenario_ids", []), current_scenario_id)
     if not topic.linked_recall_topic:
         return True
     recall = topic.linked_recall_topic[0]
     scenario_ids = getattr(recall, "linked_scenario_ids", [])
-    if not scenario_ids:
-        return True
-    if current_scenario_id and current_scenario_id in scenario_ids:
-        return True
-    return False
+    return _scenario_matches(scenario_ids, current_scenario_id)
+
+
+def _resolve_forced_package_topics(schedule: StandardSchedule) -> dict:
+    """解析 schedule 上显式指定的 package 话题，绕过随机生命周期路由。"""
+    from miletalk.core.preference_manager import (
+        get_preference_topic_manager,
+        get_procedural_topic_manager,
+    )
+
+    forced_preference_topics = []
+    if schedule.forced_preference_topic_id and schedule.forced_preference_stage:
+        pref_manager = get_preference_topic_manager()
+        topic = pref_manager.build_topic_for_stage(
+            schedule.forced_preference_topic_id,
+            schedule.forced_preference_stage,
+            old_value_summary=schedule.forced_preference_old_value_summary,
+        )
+        if topic is not None:
+            forced_preference_topics.append(topic)
+
+    forced_procedural_topics = []
+    if schedule.forced_procedural_topic_id and schedule.forced_procedural_stage:
+        proc_manager = get_procedural_topic_manager()
+        topic = proc_manager.build_topic_for_stage(
+            schedule.forced_procedural_topic_id,
+            schedule.forced_procedural_stage,
+            old_value_summary=schedule.forced_procedural_old_value_summary,
+        )
+        if topic is not None and (
+            schedule.procedural_trigger_mode == "implicit"
+            and isinstance(topic, ProceduralRecallTopic)
+        ):
+            topic = topic.model_copy(update={
+                "description": (
+                    f"{topic.description}（隐式触发：用户不会直接提起之前教过的流程，"
+                    f"只会自然进入场景。）"
+                )
+            })
+        if topic is not None:
+            forced_procedural_topics.append(topic)
+
+    return {
+        "preference_topics": forced_preference_topics,
+        "procedural_topics": forced_procedural_topics,
+        "raw_topic_ids": (
+            [topic.id for topic in forced_preference_topics]
+            + [topic.id for topic in forced_procedural_topics]
+        ),
+    }
 
 
 def random_select_topics(
@@ -153,11 +231,13 @@ def random_select_topics(
     from miletalk.core.preference_manager import get_preference_topic_manager, get_procedural_topic_manager
     
     procedural_topics = procedural_topics or []
+    pref_manager = get_preference_topic_manager()
     
     # 基于用户画像过滤不兼容的偏好话题
     compatible_preference_topics = [
         t for t in preference_topics
         if _topic_matches_profile(t, user_profile)
+        and _pref_topic_available(t, pref_manager, current_scenario_id)
     ]
     filtered_count = len(preference_topics) - len(compatible_preference_topics)
     if filtered_count > 0:
@@ -177,7 +257,6 @@ def random_select_topics(
     
     # 随机选择偏好话题（概率性优先已解锁话题以触发 recall）
     from miletalk.config import RECALL_PRIORITY_PROBABILITY
-    pref_manager = get_preference_topic_manager()
     selected_preference = []
     
     # 概率性优先：有已解锁话题时，以一定概率优先选取以触发 recall
@@ -186,12 +265,14 @@ def random_select_topics(
         compatible_unlocked = [
             uid for uid in unlocked_pref_ids
             if _topic_matches_profile(pref_manager.get_topic(uid), user_profile)
+            and _pref_topic_available(pref_manager.get_topic(uid), pref_manager, current_scenario_id)
         ]
         if compatible_unlocked:
             priority_id = random.choice(compatible_unlocked)
             processed = pref_manager.process_selected_topic(priority_id)
             if processed:
                 selected_preference.append(processed)
+                pref_manager.mark_assigned(priority_id)
     
     # 如果还没选够，从兼容候选中补充
     if len(selected_preference) < preference_count:
@@ -240,6 +321,7 @@ def random_select_topics(
                 processed = proc_manager.process_selected_topic(priority_id)
                 if processed:
                     selected_procedural.append(processed)
+                    proc_manager.mark_assigned(priority_id)
         
         # 如果还没选够，从兼容候选中补充
         if len(selected_procedural) < procedural_count:
@@ -374,7 +456,7 @@ class ScreenwriterAgent:
     def _create_memory_prompt(self):
         """创建记忆触发场景提示词（使用 KVCache 优化）"""
         return load_prompt_with_kvcache(PROMPTS_DIR / "screenwriter_memory.md")
-    
+
     def _create_chain(self, prompt: ChatPromptTemplate):
         """创建 LangChain 链 - 接收已选择的话题"""
         return (
@@ -782,14 +864,19 @@ class ScreenwriterAgent:
             # ========== 第一步：随机选择话题 ==========
             _log("[编剧] 随机选择话题...", "detail")
             
-            # 解析话题选择数量配置
             topic_counts = topic_counts or {}
-            general_count = topic_counts.get("general_count", 1)
-            tool_count = topic_counts.get("tool_count", 1)
-            preference_count = topic_counts.get("preference_count", 1)
+            general_count = schedule.general_count_override if isinstance(schedule, StandardSchedule) and schedule.general_count_override is not None else topic_counts.get("general_count", 1)
+            tool_count = schedule.tool_count_override if isinstance(schedule, StandardSchedule) and schedule.tool_count_override is not None else topic_counts.get("tool_count", 1)
+            preference_count = schedule.preference_count_override if isinstance(schedule, StandardSchedule) and schedule.preference_count_override is not None else topic_counts.get("preference_count", 1)
             
             from miletalk.resgistry import PROCEDURAL_TOPICS
-            procedural_count = topic_counts.get("procedural_count", 1) if topic_counts else 1
+            procedural_count = schedule.procedural_count_override if isinstance(schedule, StandardSchedule) and schedule.procedural_count_override is not None else topic_counts.get("procedural_count", 1) if topic_counts else 1
+
+            if isinstance(schedule, StandardSchedule):
+                if schedule.forced_preference_topic_id and schedule.preference_count_override is None:
+                    preference_count = 0
+                if schedule.forced_procedural_topic_id and schedule.procedural_count_override is None:
+                    procedural_count = 0
             
             selected = random_select_topics(
                 general_topics=all_topics,
@@ -803,8 +890,21 @@ class ScreenwriterAgent:
                 user_profile=user_profile,
                 current_scenario_id=getattr(schedule.scenario, "id", None),
             )
+
+            if isinstance(schedule, StandardSchedule):
+                forced_topics = _resolve_forced_package_topics(schedule)
+                existing_ids = set(selected.raw_topic_ids)
+                for topic in forced_topics["preference_topics"]:
+                    if topic.id not in existing_ids:
+                        selected.preference_topics.append(topic)
+                        selected.raw_topic_ids.append(topic.id)
+                        existing_ids.add(topic.id)
+                for topic in forced_topics["procedural_topics"]:
+                    if topic.id not in existing_ids:
+                        selected.procedural_topics.append(topic)
+                        selected.raw_topic_ids.append(topic.id)
+                        existing_ids.add(topic.id)
             
-            # 构建已选话题的描述（用于传给 LLM）
             selected_topics_desc = []
             for topic in selected.general_topics:
                 selected_topics_desc.append({
@@ -838,6 +938,7 @@ class ScreenwriterAgent:
                 })
             
             _log(f"[编剧] 已选话题: {len(selected_topics_desc)} 个", "detail")
+            topics = selected.raw_topic_ids
 
             # ========== 第二步：调用 LLM 生成 stages ==========
             payload = {
@@ -859,14 +960,12 @@ class ScreenwriterAgent:
             if screenwriter_callbacks:
                 config["callbacks"] = screenwriter_callbacks
             
-            # navigation 使用 standard 提示词
             chain_key = "standard" if schedule_type == "navigation" else schedule_type
             script_data = self.chains[chain_key].invoke(payload, config=config if config else None)
             
             _log("编剧返回结果:", "detail")
             _log(json.dumps(script_data, ensure_ascii=False, indent=2), "detail")
             
-            # 话题从选择器获取，stages 从 LLM 获取（origin_type 由 LocationPlanner 处理）
             topics = selected.raw_topic_ids
             raw_stages = script_data.get("stages", [])
             
@@ -893,7 +992,6 @@ class ScreenwriterAgent:
             # ========== 第三步：调用 TimeScheduler 填充时间 ==========
             # 为 time_scheduler 创建独立回调
             time_scheduler_callbacks = [callback_factory.create("time_scheduler", script_id=script_id)] if callback_factory and callback_factory.enabled else None
-            # navigation 使用 standard 时间调度
             time_schedule_type = "standard" if schedule_type == "navigation" else schedule_type
             time_result = time_scheduler.schedule_time(
                 scenario=schedule.scenario,

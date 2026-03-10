@@ -30,7 +30,7 @@ def get_carmenta_components():
     延迟加载 Carmenta 内部组件
     
     仅在使用 Carmenta 助手时才会实际导入这些模块，
-    避免在使用其他助手（如 SuperMate、EverMemOS）时产生不必要的导入开销。
+    避免在使用其他助手时产生不必要的导入开销。
     
     Returns:
         tuple: (memagent, recaller, navigator)

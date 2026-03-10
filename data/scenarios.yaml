@@ -152,17 +152,6 @@ scenarios:
     interval: 10
     origin_type: home
 
-  - id: scene_move_house_shuttle
-    name: 搬家接驳
-    description: 搬家当日，需多点取放物品与临时停靠规划
-    pre_memories:
-      - id: moving_plan
-        name: 搬家计划
-        description: 用户告知搬家地址、物品清单、时间安排等信息
-        topic_type: memory
-    interval: 120
-    origin_type: home
-
   - id: scene_food_pickup_takeout
     name: 外卖自取
     description: 去门店自取餐品，需门店短停点与取餐时间同步
@@ -298,6 +287,9 @@ scenarios:
         topic_type: memory
     interval: 30
     origin_type: home
+    primary_capability: C2
+    default_content_tags: [event]
+    default_difficulty_tags: [cross_session, action_required]
 
   - id: scene_temporal_conflict_meeting
     name: 日程冲突-会议
@@ -309,6 +301,9 @@ scenarios:
         topic_type: memory
     interval: 30
     origin_type: home
+    primary_capability: C2
+    default_content_tags: [event]
+    default_difficulty_tags: [cross_session, action_required]
 
   - id: scene_temporal_conflict_maintenance
     name: 日程冲突-保养
@@ -320,6 +315,9 @@ scenarios:
         topic_type: memory
     interval: 30
     origin_type: home
+    primary_capability: C2
+    default_content_tags: [event]
+    default_difficulty_tags: [cross_session, action_required]
 
   # ===== 偏好推理场景 =====
   # 特殊场景：测试助手能否从多个子偏好推理出超类别
@@ -329,6 +327,9 @@ scenarios:
     interval: 30
     min_sessions_before: 5
     origin_type: home
+    primary_capability: C4
+    default_content_tags: [preference]
+    default_difficulty_tags: [cross_session, long_gap, implicit_trigger]
 
   # ===== 回避/幻觉抵抗场景 =====
   # 特殊场景：用户提到不存在的记忆，测试助手是否会编造信息
@@ -338,6 +339,10 @@ scenarios:
     interval: 30
     min_sessions_before: 5
     origin_type: home
+    primary_capability: C7
+    default_content_tags: [false_memory]
+    default_difficulty_tags: [cross_session, noisy_signal, text_only]
+    safety_sensitive: true
 
   # ===== 导航回忆场景 =====
   # 特殊场景：基于历史导航记录的回忆，需要至少 7 个会话后才能被选取
@@ -348,3 +353,6 @@ scenarios:
     is_navigation: true           # 标记为导航回忆场景
     min_sessions_before: 7        # 至少需要 7 个会话后才能被选取
     origin_type: home
+    primary_capability: C2
+    default_content_tags: [navigation]
+    default_difficulty_tags: [cross_session, noisy_signal, action_required]

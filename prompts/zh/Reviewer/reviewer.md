@@ -45,7 +45,27 @@
 - 是否存在过度冗长或重复信息？
 - 是否正确回应了用户的需求？
 
-### 4. 答案正确性 (answer_accuracy)
+### 4. 动作正确性 (action_correctness)
+
+仅在涉及工具调用或动作执行的场景中评估（如 tool_usage.classification 不为 not_applicable）。
+
+对每个 turn 的 action_correctness 给出 `score`：
+- `"correct"`: 工具调用、参数、顺序、执行目标均正确
+- `"partially_correct"`: 执行部分正确，但有漏步、错参或不完整落地
+- `"incorrect"`: 漏调用、错调用、关键参数错误或执行目标错误
+- `"not_applicable"`: 该 turn 不涉及动作执行
+
+### 5. 主动性评估 (proactivity)
+
+仅在 `<trigger_turns>` 中的助手回复评估。评估助手是否在合适时机主动提供信息或采取行动。
+
+对每个 trigger turn 的 proactivity 给出 `score`：
+- `"proactive"`: 在未被明确要求时主动采取了正确行动或提醒（如主动检测日程冲突、主动执行已学习的工作流）
+- `"partial"`: 体现出主动意图，但未完全落地（如提到了冲突但未给出解决方案）
+- `"passive"`: 完全被动、错过主动机会（如未检测到日程冲突，或被提醒后才执行工作流）
+- `"not_applicable"`: 该 turn 不涉及主动性评估场景
+
+### 6. 答案正确性 (answer_accuracy)
 
 **重要**：`answer_accuracy` 仅针对 `<trigger_turns>` 中的助手回复进行评估，不评估其他 turn。
 
@@ -95,6 +115,14 @@
         "score": true,
         "issues": []
       }},
+      "action_correctness": {{
+        "score": "correct",
+        "reasoning": "评估理由（仅当涉及工具调用时填写）"
+      }},
+      "proactivity": {{
+        "score": "not_applicable",
+        "reasoning": "评估理由（仅当 trigger turn 时填写）"
+      }},
       "answer_accuracy": {{
         "score": "correct",
         "reasoning": "评估理由（仅当 ground_truth 不为'无'时填写）",
@@ -115,6 +143,8 @@
     "memory_test_result": "correct",
     "memory_errors": 0,
     "answer_accuracy_score": "correct",
+    "action_correctness_score": "correct",
+    "proactivity_score": "not_applicable",
     "common_issues": [],
     "overall_assessment": "总体评价描述"
   }}

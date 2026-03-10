@@ -34,6 +34,8 @@ The following are considered **role swaps**:
 
 - User quoting or paraphrasing the assistant's words (e.g., "you just mentioned xxx")
 - User using polite expressions (e.g., "thanks for the trouble")
+- User teaching the assistant workflows, rules, or preferences (e.g., "from now on, first do X then Y", "let me teach you", "remember this routine") — this is a core in-vehicle interaction where users set up automation rules, which is giving instructions rather than providing service
+- User expressing personal preferences and asking the assistant to remember them (e.g., "I like X, remember that", "don't ever give me Y")
 - Assistant using empathetic expressions (e.g., "I understand how you feel")
 - Assistant introducing itself or explaining its capabilities (e.g., "I can help you with...")
 - Assistant using inclusive expressions like "we" or "let's" (e.g., "let's get going", "we've arrived", "let's head out now") — this is a common rapport-building expression for in-vehicle assistants

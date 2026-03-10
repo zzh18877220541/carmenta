@@ -119,7 +119,7 @@ class OutputFormatter(ABC):
         
         Args:
             tool_call: 工具调用字典（任意格式，直接 JSON 输出）
-            prefix: 前缀（如 "[Router]" 或 "[SuperMate]"）
+            prefix: 前缀标识（如 "[Router]"）
         """
         pass
     

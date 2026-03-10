@@ -259,27 +259,45 @@ class OutputManager:
                 "avoidance": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
                 "reasoning": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
             }
+
+            def _infer_memory_type(session_data: Dict[str, Any], summary: Dict[str, Any]) -> str:
+                topics = session_data.get("script_topics", []) or []
+                primary_capability = session_data.get("primary_capability")
+                mem_result = summary.get("memory_test_result", "") or ""
+                scenario_name = session_data.get("scenario", "") or ""
+
+                if any(str(topic_id).startswith("pref_recall_") for topic_id in topics):
+                    return "preference_recall"
+                if any(str(topic_id).startswith("proc_recall_") for topic_id in topics):
+                    return "procedural_recall"
+                if primary_capability == "C7":
+                    return "avoidance"
+                if primary_capability == "C4":
+                    return "reasoning"
+
+                type_map = {
+                    "preference": "preference_recall",
+                    "procedural": "procedural_recall",
+                    "avoidance": "avoidance",
+                    "reasoning": "reasoning",
+                }
+                for key, val in type_map.items():
+                    if key in mem_result:
+                        return val
+
+                scenario_lower = str(scenario_name).lower()
+                if "回避" in scenario_name or "avoidance" in scenario_lower:
+                    return "avoidance"
+                if "推理" in scenario_name or "reasoning" in scenario_lower:
+                    return "reasoning"
+                return "schedule_recall"
+
             for session_data in output_data["sessions"]:
                 summary = session_data.get("session_summary", {})
                 acc_score = summary.get("answer_accuracy_score", "not_applicable")
                 if acc_score == "not_applicable":
                     continue
-                mem_result = summary.get("memory_test_result", "")
-                scenario = session_data.get("scenario", "")
-                
-                # 根据 memory_test_result 或场景名称推断记忆类型
-                mem_type = "schedule_recall"
-                if mem_result:
-                    type_map = {
-                        "preference": "preference_recall",
-                        "procedural": "procedural_recall",
-                        "avoidance": "avoidance",
-                        "reasoning": "reasoning",
-                    }
-                    for key, val in type_map.items():
-                        if key in mem_result:
-                            mem_type = val
-                            break
+                mem_type = _infer_memory_type(session_data, summary)
                 
                 if mem_type in memory_results:
                     memory_results[mem_type]["total"] += 1
@@ -307,6 +325,51 @@ class OutputManager:
                 f.write(json.dumps(output_data, indent=2, ensure_ascii=False))
             return file_path
     
+    def save_scoring_report(self, report, case_scores=None) -> Path:
+        """保存正式评分报告和审计产物
+
+        输出三个文件：
+        - scoring_report.json: 聚合报告
+        - case_scores.json: 每个 case 的明细分数
+        - case_annotations.json: 每个 case 的标注信息
+        """
+        with self._lock:
+            report_data = report.model_dump(mode="json") if hasattr(report, "model_dump") else report
+
+            # scoring_report.json
+            report_path = self._output_dir / "scoring_report.json"
+            with report_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(report_data, indent=2, ensure_ascii=False))
+
+            # case_scores.json
+            scores_path = self._output_dir / "case_scores.json"
+            scores_data = []
+            source = case_scores if case_scores is not None else report_data.get("case_scores", [])
+            for cs in source:
+                if hasattr(cs, "model_dump"):
+                    scores_data.append(cs.model_dump(mode="json"))
+                else:
+                    scores_data.append(cs)
+            with scores_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(scores_data, indent=2, ensure_ascii=False))
+
+            # case_annotations.json
+            annotations_path = self._output_dir / "case_annotations.json"
+            annotations = []
+            for cs in scores_data:
+                annotations.append({
+                    "case_id": cs.get("case_id"),
+                    "primary_capability": cs.get("primary_capability"),
+                    "content_tags": cs.get("content_tags", []),
+                    "difficulty_tags": cs.get("difficulty_tags", []),
+                    "scoring_dimensions": cs.get("scoring_dimensions", []),
+                    "trigger_session_id": cs.get("trigger_session_id"),
+                })
+            with annotations_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(annotations, indent=2, ensure_ascii=False))
+
+            return report_path
+
     def log_agent_prompt(
         self,
         agent_name: str,

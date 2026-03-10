@@ -48,6 +48,10 @@ class PipelineState:
     
     # ===== 答案预存状态 =====
     answers: Dict[str, Any] = field(default_factory=dict)
+
+    # ===== 话题管理器运行态 =====
+    preference_manager_state: Dict[str, Any] = field(default_factory=dict)
+    procedural_manager_state: Dict[str, Any] = field(default_factory=dict)
     
     # ===== 调度状态 =====
     # 注：调度队列不保存，恢复时重新生成（用户要求）
@@ -185,6 +189,8 @@ class CheckpointManager:
         memories: List[Dict[str, Any]] = None,
         navigation_records: List[Dict[str, Any]] = None,
         answers: Dict[str, Any] = None,
+        preference_manager_state: Dict[str, Any] = None,
+        procedural_manager_state: Dict[str, Any] = None,
         total_groups: int = None,
         groups_started: int = None,
         config: Dict[str, Any] = None,
@@ -215,6 +221,10 @@ class CheckpointManager:
                 self._current_state.navigation_records = navigation_records
             if answers is not None:
                 self._current_state.answers = answers
+            if preference_manager_state is not None:
+                self._current_state.preference_manager_state = preference_manager_state
+            if procedural_manager_state is not None:
+                self._current_state.procedural_manager_state = procedural_manager_state
             if total_groups is not None:
                 self._current_state.total_groups = total_groups
             if groups_started is not None:
@@ -273,6 +283,9 @@ def extract_state_from_pipeline(
     total_groups: int,
     groups_started: int,
     config: Dict[str, Any],
+    answers: Dict[str, Any] = None,
+    preference_manager_state: Dict[str, Any] = None,
+    procedural_manager_state: Dict[str, Any] = None,
     scripts: Dict[str, Dict[str, Any]] = None,
     memory_snapshots_index: Dict[str, str] = None,
     current_session_id: int = None,
@@ -333,7 +346,7 @@ def extract_state_from_pipeline(
     if current_script is not None:
         from pydantic import BaseModel
         if isinstance(current_script, BaseModel):
-            current_script_dict = current_script.model_dump(mode="json")
+            current_script_dict = current_script.model_dump(mode="json", serialize_as_any=True)
         elif isinstance(current_script, dict):
             current_script_dict = current_script
     
@@ -343,6 +356,9 @@ def extract_state_from_pipeline(
         sessions_completed=sessions_completed,
         memories=memories_list,
         navigation_records=navigation_list,
+        answers=answers or {},
+        preference_manager_state=preference_manager_state or {},
+        procedural_manager_state=procedural_manager_state or {},
         total_groups=total_groups,
         groups_started=groups_started,
         config=config,
@@ -412,6 +428,14 @@ def restore_pipeline_from_state(
     if answer_store is not None and state.answers:
         answer_store.clear_all()
         answer_store.restore_from_dict(state.answers)
+
+    if state.preference_manager_state:
+        from miletalk.core.preference_manager import get_preference_topic_manager
+        get_preference_topic_manager().restore_runtime_state(state.preference_manager_state)
+
+    if state.procedural_manager_state:
+        from miletalk.core.preference_manager import get_procedural_topic_manager
+        get_procedural_topic_manager().restore_runtime_state(state.procedural_manager_state)
     
     return user_profile, conversation, memory_tools, navigation_tools
 

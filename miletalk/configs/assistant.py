@@ -11,26 +11,8 @@ import os
 # 助手类型
 # ============================================================
 
-# 可选值: "carmenta" | "evermemos" | "supermate_api" | "mem0" | "rag" | "letta" | "generic_api"
+# 可选值: "carmenta" | "mem0" | "rag" | "letta" | "fullcontext" | "generic_api"
 ASSISTANT_TYPE = os.environ.get("MILETALK_ASSISTANT_TYPE", "carmenta")
-
-
-# ============================================================
-# EverMemOS 配置（仅当 ASSISTANT_TYPE = "evermemos" 时使用）
-# ============================================================
-
-EVERMEMOS_API_ENDPOINT = "https://api.evermemos.com/v1"
-EVERMEMOS_API_KEY = ""  # 从环境变量获取
-
-
-# ============================================================
-# SuperMate API 配置（仅当 ASSISTANT_TYPE = "supermate_api" 时使用）
-# ============================================================
-
-SUPERMATE_API_ENDPOINT = "http://192.168.10.155:8080"
-SUPERMATE_API_FACE_ID = "eval_user"
-SUPERMATE_API_SEAT = "driver"
-SUPERMATE_API_TIMEOUT = 60.0  # 请求超时时间（秒）
 
 
 # ============================================================
@@ -50,6 +32,15 @@ RAG_API_ENDPOINT = "http://localhost:8002"
 RAG_USER_ID = "eval_user"
 RAG_TIMEOUT = 60.0
 
+# RAG v2 — 以下通过环境变量控制，此处仅做文档说明
+# RAG_EMBEDDING_BACKEND: openai (默认) | bge
+# RAG_RETRIEVAL_MODE:    dense | sparse | hybrid (默认)
+# RAG_CHUNK_STRATEGY:    turn (默认) | session | fixed_token
+# RAG_CHUNK_SIZE:        fixed_token 分块大小 (默认 512)
+# RAG_CHUNK_OVERLAP:     fixed_token 重叠大小 (默认 64)
+# RAG_TOP_K:             检索 top-k (默认 5)
+# RAG_PERSIST_DIR:       FAISS 持久化目录 (默认 .rag_data)
+
 
 # ============================================================
 # Letta 配置（仅当 ASSISTANT_TYPE = "letta" 时使用）
@@ -58,6 +49,15 @@ RAG_TIMEOUT = 60.0
 LETTA_API_ENDPOINT = "http://localhost:8003"
 LETTA_USER_ID = "eval_user"
 LETTA_TIMEOUT = 120.0  # Letta Agent 创建可能较慢
+
+
+# ============================================================
+# Full Context 配置（仅当 ASSISTANT_TYPE = "fullcontext" 时使用）
+# ============================================================
+
+FULLCONTEXT_API_ENDPOINT = "http://localhost:8004"
+FULLCONTEXT_USER_ID = "eval_user"
+FULLCONTEXT_TIMEOUT = 120.0  # 全量上下文可能较慢
 
 
 # ============================================================
@@ -75,20 +75,6 @@ def get_assistant_config(assistant_type: str = None) -> dict:
 
     if at == "carmenta":
         return {}
-
-    elif at == "evermemos":
-        return {
-            "api_endpoint": EVERMEMOS_API_ENDPOINT,
-            "api_key": os.environ.get("EVERMEMOS_API_KEY", EVERMEMOS_API_KEY),
-        }
-
-    elif at == "supermate_api":
-        return {
-            "api_endpoint": SUPERMATE_API_ENDPOINT,
-            "face_id": SUPERMATE_API_FACE_ID,
-            "seat": SUPERMATE_API_SEAT,
-            "timeout": SUPERMATE_API_TIMEOUT,
-        }
 
     elif at == "mem0":
         return {
@@ -112,6 +98,14 @@ def get_assistant_config(assistant_type: str = None) -> dict:
             "user_id": LETTA_USER_ID,
             "timeout": LETTA_TIMEOUT,
             "assistant_name": "letta",
+        }
+
+    elif at == "fullcontext":
+        return {
+            "api_endpoint": FULLCONTEXT_API_ENDPOINT,
+            "user_id": FULLCONTEXT_USER_ID,
+            "timeout": FULLCONTEXT_TIMEOUT,
+            "assistant_name": "fullcontext",
         }
 
     else:

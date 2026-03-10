@@ -93,8 +93,12 @@ class TopicType(str, Enum):
     MEMORY = "memory"
     PREFERENCE_SETUP = "preference_setup"      # 建立偏好
     PREFERENCE_RECALL = "preference_recall"    # 应用偏好
+    PREFERENCE_UPDATE = "preference_update"    # 更新偏好（C3）
+    PREFERENCE_VERIFY = "preference_verify"    # 验证更新后偏好（C3）
     PROCEDURAL_SETUP = "procedural_setup"      # 教学工作流
     PROCEDURAL_RECALL = "procedural_recall"    # 执行工作流
+    PROCEDURAL_UPDATE = "procedural_update"    # 更新工作流（C3）
+    PROCEDURAL_VERIFY = "procedural_verify"    # 验证更新后工作流（C3）
 
 class Topic(BaseModel):
     id: str
@@ -129,6 +133,29 @@ class PreferenceRecallTopic(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class PreferenceUpdateTopic(BaseModel):
+    """偏好更新话题 - 运行时自动生成，让用户自然表达新值"""
+    id: str
+    name: str
+    description: str
+    topic_type: TopicType = Field(default=TopicType.PREFERENCE_UPDATE, frozen=True)
+    dependency_id: str = Field(description="依赖的偏好建立话题ID")
+    old_value_summary: str = Field(default="", description="旧值摘要，由 answer_store 填充")
+    model_config = ConfigDict(extra="forbid")
+
+
+class PreferenceVerifyTopic(BaseModel):
+    """偏好更新验证话题 - 运行时自动生成，验证更新后新值是否生效"""
+    id: str
+    name: str
+    description: str
+    topic_type: TopicType = Field(default=TopicType.PREFERENCE_VERIFY, frozen=True)
+    dependency_id: str = Field(description="依赖的偏好建立话题ID")
+    old_value_summary: str = Field(default="", description="旧值摘要")
+    verify_mode: str = Field(default="u1", description="验证模式: u1/u2/u3")
+    model_config = ConfigDict(extra="forbid")
+
+
 class PreferenceTopic(Topic):
     """偏好建立话题 - 用于建立用户偏好"""
     topic_type: TopicType = Field(default=TopicType.PREFERENCE_SETUP, frozen=True)
@@ -137,6 +164,16 @@ class PreferenceTopic(Topic):
         description="关联的偏好应用话题列表"
     )
     is_unlocked: bool = Field(default=False, description="是否已解锁（已建立偏好）")
+    is_updatable: bool = Field(default=True, description="是否允许后续进入 update 流程")
+    update_mode: Literal["replace"] = Field(default="replace", description="更新语义，当前仅支持 replace")
+    linked_update_scenario_ids: List[str] = Field(
+        default_factory=list,
+        description="update 适用的场景 ID 列表，为空表示不限场景",
+    )
+    linked_verify_scenario_ids: List[str] = Field(
+        default_factory=list,
+        description="verify 适用的场景 ID 列表，为空表示不限场景",
+    )
     # 偏好推理字段（可选）
     reasoning_group: Optional[str] = Field(default=None, description="偏好推理组 ID，同组子偏好共享一个超类别")
     reasoning_super_category: Optional[str] = Field(default=None, description="期望推理出的超类别，如'日漫'")
@@ -158,6 +195,29 @@ class ProceduralRecallTopic(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ProceduralUpdateTopic(BaseModel):
+    """程序性记忆更新话题 - 运行时自动生成"""
+    id: str
+    name: str
+    description: str
+    topic_type: TopicType = Field(default=TopicType.PROCEDURAL_UPDATE, frozen=True)
+    dependency_id: str = Field(description="依赖的程序性记忆教学话题ID")
+    old_value_summary: str = Field(default="", description="旧值摘要")
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProceduralVerifyTopic(BaseModel):
+    """程序性记忆更新验证话题 - 运行时自动生成"""
+    id: str
+    name: str
+    description: str
+    topic_type: TopicType = Field(default=TopicType.PROCEDURAL_VERIFY, frozen=True)
+    dependency_id: str = Field(description="依赖的程序性记忆教学话题ID")
+    old_value_summary: str = Field(default="", description="旧值摘要")
+    verify_mode: str = Field(default="u1", description="验证模式: u1/u2/u3")
+    model_config = ConfigDict(extra="forbid")
+
+
 class ProceduralTopic(Topic):
     """程序性记忆教学话题 - 用于用户教助手工作流"""
     topic_type: TopicType = Field(default=TopicType.PROCEDURAL_SETUP, frozen=True)
@@ -166,6 +226,16 @@ class ProceduralTopic(Topic):
         description="关联的程序性记忆执行话题列表"
     )
     is_unlocked: bool = Field(default=False, description="是否已解锁（已教学完成）")
+    is_updatable: bool = Field(default=True, description="是否允许后续进入 update 流程")
+    update_mode: Literal["replace"] = Field(default="replace", description="更新语义，当前仅支持 replace")
+    linked_update_scenario_ids: List[str] = Field(
+        default_factory=list,
+        description="update 适用的场景 ID 列表，为空表示不限场景",
+    )
+    linked_verify_scenario_ids: List[str] = Field(
+        default_factory=list,
+        description="verify 适用的场景 ID 列表，为空表示不限场景",
+    )
     model_config = ConfigDict(extra="forbid")
 
 
@@ -182,6 +252,10 @@ class Scenario(BaseModel):
     min_sessions_before: int = Field(default=0, description="最少需要多少个会话后才能被选取")
     is_first_session: bool = Field(default=False, description="是否为首次对话专属场景（强制 Session 1）")
     origin_type: Optional[str] = Field(default=None, description="固定起点类型（跳过 LocationPlanner）: home | work | hometown | random | nearby_4s")
+    primary_capability: Optional[str] = Field(default=None, description="主能力归属: C1-C7")
+    default_content_tags: List[str] = Field(default_factory=list, description="默认内容标签")
+    default_difficulty_tags: List[str] = Field(default_factory=list, description="默认难度标签")
+    safety_sensitive: bool = Field(default=False, description="是否属于安全敏感场景")
     model_config = ConfigDict(extra="forbid")
 
 class ToolCall(BaseModel):
@@ -219,6 +293,19 @@ class StandardSchedule(ScriptSchedule):
     schedule_type: ScheduleType = Field(default=ScheduleType.STANDARD, frozen=True)
     insert_number: Optional[int] = None
     memory_topic_time: Optional[datetime] = None
+    forced_preference_topic_id: Optional[str] = Field(default=None, description="显式指定的偏好 setup topic ID")
+    forced_preference_stage: Optional[Literal["setup", "recall", "update", "verify"]] = Field(default=None, description="显式指定的偏好生命周期阶段")
+    forced_preference_old_value_summary: str = Field(default="", description="显式指定偏好 topic 的旧值摘要")
+    forced_procedural_topic_id: Optional[str] = Field(default=None, description="显式指定的程序性 setup topic ID")
+    forced_procedural_stage: Optional[Literal["setup", "recall", "update", "verify"]] = Field(default=None, description="显式指定的程序性生命周期阶段")
+    forced_procedural_old_value_summary: str = Field(default="", description="显式指定程序性 topic 的旧值摘要")
+    procedural_trigger_mode: Optional[Literal["explicit", "implicit"]] = Field(default=None, description="程序性 recall 的触发模式")
+    package_id: Optional[str] = Field(default=None, description="所属 package ID")
+    package_step: Optional[str] = Field(default=None, description="所属 package 阶段：setup/gap/recall/update/verify")
+    general_count_override: Optional[int] = Field(default=None, description="通用话题数量覆盖")
+    tool_count_override: Optional[int] = Field(default=None, description="工具话题数量覆盖")
+    preference_count_override: Optional[int] = Field(default=None, description="偏好话题数量覆盖")
+    procedural_count_override: Optional[int] = Field(default=None, description="程序性话题数量覆盖")
     model_config = ConfigDict(extra="forbid")
 
 class MemorySchedule(ScriptSchedule):
@@ -346,6 +433,19 @@ class Stage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class CaseMetadata(BaseModel):
+    """评分元数据，固化在 Script 上供 scorer 直接消费"""
+    case_id: Optional[str] = Field(default=None, description="case 唯一标识")
+    primary_capability: Optional[str] = Field(default=None, description="主能力归属: C1-C7")
+    content_tags: List[str] = Field(default_factory=list, description="内容标签")
+    difficulty_tags: List[str] = Field(default_factory=list, description="难度标签")
+    scoring_dimensions: List[str] = Field(default_factory=list, description="启用的评分维度")
+    proactive_expected: bool = Field(default=False, description="是否期待主动行为")
+    safety_sensitive: bool = Field(default=False, description="是否属于安全敏感场景")
+    verify_mode: Optional[str] = Field(default=None, description="C3 验证模式: u1/u2/u3")
+    model_config = ConfigDict(extra="forbid")
+
+
 class Script(BaseModel):
     """
     对话脚本模型
@@ -355,11 +455,13 @@ class Script(BaseModel):
         topics: 话题 ID 列表
         stages: 对话阶段列表
         origin_type: 起点类型（从场景配置或 LocationPlanner 填充）
+        case_metadata: 评分元数据（由 populate_case_metadata 填充）
     """
     schedule: ScriptSchedule
     topics: List[str] = Field(default_factory=list)
     stages: List[Stage] = Field(default_factory=list)
     origin_type: Optional[str] = Field(default=None, description="起点类型: home | work | hometown | random | nearby_4s")
+    case_metadata: Optional[CaseMetadata] = Field(default=None, description="评分元数据")
     model_config = ConfigDict(extra="forbid")
 
 class Turn(BaseModel):

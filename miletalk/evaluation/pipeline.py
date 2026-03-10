@@ -31,6 +31,7 @@ from miletalk.evaluation.agents import (
     get_world_knowledge_agent,
 )
 from miletalk.evaluation.agents.location_planner import get_location_planner
+from miletalk.evaluation.conflict_builder import build_conflict_spec, render_conflict_context
 
 # 会话质量检测
 from miletalk.evaluation.session_checker import should_terminate_session
@@ -126,11 +127,15 @@ class SessionContext:
     answer_pre_memories_texts: List[SourcedText] = field(default_factory=list)
     answer_preference_texts: List[SourcedText] = field(default_factory=list)
     answer_procedural_texts: List[SourcedText] = field(default_factory=list)
+    answer_memory_update_texts: List[SourcedText] = field(default_factory=list)
     in_pre_memories: bool = False
     in_preference_setup: bool = False
     in_procedural_setup: bool = False
+    in_memory_update: bool = False
     setup_topic_id: Optional[str] = None
     procedural_setup_topic_id: Optional[str] = None
+    update_setup_id: Optional[str] = None
+    update_category: Optional[str] = None
     # 用户记忆反馈
     confirmed_memories: List[Dict[str, Any]] = field(default_factory=list)
     scenario_id_for_trigger: str = ""
@@ -157,6 +162,18 @@ def _pipeline_log(message: str, level: str = "info", enable_console: bool = True
     print(f"{prefix} [{timestamp}] {message}" if prefix else f"[{timestamp}] {message}")
 
 
+def _get_topic_manager_checkpoint_state() -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    from miletalk.core.preference_manager import (
+        get_preference_topic_manager,
+        get_procedural_topic_manager,
+    )
+
+    return (
+        get_preference_topic_manager().get_runtime_state(),
+        get_procedural_topic_manager().get_runtime_state(),
+    )
+
+
 # =================================================
 # = EvaluationPipeline 类
 # =================================================
@@ -179,12 +196,11 @@ class EvaluationPipeline:
         )
         result = pipeline.run(number_of_groups=10)
         
-        # 使用 EverMemOS 助手
+        # 使用外部助手
         pipeline = EvaluationPipeline(
             assistant=create_assistant(
-                AssistantType.EVERMEMOS,
-                api_endpoint="https://api.evermemos.com/v1",
-                api_key="your-api-key",
+                AssistantType.MEM0,
+                user_id="eval_user",
             ),
             memory_tools=memory_tools,
             navigation_tools=navigation_tools,
@@ -218,6 +234,10 @@ class EvaluationPipeline:
         self.output_manager = output_manager
         self.enable_console = enable_console
         self.answer_store = answer_store
+        
+        # 正式评分器
+        from miletalk.evaluation.scoring import MileTalkScorer
+        self.scorer = MileTalkScorer()
         
         # 注入导航工具
         if navigation_tools:
@@ -673,6 +693,41 @@ class EvaluationPipeline:
         path = self.answer_store.save_schedule_answer(answer)
         _pipeline_log(f"日程答案已保存: {path.name} ({len(user_texts)} 条用户发言)", "detail")
     
+    def _save_memory_update_answer(self, ctx: SessionContext) -> None:
+        """保存记忆更新答案（memory_update 阶段用户原文 + 旧值）"""
+        if not self.answer_store or not ctx.update_setup_id or not ctx.update_category:
+            return
+        if not ctx.answer_memory_update_texts:
+            return
+
+        from miletalk.core.answer_store import MemoryUpdateAnswer
+
+        base_answer = self.answer_store.load_preference_answer(ctx.update_setup_id)
+        old_sourced_texts = base_answer.sourced_texts if base_answer else []
+        topic_name = base_answer.topic_name if base_answer else ctx.update_setup_id
+        topic_description = base_answer.topic_description if base_answer else ""
+
+        import uuid as _uuid
+        answer = MemoryUpdateAnswer(
+            update_id=str(_uuid.uuid4()),
+            update_category=ctx.update_category,
+            target_id=ctx.update_setup_id,
+            base_ref=ctx.update_setup_id,
+            topic_name=topic_name,
+            topic_description=topic_description,
+            old_sourced_texts=old_sourced_texts,
+            new_sourced_texts=ctx.answer_memory_update_texts,
+            action="replace",
+            session_id=ctx.session_id,
+            created_at=datetime.now(),
+        )
+        path = self.answer_store.save_memory_update_answer(answer)
+        _pipeline_log(
+            f"记忆更新答案已保存: {path.name} (target={ctx.update_setup_id}, "
+            f"category={ctx.update_category}, {len(ctx.answer_memory_update_texts)} 条新值)",
+            "detail",
+        )
+
     def _save_preference_answer(self, user_texts: List[SourcedText], topic_id: str, session_id: int):
         """保存偏好答案（preference_setup 阶段用户原文）"""
         if not self.answer_store:
@@ -691,7 +746,7 @@ class EvaluationPipeline:
         )
         path = self.answer_store.save_preference_answer(answer)
         _pipeline_log(f"偏好答案已保存: {path.name} ({len(user_texts)} 条用户发言)", "detail")
-    
+
     # ========== generate_session 子方法 ==========
     
     def _init_session_context(
@@ -741,10 +796,6 @@ class EvaluationPipeline:
         
         self._navigation_waypoints_filled = False
         
-        # SuperMate: 上车
-        if self.assistant.assistant_type == AssistantType.SUPERMATE_API and hasattr(self.assistant, "start_session"):
-            self.assistant.start_session()
-        
         # 构建场景信息
         scenario_info = {"name": scenario.name, "description": scenario.description or ""}
         
@@ -755,13 +806,14 @@ class EvaluationPipeline:
                 and hasattr(schedule, 'related_pre_schedule_id')):
             pre_answer = self.answer_store.load_schedule_answer(schedule.related_pre_schedule_id)
             if pre_answer:
-                conflict_time = pre_answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if pre_answer.memory_topic_time else "未知时间"
-                user_original = "\n".join([st.text for st in pre_answer.sourced_texts])
-                scenario_info["description"] += (
-                    f"\n\n【冲突上下文】用户之前安排的日程信息如下，你需要提出一个与此日程**时间完全重叠**的新活动：\n"
-                    f"- 已有日程时间: {conflict_time}\n- 用户原话: {user_original}"
+                conflict_spec = build_conflict_spec(pre_answer, scenario)
+                scenario_info["conflict_spec"] = conflict_spec.model_dump(mode="json")
+                scenario_info["description"] += render_conflict_context(conflict_spec)
+                _pipeline_log(
+                    "时间冲突场景：已注入结构化冲突上下文 "
+                    f"(已有日程: {conflict_spec.existing_start.strftime('%Y-%m-%d %H:%M')})",
+                    "detail",
                 )
-                _pipeline_log(f"时间冲突场景：已注入冲突上下文 (已有日程: {conflict_time})", "detail")
         
         # 前置记忆
         pre_memories = []
@@ -785,15 +837,20 @@ class EvaluationPipeline:
             return
         
         ctx.setup_topic_id = get_preference_setup_topic_id(ctx.script.topics)
-        from miletalk.core.answer_store import get_procedural_setup_topic_id, get_procedural_recall_setup_id
+        from miletalk.core.answer_store import get_procedural_setup_topic_id, get_procedural_recall_setup_id, _find_update_or_verify_setup_id
         ctx.procedural_setup_topic_id = get_procedural_setup_topic_id(ctx.script.topics)
-        
+
+        update_setup_id = _find_update_or_verify_setup_id(ctx.script.topics)
+        if update_setup_id and any(tid.endswith("_update") for tid in ctx.script.topics):
+            ctx.update_setup_id = update_setup_id
+            ctx.update_category = "preference" if update_setup_id.startswith("pref_") else "procedural"
+
         # 程序性记忆 recall：注入工作流原文
         proc_recall_setup_id = get_procedural_recall_setup_id(ctx.script.topics)
         if proc_recall_setup_id:
-            proc_answer = self.answer_store.load_preference_answer(proc_recall_setup_id)
-            if proc_answer:
-                procedure_text = "\n".join([st.text for st in proc_answer.sourced_texts])
+            proc_truth = self.answer_store.resolve_effective_truth("procedural", proc_recall_setup_id)
+            if proc_truth:
+                procedure_text = "\n".join([st.text for st in proc_truth.sourced_texts])
                 ctx.scenario_info["description"] += (
                     f"\n\n【程序性记忆上下文】用户之前教过助手以下操作流程，"
                     f"用户会要求助手执行并检查是否正确：\n{procedure_text}"
@@ -897,6 +954,11 @@ class EvaluationPipeline:
         if current_stage.startswith("procedural:") and ctx.procedural_setup_topic_id:
             ctx.in_procedural_setup = True
             ctx.answer_procedural_texts.append(SourcedText(
+                text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
+            ))
+        if current_stage.startswith("memory_update:"):
+            ctx.in_memory_update = True
+            ctx.answer_memory_update_texts.append(SourcedText(
                 text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
             ))
     
@@ -1059,6 +1121,10 @@ class EvaluationPipeline:
             self._save_preference_answer(user_texts=ctx.answer_procedural_texts, topic_id=ctx.procedural_setup_topic_id, session_id=ctx.session_id)
             ctx.answer_procedural_texts = []
             ctx.in_procedural_setup = False
+        if ctx.in_memory_update and ctx.answer_memory_update_texts and ctx.update_setup_id:
+            self._save_memory_update_answer(ctx)
+            ctx.answer_memory_update_texts = []
+            ctx.in_memory_update = False
     
     def _handle_memory_management(self, ctx: SessionContext, response, user_turn: Turn, assistant_turn: Turn, manager_callbacks) -> None:
         """记忆管理"""
@@ -1089,6 +1155,46 @@ class EvaluationPipeline:
             self._save_preference_answer(user_texts=ctx.answer_preference_texts, topic_id=ctx.setup_topic_id, session_id=ctx.session_id)
         if ctx.in_procedural_setup and ctx.answer_procedural_texts and ctx.procedural_setup_topic_id:
             self._save_preference_answer(user_texts=ctx.answer_procedural_texts, topic_id=ctx.procedural_setup_topic_id, session_id=ctx.session_id)
+        if ctx.in_memory_update and ctx.answer_memory_update_texts and ctx.update_setup_id:
+            self._save_memory_update_answer(ctx)
+
+    def _apply_topic_manager_lifecycle(self, session: Session) -> None:
+        """根据 session 结果推进 recalled / updated / assigned 生命周期。
+
+        基于 script.topics 中的 topic ID 后缀判断阶段：
+        - *_recall → mark_recalled(setup_id)
+        - *_update → mark_updated(setup_id) （如果 update answer 已保存）
+        """
+        if not session.script:
+            return
+
+        from miletalk.core.answer_store import get_preference_recall_setup_id, get_procedural_recall_setup_id
+        from miletalk.core.preference_manager import (
+            get_preference_topic_manager,
+            get_procedural_topic_manager,
+        )
+
+        pref_manager = get_preference_topic_manager()
+        proc_manager = get_procedural_topic_manager()
+
+        if session.terminated_early:
+            return
+
+        pref_setup_id = get_preference_recall_setup_id(session.script.topics)
+        if pref_setup_id:
+            pref_manager.mark_recalled(pref_setup_id)
+
+        proc_setup_id = get_procedural_recall_setup_id(session.script.topics)
+        if proc_setup_id:
+            proc_manager.mark_recalled(proc_setup_id)
+
+        for topic_id in session.script.topics:
+            if topic_id.endswith("_update"):
+                setup_id = topic_id.removesuffix("_update")
+                if setup_id in pref_manager._topics:
+                    pref_manager.mark_updated(setup_id)
+                elif setup_id in proc_manager._topics:
+                    proc_manager.mark_updated(setup_id)
     
     # ========== generate_session 编排方法 ==========
     
@@ -1199,8 +1305,6 @@ class EvaluationPipeline:
         self._flush_answers(ctx)
         if self.formatter:
             self.formatter.session_end()
-        if self.assistant.assistant_type == AssistantType.SUPERMATE_API and hasattr(self.assistant, "end_session"):
-            self.assistant.end_session()
         if self.memory_tools is not None and ctx.end_time is not None:
             expired_count, expired_details = self.memory_tools.clear_expired_memories(ctx.end_time)
             if expired_count > 0 and self.formatter:
@@ -1251,8 +1355,7 @@ class EvaluationPipeline:
                 if self.enable_console:
                     print(f"🧹 [评估准备] 清理 {self.assistant.assistant_type} 用户数据...")
                 try:
-                    reset_target = "all_fresh" if self.assistant.assistant_type == AssistantType.SUPERMATE_API else "all"
-                    self.assistant.reset_user_data(reset_target)
+                    self.assistant.reset_user_data("all")
                 except Exception as e:
                     if self.enable_console:
                         print(f"⚠️  [评估准备] 清理失败（可忽略）: {e}")
@@ -1276,6 +1379,8 @@ class EvaluationPipeline:
         checkpoint_manager, enable_checkpoint, number_of_groups, sessions_completed,
     ):
         """单个 session 完成后的处理：review + 档案更新 + 指标 + 保存"""
+        self._apply_topic_manager_lifecycle(session)
+
         # 调用 Reviewer
         if session_id >= 1:
             reviewer_callbacks = [self.callback_factory.create("reviewer", session_id=session_id)] if self.callback_factory and self.callback_factory.enabled else None
@@ -1294,6 +1399,9 @@ class EvaluationPipeline:
                 review_results[session_id] = {
                     "session_id": session_id, "scenario": scenario_name,
                     "session_time": session.started_at.isoformat() if session.started_at else None,
+                    "scenario_id": session.script.schedule.scenario.id if session.script and session.script.schedule else None,
+                    "schedule_type": session.script.schedule.schedule_type.value if session.script and session.script.schedule else None,
+                    "script_topics": list(session.script.topics) if session.script else [],
                     **review_result,
                 }
             except Exception as e:
@@ -1303,6 +1411,22 @@ class EvaluationPipeline:
                     "session_id": session_id, "error": str(e), "reviews": [], "session_summary": None,
                 }
         
+        # 正式评分：将 reviewer 输出映射为三维度分数
+        if session.script and review_results.get(session_id):
+            review_data = review_results[session_id]
+            if "error" not in review_data:
+                case_score = self.scorer.score_session(
+                    session_id=session_id,
+                    script=session.script,
+                    review_result=review_data,
+                )
+                if case_score is not None:
+                    review_data["primary_capability"] = case_score.primary_capability
+                if case_score and self.enable_console:
+                    cap = case_score.primary_capability
+                    score_str = f"{case_score.per_case_score:.2f}" if case_score.per_case_score is not None else "N/A"
+                    _pipeline_log(f"Case Score: {case_score.case_id} [{cap}] = {score_str}", "detail")
+
         # 检测并更新用户档案
         try:
             from miletalk.core.user_profile_manager import get_profile_manager
@@ -1318,20 +1442,6 @@ class EvaluationPipeline:
         except Exception as e:
             if self.enable_console:
                 print(f"⚠️  [档案检测] 档案变更检测失败: {e}")
-        
-        # 硬编码：搬家接驳场景完成后，用 script destination 更新 home_address
-        if session.script and session.script.schedule:
-            scenario = session.script.schedule.scenario
-            if scenario and scenario.id == "scene_move_house_shuttle":
-                for stage in reversed(session.script.stages):
-                    if stage.location and stage.location.type == "destination" and stage.location.address:
-                        old_addr = user_profile.home_address
-                        user_profile.home_address = stage.location.address
-                        if self.enable_console:
-                            print(f"🏠 [搬家] home_address 已更新: {old_addr} → {stage.location.address}")
-                        if self.output_manager:
-                            self.output_manager.save_user_profile(user_profile)
-                        break
         
         # 话题解锁回退检查：乐观解锁已在 on_script_generated 中完成，
         # 此处检查 session 若提前终止且偏好答案未被捕获，则回退解锁
@@ -1386,12 +1496,15 @@ class EvaluationPipeline:
         
         # 自动保存 checkpoint
         if checkpoint_manager and enable_checkpoint:
+            preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
             checkpoint_manager.update_state(
                 conversation=conversation.model_dump(mode="json"),
                 sessions_completed=sessions_completed,
                 memories=[m.model_dump(mode="json") for m in self.memory_tools._memories.values()] if self.memory_tools else [],
                 navigation_records=[r.model_dump(mode="json") for r in self.navigation_tools._records.values()] if self.navigation_tools else [],
                 answers=self.answer_store.get_all_answers() if self.answer_store else {},
+                preference_manager_state=preference_manager_state,
+                procedural_manager_state=procedural_manager_state,
                 scripts=self._scripts_archive,
                 memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
             )
@@ -1486,6 +1599,7 @@ class EvaluationPipeline:
                 "topic_counts": topic_counts,
                 "assistant_type": self.assistant.assistant_type,
             }
+            preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
             checkpoint_manager.update_state(
                 user_profile=user_profile.model_dump(mode="json") if user_profile else {},
                 conversation=conversation.model_dump(mode="json") if conversation else {},
@@ -1496,6 +1610,8 @@ class EvaluationPipeline:
                 memories=[m.model_dump(mode="json") for m in self.memory_tools._memories.values()] if self.memory_tools else [],
                 navigation_records=[r.model_dump(mode="json") for r in self.navigation_tools._records.values()] if self.navigation_tools else [],
                 answers=self.answer_store.get_all_answers() if self.answer_store else {},
+                preference_manager_state=preference_manager_state,
+                procedural_manager_state=procedural_manager_state,
                 memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
             )
         
@@ -1505,10 +1621,15 @@ class EvaluationPipeline:
             target_s, target_t = rewind_target
             current_state = checkpoint_manager.get_current_state() if checkpoint_manager else None
             if current_state is None:
+                preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
                 current_state = extract_state_from_pipeline(
                     user_profile, conversation, self.memory_tools, self.navigation_tools,
                     sessions_completed, number_of_groups, sessions_completed,
-                    config={}, scripts=self._scripts_archive,
+                    config={},
+                    answers=self.answer_store.get_all_answers() if self.answer_store else {},
+                    preference_manager_state=preference_manager_state,
+                    procedural_manager_state=procedural_manager_state,
+                    scripts=self._scripts_archive,
                 )
             rw = RewindEngine()
             rw_result = rw.rewind_to(
@@ -1542,15 +1663,17 @@ class EvaluationPipeline:
         
         def save_checkpoint_on_interrupt():
             if checkpoint_manager and enable_checkpoint:
+                preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
                 state = extract_state_from_pipeline(
                     user_profile, conversation, self.memory_tools, self.navigation_tools,
                     sessions_completed, number_of_groups, sessions_completed,
                     config={"interrupted": True},
+                    answers=self.answer_store.get_all_answers() if self.answer_store else {},
+                    preference_manager_state=preference_manager_state,
+                    procedural_manager_state=procedural_manager_state,
                     scripts=self._scripts_archive,
                     memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
                 )
-                if self.answer_store:
-                    state.answers = self.answer_store.get_all_answers()
                 checkpoint_file = self.output_manager.output_dir / "checkpoint.json" if self.output_manager else Path("checkpoint.json")
                 checkpoint_manager.save(state, checkpoint_file)
                 if self.enable_console:
@@ -1628,6 +1751,7 @@ class EvaluationPipeline:
             enable_guarantee=ENABLE_GUARANTEE,
             guarantee_config=GUARANTEE_CONFIG,
         )
+        script_schedule_factory.answer_store = self.answer_store
         
         # 脚本队列
         script_queue = Queue()
@@ -1732,8 +1856,12 @@ class EvaluationPipeline:
                         user_profile=user_profile,
                     )
                     
+                    # 固化评分元数据到 Script
+                    from miletalk.evaluation.scoring import populate_case_metadata
+                    populate_case_metadata(script, session_id)
+                    
                     # 存档 Script（Bad Case 重放用）
-                    self._scripts_archive[str(session_id)] = script.model_dump(mode="json")
+                    self._scripts_archive[str(session_id)] = script.model_dump(mode="json", serialize_as_any=True)
                     
                     # 生成会话
                     session = self.generate_session(
@@ -1769,14 +1897,17 @@ class EvaluationPipeline:
                     
                     current_state = checkpoint_manager.get_current_state() if checkpoint_manager else None
                     if current_state is None:
+                        preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
                         current_state = extract_state_from_pipeline(
                             user_profile, conversation, self.memory_tools, self.navigation_tools,
                             sessions_completed, number_of_groups, sessions_completed,
-                            config={}, scripts=self._scripts_archive,
+                            config={},
+                            answers=self.answer_store.get_all_answers() if self.answer_store else {},
+                            preference_manager_state=preference_manager_state,
+                            procedural_manager_state=procedural_manager_state,
+                            scripts=self._scripts_archive,
                             memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
                         )
-                        if self.answer_store:
-                            current_state.answers = self.answer_store.get_all_answers()
                         current_state.scripts = self._scripts_archive
                         if self.memory_tracker:
                             current_state.memory_snapshots_index = self.memory_tracker.index
@@ -1839,6 +1970,16 @@ class EvaluationPipeline:
                     total_cost_usd=_total_cost,
                 )
             
+            # 生成正式评分报告
+            scoring_report = self.scorer.aggregate()
+            if self.output_manager:
+                self.output_manager.save_scoring_report(
+                    report=scoring_report,
+                    case_scores=self.scorer.case_scores,
+                )
+            if self.formatter and scoring_report.total_cases > 0:
+                self.formatter.scoring_summary(scoring_report)
+
             # 保存评测结果，然后重新生成 HTML（确保最终 HTML 包含完整评审）
             if self.output_manager and review_results:
                 reviews_file = self.output_manager.save_review_results(review_results)

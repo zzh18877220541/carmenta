@@ -50,7 +50,7 @@ class AssistantContext:
     
     # ========== 记忆信息 ==========
     memories: List[Memory] = field(default_factory=list)
-    """所有记忆（仅对 Carmenta 和 SuperMate 有意义）"""
+    """所有记忆（仅对 Carmenta 有意义）"""
     
     recalled_memories: List[Memory] = field(default_factory=list)
     """召回的相关记忆（由评估框架的 recaller 生成）"""
@@ -114,7 +114,7 @@ class AssistantResponse:
     # ========== 记忆操作 ==========
     memory_operations: Optional[List[Dict]] = None
     """
-    记忆增删改操作（仅 Carmenta 和 SuperMate 返回）
+    记忆增删改操作（仅 Carmenta 返回）
     格式: [{'type': 'add'|'update'|'delete', ...}]
     """
     
@@ -139,8 +139,8 @@ class AssistantInterface(ABC):
     
     实现类型：
     - Carmenta: 自研白盒助手，完全可控
-    - EverMemOS: 专用记忆系统，黑盒 API
-    - SuperMate: 通用记忆系统，使用我们的工具
+    - GenericAPI: 通用 HTTP API
+    - Mem0 / RAG / Letta / FullContext: 各类记忆系统基线
     """
     
     @abstractmethod
@@ -175,7 +175,7 @@ class AssistantInterface(ABC):
         助手类型标识
         
         Returns:
-            'carmenta' | 'evermemos' | 'supermate'
+            'carmenta' | 'generic_api' | 'mem0' | 'rag' | 'letta' | 'fullcontext'
         """
         pass
     
@@ -185,8 +185,7 @@ class AssistantInterface(ABC):
         是否支持返回记忆操作
         
         - Carmenta: True（内置记忆管理）
-        - EverMemOS: False（黑盒，无法获取）
-        - SuperMate: True（使用我们的工具）
+        - 外部助手: 取决于具体实现
         
         Returns:
             bool
@@ -199,8 +198,7 @@ class AssistantInterface(ABC):
         是否有内部工具系统
         
         - Carmenta: False（使用我们的工具）
-        - EverMemOS: True（有自己的工具系统）
-        - SuperMate: False（使用我们的工具）
+        - 外部助手: 取决于具体实现
         
         Returns:
             bool
@@ -213,8 +211,7 @@ class AssistantInterface(ABC):
         是否有内部记忆管理
         
         - Carmenta: True（内置 manager/recaller）
-        - EverMemOS: True（有自己的记忆系统）
-        - SuperMate: False（依赖外部记忆管理）
+        - 外部助手: 取决于具体实现
         
         Returns:
             bool

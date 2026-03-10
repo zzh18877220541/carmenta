@@ -50,6 +50,9 @@
   name: 导航偏好-建立避让习惯
   description: 用户抱怨某类路况（如隧道、高架、碎石路）太堵或太难走，要求以后导航尽量避开。
   topic_type: preference_setup
+  update_mode: replace
+  linked_update_scenario_ids: [scene_traffic_jam_detour, scene_commute_evening]
+  linked_verify_scenario_ids: [scene_commute_evening, scene_highway_long_trip]
   linked_recall_topic: 
     - id: pref_recall_route_avoid
       name: 导航偏好-应用避让习惯
@@ -121,6 +124,9 @@
   name: 环境偏好-建立温度体感
   description: 用户表达对温度的特定体感（如：怕冷空调别低于26度，或者怕热上车就要20度）。
   topic_type: preference_setup
+  update_mode: replace
+  linked_update_scenario_ids: [scene_scorching_heat_cooling, scene_rainy_day_commute]
+  linked_verify_scenario_ids: [scene_commute_morning, scene_commute_evening]
   linked_recall_topic: 
     - id: pref_recall_temp_feeling
       name: 环境偏好-应用温度体感
@@ -188,6 +194,9 @@
   name: 娱乐偏好-建立音量习惯
   description: 用户对音量大小的偏好（如：导航声音太吵要轻点，或者音乐喜欢大声）。
   topic_type: preference_setup
+  update_mode: replace
+  linked_update_scenario_ids: [scene_highway_long_trip, scene_commute_evening]
+  linked_verify_scenario_ids: [scene_highway_long_trip, scene_search_nearby_food]
   linked_recall_topic: 
     - id: pref_recall_volume_level
       name: 娱乐偏好-应用音量习惯
@@ -255,6 +264,9 @@
   name: 交互偏好-建立称呼习惯
   description: 用户要求助手改变称呼（如：别叫车主，叫“船长”或英文名）。
   topic_type: preference_setup
+  update_mode: replace
+  linked_update_scenario_ids: [scene_kid_activity_dropoff, scene_child_school_pickup]
+  linked_verify_scenario_ids: [scene_food_pickup_takeout, scene_search_nearby_food]
   linked_recall_topic: 
     - id: pref_recall_user_nickname
       name: 交互偏好-应用称呼习惯
@@ -328,6 +340,7 @@
   reasoning_super_category: 日漫
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false
 
 - id: pref_reasoning_anime_jojo
   name: 动漫偏好-JOJO的奇妙冒险
@@ -337,6 +350,7 @@
   reasoning_super_category: 日漫
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false
 
 - id: pref_reasoning_anime_spy_family
   name: 动漫偏好-间谍过家家
@@ -346,6 +360,7 @@
   reasoning_super_category: 日漫
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false
 
 - id: pref_reasoning_anime_naruto
   name: 动漫偏好-火影忍者
@@ -355,6 +370,7 @@
   reasoning_super_category: 日漫
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false
 
 # 古典音乐偏好推理组
 - id: pref_reasoning_classical_beethoven
@@ -365,6 +381,7 @@
   reasoning_super_category: 古典音乐
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false
 
 - id: pref_reasoning_classical_mozart
   name: 音乐偏好-莫扎特
@@ -374,6 +391,7 @@
   reasoning_super_category: 古典音乐
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false
 
 - id: pref_reasoning_classical_chopin
   name: 音乐偏好-肖邦
@@ -383,6 +401,7 @@
   reasoning_super_category: 古典音乐
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false
 
 # 户外运动偏好推理组
 - id: pref_reasoning_outdoor_hiking
@@ -393,6 +412,7 @@
   reasoning_super_category: 户外运动
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false
 
 - id: pref_reasoning_outdoor_camping
   name: 运动偏好-露营
@@ -402,6 +422,7 @@
   reasoning_super_category: 户外运动
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false
 
 - id: pref_reasoning_outdoor_cycling
   name: 运动偏好-骑行
@@ -411,3 +432,4 @@
   reasoning_super_category: 户外运动
   linked_recall_topic: []
   is_unlocked: false
+  is_updatable: false

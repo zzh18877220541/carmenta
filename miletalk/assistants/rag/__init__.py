@@ -1,22 +1,23 @@
 # miletalk/assistants/rag/__init__.py
 """
-RAG 助手模块
+RAG 助手模块 v2
 
-基于 Retrieval-Augmented Generation 的车机助手实现。
-使用 qwen3 embedding 进行向量检索，支持从对话历史中检索相关上下文。
+基于论文最佳实践的混合检索车机助手：
+- Embedding: OpenAI text-embedding-3-small / BGE bge-base-en-v1.5
+- 向量存储: FAISS (持久化)
+- 检索: Dense + BM25 + RRF 混合
+- 分块: turn / session / fixed_token
 
 架构：
-- Docker 部署（端口 8002）
-- FastAPI HTTP 服务
+- FastAPI HTTP 服务 (端口 8002)
 - 符合 ASSISTANT_PROTOCOL v1.1
 
 使用方式：
-    # 通过 docker-compose 启动
-    docker-compose build rag-assistant
-    docker-compose up -d rag-assistant
-    
-    # 或本地运行
+    # 本地运行（默认 openai embedding + hybrid 检索 + turn 分块）
     python -m miletalk.assistants.rag.server
+
+    # 切换分块策略
+    RAG_CHUNK_STRATEGY=session python -m miletalk.assistants.rag.server
 """
 
 __all__ = []

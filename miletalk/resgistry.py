@@ -46,6 +46,7 @@ with TOPICS_PATH.open(encoding="utf-8") as fp:
 _EXCLUDED_TOOL_NAMES: set[str] = {
     "query_navigation_by_date",
     "query_navigation_by_destination",
+    "order_takeout",
 }
 
 

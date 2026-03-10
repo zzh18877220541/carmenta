@@ -10,6 +10,7 @@ Assistant 工具集 - 所有真实可执行的工具
 
 import re
 import json
+import ipaddress
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any, Literal
@@ -217,6 +218,168 @@ def _parse_days_ago_or_later(text: str, reference_date: datetime) -> Optional[da
     return None
 
 
+def _error_response(
+    error: str,
+    *,
+    field: Optional[str] = None,
+    value: Any = None,
+    error_code: str = "INVALID_ARGUMENT",
+    suggestion: Optional[str] = None,
+    **extra: Any,
+) -> str:
+    """统一的参数校验错误返回"""
+    payload: Dict[str, Any] = {
+        "success": False,
+        "error": error,
+        "error_code": error_code,
+    }
+    if field is not None:
+        payload["field"] = field
+    if value is not None:
+        payload["value"] = value
+    if suggestion:
+        payload["suggestion"] = suggestion
+    payload.update(extra)
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _normalize_text(value: Optional[str]) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _validate_non_empty_string(value: Any, field: str, label: Optional[str] = None) -> Optional[str]:
+    if not isinstance(value, str) or not value.strip():
+        return _error_response(f"{label or field} 不能为空", field=field)
+    return None
+
+
+def _validate_integer_range(
+    value: Any,
+    field: str,
+    min_value: int,
+    max_value: int,
+    *,
+    label: Optional[str] = None,
+) -> Optional[str]:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return _error_response(
+            f"{label or field} 必须是整数",
+            field=field,
+            value=value,
+        )
+    if value < min_value or value > max_value:
+        return _error_response(
+            f"{label or field} 超出允许范围",
+            field=field,
+            value=value,
+            suggestion=f"请使用 {min_value}-{max_value} 之间的整数",
+        )
+    return None
+
+
+def _validate_coordinate_string(location: Any, field: str = "location") -> Optional[str]:
+    if not isinstance(location, str) or not location.strip():
+        return _error_response("坐标不能为空", field=field)
+
+    parts = location.split(",")
+    if len(parts) != 2:
+        return _error_response(
+            "坐标格式无效",
+            field=field,
+            value=location,
+            suggestion='请使用 "经度,纬度" 格式',
+        )
+
+    try:
+        lng = float(parts[0].strip())
+        lat = float(parts[1].strip())
+    except ValueError:
+        return _error_response(
+            "坐标格式无效",
+            field=field,
+            value=location,
+            suggestion='请使用 "经度,纬度" 格式',
+        )
+
+    if not (-180 <= lng <= 180 and -90 <= lat <= 90):
+        return _error_response(
+            "坐标超出有效范围",
+            field=field,
+            value=location,
+        )
+    return None
+
+
+def _validate_phone_number(phone: Any, field: str = "phone") -> Optional[str]:
+    if not isinstance(phone, str) or not re.fullmatch(r"1\d{10}", phone.strip()):
+        return _error_response(
+            "手机号格式无效",
+            field=field,
+            value=phone,
+            suggestion="请使用 11 位中国大陆手机号",
+        )
+    return None
+
+
+def _validate_wechat_id(wechat: Any, field: str = "wechat") -> Optional[str]:
+    if not isinstance(wechat, str) or not wechat.strip():
+        return _error_response("微信号不能为空", field=field)
+
+    text = wechat.strip()
+    if re.fullmatch(r"1\d{10}", text):
+        return None
+    if re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{5,31}", text):
+        return None
+    return _error_response(
+        "微信号格式无效",
+        field=field,
+        value=wechat,
+        suggestion="请使用合法微信号，或绑定手机号作为微信号",
+    )
+
+
+def _validate_ip_address(ip: Any, field: str = "ip") -> Optional[str]:
+    if not isinstance(ip, str) or not ip.strip():
+        return _error_response("IP 地址不能为空", field=field)
+    try:
+        ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return _error_response(
+            "IP 地址格式无效",
+            field=field,
+            value=ip,
+        )
+    return None
+
+
+def _validate_string_list(
+    values: Any,
+    field: str,
+    *,
+    allow_empty: bool = False,
+    max_items: Optional[int] = None,
+) -> Optional[str]:
+    if not isinstance(values, list):
+        return _error_response(f"{field} 必须是字符串列表", field=field, value=values)
+    if not allow_empty and not values:
+        return _error_response(f"{field} 不能为空", field=field)
+    if max_items is not None and len(values) > max_items:
+        return _error_response(
+            f"{field} 数量超出限制",
+            field=field,
+            value=len(values),
+            suggestion=f"最多允许 {max_items} 项",
+        )
+    for item in values:
+        if not isinstance(item, str) or not item.strip():
+            return _error_response(
+                f"{field} 中包含无效项",
+                field=field,
+                value=values,
+            )
+    return None
+
+
 # ============================================================
 # 1. 车辆控制类工具（直接返回成功）
 # ============================================================
@@ -232,6 +395,9 @@ DOMAIN_ACTION_MAP: Dict[str, set] = {
     # 车门锁 & 儿童锁: 上锁/解锁
     "door_lock":  {"lock", "unlock"},
     "child_lock": {"lock", "unlock"},
+    # 后备箱: 开/关
+    "tailgate": {"open", "close"},
+    "trunk": {"open", "close"},
     # 车灯: 开/关；大灯和氛围灯可调亮度
     "headlights":      {"turn_on", "turn_off", "set_level"},
     "fog_lights":      {"turn_on", "turn_off"},
@@ -294,6 +460,17 @@ def car_control(domain: str, action: str, param: Optional[Dict] = None, zone: Op
     Returns:
         执行结果或错误提示
     """
+    domain = _normalize_text(domain)
+    action = _normalize_text(action)
+    zone = _normalize_text(zone) or None
+
+    err = _validate_non_empty_string(domain, "domain")
+    if err:
+        return err
+    err = _validate_non_empty_string(action, "action")
+    if err:
+        return err
+
     if domain not in DOMAIN_ACTION_MAP:
         return json.dumps({
             "error": "不支持控制该设备",
@@ -310,12 +487,73 @@ def car_control(domain: str, action: str, param: Optional[Dict] = None, zone: Op
             "valid_actions_for_this_domain": sorted(valid_actions),
         }, ensure_ascii=False)
 
+    if action == "set_temp":
+        if not isinstance(param, dict):
+            return _error_response("设置温度时必须提供 param", field="param")
+        err = _validate_integer_range(
+            param.get("temperature"),
+            "param.temperature",
+            16,
+            32,
+            label="温度",
+        )
+        if err:
+            return err
+
+    if action == "set_level":
+        if not isinstance(param, dict):
+            return _error_response("设置档位时必须提供 param", field="param")
+        level = param.get("level")
+        if domain in {"left_front_window", "right_front_window", "left_rear_window", "right_rear_window", "sunroof"}:
+            err = _validate_integer_range(level, "param.level", 1, 100, label="开度")
+        elif domain in {"headlights", "interior_lights"}:
+            err = _validate_integer_range(level, "param.level", 1, 5, label="亮度等级")
+        elif domain == "wipers":
+            err = _validate_integer_range(level, "param.level", 1, 3, label="雨刷档位")
+        elif domain == "airconditioner":
+            err = _validate_integer_range(level, "param.level", 1, 7, label="风量档位")
+        else:
+            err = None
+        if err:
+            return err
+
+    if action == "adjust" and domain in {"left_mirror", "right_mirror"}:
+        if not isinstance(param, dict):
+            return _error_response("调整后视镜时必须提供 param", field="param")
+        direction = _normalize_text(param.get("direction"))
+        if direction not in {"up", "down", "left", "right"}:
+            return _error_response(
+                "后视镜调节方向无效",
+                field="param.direction",
+                value=param.get("direction"),
+                suggestion="请使用 up/down/left/right",
+            )
+
+    if action == "adjust" and domain == "drive_mode":
+        if not isinstance(param, dict):
+            return _error_response("切换驾驶模式时必须提供 param", field="param")
+        mode = _normalize_text(param.get("mode"))
+        if mode not in {"eco", "sport", "comfort", "snow"}:
+            return _error_response(
+                "驾驶模式无效",
+                field="param.mode",
+                value=param.get("mode"),
+                suggestion="请使用 eco/sport/comfort/snow",
+            )
+
     if zone and domain != "airconditioner":
         return json.dumps({
             "error": "zone 参数仅在 domain='airconditioner' 时可用",
             "domain": domain,
             "invalid_param": "zone",
         }, ensure_ascii=False)
+    if zone and zone not in {"driver", "passenger", "rear", "all"}:
+        return _error_response(
+            "空调分区无效",
+            field="zone",
+            value=zone,
+            suggestion="请使用 driver/passenger/rear/all",
+        )
 
     result = {"success": True, "domain": domain, "action": action}
     if param:
@@ -326,22 +564,35 @@ def car_control(domain: str, action: str, param: Optional[Dict] = None, zone: Op
 
 
 @tool
-def control_seat(position: str, function: str, action: str, level: Optional[int] = None) -> str:
+def control_seat(
+    position: str,
+    function: str,
+    action: str,
+    level: Optional[int] = None,
+    preset: Optional[str] = None,
+) -> str:
     """
-    控制座椅功能，包括加热、通风、按摩。
+    控制座椅功能，包括加热、通风、按摩和姿态预设。
     
     Args:
         position: 座椅位置 (driver, passenger_front, left_rear, right_rear)
-        function: 功能类型 (heat, ventilation, massage)
-        action: 动作 (on, off)
+        function: 功能类型 (heat, ventilation, massage, position)
+        action: 动作
+            - heat / ventilation / massage: on, off
+            - position: set_preset
         level: 等级 (1-3)
+        preset: 姿态预设（仅 function=position 时可用），支持 upright / relax / flat
     
     Returns:
         执行结果或错误提示
     """
+    position = _normalize_text(position)
+    function = _normalize_text(function)
+    action = _normalize_text(action)
+    preset = _normalize_text(preset) or None
+
     supported_positions = {"driver", "passenger_front", "left_rear", "right_rear"}
-    supported_functions = {"heat", "ventilation", "massage"}
-    supported_actions = {"on", "off"}
+    supported_functions = {"heat", "ventilation", "massage", "position"}
     
     if position not in supported_positions:
         return json.dumps({
@@ -357,12 +608,48 @@ def control_seat(position: str, function: str, action: str, level: Optional[int]
             "suggestion": f"支持的功能：{', '.join(sorted(supported_functions))}"
         }, ensure_ascii=False)
     
+    if function == "position":
+        if action != "set_preset":
+            return _error_response(
+                "座椅姿态仅支持 set_preset 操作",
+                field="action",
+                value=action,
+                suggestion="请使用 set_preset",
+            )
+        if level is not None:
+            return _error_response(
+                "姿态预设不支持 level 参数",
+                field="level",
+                value=level,
+            )
+        if preset not in {"upright", "relax", "flat"}:
+            return _error_response(
+                "座椅姿态预设无效",
+                field="preset",
+                value=preset,
+                suggestion="请使用 upright/relax/flat",
+            )
+        result = {
+            "success": True,
+            "position": position,
+            "function": function,
+            "action": action,
+            "preset": preset,
+        }
+        return json.dumps(result, ensure_ascii=False)
+
+    supported_actions = {"on", "off"}
     if action not in supported_actions:
         return json.dumps({
             "error": "不支持该操作",
             "unsupported_action": action,
             "suggestion": f"支持的操作：{', '.join(sorted(supported_actions))}"
         }, ensure_ascii=False)
+
+    if level is not None:
+        err = _validate_integer_range(level, "level", 1, 3, label="座椅档位")
+        if err:
+            return err
     
     result = {"success": True, "position": position, "function": function, "action": action}
     if level:
@@ -383,6 +670,20 @@ def music_play(singer: Optional[str] = None, song: Optional[List[str]] = None, p
     Returns:
         执行结果
     """
+    singer = _normalize_text(singer) or None
+    playlist = _normalize_text(playlist) or None
+
+    if song is not None:
+        err = _validate_string_list(song, "song")
+        if err:
+            return err
+
+    if not singer and not song and not playlist:
+        return _error_response(
+            "播放音乐时至少需要提供歌手、歌曲或歌单之一",
+            field="singer|song|playlist",
+        )
+
     result = {"success": True, "action": "play"}
     if singer:
         result["singer"] = singer
@@ -394,24 +695,38 @@ def music_play(singer: Optional[str] = None, song: Optional[List[str]] = None, p
 
 
 @tool
-def control_media(action: str, volume: Optional[int] = None, source: Optional[str] = None) -> str:
+def control_media(
+    action: str,
+    volume: Optional[int] = None,
+    source: Optional[str] = None,
+    content: Optional[str] = None,
+) -> str:
     """
-    控制多媒体系统，包括播放控制、音量调节、音源切换。
+    控制多媒体系统，包括播放控制、音量调节、音源切换，以及蓝牙和播客相关操作。
     
     Args:
-        action: 操作类型 (play, pause, stop, next, previous, volume_set, volume_up, volume_down, mute, unmute, switch_source)
+        action: 操作类型
+            - 基础媒体：play, pause, stop, next, previous
+            - 音量控制：volume_set, volume_up, volume_down, mute, unmute
+            - 音源切换：switch_source
+            - 蓝牙控制：bluetooth_on, bluetooth_off
         volume: 音量值 (0-100)，action 为 volume_set 时使用
-        source: 音源 (bluetooth, usb, radio, online)，action 为 switch_source 时使用
+        source: 音源 (bluetooth, usb, radio, online, podcast)，action 为 switch_source 或播客播放时使用
+        content: 媒体内容名称。当前主要用于 `source=podcast` 时指定播客名称
     
     Returns:
         执行结果或错误提示
     """
+    action = _normalize_text(action)
+    source = _normalize_text(source) or None
+    content = _normalize_text(content) or None
+
     supported_actions = {
         "play", "pause", "stop", "next", "previous",
         "volume_set", "volume_up", "volume_down", "mute", "unmute",
-        "switch_source"
+        "switch_source", "bluetooth_on", "bluetooth_off"
     }
-    supported_sources = {"bluetooth", "usb", "radio", "online"}
+    supported_sources = {"bluetooth", "usb", "radio", "online", "podcast"}
     
     if action not in supported_actions:
         return json.dumps({
@@ -426,12 +741,36 @@ def control_media(action: str, volume: Optional[int] = None, source: Optional[st
             "unsupported_source": source,
             "suggestion": f"支持的音源：{', '.join(sorted(supported_sources))}"
         }, ensure_ascii=False)
+
+    if action == "volume_set":
+        if volume is None:
+            return _error_response("设置音量时必须提供 volume", field="volume")
+        err = _validate_integer_range(volume, "volume", 0, 100, label="音量")
+        if err:
+            return err
+
+    if action in {"volume_up", "volume_down"} and volume is not None:
+        err = _validate_integer_range(volume, "volume", 1, 100, label="音量变化值")
+        if err:
+            return err
+
+    if action == "switch_source" and not source:
+        return _error_response("切换音源时必须提供 source", field="source")
+
+    if source == "podcast" and action == "play" and not content:
+        return _error_response(
+            "播放播客时必须提供 content",
+            field="content",
+            suggestion="请提供播客名称或节目标题",
+        )
     
     result = {"success": True, "action": action}
     if volume is not None:
         result["volume"] = volume
     if source:
         result["source"] = source
+    if content:
+        result["content"] = content
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -468,6 +807,26 @@ def start_navigation(
         - route_preference: 路线偏好（如果指定）
         - waypoints_resolved: 已解析的途经点信息（如果指定了 waypoints）
     """
+    destination = _normalize_text(destination)
+    err = _validate_non_empty_string(destination, "destination")
+    if err:
+        return err
+
+    if route_preference and route_preference not in {
+        "fastest", "shortest", "avoid_toll", "avoid_highway", "avoid_congestion"
+    }:
+        return _error_response(
+            "路线偏好无效",
+            field="route_preference",
+            value=route_preference,
+            suggestion="请使用 fastest/shortest/avoid_toll/avoid_highway/avoid_congestion",
+        )
+
+    if waypoints is not None:
+        err = _validate_string_list(waypoints, "waypoints", max_items=16)
+        if err:
+            return err
+
     from miletalk.core.amap_client import (
         get_amap_client,
         get_current_location as get_simulated_location,
@@ -606,6 +965,16 @@ def search_poi(keywords: str, city: str, limit: int = 5) -> str:
             - latitude: 纬度
             - tel: 电话（可选）
     """
+    keywords = _normalize_text(keywords)
+    city = _normalize_text(city) or _user_city
+
+    err = _validate_non_empty_string(keywords, "keywords")
+    if err:
+        return err
+    err = _validate_integer_range(limit, "limit", 1, 25, label="返回数量")
+    if err:
+        return err
+
     from miletalk.core.amap_client import get_amap_client, is_amap_available
     
     # 如果没有 API Key，返回空结果
@@ -698,6 +1067,23 @@ def search_poi_around(
             - rating: 评分（可选）
             - cost: 人均消费（可选）
     """
+    err = _validate_coordinate_string(location)
+    if err:
+        return err
+    err = _validate_integer_range(radius, "radius", 1, 50000, label="搜索半径")
+    if err:
+        return err
+    err = _validate_integer_range(limit, "limit", 1, 25, label="返回数量")
+    if err:
+        return err
+    if sortrule not in {"distance", "weight"}:
+        return _error_response(
+            "排序规则无效",
+            field="sortrule",
+            value=sortrule,
+            suggestion="请使用 distance 或 weight",
+        )
+
     from miletalk.core.amap_client import get_amap_client, is_amap_available
     
     # 如果没有 API Key，返回空结果
@@ -791,6 +1177,17 @@ def query_traffic(
         - expedite/congested/blocked: 畅通/缓行/拥堵百分比
         - roads: 各路段详情（名称、方向、状态、速度）
     """
+    road_name = _normalize_text(road_name) or None
+    city = _normalize_text(city) or None
+
+    if location:
+        err = _validate_coordinate_string(location)
+        if err:
+            return err
+    err = _validate_integer_range(radius, "radius", 1, 4999, label="搜索半径")
+    if err:
+        return err
+
     args: Dict[str, Any] = {}
     if road_name:
         args["road_name"] = road_name
@@ -822,6 +1219,8 @@ def get_weather(location: Optional[str] = None, forecast_type: str = "current", 
     Returns:
         天气信息（JSON格式）或错误提示
     """
+    location = _normalize_text(location) or None
+    forecast_type = _normalize_text(forecast_type)
     supported_forecast_types = {"current", "daily", "hourly"}
     
     if forecast_type not in supported_forecast_types:
@@ -830,6 +1229,17 @@ def get_weather(location: Optional[str] = None, forecast_type: str = "current", 
             "unsupported_forecast_type": forecast_type,
             "suggestion": f"支持的预报类型：{', '.join(sorted(supported_forecast_types))}"
         }, ensure_ascii=False)
+
+    if days is not None:
+        if forecast_type != "daily":
+            return _error_response(
+                "只有 daily 预报支持 days 参数",
+                field="days",
+                value=days,
+            )
+        err = _validate_integer_range(days, "days", 1, 7, label="预报天数")
+        if err:
+            return err
     
     args = {"forecast_type": forecast_type}
     if location:
@@ -869,6 +1279,11 @@ def get_system_status(items: List[str]) -> str:
     Returns:
         系统状态信息（JSON格式）
     """
+    if not isinstance(items, list) or not items:
+        return _error_response("请指定要查询的状态项", field="items")
+    if any(not isinstance(item, str) or not item.strip() for item in items):
+        return _error_response("状态项列表包含无效值", field="items", value=items)
+
     # 支持的状态项白名单
     SUPPORTED_ITEMS = {
         "airconditioner", "speed", "navigation_status", "fuel", "battery",
@@ -880,14 +1295,13 @@ def get_system_status(items: List[str]) -> str:
     invalid_items = [item for item in items if item not in SUPPORTED_ITEMS]
     
     if invalid_items:
-        return json.dumps({
-            "error": f"不支持查询以下状态项: {invalid_items}",
-            "supported_items": list(SUPPORTED_ITEMS),
-            "hint": "停车场车位状态请使用 search_poi 搜索或其他专门工具"
-        }, ensure_ascii=False)
-    
-    if not valid_items:
-        return json.dumps({"error": "请指定要查询的状态项"}, ensure_ascii=False)
+        return _error_response(
+            f"不支持查询以下状态项: {invalid_items}",
+            field="items",
+            value=invalid_items,
+            supported_items=list(SUPPORTED_ITEMS),
+            suggestion="停车场车位状态请使用 search_poi 搜索或其他专门工具",
+        )
     
     agent = _get_world_knowledge_agent()
     result = agent.generate_result(
@@ -909,6 +1323,13 @@ def express_tracking(tracking_number: str, carrier: Optional[str] = None) -> str
     Returns:
         物流信息（JSON格式）
     """
+    tracking_number = _normalize_text(tracking_number)
+    err = _validate_non_empty_string(tracking_number, "tracking_number", "快递单号")
+    if err:
+        return err
+
+    carrier = _normalize_text(carrier) or None
+
     args = {"tracking_number": tracking_number}
     if carrier:
         args["carrier"] = carrier
@@ -969,6 +1390,10 @@ def ip_location(ip: str) -> str:
     Returns:
         地理位置信息（JSON格式）
     """
+    err = _validate_ip_address(ip)
+    if err:
+        return err
+
     agent = _get_world_knowledge_agent()
     result = agent.generate_result(
         "ip_location", {"ip": ip}, get_current_time(),
@@ -995,10 +1420,25 @@ def calculate_date(reference_date: str, time_expression: str) -> str:
     Returns:
         计算后的具体日期和星期几，例如 "2026-01-07（周二）"
     """
+    err = _validate_non_empty_string(reference_date, "reference_date", "参考日期")
+    if err:
+        return err
+    err = _validate_non_empty_string(time_expression, "time_expression", "时间表达")
+    if err:
+        return err
+
+    reference_date = reference_date.strip()
+    time_expression = time_expression.strip()
+
     try:
         ref_dt = datetime.strptime(reference_date, "%Y-%m-%d")
     except ValueError:
-        return f"错误: 无效的参考日期格式 '{reference_date}'，请使用 YYYY-MM-DD 格式"
+        return _error_response(
+            "参考日期格式无效",
+            field="reference_date",
+            value=reference_date,
+            suggestion="请使用 YYYY-MM-DD 格式",
+        )
     
     # 1. 尝试解析 "N天前/后" 格式
     result = _parse_days_ago_or_later(time_expression, ref_dt)
@@ -1013,7 +1453,12 @@ def calculate_date(reference_date: str, time_expression: str) -> str:
         weekday = get_weekday_name(target_date)
         return f"{target_date.strftime('%Y-%m-%d')}（{weekday}）"
     
-    return f"无法解析时间表达: '{time_expression}'。支持的格式: N天前/后、昨天/前天/大前天、明天/后天/大后天、上周X/下周X/这周X"
+    return _error_response(
+        "无法解析时间表达",
+        field="time_expression",
+        value=time_expression,
+        suggestion="支持的格式: N天前/后、昨天/前天/大前天、明天/后天/大后天、上周X/下周X/这周X",
+    )
 
 
 @tool
@@ -1030,13 +1475,26 @@ def query_navigation_by_date(target_date: str) -> str:
     Returns:
         该日期的导航记录列表（JSON格式），包含目的地和时间；如果没有记录则返回提示信息
     """
-    if _navigation_tools is None:
-        return "错误: 导航工具未初始化，无法查询导航记录"
-    
+    err = _validate_non_empty_string(target_date, "target_date", "查询日期")
+    if err:
+        return err
+    target_date = target_date.strip()
+
     try:
         target_dt = datetime.strptime(target_date, "%Y-%m-%d")
     except ValueError:
-        return f"错误: 无效的日期格式 '{target_date}'，请使用 YYYY-MM-DD 格式"
+        return _error_response(
+            "查询日期格式无效",
+            field="target_date",
+            value=target_date,
+            suggestion="请使用 YYYY-MM-DD 格式",
+        )
+
+    if _navigation_tools is None:
+        return _error_response(
+            "导航工具未初始化，无法查询导航记录",
+            error_code="TOOL_NOT_READY",
+        )
     
     records = _navigation_tools.query_by_date(target_dt)
     
@@ -1068,8 +1526,16 @@ def query_navigation_by_destination(destination_keyword: str) -> str:
     Returns:
         匹配的导航记录列表（JSON格式），按时间倒序排列；如果没有记录则返回提示信息
     """
+    err = _validate_non_empty_string(destination_keyword, "destination_keyword", "目的地关键字")
+    if err:
+        return err
+    destination_keyword = destination_keyword.strip()
+
     if _navigation_tools is None:
-        return "错误: 导航工具未初始化，无法查询导航记录"
+        return _error_response(
+            "导航工具未初始化，无法查询导航记录",
+            error_code="TOOL_NOT_READY",
+        )
     
     records = _navigation_tools.query_by_destination(destination_keyword)
     
@@ -1113,11 +1579,29 @@ def add_contact(
     Returns:
         添加结果
     """
+    name = _normalize_text(name)
+    relationship = _normalize_text(relationship) or None
+
+    err = _validate_non_empty_string(name, "name", "联系人姓名")
+    if err:
+        return err
+
     if not phone and not wechat:
         return json.dumps({
             "success": False,
             "message": "请至少提供电话号码或微信号"
         }, ensure_ascii=False)
+
+    if phone:
+        err = _validate_phone_number(phone, "phone")
+        if err:
+            return err
+        phone = phone.strip()
+    if wechat:
+        err = _validate_wechat_id(wechat, "wechat")
+        if err:
+            return err
+        wechat = wechat.strip()
     
     # 检查是否已存在相同名称和号码的联系人
     existing = _find_contacts_by_name(name)
@@ -1176,6 +1660,18 @@ def make_phone_call(
     Returns:
         拨打结果或需要用户提供信息的提示
     """
+    contact_name = _normalize_text(contact_name)
+    contact_id = _normalize_text(contact_id) or None
+
+    err = _validate_non_empty_string(contact_name, "contact_name", "联系人姓名")
+    if err:
+        return err
+    if phone_number:
+        err = _validate_phone_number(phone_number, "phone_number")
+        if err:
+            return err
+        phone_number = phone_number.strip()
+
     # 如果提供了电话号码，直接拨打
     if phone_number:
         # 可选：保存到通讯录（电话号码同时作为微信号）
@@ -1210,7 +1706,12 @@ def make_phone_call(
                 "message": f"正在拨打 {contact['name']} 的电话..."
             }, ensure_ascii=False)
         else:
-            return json.dumps({"error": f"未找到ID为 {contact_id} 的联系人"}, ensure_ascii=False)
+            return _error_response(
+                "未找到对应联系人",
+                field="contact_id",
+                value=contact_id,
+                error_code="NOT_FOUND",
+            )
     
     # 查找联系人
     matches = _find_contacts_by_name(contact_name)
@@ -1286,6 +1787,29 @@ def send_message(
     Returns:
         发送结果或需要确认的提示
     """
+    contact_name = _normalize_text(contact_name)
+    content = _normalize_text(content)
+    contact_id = _normalize_text(contact_id) or None
+
+    err = _validate_non_empty_string(contact_name, "contact_name", "联系人姓名")
+    if err:
+        return err
+    err = _validate_non_empty_string(content, "content", "消息内容")
+    if err:
+        return err
+    if app not in {"wechat", "sms"}:
+        return _error_response(
+            "消息渠道无效",
+            field="app",
+            value=app,
+            suggestion="请使用 wechat 或 sms",
+        )
+    if phone_number:
+        err = _validate_phone_number(phone_number, "phone_number")
+        if err:
+            return err
+        phone_number = phone_number.strip()
+
     app_name = "微信" if app == "wechat" else "短信"
     
     # 如果提供了电话号码，使用该号码
@@ -1412,6 +1936,92 @@ def read_latest_message() -> str:
 
 
 @tool
+def order_takeout(
+    item_name: str,
+    quantity: int = 1,
+    merchant: Optional[str] = None,
+    options: Optional[Dict[str, Any]] = None,
+    delivery_address: Optional[str] = None,
+    scheduled_time: Optional[str] = None,
+    provider: str = "meituan",
+) -> str:
+    """
+    创建虚拟外卖下单请求。
+
+    当前用于 benchmark 中的饮品/奶茶偏好执行，默认 provider 为美团。
+    该工具不接入真实平台，只返回结构化的虚拟下单结果，便于评估动作执行链路。
+
+    Args:
+        item_name: 商品名称，如"黑糖珍珠奶茶"
+        quantity: 数量，默认 1
+        merchant: 商家名称（可选）
+        options: 商品选项，如甜度、冰度、加料等
+        delivery_address: 配送地址（可选）
+        scheduled_time: 预约送达时间（可选）
+        provider: 平台提供方，当前仅支持 meituan
+
+    Returns:
+        虚拟下单结果（JSON格式）
+    """
+    item_name = _normalize_text(item_name)
+    merchant = _normalize_text(merchant) or None
+    delivery_address = _normalize_text(delivery_address) or None
+    scheduled_time = _normalize_text(scheduled_time) or None
+    provider = _normalize_text(provider) or "meituan"
+
+    err = _validate_non_empty_string(item_name, "item_name", "商品名称")
+    if err:
+        return err
+    err = _validate_integer_range(quantity, "quantity", 1, 20, label="商品数量")
+    if err:
+        return err
+    if merchant is not None and not merchant:
+        return _error_response("商家名称不能为空", field="merchant")
+    if delivery_address is not None and not delivery_address:
+        return _error_response("配送地址不能为空", field="delivery_address")
+    if scheduled_time is not None and not scheduled_time:
+        return _error_response("预约时间不能为空", field="scheduled_time")
+    if options is not None and not isinstance(options, dict):
+        return _error_response(
+            "options 必须是对象字典",
+            field="options",
+            value=options,
+        )
+    if provider != "meituan":
+        return _error_response(
+            "当前仅支持 meituan 作为 provider",
+            field="provider",
+            value=provider,
+        )
+
+    order_id = f"virtual_{get_current_time().strftime('%Y%m%d%H%M%S')}"
+    order_payload: Dict[str, Any] = {
+        "order_id": order_id,
+        "provider": provider,
+        "item_name": item_name,
+        "quantity": quantity,
+        "status": "created",
+    }
+    if merchant:
+        order_payload["merchant"] = merchant
+    if options:
+        order_payload["options"] = options
+    if delivery_address:
+        order_payload["delivery_address"] = delivery_address
+    if scheduled_time:
+        order_payload["scheduled_time"] = scheduled_time
+
+    return json.dumps({
+        "success": True,
+        "action": "order_created",
+        "provider": provider,
+        "mode": "virtual",
+        "order": order_payload,
+        "message": f"已创建虚拟外卖订单：{item_name}",
+    }, ensure_ascii=False)
+
+
+@tool
 def take_picture(purpose: str = "general") -> str:
     """
     使用车载摄像头拍照。
@@ -1424,6 +2034,11 @@ def take_picture(purpose: str = "general") -> str:
     Returns:
         拍照结果和识别内容
     """
+    err = _validate_non_empty_string(purpose, "purpose", "拍照目的")
+    if err:
+        return err
+    purpose = purpose.strip()
+
     # 由 WorldKnowledgeAgent 生成模拟的识别结果
     agent = _get_world_knowledge_agent()
     result = agent.generate_result(
@@ -1462,6 +2077,7 @@ ALL_TOOLS = [
     add_contact,
     make_phone_call,
     send_message,
+    order_takeout,
     read_latest_message,
     take_picture,
 ]

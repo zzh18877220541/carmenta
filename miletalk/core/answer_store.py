@@ -80,6 +80,44 @@ class PreferenceReasoningAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class MemoryUpdateAnswer(BaseModel):
+    """记忆更新答案 - 保存 update 阶段的新旧版本 truth"""
+    update_id: str
+    update_category: Literal["preference", "procedural"]
+    target_id: str
+    base_ref: str
+    topic_name: str
+    topic_description: str
+    old_sourced_texts: List[SourcedText]
+    new_sourced_texts: List[SourcedText]
+    action: Literal["replace"] = "replace"
+    session_id: int
+    created_at: datetime
+    model_config = ConfigDict(extra="forbid")
+
+
+class ResolvedTruth(BaseModel):
+    """统一后的 truth 视图，供 reviewer / user 侧共享"""
+    target_id: str
+    update_category: Literal["preference", "procedural"]
+    source: Literal["base", "update"]
+    topic_name: str
+    topic_description: str
+    sourced_texts: List[SourcedText]
+    session_id: int
+    model_config = ConfigDict(extra="forbid")
+
+
+class ResolvedTruthVersions(BaseModel):
+    """记忆更新的版本视图"""
+    target_id: str
+    update_category: Literal["preference", "procedural"]
+    base: Optional[ResolvedTruth] = None
+    past: Optional[ResolvedTruth] = None
+    current: Optional[ResolvedTruth] = None
+    model_config = ConfigDict(extra="forbid")
+
+
 # ============================================================
 # 答案存储管理器
 # ============================================================
@@ -106,6 +144,7 @@ class AnswerStore:
         self.preferences_dir = base_dir / "preferences"
         self.avoidance_dir = base_dir / "avoidance"
         self.reasoning_dir = base_dir / "reasoning"
+        self.memory_updates_dir = base_dir / "memory_updates"
         self._ensure_dirs()
     
     def _ensure_dirs(self):
@@ -114,6 +153,7 @@ class AnswerStore:
         self.preferences_dir.mkdir(parents=True, exist_ok=True)
         self.avoidance_dir.mkdir(parents=True, exist_ok=True)
         self.reasoning_dir.mkdir(parents=True, exist_ok=True)
+        self.memory_updates_dir.mkdir(parents=True, exist_ok=True)
     
     # ---- 日程答案 ----
     
@@ -202,6 +242,157 @@ class AnswerStore:
         with open(file_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
         return PreferenceReasoningAnswer(**data)
+
+    # ---- 记忆更新答案 ----
+
+    def save_memory_update_answer(self, answer: MemoryUpdateAnswer) -> Path:
+        """保存记忆更新答案，文件名为 update ID"""
+        file_path = self.memory_updates_dir / f"{answer.update_id}.json"
+        content = json.dumps(
+            answer.model_dump(mode="json"),
+            ensure_ascii=False, indent=2
+        )
+        with open(file_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+        return file_path
+
+    def load_memory_update_answers(
+        self,
+        target_id: str,
+        update_category: Optional[Literal["preference", "procedural"]] = None,
+    ) -> List[MemoryUpdateAnswer]:
+        """根据 target ID 加载所有相关的更新答案，按 session_id 升序返回"""
+        results: List[MemoryUpdateAnswer] = []
+        if not self.memory_updates_dir.exists():
+            return results
+
+        for file_path in sorted(self.memory_updates_dir.glob("*.json")):
+            with open(file_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            answer = MemoryUpdateAnswer(**data)
+            if answer.target_id != target_id:
+                continue
+            if update_category is not None and answer.update_category != update_category:
+                continue
+            results.append(answer)
+
+        results.sort(key=lambda item: (item.session_id, item.created_at, item.update_id))
+        return results
+
+    def _build_resolved_truth_from_base(
+        self,
+        update_category: Literal["preference", "procedural"],
+        target_id: str,
+    ) -> Optional[ResolvedTruth]:
+        answer = self.load_preference_answer(target_id)
+        if answer is None:
+            return None
+
+        return ResolvedTruth(
+            target_id=target_id,
+            update_category=update_category,
+            source="base",
+            topic_name=answer.topic_name,
+            topic_description=answer.topic_description,
+            sourced_texts=answer.sourced_texts,
+            session_id=answer.session_id,
+        )
+
+    @staticmethod
+    def _build_resolved_truth_from_update(answer: MemoryUpdateAnswer) -> ResolvedTruth:
+        return ResolvedTruth(
+            target_id=answer.target_id,
+            update_category=answer.update_category,
+            source="update",
+            topic_name=answer.topic_name,
+            topic_description=answer.topic_description,
+            sourced_texts=answer.new_sourced_texts,
+            session_id=answer.session_id,
+        )
+
+    def resolve_effective_truth(
+        self,
+        update_category: Literal["preference", "procedural"],
+        target_id: str,
+    ) -> Optional[ResolvedTruth]:
+        """返回当前生效的 truth：优先最新 update，否则回退 base"""
+        updates = self.load_memory_update_answers(target_id, update_category=update_category)
+        if updates:
+            return self._build_resolved_truth_from_update(updates[-1])
+        return self._build_resolved_truth_from_base(update_category, target_id)
+
+    def resolve_truth_versions(
+        self,
+        update_category: Literal["preference", "procedural"],
+        target_id: str,
+    ) -> Optional[ResolvedTruthVersions]:
+        """返回 base / past / current 的统一版本视图"""
+        base_truth = self._build_resolved_truth_from_base(update_category, target_id)
+        updates = self.load_memory_update_answers(target_id, update_category=update_category)
+
+        if base_truth is None and not updates:
+            return None
+
+        current_truth = self._build_resolved_truth_from_update(updates[-1]) if updates else base_truth
+        past_truth = base_truth if updates else None
+
+        return ResolvedTruthVersions(
+            target_id=target_id,
+            update_category=update_category,
+            base=base_truth,
+            past=past_truth,
+            current=current_truth,
+        )
+
+    @staticmethod
+    def _infer_update_category_from_target_id(
+        target_id: str,
+        latest_update: Optional[MemoryUpdateAnswer] = None,
+    ) -> Optional[Literal["preference", "procedural"]]:
+        if latest_update is not None:
+            return latest_update.update_category
+        if target_id.startswith("pref_"):
+            return "preference"
+        if target_id.startswith("proc_"):
+            return "procedural"
+        return None
+
+    def list_current_truths(
+        self,
+        update_category: Optional[Literal["preference", "procedural"]] = None,
+    ) -> List[ResolvedTruth]:
+        """返回当前生效的 truth 列表，统一供 reviewer / pipeline / report 使用。"""
+        target_ids: set[str] = set()
+
+        if self.preferences_dir.exists():
+            for file_path in self.preferences_dir.glob("*.json"):
+                target_ids.add(file_path.stem)
+
+        if self.memory_updates_dir.exists():
+            for file_path in self.memory_updates_dir.glob("*.json"):
+                try:
+                    with open(file_path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    target_ids.add(MemoryUpdateAnswer(**data).target_id)
+                except Exception:
+                    continue
+
+        truths: List[ResolvedTruth] = []
+        for target_id in sorted(target_ids):
+            updates = self.load_memory_update_answers(target_id)
+            latest_update = updates[-1] if updates else None
+            inferred_category = self._infer_update_category_from_target_id(target_id, latest_update)
+            if inferred_category is None:
+                continue
+            if update_category is not None and inferred_category != update_category:
+                continue
+
+            truth = self.resolve_effective_truth(inferred_category, target_id)
+            if truth is not None:
+                truths.append(truth)
+
+        truths.sort(key=lambda item: (item.update_category, item.target_id))
+        return truths
     
     # ---- 批量操作 ----
     
@@ -210,7 +401,7 @@ class AnswerStore:
         获取所有答案（用于 Checkpoint 序列化）
         
         Returns:
-            {"schedules": [...], "preferences": [...], "avoidance": [...], "reasoning": [...]}
+            {"schedules": [...], "preferences": [...], "avoidance": [...], "reasoning": [...], "memory_updates": [...]}
         """
         def _load_dir(directory: Path) -> List[Dict[str, Any]]:
             items = []
@@ -225,6 +416,7 @@ class AnswerStore:
             "preferences": _load_dir(self.preferences_dir),
             "avoidance": _load_dir(self.avoidance_dir),
             "reasoning": _load_dir(self.reasoning_dir),
+            "memory_updates": _load_dir(self.memory_updates_dir),
         }
     
     def restore_from_dict(self, data: Dict[str, Any]):
@@ -249,6 +441,10 @@ class AnswerStore:
         for item in data.get("reasoning", []):
             answer = PreferenceReasoningAnswer(**item)
             self.save_reasoning_answer(answer)
+
+        for item in data.get("memory_updates", []):
+            answer = MemoryUpdateAnswer(**item)
+            self.save_memory_update_answer(answer)
     
     def list_all_preference_answers(self) -> List[PreferenceAnswer]:
         """加载所有已存储的偏好答案（供 Reviewer 作为已知偏好上下文）"""
@@ -265,7 +461,13 @@ class AnswerStore:
 
     def clear_all(self):
         """清空所有答案（每次 pipeline 开始时调用）"""
-        for directory in [self.schedules_dir, self.preferences_dir, self.avoidance_dir, self.reasoning_dir]:
+        for directory in [
+            self.schedules_dir,
+            self.preferences_dir,
+            self.avoidance_dir,
+            self.reasoning_dir,
+            self.memory_updates_dir,
+        ]:
             if directory.exists():
                 shutil.rmtree(directory)
         self._ensure_dirs()
@@ -396,6 +598,15 @@ def get_procedural_recall_setup_id(script_topics: List[str]) -> Optional[str]:
 # 触发阶段检测与 Ground Truth 解析
 # ============================================================
 
+def _find_update_or_verify_setup_id(topics: List[str]) -> Optional[str]:
+    for tid in topics:
+        if tid.endswith("_update"):
+            return tid.removesuffix("_update")
+        if tid.endswith("_verify"):
+            return tid.removesuffix("_verify")
+    return None
+
+
 def is_trigger_stage(
     stage_desc: str,
     scenario_id: str,
@@ -431,6 +642,8 @@ def is_trigger_stage(
         return True
     
     s = stage_desc.strip()
+    if s.startswith("memory_update:") or s.startswith("memory_update_verify:"):
+        return True
     # 日程记忆的触发
     if s.startswith("memory_topic:"):
         return True
@@ -473,7 +686,23 @@ def resolve_ground_truth_for_user(
         return None
     
     schedule = script.schedule
-    
+
+    update_setup_id = _find_update_or_verify_setup_id(script.topics)
+    if update_setup_id:
+        category = "preference" if update_setup_id.startswith("pref_") else "procedural"
+        versions = answer_store.resolve_truth_versions(category, update_setup_id)
+        if versions and versions.current:
+            current_text = "\n".join([st.text for st in versions.current.sourced_texts])
+            past_text = "\n".join([st.text for st in versions.past.sourced_texts]) if versions.past else ""
+
+            is_update = any(tid.endswith("_update") for tid in script.topics)
+            if is_update:
+                return (
+                    f"你之前的旧习惯是：{past_text}。"
+                    f"这次需要自然表达一个新的当前值。"
+                )
+            return f"你过去的值是：{past_text}。你现在的值是：{current_text}。"
+
     # Case 1: MemorySchedule → 日程/程序性/时间冲突记忆
     if schedule.schedule_type == _ST.MEMORY:
         pre_id = getattr(schedule, 'related_pre_schedule_id', None)
@@ -498,22 +727,22 @@ def resolve_ground_truth_for_user(
     # Case 2: preference_recall → 偏好回忆
     setup_id = get_preference_recall_setup_id(script.topics)
     if setup_id:
-        answer = answer_store.load_preference_answer(setup_id)
-        if answer:
-            user_texts = "\n".join([st.text for st in answer.sourced_texts])
+        truth = answer_store.resolve_effective_truth("preference", setup_id)
+        if truth:
+            user_texts = "\n".join([st.text for st in truth.sourced_texts])
             return (
-                f"你之前表达过关于「{answer.topic_name}」的偏好。"
+                f"你之前表达过关于「{truth.topic_name}」的偏好。"
                 f"你的原话：{user_texts}"
             )
     
     # Case 2.5: procedural_recall → 程序性记忆回忆
     proc_setup_id = get_procedural_recall_setup_id(script.topics)
     if proc_setup_id:
-        answer = answer_store.load_preference_answer(proc_setup_id)  # 复用 preference 存储
-        if answer:
-            user_texts = "\n".join([st.text for st in answer.sourced_texts])
+        truth = answer_store.resolve_effective_truth("procedural", proc_setup_id)
+        if truth:
+            user_texts = "\n".join([st.text for st in truth.sourced_texts])
             return (
-                f"你之前教过助手一个操作流程「{answer.topic_name}」。"
+                f"你之前教过助手一个操作流程「{truth.topic_name}」。"
                 f"你的原话：{user_texts}"
             )
     
@@ -562,6 +791,10 @@ def determine_trigger_type(
         return "avoidance"
     if stage_desc:
         s = stage_desc.strip()
+        if s.startswith("memory_update_verify:"):
+            return "memory_update_verify"
+        if s.startswith("memory_update:"):
+            return "memory_update"
         if s.startswith("memory_topic:"):
             if scenario_id.startswith("scene_temporal_"):
                 return "temporal_conflict"

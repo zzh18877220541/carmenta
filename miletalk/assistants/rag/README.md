@@ -1,104 +1,60 @@
-# RAG Assistant
+# RAG Assistant v2
 
-基于向量检索增强生成（RAG）的车机助手，使用 **Qwen3-Embedding-8B** 进行向量检索，符合 [MileTalk Assistant Protocol v1.1](../../../docs/ASSISTANT_PROTOCOL.md)。
+基于论文最佳实践改造的 RAG 车机助手，符合 [MileTalk Assistant Protocol v1.1](../../../docs/ASSISTANT_PROTOCOL.md)。
 
 ## 架构
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  docker-compose                                              │
-│                                                              │
-│  ┌─────────────────────┐    ┌─────────────────────────────┐ │
-│  │ TEI (port 8080)     │    │ RAG Server (port 8002)      │ │
-│  │                     │◄───│                             │ │
-│  │ Qwen3-Embedding-8B  │    │ FastAPI + Vector Store      │ │
-│  │ (GPU 加速)          │    │ + LLM (Function Calling)    │ │
-│  └─────────────────────┘    └─────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────┐
+│  RAG Server (port 8002)                                   │
+│                                                           │
+│  ┌─────────────┐  ┌──────────────┐  ┌──────────────────┐ │
+│  │  Embedding   │  │   FAISS      │  │   BM25           │ │
+│  │  openai /bge │  │  (Dense)     │  │  (Sparse)        │ │
+│  └──────┬──────┘  └──────┬───────┘  └───────┬──────────┘ │
+│         │                │                   │            │
+│         │         ┌──────┴───────────────────┘            │
+│         │         │  RRF Fusion (hybrid)                  │
+│         │         └──────┬────────────────────            │
+│         │                │                                │
+│  ┌──────┴────────────────┴──────────────────┐             │
+│  │  Chunking: turn / session / fixed_token  │             │
+│  └──────────────────────────────────────────┘             │
+│                                                           │
+│  ┌──────────────────────────────────────────┐             │
+│  │  LLM (Function Calling)                  │             │
+│  └──────────────────────────────────────────┘             │
+└───────────────────────────────────────────────────────────┘
 ```
 
-## 特性
+## 设计依据
 
-- **Qwen3-Embedding-8B**：MTEB 多语言榜单排名第一的 embedding 模型（截至 2025.6）
-- **Instruct-Aware**：支持任务指令，提升检索效果 1-5%
-- **RAG 检索**：将对话历史索引到向量存储，检索相关上下文增强回复
-- **工具调用**：支持 miletalk 的全部工具（导航、车控、天气等）
+基于 27 篇论文实验配置的分析：
+
+| 维度 | 选择 | 论文参考 |
+|------|------|----------|
+| Embedding | text-embedding-3-small (OpenAI) | CloneMem, MemoryAgentBench, MemoryArena, RealMem (5篇) |
+| 备选 Embedding | bge-base-en-v1.5 (本地) | Evo-Memory, BEAM (3篇 BGE 系列) |
+| 向量存储 | FAISS | BEAM |
+| 稀疏检索 | BM25 | LongBench, MemoryAgentBench, MemoryArena, MemoryBench (4篇) |
+| 混合检索 | Dense + BM25 + RRF | 多篇论文验证了互补性 |
+| 分块 - turn | user+assistant pair | LoCoMo, LongMemEval, BEAM |
+| 分块 - session | 整个会话 | MemoryBench, MemoryArena |
+| 分块 - fixed_token | 512/4096 tokens | MemoryAgentBench, LongBench, AMA-Bench |
+| Top-K | 5~10 | 19篇论文的主流默认值 |
 
 ## 快速开始
-
-### 方式一：Docker Compose（推荐）
 
 ```bash
 # 1. 配置环境变量
 cp .env .env.rag
-# 编辑 .env.rag，设置 BASE_URL 和 API_KEY（用于 LLM）
+# 编辑 .env.rag 设置 BASE_URL 和 API_KEY
 
-# 2. 启动服务（TEI + RAG）
-# 注意：首次启动 TEI 会下载 Qwen3-Embedding-8B 模型（约 16GB）
-docker-compose up -d tei rag-assistant
+# 2. 安装依赖
+pip install -r requirements.txt
 
-# 3. 查看日志
-docker-compose logs -f rag-assistant
-
-# 4. 测试
-curl http://localhost:8002/health
-```
-
-### 方式二：单独启动
-
-```bash
-# 1. 启动 TEI 服务（需要 GPU）
-docker run --gpus all -p 8080:80 -v hf_cache:/data \
-    ghcr.io/huggingface/text-embeddings-inference:1.7.2 \
-    --model-id Qwen/Qwen3-Embedding-8B --dtype float16
-
-# 2. 安装 RAG 依赖
-pip install openai fastapi uvicorn requests
-
-# 3. 配置环境变量
-export BASE_URL=https://api.laozhang.ai/v1
-export API_KEY=your-api-key
-export TEI_ENDPOINT=http://localhost:8080
-
-# 4. 启动 RAG 服务
-uvicorn miletalk.assistants.rag.server:app --host 0.0.0.0 --port 8002 --reload
-```
-
-## API 端点
-
-| 端点 | 方法 | 说明 |
-|------|------|------|
-| `/health` | GET | 健康检查（包含 TEI 状态） |
-| `/reset` | POST | 重置用户数据 |
-| `/chat` | POST | 核心对话接口 |
-| `/session/start` | POST | 会话开始 |
-| `/session/end` | POST | 会话结束 |
-| `/capabilities` | GET | 能力声明 |
-
-## 测试
-
-```bash
-# 健康检查
-curl http://localhost:8002/health
-
-# 对话测试
-curl -X POST http://localhost:8002/chat \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": "帮我导航去最近的加油站",
-    "user_id": "test_user",
-    "current_time": "2026-02-04T10:30:00"
-  }'
-
-# 测试 RAG 检索（连续对话）
-curl -X POST http://localhost:8002/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message": "我喜欢听周杰伦的歌", "user_id": "test", "current_time": "2026-02-04T10:31:00"}'
-
-curl -X POST http://localhost:8002/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message": "放点音乐吧", "user_id": "test", "current_time": "2026-02-04T10:32:00"}'
-# 应该能检索到偏好并推荐周杰伦
+# 3. 启动
+python -m miletalk.assistants.rag.server
 ```
 
 ## 环境变量
@@ -106,34 +62,38 @@ curl -X POST http://localhost:8002/chat \
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `BASE_URL` | LLM API 地址 | https://api.openai.com/v1 |
-| `API_KEY` | LLM API Key | - |
+| `API_KEY` | LLM / Embedding API Key | - |
 | `LLM_MODEL` | LLM 模型名称 | gpt-4o-mini |
-| `TEI_ENDPOINT` | TEI 服务地址 | http://localhost:8080 |
-| `RAG_TOP_K` | 检索返回数量 | 5 |
+| `RAG_EMBEDDING_BACKEND` | embedding 后端 | openai |
+| `RAG_RETRIEVAL_MODE` | 检索模式: dense / sparse / hybrid | hybrid |
+| `RAG_CHUNK_STRATEGY` | 分块策略: turn / session / fixed_token | turn |
+| `RAG_CHUNK_SIZE` | fixed_token 分块大小 | 512 |
+| `RAG_CHUNK_OVERLAP` | fixed_token 重叠 | 64 |
+| `RAG_TOP_K` | 检索数量 | 5 |
+| `RAG_PERSIST_DIR` | FAISS 持久化目录 | .rag_data |
 
-## Qwen3-Embedding-8B 特性
+## 分块策略对比实验
 
-- **MTEB 排名第一**：多语言榜单得分 70.58
-- **100+ 语言支持**：中文、英文、代码等
-- **32K 上下文**：支持长文本
-- **Instruct-Aware**：查询自动添加指令前缀
-
-## 故障排除
-
-### TEI 服务无法启动
+通过修改 `RAG_CHUNK_STRATEGY` 环境变量运行三组实验：
 
 ```bash
-# 检查 GPU
-nvidia-smi
+# 实验 1: turn 级分块
+RAG_CHUNK_STRATEGY=turn python -m miletalk.assistants.rag.server
 
-# CPU 模式（较慢）
-docker run -p 8080:80 -v hf_cache:/data \
-    ghcr.io/huggingface/text-embeddings-inference:cpu-1.7.2 \
-    --model-id Qwen/Qwen3-Embedding-8B --dtype float16
+# 实验 2: session 级分块
+RAG_CHUNK_STRATEGY=session python -m miletalk.assistants.rag.server
+
+# 实验 3: fixed_token 分块 (512 tokens, 64 overlap)
+RAG_CHUNK_STRATEGY=fixed_token RAG_CHUNK_SIZE=512 RAG_CHUNK_OVERLAP=64 python -m miletalk.assistants.rag.server
 ```
 
-### 模型下载慢
+## API 端点
 
-```bash
-export HF_ENDPOINT=https://hf-mirror.com
-```
+| 端点 | 方法 | 说明 |
+|------|------|------|
+| `/health` | GET | 健康检查（含配置信息） |
+| `/reset` | POST | 重置用户数据 |
+| `/chat` | POST | 核心对话接口 |
+| `/session/start` | POST | 会话开始 |
+| `/session/end` | POST | 会话结束（session/fixed_token 策略在此时索引） |
+| `/capabilities` | GET | 能力声明 |

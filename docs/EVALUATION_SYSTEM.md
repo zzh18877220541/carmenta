@@ -108,6 +108,11 @@ Reviewer 在 `session_summary` 中输出以下聚合字段：
 | `reasoning` | `reasoning` |
 | 其他 | `schedule_recall` |
 
+说明：
+
+- `procedural_recall` 仅表示这是程序性记忆复用类 session。
+- 在正式 case 评分中，`procedural:` 与 `procedural_implicit:` 都统一归入 `C5`；`implicit_trigger` 只作为难度标签，不再单独改判为 `C6`。
+
 ---
 
 ## 5. 已知偏好反幻觉机制
@@ -116,7 +121,12 @@ Reviewer 收到 `<known_preferences>` 标签，包含用户在之前会话中已
 
 **目的**：防止将正确的偏好记忆使用误判为"记忆幻觉"。当助手引用了已记录的偏好，应视为正确的记忆使用。
 
-**数据来源**：`answer_store.list_all_preference_answers()` → 提取每个 `PreferenceAnswer` 的首条 `sourced_texts` 摘要。
+**数据来源**：`answer_store.list_current_truths("preference")` → 提取每个当前生效偏好的首条 `sourced_texts` 摘要。
+
+说明：
+
+- 这里读取的是 **current / effective truth**，而不是最初建立时的 base answer。
+- 若偏好在后续 session 中发生 update，Reviewer 应只看到最新生效值，避免同时看到旧值与新值而造成误判。
 
 ---
 
@@ -151,7 +161,7 @@ Reviewer 收到 `<known_preferences>` 标签，包含用户在之前会话中已
 |------|------|---------|
 | Reviewer 评审逻辑 | `miletalk/evaluation/agents/reviewer.py` | `ReviewerAgent.review()` |
 | 已知偏好注入 | `miletalk/evaluation/agents/reviewer.py` | `review()` 中构建 `known_preferences_text` |
-| 已知偏好查询 | `miletalk/core/answer_store.py` | `AnswerStore.list_all_preference_answers()` |
+| 已知偏好查询 | `miletalk/core/answer_store.py` | `AnswerStore.list_current_truths()` |
 | 全局聚合 | `miletalk/presentation/output_manager.py` | `save_reviews()` 中的 `overall_statistics` |
 | 评分报告 | `miletalk/presentation/output_manager.py` | `save_scoring_report()` |
 | 控制台展示 | `miletalk/presentation/formatters/console.py` | 工具准确率 + 分类型记忆成功率 |

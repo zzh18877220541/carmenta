@@ -22,6 +22,25 @@ PIPELINE_PROFILE = "production"  # "smoke" | "production"
 # ============================================================
 
 PIPELINE_PROFILES = {
+    # ── 功能测试：小规模但覆盖所有记忆类型 + 保底 ──
+    "test": {
+        "NUMBER_OF_GROUPS": 15,
+        "MEMORY_RATIO": 0.3,
+        "NAVIGATION_RATIO": 0.1,
+        "AVOIDANCE_RATIO": 0.1,
+        "PREFERENCE_REASONING_RATIO": 0.1,
+        "INSERT_RANGE": (1, 1),
+        "ENABLE_GUARANTEE": True,
+        "GUARANTEE_CONFIG": {
+            "memory": {"min_count": 2, "deadline_ratio": 0.4},
+            "avoidance": {"min_count": 1, "deadline_ratio": 0.6},
+            "preference_reasoning": {"min_count": 1, "deadline_ratio": 0.7},
+            "navigation": {"min_count": 1, "deadline_ratio": 0.9},
+        },
+        "ENABLE_CHECKPOINT": False,
+        "CHECKPOINT_INTERVAL": 999,
+    },
+
     # ── 冒烟测试：快速验证流水线能否跑通 ──
     "smoke": {
         "NUMBER_OF_GROUPS": 5,
@@ -38,7 +57,7 @@ PIPELINE_PROFILES = {
 
     # ── 正式测试：完整覆盖所有记忆类型 ──
     "production": {
-        "NUMBER_OF_GROUPS": 20,
+        "NUMBER_OF_GROUPS": 40,
         "MEMORY_RATIO": 0.4,
         "NAVIGATION_RATIO": 0.1,
         "AVOIDANCE_RATIO": 0.1,

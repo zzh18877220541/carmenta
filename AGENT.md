@@ -164,6 +164,7 @@ agent_memory_evaluation/
 │
 └── docs/
     ├── ARCHITECTURE.md              # 核心架构详解
+    ├── CONFIGURATION_GUIDE.md       # 配置指南（profile / assistant / llm / env / benchmark 建议）
     ├── EVALUATION_SYSTEM.md         # 评审指标体系（成功率 + 工具分类 + 反幻觉）
     ├── PATCHES.md                   # 技术债与硬编码
     ├── KNOWN_ISSUES.md              # 已知问题与修复
@@ -296,7 +297,7 @@ agent_memory_evaluation/
 |-----|------|---------|
 | 记忆调用质量审核 | `miletalk/evaluation/agents/reviewer.py` | `ReviewerAgent.review()` |
 | 已知偏好反幻觉 | `miletalk/evaluation/agents/reviewer.py` | `review()` 中构建 `known_preferences_text` |
-| 已知偏好查询 | `miletalk/core/answer_store.py` | `AnswerStore.list_all_preference_answers()` |
+| 已知偏好查询 | `miletalk/core/answer_store.py` | `AnswerStore.list_current_truths()` |
 | 全局聚合（成功率+工具统计） | `miletalk/presentation/output_manager.py` | `save_reviews()` → `overall_statistics` |
 | 正式评分报告 | `miletalk/presentation/output_manager.py` | `save_scoring_report()` |
 | 答案快照输出 | `miletalk/presentation/output_manager.py` | `OutputManager.save_answers()` |
@@ -382,20 +383,26 @@ agent_memory_evaluation/
 
 ### 配置修改
 
+> 详细文档：[docs/CONFIGURATION_GUIDE.md](docs/CONFIGURATION_GUIDE.md)
+
 配置已模块化拆分到 `miletalk/configs/` 目录，统一通过 `from miletalk.configs import XXX` 导入：
 
 | 模块 | 关键参数 |
 |------|---------|
 | `configs/paths.py` | `PROJECT_ROOT`, `PROMPTS_DIR`, `DATA_DIR`, `OUTPUT_DIR`, `ANSWER_STORE_DIR`, `get_prompts_dir()` |
 | `configs/llm.py` | `AGENT_MODELS`, `AGENT_TEMPERATURES`, `DEFAULT_PROVIDER` |
-| `configs/pipeline.py` | `NUMBER_OF_GROUPS`, `MEMORY_RATIO`, `NAVIGATION_RATIO`, `AVOIDANCE_RATIO`, `ENABLE_CHECKPOINT` |
+| `configs/pipeline.py` | `PIPELINE_PROFILE`, `NUMBER_OF_GROUPS`, `MEMORY_RATIO`, `NAVIGATION_RATIO`, `AVOIDANCE_RATIO`, `ENABLE_CHECKPOINT` |
 | `configs/assistant.py` | `ASSISTANT_TYPE`, Mem0/RAG/Letta/FullContext API 端点与超时，RAG v2 环境变量（`RAG_EMBEDDING_BACKEND`/`RAG_RETRIEVAL_MODE`/`RAG_CHUNK_STRATEGY` 等） |
 | `configs/topic.py` | `TOPIC_COUNTS`, `RECALL_PRIORITY_PROBABILITY` |
 | `configs/language.py` | `LANGUAGE`（`MILETALK_LANGUAGE` 环境变量，`zh`/`en`，默认 `zh`） |
 | `configs/display.py` | `COLORS`, 调试开关 |
 | `i18n.py` | `t(key, **kwargs)` — 硬编码字符串国际化映射（唤醒词、时间表达、虚假记忆等） |
 
-`configs/pipeline.py` 支持 Profile 机制：`smoke`（快速冒烟测试）和 `production`（正式测试），通过环境变量 `MILETALK_PROFILE` 切换。
+注意：
+
+- `configs/pipeline.py` 当前支持 `test` / `smoke` / `production` 三个 profile
+- `PIPELINE_PROFILE` 当前是**文件内常量**，不是环境变量开关
+- 一次性运行时优先使用 CLI `--assistant-type`，这样会自动隔离 `data/runtime_<assistant>/`
 
 ---
 

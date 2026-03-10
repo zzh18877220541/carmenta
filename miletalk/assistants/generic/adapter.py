@@ -72,7 +72,6 @@ class ResponseMapper:
        )
     
     4. 预设格式：
-       mapper = ResponseMapper.supermate_style()
        mapper = ResponseMapper.openai_style()
     """
     
@@ -241,24 +240,6 @@ class ResponseMapper:
     def standard(cls) -> "ResponseMapper":
         """MileTalk 标准格式"""
         return cls()
-    
-    @classmethod
-    def supermate_style(cls) -> "ResponseMapper":
-        """SuperMate 风格格式"""
-        return cls(
-            text_field="response",
-            tool_calls_field="function_calls",
-            memory_operations_field=None,
-            tool_name_field="type",
-            tool_args_fields=["domain", "action", "param", "params"],
-            tool_name_mapping={
-                "CarControl": "car_control",
-                "Navigation": "start_navigation",
-                "MediaControl": "music_play",
-                "Search": "search_poi",
-                "Weather": "get_weather",
-            },
-        )
     
     @classmethod
     def openai_style(cls) -> "ResponseMapper":
@@ -624,7 +605,7 @@ class GenericAPIAdapter(AssistantInterface):
         except Exception:
             return False
     
-    def export_memories(self, user_id: str = "miletalk_eval") -> List[Dict[str, Any]]:
+    def export_memories(self, user_id: str = None) -> List[Dict[str, Any]]:
         """GET /memories/export"""
         try:
             resp = self._session.get(
@@ -642,7 +623,7 @@ class GenericAPIAdapter(AssistantInterface):
             logger.warning(f"[{self.assistant_name}] 导出记忆请求失败: {e}")
             return []
     
-    def import_memories(self, memories: List[Dict[str, Any]], user_id: str = "miletalk_eval") -> bool:
+    def import_memories(self, memories: List[Dict[str, Any]], user_id: str = None) -> bool:
         """POST /memories/import"""
         try:
             resp = self._session.post(

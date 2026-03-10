@@ -9,10 +9,10 @@
 # ============================================================
 
 TOPIC_COUNTS = {
-    "general_count": 1,
-    "tool_count": 1,
+    "general_count": 5,
+    "tool_count": 3,
     "preference_count": 1,
-    "procedural_count": 1,
+    "procedural_count": 0,
 }
 
 

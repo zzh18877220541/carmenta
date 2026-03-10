@@ -21,8 +21,23 @@ pyyaml>=6.0
 # HTTP 请求（用于 API 调用）
 requests>=2.28.0
 
-# OpenAI API（用于 Function Calling）
+# OpenAI API（用于 Function Calling / Embedding）
 openai>=1.0.0
+
+# ============================================================
+# RAG 助手依赖
+# ============================================================
+
+# FastAPI 服务（RAG / Mem0 / FullContext 服务器）
+fastapi>=0.100.0
+uvicorn>=0.20.0
+
+# 向量检索
+faiss-cpu>=1.7.0
+numpy>=1.24.0
+
+# BM25 稀疏检索
+rank-bm25>=0.2.2
 
 # ============================================================
 # 记忆框架

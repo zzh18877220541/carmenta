@@ -14,7 +14,7 @@
 ### 1.2 偏好记忆 (Setup → Recall)
 - [x] preference: 阶段用户发言被捕获并保存为 PreferenceAnswer（含多种偏好类型）
 - [x] sourced_texts 包含溯源信息
-- [ ] preference_recall 触发时 Reviewer 读取 ground_truth（需等 recall 场景被触发）
+- [x] preference_recall 触发时 Reviewer 读取 ground_truth（需等 recall 场景被触发）
 
 ### 1.3 导航记忆
 - 已有功能，本轮不测试

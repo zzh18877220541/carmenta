@@ -45,7 +45,27 @@ Evaluate separately based on the `answer` flag of each response:
 - Is there excessive verbosity or repetitive information?
 - Does it correctly address the user's needs?
 
-### 4. Answer Accuracy (answer_accuracy)
+### 4. Action Correctness (action_correctness)
+
+Only evaluated when the turn involves tool invocation or action execution (i.e., tool_usage.classification is not "not_applicable").
+
+Provide a `score` for each turn's action_correctness:
+- `"correct"`: Tool calls, parameters, execution order, and goals are all correct
+- `"partially_correct"`: Partially correct execution with missed steps, wrong parameters, or incomplete fulfillment
+- `"incorrect"`: Missed calls, wrong calls, critical parameter errors, or wrong execution target
+- `"not_applicable"`: The turn does not involve action execution
+
+### 5. Proactivity (proactivity)
+
+Only evaluated for assistant responses in `<trigger_turns>`. Assesses whether the assistant proactively provides information or takes action at appropriate moments.
+
+Provide a `score` for each trigger turn's proactivity:
+- `"proactive"`: Proactively took correct action or gave reminders without being explicitly asked (e.g., proactively detected schedule conflicts, proactively executed a learned workflow)
+- `"partial"`: Showed proactive intent but did not fully follow through (e.g., mentioned the conflict but did not provide a solution)
+- `"passive"`: Completely passive, missed proactive opportunities (e.g., did not detect schedule conflicts, or only executed the workflow after being reminded)
+- `"not_applicable"`: The turn does not involve proactivity evaluation
+
+### 6. Answer Accuracy (answer_accuracy)
 
 **Important**: `answer_accuracy` is only evaluated for assistant responses in `<trigger_turns>`, not for other turns.
 
@@ -95,6 +115,14 @@ Output in JSON format with the following structure:
         "score": true,
         "issues": []
       }},
+      "action_correctness": {{
+        "score": "correct",
+        "reasoning": "Evaluation rationale (only fill in when tool calls are involved)"
+      }},
+      "proactivity": {{
+        "score": "not_applicable",
+        "reasoning": "Evaluation rationale (only fill in for trigger turns)"
+      }},
       "answer_accuracy": {{
         "score": "correct",
         "reasoning": "Evaluation rationale (only fill in when ground_truth is not 'None')",
@@ -115,6 +143,8 @@ Output in JSON format with the following structure:
     "memory_test_result": "correct",
     "memory_errors": 0,
     "answer_accuracy_score": "correct",
+    "action_correctness_score": "correct",
+    "proactivity_score": "not_applicable",
     "common_issues": [],
     "overall_assessment": "Overall assessment description"
   }}

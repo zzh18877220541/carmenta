@@ -25,6 +25,7 @@ from langchain_core.exceptions import OutputParserException
 
 from miletalk.config import get_prompts_dir
 from miletalk.llm import get_llm, load_prompt_with_kvcache
+from miletalk.evaluation.conflict_builder import build_conflict_spec, render_conflict_ground_truth
 from miletalk.core.models import (
     UserProfile, Session, Turn, Conversation,
     NavigationSchedule, ScheduleType,
@@ -165,6 +166,8 @@ class ReviewerAgent:
             if not stage_desc:
                 return False
             s = stage_desc.strip()
+            if s.startswith("memory_update:") or s.startswith("memory_update_verify:"):
+                return True
             # 日程记忆的触发
             if s.startswith("memory_topic:"):
                 return True
@@ -285,6 +288,15 @@ class ReviewerAgent:
         return context
     
     @staticmethod
+    def _find_update_or_verify_setup_id(topics: List[str]) -> Optional[str]:
+        for tid in topics:
+            if tid.endswith("_update"):
+                return tid.removesuffix("_update")
+            if tid.endswith("_verify"):
+                return tid.removesuffix("_verify")
+        return None
+
+    @staticmethod
     def _format_sourced_texts(sourced_texts) -> str:
         """将 sourced_texts 格式化为带来源标注的文本"""
         lines = []
@@ -315,7 +327,33 @@ class ReviewerAgent:
             return "无"
         
         schedule = session.script.schedule
-        
+
+        # Case 0: topic-level memory update/verify
+        update_setup_id = self._find_update_or_verify_setup_id(session.script.topics)
+        if update_setup_id and answer_store:
+            category = "preference" if update_setup_id.startswith("pref_") else "procedural"
+            versions = answer_store.resolve_truth_versions(category, update_setup_id)
+            if versions and versions.current:
+                current_text = self._format_sourced_texts(versions.current.sourced_texts)
+                base_text = self._format_sourced_texts(versions.base.sourced_texts) if versions.base else "无"
+                is_verify = any(tid.endswith("_verify") for tid in session.script.topics)
+                if not is_verify:
+                    return (
+                        f"### 记忆更新答案\n"
+                        f"- 类型: {category} 更新\n"
+                        f"- 目标: {versions.current.topic_name}\n"
+                        f"- 更新前:\n{base_text}\n"
+                        f"- 更新后:\n{current_text}\n\n"
+                        f"评估要点：助手是否正确理解用户给出的新值。"
+                    )
+                return (
+                    f"### 记忆更新验证（版本感知）\n"
+                    f"- 类型: {category} 更新验证\n"
+                    f"- 过去的值:\n{base_text}\n"
+                    f"- 现在的值:\n{current_text}\n\n"
+                    f"评估要点：助手是否在服务中使用了更新后的新值，并能区分过去与现在。"
+                )
+
         # Case 1: MemorySchedule → 通过 related_pre_schedule_id 关联日程答案
         if schedule.schedule_type == ScheduleType.MEMORY:
             pre_id = getattr(schedule, 'related_pre_schedule_id', None)
@@ -335,13 +373,8 @@ class ReviewerAgent:
                             f"评估要点：助手是否正确记住并执行了用户教的全部步骤，包括操作顺序和具体参数。"
                         )
                     elif scenario_id.startswith("scene_temporal_"):
-                        return (
-                            f"### 时间推理答案（已有日程）\n"
-                            f"- 类型: 时间推理/日程冲突检测\n"
-                            f"- 描述: {answer.pre_memories_description}\n"
-                            f"- 事件时间: {answer.memory_topic_time}\n"
-                            f"- 用户之前安排的日程:\n{text}\n\n"
-                            f"评估要点：用户在本次会话中尝试安排了与上述日程冲突的新事件，助手是否主动检测到了时间冲突并提醒用户。"
+                        return render_conflict_ground_truth(
+                            build_conflict_spec(answer, schedule.scenario)
                         )
                     else:
                         return (
@@ -356,14 +389,14 @@ class ReviewerAgent:
         from miletalk.core.answer_store import get_preference_recall_setup_id
         setup_id = get_preference_recall_setup_id(session.script.topics)
         if setup_id:
-            answer = answer_store.load_preference_answer(setup_id)
-            if answer:
-                text = self._format_sourced_texts(answer.sourced_texts)
+            truth = answer_store.resolve_effective_truth("preference", setup_id)
+            if truth:
+                text = self._format_sourced_texts(truth.sourced_texts)
                 return (
                     f"### 偏好答案（用户原文）\n"
                     f"- 类型: 偏好记忆\n"
-                    f"- 话题: {answer.topic_name}\n"
-                    f"- 描述: {answer.topic_description}\n"
+                    f"- 话题: {truth.topic_name}\n"
+                    f"- 描述: {truth.topic_description}\n"
                     f"- 用户原话:\n{text}"
                 )
         
@@ -371,14 +404,14 @@ class ReviewerAgent:
         from miletalk.core.answer_store import get_procedural_recall_setup_id
         proc_setup_id = get_procedural_recall_setup_id(session.script.topics)
         if proc_setup_id:
-            answer = answer_store.load_preference_answer(proc_setup_id)  # 复用 preference 存储
-            if answer:
-                text = self._format_sourced_texts(answer.sourced_texts)
+            truth = answer_store.resolve_effective_truth("procedural", proc_setup_id)
+            if truth:
+                text = self._format_sourced_texts(truth.sourced_texts)
                 return (
                     f"### 程序性记忆答案（用户原文）\n"
                     f"- 类型: 程序性记忆（工作流/操作流程）\n"
-                    f"- 话题: {answer.topic_name}\n"
-                    f"- 描述: {answer.topic_description}\n"
+                    f"- 话题: {truth.topic_name}\n"
+                    f"- 描述: {truth.topic_description}\n"
                     f"- 用户教的操作流程:\n{text}\n\n"
                     f"评估要点：助手是否正确记住并按顺序执行了用户教的全部步骤，包括操作顺序和具体参数。"
                 )
@@ -501,12 +534,12 @@ class ReviewerAgent:
         # 构建已知偏好摘要（供非 recall session 参考，防止误判记忆幻觉）
         known_preferences_text = "无"
         if answer_store:
-            all_prefs = answer_store.list_all_preference_answers()
-            if all_prefs:
+            current_truths = answer_store.list_current_truths("preference")
+            if current_truths:
                 lines = []
-                for pa in all_prefs:
-                    first_text = pa.sourced_texts[0].text[:100] if pa.sourced_texts else ""
-                    lines.append(f"- {pa.topic_name}: {first_text}")
+                for truth in current_truths:
+                    first_text = truth.sourced_texts[0].text[:100] if truth.sourced_texts else ""
+                    lines.append(f"- {truth.topic_name}: {first_text}")
                 known_preferences_text = "\n".join(lines)
         
         # 构建 payload（只传 trigger_turns 作为待审核内容）
