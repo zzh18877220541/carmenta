@@ -191,7 +191,7 @@ agent_memory_evaluation/
 - **并行流水线**：Producer-Consumer 模式，Screenwriter 生产脚本，Pipeline 消费生成对话
 - **Workload Bundle**：在线生成模式会在 output 目录额外导出 `workload.json`，冻结 `user_profile`、execution-ready `scripts`、导航事实、world fixtures 与 `AnswerStore` ground truth
 - **Workload 回放模式**：`run_eval.py eval --workload <path>` 会跳过 scheduler / screenwriter / time_scheduler / location_planner 的 workload 生成，直接回放 bundle 内冻结脚本，对不同助手做同 workload 对比
-- **Pipeline Profile**：支持 `smoke`（冒烟测试）和 `production`（正式测试）两种运行配置
+- **Workload Profile**：`--profile` 控制 workload 生成规模，有 `smoke`（5 组，快速验证）、`test`（15 组，功能测试）、`production`（40 组，完整覆盖）三档。Profile 只影响 `build-workload` 和 `live-eval`，不影响 `eval --workload` 的执行阶段
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
 - **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 package 统一决定 topic 在哪个阶段出现；`PreferenceTopicManager` / `ProceduralTopicManager` 保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，不再在 `screenwriter` 中充当随机生命周期 owner
 - **完成后解锁**：setup topic 在 session 正常完成后才解锁；producer 通过 lookahead 窗口限制，减少 update / verify 脚本生成时 truth 还未落盘的问题
@@ -203,7 +203,8 @@ agent_memory_evaluation/
 - **POI 搜索**：两阶段交互协议，防止 LLM 编造地址
 - **实时路况**：接入高德交通态势 v3 API（道路/圆形区域查询），`query_traffic` 工具供助手在回复前获取真实路况
 - **导航途经点**：`start_navigation` 支持 `waypoints` 参数（地点名称自动解析为坐标），用于绕行/途经场景
-- **Bad Case 重放**：支持在任意 turn 暂停（按 `p`）、交互式回溯到指定 session/turn、从 checkpoint 直接回溯启动。记忆快照按需保存（hash 变化检测），回溯时自动恢复内部记忆（Carmenta）或外部助手记忆（Mem0 通过 `delete_all` + `add(infer=False)` 去重导入，Letta 通过删除/重建 Agent + 写入 blocks/passages）。CLI: `python scripts/run_eval.py replay --checkpoint <path> --rewind <S> <T>`
+- **Bad Case 重放**：支持在任意 turn 暂停（按 `p`）、交互式回溯到指定 session/turn、从 checkpoint 直接回溯启动。记忆快照按需保存（hash 变化检测），回溯时自动恢复内部记忆（Carmenta）或外部助手记忆（Mem0 通过 `delete_all` + `add(infer=False)` 去重导入，Letta 通过删除/重建 Agent + 写入 blocks/passages）。CLI: `python scripts/run_eval.py replay --checkpoint <path> --session <S> --turn <T>`
+- **统一 CLI 子命令**：所有运行模式通过 `scripts/run_eval.py` 的子命令调用：`build-workload`（出题）、`inspect-workload`（审题）、`eval`（考试）、`live-eval`（边出题边考）、`resume`（续跑）、`replay`（回放 bad case）、`batch-eval`（同一 workload 跑多个助手）、`compare`（对比结果）
 
 ---
 
@@ -321,7 +322,7 @@ agent_memory_evaluation/
 | 记忆快照 | `miletalk/utils/memory_tracker.py` | `MemoryTracker.check_and_snapshot()` |
 | 助手记忆导入导出 | `miletalk/assistants/interface.py` + 各 server | `export_memories()`, `import_memories()`, `/memories/export`, `/memories/import` |
 | Pipeline 集成 | `miletalk/evaluation/pipeline.py` | turn 边界检查 + `RewindRequest` 捕获 |
-| CLI 入口 | `scripts/run_eval.py` | `replay --checkpoint <path> --rewind <S> <T>` |
+| CLI 入口 | `scripts/run_eval.py` | `replay --checkpoint <path> --session <S> --turn <T>` |
 | Workload 回放 CLI | `scripts/run_eval.py` | `eval --workload <path>` |
 
 ### 可视化与报告
@@ -413,7 +414,7 @@ agent_memory_evaluation/
 注意：
 
 - `configs/pipeline.py` 当前支持 `test` / `smoke` / `production` 三个 profile
-- `WORKLOAD_PROFILE` 当前是**文件内常量**，不是环境变量开关
+- `WORKLOAD_PROFILE` 当前是**文件内常量**，CLI 可通过 `--profile smoke|test|production` 运行时覆盖
 - 一次性运行时优先使用 CLI `--assistant-type`，这样会自动隔离 `data/runtime/<assistant>/`
 
 ---
@@ -441,26 +442,43 @@ agent_memory_evaluation/
 
 > 详细指南：[docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)
 
+| 子命令 | 用途 | 命令 |
+|--------|------|------|
+| `build-workload` | 只生成冻结 workload（出题） | `python scripts/run_eval.py build-workload --profile production` |
+| `inspect-workload` | 审阅 workload（CLI 摘要 + HTML） | `python scripts/run_eval.py inspect-workload output/workloads/<id>/workload.json -o` |
+| `eval` | 基于冻结 workload 评测某个助手 | `python scripts/run_eval.py eval --workload output/workloads/<id>/workload.json --assistant-type mem0` |
+| `live-eval` | 在线生成 + 评测（一步到位） | `python scripts/run_eval.py live-eval --assistant-type carmenta --profile smoke` |
+| `resume` | 从 checkpoint 继续 | `python scripts/run_eval.py resume --checkpoint output/runs/<id>/checkpoint.json` |
+| `replay` | Bad case 回放到指定位置 | `python scripts/run_eval.py replay --checkpoint output/runs/<id>/checkpoint.json --session 5 --turn 3` |
+| `batch-eval` | 同一 workload 跑多个助手 | `python scripts/run_eval.py batch-eval --workload <path> --assistants carmenta,mem0,letta` |
+| `compare` | 对比多个 run 结果 | `python scripts/run_eval.py compare output/runs/run_a output/runs/run_b` |
+
+其他测试脚本：
+
 | 脚本 | 用途 | 命令 |
 |------|------|------|
-| `scripts/run_eval.py` | 主入口，完整评测（运行时按 `p` 暂停） | `python scripts/run_eval.py eval` |
-| `scripts/run_eval.py` | 从 checkpoint 回溯到指定位置继续 | `python scripts/run_eval.py replay --checkpoint <path> --rewind <S> <T>` |
-| `scripts/run_eval.py` | 用冻结 workload 回放同一组 workload | `python scripts/run_eval.py eval --workload output/workloads/<id>/workload.json` |
-| `scripts/run_eval.py` | 查看 workload / 对话报告 | `python scripts/run_eval.py inspect-workload` |
 | `scripts/test_new_features.py` | 强制测试特定记忆场景 | `python scripts/test_new_features.py --only temporal` |
 | `scripts/test_avoidance.py` | 最小 token 测试回避 | `python scripts/test_avoidance.py` |
 | `scripts/test_preference_reasoning.py` | 最小 token 测试偏好推理 | `python scripts/test_preference_reasoning.py` |
-| `scripts/test_supermate_api.py` | SuperMate 适配器测试 | `python scripts/test_supermate_api.py` |
-| `scripts/test_mem0_adapter.py` | Mem0 适配器测试 | `python scripts/test_mem0_adapter.py` |
+
+**Workload Profile 说明**：
+
+| Profile | 会话数 | 覆盖范围 | 适用场景 |
+|---------|--------|---------|---------|
+| `smoke` | 5 | 最小，关闭导航/回避/推理 | 验证流水线能跑通 |
+| `test` | 15 | 小规模但覆盖所有记忆类型 | 功能开发期间验证 |
+| `production` | 40 | 完整覆盖 + 保底 + checkpoint | 正式评测 |
 
 **测试后检查**：
 ```bash
 # 答案文件
 find data/runtime/answers/ -name "*.json"
-# 输出目录
-ls output/runs/<timestamp>/answers.json reviews.json conversation.json workload.json
-# 查看 workload / 对话报告
-python scripts/run_eval.py inspect-workload output/runs/<timestamp>/conversation.json
+# run 输出目录
+ls output/runs/<timestamp>/answers.json reviews.json conversation.json
+# workload 输出目录
+ls output/workloads/<timestamp>/workload.json workload.html
+# 审阅 workload
+python scripts/run_eval.py inspect-workload output/workloads/<timestamp>/workload.json -o
 ```
 
 ---

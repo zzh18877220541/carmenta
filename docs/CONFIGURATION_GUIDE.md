@@ -18,8 +18,8 @@
 
 | 参数 | 直接跳转 |
 | --- | --- |
-| `PIPELINE_PROFILE` | [`miletalk/configs/pipeline.py#L17`](../miletalk/configs/pipeline.py) |
-| `PIPELINE_PROFILES` | [`miletalk/configs/pipeline.py#L24-L76`](../miletalk/configs/pipeline.py) |
+| `WORKLOAD_PROFILE` | [`miletalk/configs/pipeline.py#L17`](../miletalk/configs/pipeline.py) |
+| `WORKLOAD_PROFILES` | [`miletalk/configs/pipeline.py#L24-L76`](../miletalk/configs/pipeline.py) |
 | `NUMBER_OF_GROUPS` | [`miletalk/configs/pipeline.py#L95`](../miletalk/configs/pipeline.py) |
 | `MEMORY_RATIO` | [`miletalk/configs/pipeline.py#L96`](../miletalk/configs/pipeline.py) |
 | `NAVIGATION_RATIO` | [`miletalk/configs/pipeline.py#L97`](../miletalk/configs/pipeline.py) |
@@ -30,6 +30,8 @@
 | `GUARANTEE_CONFIG` | [`miletalk/configs/pipeline.py#L102`](../miletalk/configs/pipeline.py) |
 | `ENABLE_CHECKPOINT` | [`miletalk/configs/pipeline.py#L103`](../miletalk/configs/pipeline.py) |
 | `CHECKPOINT_INTERVAL` | [`miletalk/configs/pipeline.py#L104`](../miletalk/configs/pipeline.py) |
+| `PACKAGE_TARGETS` | [`miletalk/configs/pipeline.py`](../miletalk/configs/pipeline.py) |
+| `SCRIPT_PRODUCER_MAX_LOOKAHEAD` | [`miletalk/configs/pipeline.py`](../miletalk/configs/pipeline.py) |
 | `CHECKPOINT_PATH` | [`miletalk/configs/pipeline.py#L129`](../miletalk/configs/pipeline.py) |
 | `REVIEW_REASONING_MAX_LENGTH` | [`miletalk/configs/pipeline.py#L132`](../miletalk/configs/pipeline.py) |
 | `ENABLE_CONSOLE` | [`miletalk/configs/pipeline.py#L133`](../miletalk/configs/pipeline.py) |
@@ -38,8 +40,7 @@
 
 | 参数 | 直接跳转 |
 | --- | --- |
-| `TOPIC_COUNTS` | [`miletalk/configs/topic.py#L11-L16`](../miletalk/configs/topic.py) |
-| `RECALL_PRIORITY_PROBABILITY` | [`miletalk/configs/topic.py#L25`](../miletalk/configs/topic.py) |
+| `TOPIC_COUNTS` | [`miletalk/configs/topic.py`](../miletalk/configs/topic.py) |
 | `FIXED_DESTINATIONS` | [`miletalk/configs/topic.py#L33`](../miletalk/configs/topic.py) |
 
 ### 0.3 LLM
@@ -118,11 +119,11 @@ CLI --checkpoint / --rewind > miletalk/configs/pipeline.py
 
 ### 1.3 Pipeline Profile
 
-当前实现中，`PIPELINE_PROFILE` 是**文件内常量**，不是环境变量开关。
+当前实现中，`WORKLOAD_PROFILE` 是**文件内常量**，不是环境变量开关。CLI 可通过 `--profile` 运行时覆盖。
 
 也就是说，现在的切换方式是：
 
-- 修改 [`miletalk/configs/pipeline.py#L17`](../miletalk/configs/pipeline.py) 中的 `PIPELINE_PROFILE`
+- 修改 [`miletalk/configs/pipeline.py#L17`](../miletalk/configs/pipeline.py) 中的 `WORKLOAD_PROFILE`，或 CLI 传 `--profile`
 
 注意：
 
@@ -174,23 +175,24 @@ CLI --checkpoint / --rewind > miletalk/configs/pipeline.py
 如果你要跑“更接近最终 benchmark”的全量运行，建议基于 `production` 做两点调整：
 
 1. 将 `NUMBER_OF_GROUPS` 从 `20` 提高到 `28` 或 `30`
-2. 将 [`miletalk/configs/topic.py#L15`](../miletalk/configs/topic.py) 中的 `procedural_count` 从 `1` 调到 `0`
+2. 根据覆盖目标调整 [`miletalk/configs/pipeline.py`](../miletalk/configs/pipeline.py) 里的 `PACKAGE_TARGETS`
 
 原因：
 
-- 当前版本已经引入显式 package 调度：
+- 当前版本已经把 `preference/procedural` 生命周期收敛到显式 package 调度：
+  - preference recall package
   - procedural recall package
-  - update / verify package
+  - preference / procedural update package
 - 这些 package 会额外消耗 session 预算
 - 如果仍然保持 `20` 组，`C3` / `C5` 覆盖会比较紧
-- 如果普通 session 仍然随机塞 `procedural`，会让“日常感”和“能力覆盖”互相打架
+- 普通 `standard` session 现在只保留 `general/tool` 随机噪声，不再承担 pref/proc 生命周期覆盖
 
 ### 3.3 推荐值
 
 更接近 benchmark 的推荐组合：
 
 ```python
-PIPELINE_PROFILE = "production"
+WORKLOAD_PROFILE = "production"
 
 # production 基础上手动调整
 NUMBER_OF_GROUPS = 28
@@ -199,35 +201,40 @@ NUMBER_OF_GROUPS = 28
 再配合：
 
 ```python
+PACKAGE_TARGETS = {
+    "preference_recall": 1,
+    "procedural_recall": 1,
+    "preference_update": 1,
+    "procedural_update": 1,
+}
+
 TOPIC_COUNTS = {
     "general_count": 1,
     "tool_count": 1,
-    "preference_count": 1,
-    "procedural_count": 0,
 }
 ```
 
 说明：
 
-- `procedural_count=0` 只影响**普通随机话题选择**
-- 显式 package 调度出来的 procedural setup / recall / update / verify 仍然会照常执行
+- `TOPIC_COUNTS` 现在只影响 `general/tool` 这类普通随机话题
+- `preference/procedural` 的 setup / recall / update / verify 全都由 `PACKAGE_TARGETS` 控制
 
 ---
 
 ## 4. Topic 选择配置
 
-配置文件：[`miletalk/configs/topic.py#L11-L33`](../miletalk/configs/topic.py)
+配置文件：[`miletalk/configs/topic.py`](../miletalk/configs/topic.py)
 
 ### 4.1 `TOPIC_COUNTS`
 
-控制普通 `standard` / `memory` session 中随机话题选择的密度：
+控制普通 `standard` / `memory` session 中随机话题选择的密度。
+
+注意：这里只控制 `general/tool`，不再控制 `preference/procedural`：
 
 ```python
 TOPIC_COUNTS = {
     "general_count": 1,
     "tool_count": 1,
-    "preference_count": 1,
-    "procedural_count": 1,
 }
 ```
 
@@ -235,26 +242,18 @@ TOPIC_COUNTS = {
 
 - `general_count`: 闲聊 / 生活信息类话题
 - `tool_count`: 工具调用类话题
-- `preference_count`: 偏好类话题
-- `procedural_count`: 普通 session 中随机教学或触发 procedural 的概率入口
 
-### 4.2 `RECALL_PRIORITY_PROBABILITY`
+### 4.2 `preference/procedural` 现在看哪里
 
-表示已解锁 topic 在普通 session 中被优先选中的概率。参数位置：[`miletalk/configs/topic.py#L25`](../miletalk/configs/topic.py)
+如果你想控制 pref/proc 覆盖，不要再改 `topic.py`，而是看：
 
-```python
-RECALL_PRIORITY_PROBABILITY = 0.5
-```
+- [`miletalk/configs/pipeline.py`](../miletalk/configs/pipeline.py) 里的 `PACKAGE_TARGETS`
+- [`miletalk/configs/pipeline.py`](../miletalk/configs/pipeline.py) 里的 `SCRIPT_PRODUCER_MAX_LOOKAHEAD`
 
-解释：
+含义：
 
-- 值越高：更容易反复触发 recall / update / verify
-- 值越低：更容易继续出现新的 setup
-
-注意：
-
-- 这个值只影响**随机选择分支**
-- 对显式 package 调度**没有影响**
+- `PACKAGE_TARGETS`: 控制 recall / update / verify 这几类 package 目标覆盖次数
+- `SCRIPT_PRODUCER_MAX_LOOKAHEAD`: 限制 producer 最多领先多少个未完成脚本，降低 update / verify 提前生成时 truth 还没落盘的风险
 
 ---
 
@@ -333,7 +332,7 @@ ASSISTANT_TYPE = ...
 因为 [`scripts/run_pipeline.py#L53-L71`](../scripts/run_pipeline.py) 在显式指定 `--assistant-type` 时，会自动做运行时隔离：
 
 ```text
-data/runtime_<assistant>/
+data/runtime/<assistant>/
 ```
 
 会分别隔离：
@@ -434,16 +433,22 @@ MILETALK_PROFILING=1 python scripts/run_pipeline.py
 
 所以 `20` 组已经有点偏紧。
 
-### 9.2 `procedural_count=1` 会让普通 session 也不断塞 procedural
+### 9.2 不要再试图用 `TOPIC_COUNTS` 驱动 pref/proc 生命周期
 
-如果你的目标是“日常感 + 显式 package 覆盖”，建议把它降到 `0`。
+现在 `TOPIC_COUNTS` 只负责 `general/tool`。
+
+如果你的目标是调 pref/proc 覆盖，应该改：
+
+- `PACKAGE_TARGETS`
+
+而不是再去寻找已经被删除的 `preference_count` / `procedural_count` / `RECALL_PRIORITY_PROBABILITY`。
 
 ### 9.3 只改 `ASSISTANT_TYPE` 默认值，不会得到运行时隔离
 
 只有 CLI `--assistant-type` 才会自动切到：
 
 ```text
-data/runtime_<assistant>/
+data/runtime/<assistant>/
 ```
 
 ### 9.4 改 reviewer provider 要非常谨慎
@@ -493,7 +498,7 @@ python scripts/run_pipeline.py --checkpoint output/<timestamp>/checkpoint.json -
 
 1. 基于 `production`
 2. 将 `NUMBER_OF_GROUPS` 提到 `28` 或 `30`
-3. 将 `TOPIC_COUNTS["procedural_count"]` 调到 `0`
+3. 按覆盖目标调整 `PACKAGE_TARGETS`
 4. 用 CLI 指定 `--assistant-type`
 5. 确认 `.env` 里对应 provider key 齐全
 
