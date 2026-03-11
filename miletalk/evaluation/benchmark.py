@@ -1,0 +1,247 @@
+"""
+Benchmark Bundle - 冻结的评测基准
+
+将 scheduler -> screenwriter -> location_planner 的在线生成产物
+序列化为静态结构化 manifest，保证不同助手在同一份 workload 上测试。
+
+Bundle 包含：
+- 元信息（版本、生成配置、seed）
+- 冻结的 user_profile
+- 有序的 execution-ready scripts（含 schedule/topics/stages/time/location/case_metadata）
+- 可选的 world fixtures（天气/交通等工具预生成结果）
+- 可选的 canonical navigation records（导航事实快照）
+
+用法：
+    # 生成阶段 —— 在 pipeline 跑完 location_planner + populate_case_metadata 后导出
+    bundle = BenchmarkBundle.from_pipeline(user_profile, scripts, config)
+    bundle.save(Path("benchmarks/v1.json"))
+
+    # 执行阶段 —— 任何助手直接消费
+    bundle = BenchmarkBundle.load(Path("benchmarks/v1.json"))
+    for entry in bundle.scripts:
+        script = entry.to_script()
+        ...
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+BENCHMARK_FORMAT_VERSION = "1.0"
+
+
+# ============================================================
+# World Fixture
+# ============================================================
+
+class WorldFixtureEntry(BaseModel):
+    """单次工具调用的预生成结果"""
+    tool_name: str
+    tool_args: Dict[str, Any] = Field(default_factory=dict)
+    result: Any = None
+    model_config = ConfigDict(extra="forbid")
+
+
+class SessionWorldFixtures(BaseModel):
+    """一个 session 内所有工具调用 fixture"""
+    session_id: int
+    fixtures: List[WorldFixtureEntry] = Field(default_factory=list)
+    model_config = ConfigDict(extra="forbid")
+
+
+# ============================================================
+# Navigation Facts
+# ============================================================
+
+class NavigationFact(BaseModel):
+    """一条 canonical 导航记录"""
+    destination: str
+    timestamp: str
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+    model_config = ConfigDict(extra="forbid")
+
+
+# ============================================================
+# Benchmark Script Entry
+# ============================================================
+
+class BenchmarkScriptEntry(BaseModel):
+    """bundle 中的一条 execution-ready script（JSON 友好）"""
+    session_id: int
+    script_json: Dict[str, Any] = Field(
+        description="Script.model_dump(mode='json', serialize_as_any=True) 的完整输出"
+    )
+    model_config = ConfigDict(extra="forbid")
+
+    def to_script(self):
+        """反序列化为 Script 对象"""
+        from miletalk.core.models import (
+            Script,
+            ScheduleType,
+            StandardSchedule,
+            MemorySchedule,
+            PreSchedule,
+            NavigationSchedule,
+            AvoidanceSchedule,
+            PreferenceReasoningSchedule,
+        )
+        data = dict(self.script_json)
+        schedule_data = data.get("schedule", {})
+        schedule_type = schedule_data.get("schedule_type")
+
+        type_map = {
+            ScheduleType.STANDARD.value: StandardSchedule,
+            ScheduleType.MEMORY.value: MemorySchedule,
+            ScheduleType.PRE.value: PreSchedule,
+            ScheduleType.NAVIGATION.value: NavigationSchedule,
+            ScheduleType.AVOIDANCE.value: AvoidanceSchedule,
+            ScheduleType.PREFERENCE_REASONING.value: PreferenceReasoningSchedule,
+        }
+
+        schedule_cls = type_map.get(schedule_type)
+        if schedule_cls is None:
+            raise ValueError(
+                f"Unknown schedule_type '{schedule_type}' in benchmark script "
+                f"(session_id={self.session_id}). "
+                f"Known types: {list(type_map.keys())}"
+            )
+        data["schedule"] = schedule_cls.model_validate(schedule_data)
+        return Script.model_validate(data)
+
+
+# ============================================================
+# Benchmark Metadata
+# ============================================================
+
+class BenchmarkConfig(BaseModel):
+    """生成 benchmark 时的配置快照"""
+    number_of_groups: int = 0
+    memory_ratio: float = 0.0
+    navigation_ratio: float = 0.0
+    avoidance_ratio: float = 0.0
+    preference_reasoning_ratio: float = 0.0
+    insert_range: List[int] = Field(default_factory=lambda: [1, 2])
+    topic_counts: Dict[str, int] = Field(default_factory=dict)
+    model_config = ConfigDict(extra="forbid")
+
+
+class BenchmarkMetadata(BaseModel):
+    """benchmark 元信息"""
+    format_version: str = BENCHMARK_FORMAT_VERSION
+    created_at: str = Field(default_factory=lambda: datetime.now().isoformat())
+    language: str = "zh"
+    seed: Optional[int] = None
+    generator_version: str = ""
+    description: str = ""
+    config: BenchmarkConfig = Field(default_factory=BenchmarkConfig)
+    model_config = ConfigDict(extra="forbid")
+
+
+# ============================================================
+# Top-level Bundle
+# ============================================================
+
+class BenchmarkBundle(BaseModel):
+    """顶层 benchmark bundle，包含一次评测所需的全部静态信息"""
+    metadata: BenchmarkMetadata = Field(default_factory=BenchmarkMetadata)
+    user_profile: Dict[str, Any] = Field(default_factory=dict)
+    scripts: List[BenchmarkScriptEntry] = Field(default_factory=list)
+    navigation_facts: List[NavigationFact] = Field(default_factory=list)
+    world_fixtures: List[SessionWorldFixtures] = Field(default_factory=list)
+    answers: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="AnswerStore.get_all_answers() 的快照，冻结 ground truth",
+    )
+    model_config = ConfigDict(extra="forbid")
+
+    # ---- 序列化 ----
+
+    def save(self, path: Path) -> Path:
+        """保存 benchmark bundle 到 JSON 文件"""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        content = json.dumps(
+            self.model_dump(mode="json"),
+            ensure_ascii=False,
+            indent=2,
+        )
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+        return path
+
+    @classmethod
+    def load(cls, path: Path) -> "BenchmarkBundle":
+        """从 JSON 文件加载 benchmark bundle"""
+        path = Path(path)
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return cls.model_validate(data)
+
+    # ---- 工厂方法 ----
+
+    @classmethod
+    def from_pipeline(
+        cls,
+        user_profile,
+        scripts_by_session: Dict[int, Any],
+        *,
+        config: Optional[Dict[str, Any]] = None,
+        navigation_facts: Optional[List[NavigationFact]] = None,
+        world_fixtures: Optional[List[SessionWorldFixtures]] = None,
+        answers: Optional[Dict[str, Any]] = None,
+        seed: Optional[int] = None,
+        description: str = "",
+    ) -> "BenchmarkBundle":
+        """
+        从 pipeline 运行态构建 bundle。
+
+        Args:
+            user_profile: UserProfile 对象
+            scripts_by_session: {session_id: Script} 有序字典
+            config: 生成配置
+            navigation_facts: 预录的导航事实
+            world_fixtures: 预录的世界知识 fixture
+            answers: AnswerStore.get_all_answers() 的快照
+            seed: 随机种子
+            description: 可读描述
+        """
+        profile_dict = (
+            user_profile.model_dump(mode="json")
+            if hasattr(user_profile, "model_dump")
+            else dict(user_profile)
+        )
+
+        entries: List[BenchmarkScriptEntry] = []
+        for sid in sorted(scripts_by_session.keys()):
+            script = scripts_by_session[sid]
+            if hasattr(script, "model_dump"):
+                script_json = script.model_dump(mode="json", serialize_as_any=True)
+            else:
+                script_json = dict(script)
+            entries.append(BenchmarkScriptEntry(session_id=sid, script_json=script_json))
+
+        if config:
+            filtered = {k: v for k, v in config.items() if k in BenchmarkConfig.model_fields}
+            bench_config = BenchmarkConfig.model_validate(filtered)
+        else:
+            bench_config = BenchmarkConfig()
+
+        metadata = BenchmarkMetadata(
+            seed=seed,
+            description=description,
+            config=bench_config,
+        )
+
+        return cls(
+            metadata=metadata,
+            user_profile=profile_dict,
+            scripts=entries,
+            navigation_facts=navigation_facts or [],
+            world_fixtures=world_fixtures or [],
+            answers=answers or {},
+        )

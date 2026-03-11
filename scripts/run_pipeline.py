@@ -26,13 +26,14 @@ sys.path.insert(0, str(PROJECT_ROOT))
 import miletalk.config as cfg
 from miletalk.evaluation import generate_pipeline
 from miletalk.assistants import AssistantType
+from miletalk.assistants.registry import get_registered_assistant_types
 from miletalk.presentation.output_manager import OutputManager
 from miletalk.utils.profiler import is_profiling_enabled, get_profiler
 from miletalk.utils.token_tracker import is_token_tracking_enabled, get_token_tracker
 
 
 def parse_args():
-    valid_types = [e.value for e in AssistantType]
+    valid_types = get_registered_assistant_types(cli_only=True)
     parser = argparse.ArgumentParser(description="MileTalk 对话生成流水线")
     parser.add_argument(
         "--assistant-type", type=str, default=None, choices=valid_types,
@@ -47,6 +48,11 @@ def parse_args():
         "--rewind", type=int, nargs=2, metavar=("SESSION", "TURN"),
         help="回溯到指定 session/turn（需配合 --checkpoint 使用）",
     )
+    parser.add_argument(
+        "--benchmark", type=str, default=None,
+        help="使用预生成的 benchmark bundle（JSON 路径）。"
+             "提供时跳过 scheduler/screenwriter，直接消费冻结脚本。",
+    )
     return parser.parse_args()
 
 
@@ -56,7 +62,7 @@ def _setup_isolated_runtime(assistant_type_str: str):
     修改 cfg 中的 MEMORY_FILE / NAVIGATION_FILE / ANSWER_STORE_DIR，
     使多个 pipeline 实例可以并行运行而不冲突。
     """
-    isolated_dir = cfg.DATA_DIR / f"runtime_{assistant_type_str}"
+    isolated_dir = cfg.RUNTIME_DIR / assistant_type_str
     isolated_dir.mkdir(parents=True, exist_ok=True)
 
     cfg.MEMORY_FILE = str(isolated_dir / "memories.json")
@@ -121,6 +127,8 @@ def main():
         print(f"   ⏪ 回溯目标: Session {rewind_target[0]}, Turn {rewind_target[1]}")
     if cfg.ENABLE_ANSWER_STORE:
         print(f"   📝 答案预存: 已启用")
+    if args.benchmark:
+        print(f"   📦 Benchmark: {args.benchmark}")
     print()
 
     conversation, user_profile = generate_pipeline(
@@ -143,6 +151,7 @@ def main():
         assistant_type=assistant_type,
         assistant_config=assistant_config,
         rewind_target=rewind_target,
+        benchmark_path=args.benchmark,
     )
 
     if is_profiling_enabled():

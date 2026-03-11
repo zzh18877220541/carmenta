@@ -22,12 +22,36 @@
 - reviewer: 质量审核
 """
 
-from miletalk.evaluation.pipeline import EvaluationPipeline, generate_pipeline
-from miletalk.evaluation.scheduler import script_schedule_factory, ScriptScheduleFactory
-
 __all__ = [
     "EvaluationPipeline",
     "generate_pipeline",
     "script_schedule_factory",
     "ScriptScheduleFactory",
+    "BenchmarkBundle",
 ]
+
+
+def __getattr__(name: str):
+    if name in {"EvaluationPipeline", "generate_pipeline"}:
+        from miletalk.evaluation.pipeline import EvaluationPipeline, generate_pipeline
+
+        exports = {
+            "EvaluationPipeline": EvaluationPipeline,
+            "generate_pipeline": generate_pipeline,
+        }
+        return exports[name]
+
+    if name in {"script_schedule_factory", "ScriptScheduleFactory"}:
+        from miletalk.evaluation.scheduler import script_schedule_factory, ScriptScheduleFactory
+
+        exports = {
+            "script_schedule_factory": script_schedule_factory,
+            "ScriptScheduleFactory": ScriptScheduleFactory,
+        }
+        return exports[name]
+
+    if name == "BenchmarkBundle":
+        from miletalk.evaluation.benchmark import BenchmarkBundle
+        return BenchmarkBundle
+
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

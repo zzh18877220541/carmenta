@@ -62,6 +62,10 @@ class WorldKnowledgeAgent:
     并根据工具调用结果生成环境描述。
     
     每个工具有独立的提示词文件，支持传入场景上下文。
+
+    支持 record/replay 模式，用于 benchmark 冻结：
+    - record 模式（默认）：正常生成后将结果记录到 fixture store
+    - replay 模式：优先从 fixture store 读取，无匹配时回退到 LLM
     """
     
     def __init__(self, llm=None):
@@ -83,6 +87,86 @@ class WorldKnowledgeAgent:
             | self.llm 
             | StrOutputParser()
         )
+
+        # record/replay 支持
+        self._replay_mode: bool = False
+        self._recorded_fixtures: List[Dict[str, Any]] = []
+        self._replay_index: Dict[str, List[Dict[str, Any]]] = {}
+        self._replay_cursors: Dict[str, int] = {}
+        self._current_session_id: int = 0
+
+    @staticmethod
+    def _normalize_tool_args(tool_args: Dict[str, Any]) -> str:
+        """稳定序列化 tool_args，用于 benchmark fixture 索引 key。"""
+        try:
+            return json.dumps(tool_args or {}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        except TypeError:
+            # 极少数不可 JSON 序列化值退化到 repr，保证仍可匹配。
+            return repr(tool_args)
+
+    def _build_fixture_key(self, session_id: int, tool_name: str, tool_args: Dict[str, Any]) -> str:
+        return f"{session_id}::{tool_name}::{self._normalize_tool_args(tool_args)}"
+
+    def set_replay_fixtures(self, fixtures: List[Dict[str, Any]]) -> None:
+        """加载 benchmark 中的 world fixtures 并开启 replay 模式
+
+        按 `session_id + tool_name + tool_args` 建索引，每个 key 维护独立 cursor。
+        同一工具跨 session 或参数不同都不会串位。
+        """
+        self._replay_mode = True
+        self._recorded_fixtures = []
+        self._replay_index = {}
+        self._replay_cursors = {}
+        for entry in fixtures:
+            key = self._build_fixture_key(
+                int(entry.get("session_id", 0)),
+                entry.get("tool_name", ""),
+                entry.get("tool_args", {}) or {},
+            )
+            self._replay_index.setdefault(key, []).append(entry)
+            self._replay_cursors.setdefault(key, 0)
+
+    def get_recorded_fixtures(self) -> List[Dict[str, Any]]:
+        """导出当前 record 模式下录制的 fixtures"""
+        return list(self._recorded_fixtures)
+
+    def reset_record_mode(self) -> None:
+        """切回 record 模式并清空历史 fixture。
+
+        同一 Python 进程里多次运行 pipeline 时，避免 benchmark 回放状态泄漏到下一次生成。
+        """
+        self._replay_mode = False
+        self._recorded_fixtures = []
+        self._replay_index = {}
+        self._replay_cursors = {}
+
+    def _try_replay(self, tool_name: str, tool_args: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """在 replay 模式下按 `session_id + tool_name + tool_args` 精确匹配 fixture"""
+        if not self._replay_mode:
+            return None
+        key = self._build_fixture_key(self._current_session_id, tool_name, tool_args)
+        entries = self._replay_index.get(key)
+        if not entries:
+            return None
+        cursor = self._replay_cursors.get(key, 0)
+        if cursor >= len(entries):
+            return None
+        self._replay_cursors[key] = cursor + 1
+        return entries[cursor].get("result")
+
+    def _record(self, tool_name: str, tool_args: Dict[str, Any], result: Any) -> None:
+        """record 模式下记录本次调用（携带当前 session_id）"""
+        if not self._replay_mode:
+            self._recorded_fixtures.append({
+                "tool_name": tool_name,
+                "tool_args": tool_args,
+                "result": result,
+                "session_id": self._current_session_id,
+            })
+
+    def set_current_session_id(self, session_id: int) -> None:
+        """pipeline 每次进入新 session 时调用"""
+        self._current_session_id = session_id
     
     def _get_tool_chain(self, tool_name: str):
         """获取指定工具的 LLM 链（延迟创建 + 缓存）"""
@@ -129,7 +213,11 @@ class WorldKnowledgeAgent:
         """
         if current_time is None:
             current_time = datetime.now()
-        
+
+        replayed = self._try_replay(tool_name, tool_args)
+        if replayed is not None:
+            return replayed
+
         chain = self._get_tool_chain(tool_name)
         
         payload = {
@@ -145,6 +233,7 @@ class WorldKnowledgeAgent:
         
         try:
             result = chain.invoke(payload, config=config)
+            self._record(tool_name, tool_args, result)
             return result
         except Exception as e:
             return {"error": f"生成失败: {str(e)}"}

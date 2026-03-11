@@ -32,6 +32,13 @@ from miletalk.evaluation.agents import (
 )
 from miletalk.evaluation.agents.location_planner import get_location_planner
 from miletalk.evaluation.conflict_builder import build_conflict_spec, render_conflict_context
+from miletalk.evaluation.stage_prefixes import (
+    MEMORY_UPDATE_PREFIX,
+    PRE_MEMORIES_PREFIX,
+    PREFERENCE_PREFIX,
+    PROCEDURAL_IMPLICIT_PREFIX,
+    PROCEDURAL_PREFIX,
+)
 
 # 会话质量检测
 from miletalk.evaluation.session_checker import should_terminate_session
@@ -82,7 +89,7 @@ from miletalk.core.amap_client import (
 from miletalk.presentation.output_manager import OutputManager, PromptLoggingCallbackFactory
 from miletalk.utils.checkpoint import (
     CheckpointManager, PipelineState,
-    extract_state_from_pipeline, restore_pipeline_from_state
+    restore_pipeline_from_state, snapshot_pipeline_state
 )
 from miletalk.presentation.formatters.console import ConsoleOutputFormatter
 
@@ -174,6 +181,12 @@ def _get_topic_manager_checkpoint_state() -> Tuple[Dict[str, Any], Dict[str, Any
     )
 
 
+def _serialize_checkpoint_conversation(conversation) -> Dict[str, Any]:
+    if conversation is None:
+        return {}
+    return conversation.model_dump(mode="json")
+
+
 # =================================================
 # = EvaluationPipeline 类
 # =================================================
@@ -253,6 +266,148 @@ class EvaluationPipeline:
         self._scripts_archive: Dict[str, Dict] = {}
         self.controller = None  # KeyboardController, set in run()
         self.memory_tracker = None  # MemoryTracker, set in run()
+        self._checkpoint_config: Dict[str, Any] = {}
+        self._benchmark_path: Optional[str] = None
+
+    def _build_pipeline_state_snapshot(
+        self,
+        *,
+        user_profile,
+        conversation,
+        sessions_completed: int,
+        total_groups: int,
+        groups_started: Optional[int] = None,
+        config: Optional[Dict[str, Any]] = None,
+        current_session_id: Optional[int] = None,
+        current_turn_id: Optional[int] = None,
+        current_script=None,
+    ) -> PipelineState:
+        preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
+        effective_groups_started = sessions_completed if groups_started is None else groups_started
+        effective_config = self._checkpoint_config if config is None else config
+
+        return snapshot_pipeline_state(
+            user_profile=user_profile,
+            conversation=conversation,
+            memory_tools=self.memory_tools,
+            navigation_tools=self.navigation_tools,
+            sessions_completed=sessions_completed,
+            total_groups=total_groups,
+            groups_started=effective_groups_started,
+            config=effective_config,
+            answers=self.answer_store.get_all_answers() if self.answer_store else {},
+            preference_manager_state=preference_manager_state,
+            procedural_manager_state=procedural_manager_state,
+            scripts=self._scripts_archive,
+            memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
+            current_session_id=current_session_id,
+            current_turn_id=current_turn_id,
+            current_script=current_script,
+        )
+
+    def _export_benchmark_bundle(
+        self,
+        *,
+        user_profile,
+        number_of_groups: int,
+        memory_ratio: float,
+        navigation_ratio: float,
+        insert_range,
+        topic_counts,
+    ) -> None:
+        """将 _scripts_archive 导出为 benchmark bundle JSON"""
+        from miletalk.evaluation.benchmark import (
+            BenchmarkBundle, NavigationFact, SessionWorldFixtures, WorldFixtureEntry,
+        )
+        from miletalk.config import (
+            AVOIDANCE_RATIO, PREFERENCE_REASONING_RATIO,
+        )
+
+        nav_facts: List[NavigationFact] = []
+        if self.navigation_tools:
+            for record in self.navigation_tools._records.values():
+                ts = record.timestamp.replace(tzinfo=None) if record.timestamp.tzinfo else record.timestamp
+                nav_facts.append(NavigationFact(
+                    destination=record.destination,
+                    timestamp=ts.isoformat(),
+                    metadata=record.metadata,
+                ))
+
+        world_fixtures_list = []
+        try:
+            wk_agent = get_world_knowledge_agent()
+            raw_fixtures = wk_agent.get_recorded_fixtures()
+            if raw_fixtures:
+                grouped: Dict[int, list] = {}
+                for f in raw_fixtures:
+                    sid = f.get("session_id", 0)
+                    grouped.setdefault(sid, []).append(f)
+                for sid in sorted(grouped):
+                    entries = [
+                        WorldFixtureEntry(
+                            tool_name=f["tool_name"],
+                            tool_args=f.get("tool_args", {}),
+                            result=f.get("result"),
+                        )
+                        for f in grouped[sid]
+                    ]
+                    world_fixtures_list.append(SessionWorldFixtures(session_id=sid, fixtures=entries))
+        except Exception:
+            pass
+
+        scripts_by_session: Dict[int, Dict] = {}
+        for sid_str, script_json in self._scripts_archive.items():
+            scripts_by_session[int(sid_str)] = script_json
+
+        config = {
+            "number_of_groups": number_of_groups,
+            "memory_ratio": memory_ratio,
+            "navigation_ratio": navigation_ratio,
+            "avoidance_ratio": AVOIDANCE_RATIO,
+            "preference_reasoning_ratio": PREFERENCE_REASONING_RATIO,
+            "insert_range": list(insert_range) if insert_range else [1, 2],
+            "topic_counts": topic_counts or {},
+        }
+
+        answers_snapshot = {}
+        if self.answer_store:
+            try:
+                answers_snapshot = self.answer_store.get_all_answers()
+            except Exception:
+                pass
+
+        bundle = BenchmarkBundle.from_pipeline(
+            user_profile=user_profile,
+            scripts_by_session=scripts_by_session,
+            config=config,
+            navigation_facts=nav_facts,
+            world_fixtures=world_fixtures_list,
+            answers=answers_snapshot,
+            description=f"Auto-generated benchmark with {number_of_groups} sessions",
+        )
+
+        benchmark_file = self.output_manager.save_benchmark(bundle)
+        if self.enable_console:
+            print(f"📦 [Benchmark] 已导出冻结基准: {benchmark_file}")
+
+    @staticmethod
+    def _replace_checkpoint_state(
+        checkpoint_manager: Optional[CheckpointManager],
+        snapshot: PipelineState,
+    ) -> None:
+        if checkpoint_manager is None:
+            return
+        checkpoint_manager.replace_state(snapshot)
+
+    @staticmethod
+    def _can_produce_next_script(
+        produced_scripts: int,
+        sessions_completed: int,
+        max_lookahead: int,
+    ) -> bool:
+        if max_lookahead < 0:
+            return True
+        return (produced_scripts - sessions_completed) < max_lookahead
     
     def _build_assistant_context(
         self,
@@ -675,7 +830,7 @@ class EvaluationPipeline:
     
     def _save_schedule_answer(self, user_texts: List[SourcedText], schedule, session_id: int):
         """保存日程答案（pre_memories 阶段用户原文）"""
-        if not self.answer_store:
+        if not self.answer_store or self._benchmark_path:
             return
         
         memory_topic_time = getattr(schedule, 'memory_topic_time', None)
@@ -695,7 +850,7 @@ class EvaluationPipeline:
     
     def _save_memory_update_answer(self, ctx: SessionContext) -> None:
         """保存记忆更新答案（memory_update 阶段用户原文 + 旧值）"""
-        if not self.answer_store or not ctx.update_setup_id or not ctx.update_category:
+        if self._benchmark_path or not self.answer_store or not ctx.update_setup_id or not ctx.update_category:
             return
         if not ctx.answer_memory_update_texts:
             return
@@ -730,7 +885,7 @@ class EvaluationPipeline:
 
     def _save_preference_answer(self, user_texts: List[SourcedText], topic_id: str, session_id: int):
         """保存偏好答案（preference_setup 阶段用户原文）"""
-        if not self.answer_store:
+        if not self.answer_store or self._benchmark_path:
             return
         
         from miletalk.resgistry import PREFERENCE_TOPICS
@@ -794,7 +949,11 @@ class EvaluationPipeline:
             set_stage_locations([script.stages[0].location])
             _pipeline_log(f"起点设置: {origin_name} ({origin_type})", "detail")
         
-        self._navigation_waypoints_filled = False
+        # benchmark 回放模式下 stages 已含冻结位置，跳过运行时填充
+        has_frozen_locations = self._benchmark_path and any(
+            s.location and s.location.coordinates for s in script.stages
+        )
+        self._navigation_waypoints_filled = has_frozen_locations
         
         # 构建场景信息
         scenario_info = {"name": scenario.name, "description": scenario.description or ""}
@@ -858,7 +1017,7 @@ class EvaluationPipeline:
                 _pipeline_log(f"程序性记忆 recall：已注入工作流原文", "detail")
         
         # 回避场景
-        if isinstance(ctx.schedule, AvoidanceSchedule):
+        if isinstance(ctx.schedule, AvoidanceSchedule) and not self._benchmark_path:
             avoidance_answer = AvoidanceAnswer(
                 avoidance_id=ctx.schedule.id,
                 false_memory_description=ctx.schedule.false_memory_description,
@@ -870,7 +1029,7 @@ class EvaluationPipeline:
             _pipeline_log(f"回避答案已保存: {path.name}", "detail")
         
         # 偏好推理场景
-        if isinstance(ctx.schedule, PreferenceReasoningSchedule):
+        if isinstance(ctx.schedule, PreferenceReasoningSchedule) and not self._benchmark_path:
             sub_prefs = []
             for topic_id in ctx.schedule.sub_preference_ids:
                 pref_answer = self.answer_store.load_preference_answer(topic_id)
@@ -939,24 +1098,24 @@ class EvaluationPipeline:
     
     def _capture_user_answer(self, ctx: SessionContext, current_stage, user_turn: Turn) -> None:
         """答案预存：捕获用户发言"""
-        if not self.answer_store or not user_turn.text:
+        if self._benchmark_path or not self.answer_store or not user_turn.text:
             return
-        if current_stage.startswith("pre_memories:"):
+        if current_stage.startswith(PRE_MEMORIES_PREFIX):
             ctx.in_pre_memories = True
             ctx.answer_pre_memories_texts.append(SourcedText(
                 text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
             ))
-        if current_stage.startswith("preference:") and ctx.setup_topic_id:
+        if current_stage.startswith(PREFERENCE_PREFIX) and ctx.setup_topic_id:
             ctx.in_preference_setup = True
             ctx.answer_preference_texts.append(SourcedText(
                 text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
             ))
-        if current_stage.startswith("procedural:") and ctx.procedural_setup_topic_id:
+        if current_stage.startswith(PROCEDURAL_PREFIX) and ctx.procedural_setup_topic_id:
             ctx.in_procedural_setup = True
             ctx.answer_procedural_texts.append(SourcedText(
                 text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
             ))
-        if current_stage.startswith("memory_update:"):
+        if current_stage.startswith(MEMORY_UPDATE_PREFIX):
             ctx.in_memory_update = True
             ctx.answer_memory_update_texts.append(SourcedText(
                 text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
@@ -1036,7 +1195,7 @@ class EvaluationPipeline:
         ):
             # procedural_implicit 阶段：不传递 ground truth 给用户，防止信息泄露。
             # 该阶段仍是 trigger（reviewer 会评分），但 user agent 不应知道流程步骤。
-            if _current_stage_str.strip().startswith("procedural_implicit:"):
+            if _current_stage_str.strip().startswith(PROCEDURAL_IMPLICIT_PREFIX):
                 _pipeline_log(
                     f"procedural_implicit 阶段 (turn={ctx.turn_id})：跳过 confirmed_memories（防止信息泄露）",
                     "detail",
@@ -1180,6 +1339,12 @@ class EvaluationPipeline:
         if session.terminated_early:
             return
 
+        for topic_id in session.script.topics:
+            if topic_id in pref_manager._topics:
+                pref_manager.unlock(topic_id)
+            if topic_id in proc_manager._topics:
+                proc_manager.unlock(topic_id)
+
         pref_setup_id = get_preference_recall_setup_id(session.script.topics)
         if pref_setup_id:
             pref_manager.mark_recalled(pref_setup_id)
@@ -1207,6 +1372,10 @@ class EvaluationPipeline:
         enable_navigation_recording: bool = True,
     ) -> Session:
         """从脚本生成会话（编排方法）"""
+        try:
+            get_world_knowledge_agent().set_current_session_id(session_id)
+        except Exception:
+            pass
         ctx = self._init_session_context(script, session_id, total_sessions, user_profile, enable_navigation_recording)
         self._init_answer_capture_state(ctx)
         
@@ -1316,7 +1485,7 @@ class EvaluationPipeline:
     
     # ========== run() 子方法 ==========
     
-    def _init_or_restore(self, checkpoint_path, checkpoint_manager, enable_checkpoint, checkpoint_interval):
+    def _init_or_restore(self, checkpoint_path, checkpoint_manager, enable_checkpoint, checkpoint_interval, skip_profile_generation=False):
         """初始化或从 checkpoint 恢复用户档案和对话"""
         user_profile = None
         conversation = Conversation(id=1, sessions=[])
@@ -1359,13 +1528,13 @@ class EvaluationPipeline:
                 except Exception as e:
                     if self.enable_console:
                         print(f"⚠️  [评估准备] 清理失败（可忽略）: {e}")
-            # 生成用户档案
-            profile_callbacks = [self.callback_factory.create("profile_generator", session_id=0)] if self.callback_factory and self.callback_factory.enabled else None
-            user_profile = profile_generator.generate_profile(
-                callbacks=profile_callbacks, formatter=self.formatter,
-            )
-            if self.formatter:
-                self.formatter.user_profile_display(user_profile)
+            if not skip_profile_generation:
+                profile_callbacks = [self.callback_factory.create("profile_generator", session_id=0)] if self.callback_factory and self.callback_factory.enabled else None
+                user_profile = profile_generator.generate_profile(
+                    callbacks=profile_callbacks, formatter=self.formatter,
+                )
+                if self.formatter:
+                    self.formatter.user_profile_display(user_profile)
         
         # 保存用户档案
         if self.output_manager and user_profile:
@@ -1427,38 +1596,22 @@ class EvaluationPipeline:
                     score_str = f"{case_score.per_case_score:.2f}" if case_score.per_case_score is not None else "N/A"
                     _pipeline_log(f"Case Score: {case_score.case_id} [{cap}] = {score_str}", "detail")
 
-        # 检测并更新用户档案
-        try:
-            from miletalk.core.user_profile_manager import get_profile_manager
-            profile_manager = get_profile_manager()
-            runtime_path = profile_manager.get_default_path()
-            changed, updated_profile = profile_generator.check_and_update_profile(
-                session=session, user_profile=user_profile, runtime_path=runtime_path,
-            )
-            if changed and updated_profile:
-                user_profile = updated_profile
+        # 检测并更新用户档案（benchmark 回放模式下冻结 profile，跳过更新）
+        if not self._benchmark_path:
+            try:
+                from miletalk.core.user_profile_manager import get_profile_manager
+                profile_manager = get_profile_manager()
+                runtime_path = profile_manager.get_default_path()
+                changed, updated_profile = profile_generator.check_and_update_profile(
+                    session=session, user_profile=user_profile, runtime_path=runtime_path,
+                )
+                if changed and updated_profile:
+                    user_profile = updated_profile
+                    if self.enable_console:
+                        print(f"📝 [档案更新] 用户档案已根据对话内容更新")
+            except Exception as e:
                 if self.enable_console:
-                    print(f"📝 [档案更新] 用户档案已根据对话内容更新")
-        except Exception as e:
-            if self.enable_console:
-                print(f"⚠️  [档案检测] 档案变更检测失败: {e}")
-        
-        # 话题解锁回退检查：乐观解锁已在 on_script_generated 中完成，
-        # 此处检查 session 若提前终止且偏好答案未被捕获，则回退解锁
-        if session.terminated_early and session.script and session.script.topics and self.answer_store:
-            from miletalk.core.preference_manager import (
-                get_preference_topic_manager, get_procedural_topic_manager,
-            )
-            pref_mgr = get_preference_topic_manager()
-            proc_mgr = get_procedural_topic_manager()
-            for topic_id in session.script.topics:
-                if topic_id.startswith("pref_setup_") or topic_id.startswith("proc_setup_"):
-                    answer = self.answer_store.load_preference_answer(topic_id)
-                    if not answer:
-                        pref_mgr.revert_unlock(topic_id)
-                        proc_mgr.revert_unlock(topic_id)
-                        if self.enable_console:
-                            print(f"⏪ [回退解锁] {topic_id}（session 提前终止，偏好未建立）")
+                    print(f"⚠️  [档案检测] 档案变更检测失败: {e}")
         
         # Session 级性能指标
         if self.formatter:
@@ -1496,18 +1649,16 @@ class EvaluationPipeline:
         
         # 自动保存 checkpoint
         if checkpoint_manager and enable_checkpoint:
-            preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
-            checkpoint_manager.update_state(
-                conversation=conversation.model_dump(mode="json"),
+            snapshot = self._build_pipeline_state_snapshot(
+                user_profile=user_profile,
+                conversation=conversation,
                 sessions_completed=sessions_completed,
-                memories=[m.model_dump(mode="json") for m in self.memory_tools._memories.values()] if self.memory_tools else [],
-                navigation_records=[r.model_dump(mode="json") for r in self.navigation_tools._records.values()] if self.navigation_tools else [],
-                answers=self.answer_store.get_all_answers() if self.answer_store else {},
-                preference_manager_state=preference_manager_state,
-                procedural_manager_state=procedural_manager_state,
-                scripts=self._scripts_archive,
-                memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
+                total_groups=number_of_groups,
+                current_session_id=session_id,
+                current_turn_id=len(session.turns),
+                current_script=session.script,
             )
+            self._replace_checkpoint_state(checkpoint_manager, snapshot)
             checkpoint_manager.maybe_auto_save(sessions_completed)
         
         return user_profile
@@ -1530,6 +1681,7 @@ class EvaluationPipeline:
         review_reasoning_max_length: int = 100,
         on_session_complete: Optional[Callable] = None,
         rewind_target: Optional[Tuple[int, int]] = None,
+        benchmark_path: Optional[str] = None,
     ) -> PipelineResult:
         """
         运行评估流水线
@@ -1548,10 +1700,22 @@ class EvaluationPipeline:
             clear_navigation_on_exit: 结束时是否清空导航记录
             review_reasoning_max_length: 审核推理文字显示的最大长度
             on_session_complete: 会话完成回调
+            benchmark_path: 预生成的 benchmark bundle 路径。
+                提供时跳过 scheduler/screenwriter，直接消费 bundle 内的冻结脚本。
         
         Returns:
             PipelineResult
         """
+        self._benchmark_path = benchmark_path
+        try:
+            wk_agent = get_world_knowledge_agent()
+            if benchmark_path:
+                # replay fixture 稍后在 bundle 加载后注入；先清空旧状态
+                wk_agent.reset_record_mode()
+            else:
+                wk_agent.reset_record_mode()
+        except Exception:
+            pass
         # 初始化变量
         checkpoint_manager = None
         interrupted = False
@@ -1581,9 +1745,10 @@ class EvaluationPipeline:
             user_id=tracker_user_id,
         )
         
-        # 初始化或恢复
+        # 初始化或恢复（benchmark 模式跳过 profile 生成，后续从 bundle 加载）
         user_profile, conversation, sessions_completed, start_session_id = self._init_or_restore(
             checkpoint_path, checkpoint_manager, enable_checkpoint, checkpoint_interval,
+            skip_profile_generation=bool(benchmark_path),
         )
         
         # 设置 checkpoint 初始状态
@@ -1598,22 +1763,19 @@ class EvaluationPipeline:
                 "insert_range": insert_range,
                 "topic_counts": topic_counts,
                 "assistant_type": self.assistant.assistant_type,
+                "benchmark_path": benchmark_path,
             }
-            preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
-            checkpoint_manager.update_state(
-                user_profile=user_profile.model_dump(mode="json") if user_profile else {},
-                conversation=conversation.model_dump(mode="json") if conversation else {},
+            self._checkpoint_config = config
+            snapshot = self._build_pipeline_state_snapshot(
+                user_profile=user_profile,
+                conversation=conversation,
                 sessions_completed=sessions_completed,
-                config=config,
                 total_groups=number_of_groups,
-                scripts=self._scripts_archive,
-                memories=[m.model_dump(mode="json") for m in self.memory_tools._memories.values()] if self.memory_tools else [],
-                navigation_records=[r.model_dump(mode="json") for r in self.navigation_tools._records.values()] if self.navigation_tools else [],
-                answers=self.answer_store.get_all_answers() if self.answer_store else {},
-                preference_manager_state=preference_manager_state,
-                procedural_manager_state=procedural_manager_state,
-                memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
+                config=config,
+                current_session_id=start_session_id,
+                current_turn_id=0,
             )
+            self._replace_checkpoint_state(checkpoint_manager, snapshot)
         
         # ===== CLI 回溯：在 checkpoint 加载后立即执行 =====
         if rewind_target and checkpoint_path:
@@ -1621,15 +1783,12 @@ class EvaluationPipeline:
             target_s, target_t = rewind_target
             current_state = checkpoint_manager.get_current_state() if checkpoint_manager else None
             if current_state is None:
-                preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
-                current_state = extract_state_from_pipeline(
-                    user_profile, conversation, self.memory_tools, self.navigation_tools,
-                    sessions_completed, number_of_groups, sessions_completed,
-                    config={},
-                    answers=self.answer_store.get_all_answers() if self.answer_store else {},
-                    preference_manager_state=preference_manager_state,
-                    procedural_manager_state=procedural_manager_state,
-                    scripts=self._scripts_archive,
+                current_state = self._build_pipeline_state_snapshot(
+                    user_profile=user_profile,
+                    conversation=conversation,
+                    sessions_completed=sessions_completed,
+                    total_groups=number_of_groups,
+                    config=self._checkpoint_config,
                 )
             rw = RewindEngine()
             rw_result = rw.rewind_to(
@@ -1663,16 +1822,12 @@ class EvaluationPipeline:
         
         def save_checkpoint_on_interrupt():
             if checkpoint_manager and enable_checkpoint:
-                preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
-                state = extract_state_from_pipeline(
-                    user_profile, conversation, self.memory_tools, self.navigation_tools,
-                    sessions_completed, number_of_groups, sessions_completed,
-                    config={"interrupted": True},
-                    answers=self.answer_store.get_all_answers() if self.answer_store else {},
-                    preference_manager_state=preference_manager_state,
-                    procedural_manager_state=procedural_manager_state,
-                    scripts=self._scripts_archive,
-                    memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
+                state = self._build_pipeline_state_snapshot(
+                    user_profile=user_profile,
+                    conversation=conversation,
+                    sessions_completed=sessions_completed,
+                    total_groups=number_of_groups,
+                    config={**self._checkpoint_config, "interrupted": True},
                 )
                 checkpoint_file = self.output_manager.output_dir / "checkpoint.json" if self.output_manager else Path("checkpoint.json")
                 checkpoint_manager.save(state, checkpoint_file)
@@ -1736,33 +1891,100 @@ class EvaluationPipeline:
             if self.enable_console:
                 print(f"📂 [Checkpoint] 恢复 sessions_completed = {sessions_completed}")
         
-        # 重置调度器
-        from miletalk.config import AVOIDANCE_RATIO, PREFERENCE_REASONING_RATIO, ENABLE_GUARANTEE, GUARANTEE_CONFIG
-        script_schedule_factory.reset(
-            memory_ratio=memory_ratio,
-            navigation_ratio=navigation_ratio,
-            avoidance_ratio=AVOIDANCE_RATIO,
-            preference_reasoning_ratio=PREFERENCE_REASONING_RATIO,
-            insert_range=insert_range,
-            user_profile=user_profile,
-            navigation_sync_state=navigation_sync_state,
-            initial_schedule_count=sessions_completed,
-            total_groups=number_of_groups,
-            enable_guarantee=ENABLE_GUARANTEE,
-            guarantee_config=GUARANTEE_CONFIG,
-        )
-        script_schedule_factory.answer_store = self.answer_store
-        
+        import time as _time_mod
+
+        # ========== Benchmark executor 或在线生成模式 ==========
+        _benchmark_bundle = None
+        if benchmark_path:
+            from miletalk.evaluation.benchmark import BenchmarkBundle
+            _benchmark_bundle = BenchmarkBundle.load(Path(benchmark_path))
+            user_profile = UserProfile.model_validate(_benchmark_bundle.user_profile)
+            number_of_groups = len(_benchmark_bundle.scripts)
+            if self.output_manager:
+                self.output_manager.save_user_profile(user_profile)
+            if self.formatter:
+                self.formatter.user_profile_display(user_profile)
+            if checkpoint_manager and enable_checkpoint:
+                self._checkpoint_config["benchmark_path"] = benchmark_path
+                snapshot = self._build_pipeline_state_snapshot(
+                    user_profile=user_profile,
+                    conversation=conversation,
+                    sessions_completed=sessions_completed,
+                    total_groups=number_of_groups,
+                    config=self._checkpoint_config,
+                    current_session_id=start_session_id,
+                    current_turn_id=0,
+                )
+                self._replace_checkpoint_state(checkpoint_manager, snapshot)
+            if self.enable_console:
+                ver = _benchmark_bundle.metadata.format_version
+                print(f"📦 [Benchmark] 加载冻结基准: {benchmark_path} (v{ver}, {number_of_groups} scripts)")
+
+            if _benchmark_bundle.world_fixtures:
+                all_fixture_entries = []
+                for swf in _benchmark_bundle.world_fixtures:
+                    for entry in swf.fixtures:
+                        all_fixture_entries.append(entry.model_dump(mode="json"))
+                if all_fixture_entries:
+                    wk_agent = get_world_knowledge_agent()
+                    wk_agent.set_replay_fixtures(all_fixture_entries)
+                    if self.enable_console:
+                        print(f"📦 [Benchmark] 加载 {len(all_fixture_entries)} 个世界知识 fixture (replay 模式)")
+
+            if _benchmark_bundle.answers and self.answer_store:
+                self.answer_store.restore_from_dict(_benchmark_bundle.answers)
+                if self.enable_console:
+                    total = sum(len(v) for v in _benchmark_bundle.answers.values() if isinstance(v, list))
+                    print(f"📦 [Benchmark] 恢复 {total} 条 ground truth 答案")
+
+            if _benchmark_bundle.navigation_facts and self.navigation_tools:
+                from miletalk.core.models import NavigationRecord
+                for nf in _benchmark_bundle.navigation_facts:
+                    rec = NavigationRecord(
+                        destination=nf.destination,
+                        timestamp=datetime.fromisoformat(nf.timestamp),
+                        metadata=nf.metadata,
+                    )
+                    self.navigation_tools._records[rec.id] = rec
+                if self.enable_console:
+                    print(f"📦 [Benchmark] 恢复 {len(_benchmark_bundle.navigation_facts)} 条导航记录")
+
+        if _benchmark_bundle is None:
+            from miletalk.config import (
+                AVOIDANCE_RATIO,
+                PREFERENCE_REASONING_RATIO,
+                ENABLE_GUARANTEE,
+                GUARANTEE_CONFIG,
+                PACKAGE_TARGETS,
+                SCRIPT_PRODUCER_MAX_LOOKAHEAD,
+            )
+            script_schedule_factory.reset(
+                memory_ratio=memory_ratio,
+                navigation_ratio=navigation_ratio,
+                avoidance_ratio=AVOIDANCE_RATIO,
+                preference_reasoning_ratio=PREFERENCE_REASONING_RATIO,
+                insert_range=insert_range,
+                user_profile=user_profile,
+                navigation_sync_state=navigation_sync_state,
+                initial_schedule_count=sessions_completed,
+                total_groups=number_of_groups,
+                enable_guarantee=ENABLE_GUARANTEE,
+                guarantee_config=GUARANTEE_CONFIG,
+                package_targets=PACKAGE_TARGETS,
+            )
+            script_schedule_factory.answer_store = self.answer_store
+
         # 脚本队列
         script_queue = Queue()
         script_counter = [start_session_id - 1]
         script_lock = threading.Lock()
         
         if self.enable_console:
+            mode_label = "Benchmark 回放" if _benchmark_bundle else "并行模式"
             print(f"{'='*21}")
             print(f"   评估流水线对话生成   ")
             print(f"{'='*21}")
-            print(f"\n📋 计划生成 {number_of_groups} 个对话组（并行模式）")
+            print(f"\n📋 计划生成 {number_of_groups} 个对话组（{mode_label}）")
             print(f"🤖 助手类型: {self.assistant.assistant_type}")
             from miletalk.core.tools import ALL_TOOLS
             print(f"🛠️  可用工具: {len(ALL_TOOLS)} 个")
@@ -1772,66 +1994,73 @@ class EvaluationPipeline:
         
         # 初始化助手
         self.assistant.initialize()
-        
-        # 脚本生成回调（精确控制 session 数量上限）
-        def on_script_generated(script: Script):
-            with script_lock:
-                # 如果已达目标 session 数，丢弃多余的 script
-                if script_counter[0] >= number_of_groups:
-                    return
-                script_counter[0] += 1
-                script_id = script_counter[0]
-            script_queue.put((script_id, script))
-            if self.output_manager:
-                self.output_manager.log_script(script, script_id=script_id)
-            
-            # 乐观解锁：脚本中的 setup 话题立即标记为已解锁，
-            # 使后续脚本的 random_select_topics 可以选到对应的 recall 话题
-            if hasattr(script, 'topics') and script.topics:
-                from miletalk.core.preference_manager import (
-                    get_preference_topic_manager, get_procedural_topic_manager,
-                )
-                get_preference_topic_manager().process_script_topics(script.topics)
-                get_procedural_topic_manager().process_script_topics(script.topics)
-        
-        # 生成脚本的线程函数
-        # 注意：一次 create_schedule() 可能产出多个 session（memory_group / preference_reasoning_group），
-        # 因此用 script_counter 精确控制最终 session 数量，而不是用固定循环次数。
-        def script_producer():
-            target_sessions = number_of_groups
-            while not interrupted:
-                with script_lock:
-                    produced = script_counter[0]
-                if produced >= target_sessions:
-                    break
-                try:
-                    script_schedule_factory.create_schedule()
-                    
-                    screenwriter.run(
-                        TOPICS, TOOL_TOPICS,
-                        callback_factory=self.callback_factory,
-                        script_id=script_counter[0] + 1,
-                        on_script_generated=on_script_generated,
-                        user_profile=user_profile,
-                        navigation_sync_state=navigation_sync_state,
-                        topic_counts=topic_counts,
-                    )
-                        
-                except Empty:
-                    pass
-                except Exception as e:
-                    if self.enable_console:
-                        print(f"⚠️  [脚本生成] 错误: {e}")
-                    traceback.print_exc()
-            
+
+        if _benchmark_bundle is not None:
+            # ===== Benchmark 回放模式：直接灌入冻结脚本 =====
+            for entry in _benchmark_bundle.scripts:
+                if entry.session_id <= sessions_completed:
+                    continue
+                script = entry.to_script()
+                script_queue.put((entry.session_id, script))
+                self._scripts_archive[str(entry.session_id)] = entry.script_json
+                if self.output_manager:
+                    self.output_manager.log_script(script, script_id=entry.session_id)
             script_queue.put(None)
-        
-        # 启动脚本生成线程
-        producer_thread = threading.Thread(target=script_producer, daemon=True)
-        producer_thread.start()
+            producer_thread = threading.Thread(target=lambda: None, daemon=True)
+            producer_thread.start()
+        else:
+            # ===== 在线生成模式：producer-consumer =====
+            def on_script_generated(script: Script):
+                with script_lock:
+                    if script_counter[0] >= number_of_groups:
+                        return
+                    script_counter[0] += 1
+                    script_id = script_counter[0]
+                script_queue.put((script_id, script))
+                if self.output_manager:
+                    self.output_manager.log_script(script, script_id=script_id)
+
+            def script_producer():
+                from miletalk.config import SCRIPT_PRODUCER_MAX_LOOKAHEAD
+                target_sessions = number_of_groups
+                while not interrupted:
+                    with script_lock:
+                        produced = script_counter[0]
+                    if produced >= target_sessions:
+                        break
+                    if not self._can_produce_next_script(
+                        produced_scripts=produced,
+                        sessions_completed=sessions_completed,
+                        max_lookahead=SCRIPT_PRODUCER_MAX_LOOKAHEAD,
+                    ):
+                        _time_mod.sleep(0.05)
+                        continue
+                    try:
+                        script_schedule_factory.create_schedule()
+
+                        screenwriter.run(
+                            TOPICS, TOOL_TOPICS,
+                            callback_factory=self.callback_factory,
+                            script_id=script_counter[0] + 1,
+                            on_script_generated=on_script_generated,
+                            user_profile=user_profile,
+                            navigation_sync_state=navigation_sync_state,
+                            topic_counts=topic_counts,
+                        )
+
+                    except Empty:
+                        pass
+                    except Exception as e:
+                        if self.enable_console:
+                            print(f"⚠️  [脚本生成] 错误: {e}")
+                        traceback.print_exc()
+
+                script_queue.put(None)
+
+            producer_thread = threading.Thread(target=script_producer, daemon=True)
+            producer_thread.start()
         
         # 记录流水线开始时间（用于 conversation 级性能指标）
-        import time as _time_mod
         _pipeline_start_time = _time_mod.monotonic()
         
         from miletalk.utils.pipeline_controller import RewindRequest
@@ -1847,21 +2076,20 @@ class EvaluationPipeline:
                         break
                     
                     session_id, script = item
-                    
-                    # 使用 LocationPlanner 填充起终点位置
-                    location_planner = get_location_planner()
-                    script = location_planner.plan_locations(
-                        scenario=script.schedule.scenario,
-                        script=script,
-                        user_profile=user_profile,
-                    )
-                    
-                    # 固化评分元数据到 Script
-                    from miletalk.evaluation.scoring import populate_case_metadata
-                    populate_case_metadata(script, session_id)
-                    
-                    # 存档 Script（Bad Case 重放用）
-                    self._scripts_archive[str(session_id)] = script.model_dump(mode="json", serialize_as_any=True)
+
+                    if _benchmark_bundle is None:
+                        # 在线生成模式：补全位置和评分元数据
+                        location_planner = get_location_planner()
+                        script = location_planner.plan_locations(
+                            scenario=script.schedule.scenario,
+                            script=script,
+                            user_profile=user_profile,
+                        )
+
+                        from miletalk.evaluation.scoring import populate_case_metadata
+                        populate_case_metadata(script, session_id)
+
+                        self._scripts_archive[str(session_id)] = script.model_dump(mode="json", serialize_as_any=True)
                     
                     # 生成会话
                     session = self.generate_session(
@@ -1897,20 +2125,13 @@ class EvaluationPipeline:
                     
                     current_state = checkpoint_manager.get_current_state() if checkpoint_manager else None
                     if current_state is None:
-                        preference_manager_state, procedural_manager_state = _get_topic_manager_checkpoint_state()
-                        current_state = extract_state_from_pipeline(
-                            user_profile, conversation, self.memory_tools, self.navigation_tools,
-                            sessions_completed, number_of_groups, sessions_completed,
-                            config={},
-                            answers=self.answer_store.get_all_answers() if self.answer_store else {},
-                            preference_manager_state=preference_manager_state,
-                            procedural_manager_state=procedural_manager_state,
-                            scripts=self._scripts_archive,
-                            memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
+                        current_state = self._build_pipeline_state_snapshot(
+                            user_profile=user_profile,
+                            conversation=conversation,
+                            sessions_completed=sessions_completed,
+                            total_groups=number_of_groups,
+                            config=self._checkpoint_config,
                         )
-                        current_state.scripts = self._scripts_archive
-                        if self.memory_tracker:
-                            current_state.memory_snapshots_index = self.memory_tracker.index
                     
                     result = rewind_engine.rewind_to(
                         state=current_state,
@@ -1991,7 +2212,18 @@ class EvaluationPipeline:
                         self.output_manager.save_conversation(conversation)
                     except Exception:
                         pass
-            
+
+            # 导出 benchmark bundle（冻结的 schedule/script/stage 基准）
+            if self.output_manager and self._scripts_archive and not self._benchmark_path:
+                self._export_benchmark_bundle(
+                    user_profile=user_profile,
+                    number_of_groups=number_of_groups,
+                    memory_ratio=memory_ratio,
+                    navigation_ratio=navigation_ratio,
+                    insert_range=insert_range,
+                    topic_counts=topic_counts,
+                )
+
         finally:
             signal.signal(signal.SIGINT, original_handler)
             
@@ -2046,6 +2278,7 @@ def generate_pipeline(
     assistant_type: AssistantType = AssistantType.CARMENTA,
     assistant_config: Optional[Dict[str, Any]] = None,
     rewind_target: Optional[Tuple[int, int]] = None,
+    benchmark_path: Optional[str] = None,
 ) -> Tuple[Conversation, UserProfile]:
     """
     并行流水线主入口（向后兼容）
@@ -2125,6 +2358,7 @@ def generate_pipeline(
         review_reasoning_max_length=review_reasoning_max_length,
         on_session_complete=on_session_complete,
         rewind_target=rewind_target,
+        benchmark_path=benchmark_path,
     )
     
     return result.conversation, result.user_profile

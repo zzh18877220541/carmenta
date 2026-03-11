@@ -531,6 +531,23 @@ class OutputManager:
         }
         return summary
     
+    @property
+    def benchmark_file(self) -> Path:
+        """benchmark bundle 文件路径"""
+        return self._output_dir / "benchmark.json"
+
+    def save_benchmark(self, bundle) -> Path:
+        """保存 benchmark bundle 到输出目录
+
+        Args:
+            bundle: BenchmarkBundle 实例
+
+        Returns:
+            保存的文件路径
+        """
+        with self._lock:
+            return bundle.save(self.benchmark_file)
+
     def __repr__(self) -> str:
         return f"OutputManager(output_dir={self._output_dir})"
 
