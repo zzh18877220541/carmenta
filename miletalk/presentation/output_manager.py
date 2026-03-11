@@ -537,16 +537,24 @@ class OutputManager:
         return self._output_dir / "benchmark.json"
 
     def save_benchmark(self, bundle) -> Path:
-        """保存 benchmark bundle 到输出目录
+        """保存 benchmark bundle 到输出目录，同时生成 HTML 报告
 
         Args:
             bundle: BenchmarkBundle 实例
 
         Returns:
-            保存的文件路径
+            保存的 JSON 文件路径
         """
         with self._lock:
-            return bundle.save(self.benchmark_file)
+            json_path = bundle.save(self.benchmark_file)
+            try:
+                from miletalk.presentation.benchmark_report import save_benchmark_html
+                html_path = self.benchmark_file.with_suffix(".html")
+                bundle_data = bundle.model_dump(mode="json")
+                save_benchmark_html(bundle_data, html_path, source_path=str(json_path))
+            except Exception:
+                pass
+            return json_path
 
     def __repr__(self) -> str:
         return f"OutputManager(output_dir={self._output_dir})"
