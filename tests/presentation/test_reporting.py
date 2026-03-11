@@ -8,6 +8,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from miletalk.presentation.html_report import _render_session
 from miletalk.presentation.output_manager import OutputManager
+from miletalk.evaluation.scoring import CaseScore, ScoringReport
 
 
 def test_html_session_header_uses_total_session_count_not_tool_scene_count():
@@ -110,3 +111,58 @@ def test_output_manager_groups_memory_success_rates_by_topics_and_capability(tmp
     assert rates["avoidance"]["total"] == 1
     assert rates["reasoning"]["total"] == 1
     assert rates["schedule_recall"]["total"] == 1
+
+
+def test_output_manager_prefers_primary_case_type_over_topic_guess(tmp_path):
+    manager = OutputManager(base_dir=tmp_path)
+    review_results = {
+        1: {
+            "session_id": 1,
+            "scenario": "复合记忆测试",
+            "script_topics": ["pref_recall_coffee"],
+            "primary_case_type": "schedule_recall",
+            "primary_capability": "C1",
+            "reviews": [],
+            "session_summary": {
+                "answer_accuracy_score": "correct",
+                "memory_test_result": "preference",
+                "tool_statistics": {
+                    "correct_calls": 0,
+                    "error_calls": 0,
+                    "missed_calls": 0,
+                    "tool_unavailable": 0,
+                    "total_tool_scenes": 0,
+                },
+            },
+        },
+    }
+
+    path = manager.save_review_results(review_results)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rates = data["overall_statistics"]["memory_success_rates"]
+
+    assert rates["schedule_recall"]["total"] == 1
+    assert rates["preference_recall"]["total"] == 0
+
+
+def test_output_manager_case_annotations_include_test_level_fields(tmp_path):
+    manager = OutputManager(base_dir=tmp_path)
+    report = ScoringReport(generated_at="2026-03-11T18:00:00", total_cases=1)
+    case_scores = [
+        CaseScore(
+            case_id="pref-recall-test-1",
+            primary_capability="C1",
+            primary_case_type="preference_recall",
+            scores={"answer_correctness": 1.0},
+            per_case_score=1.0,
+            trigger_session_id=2,
+            supporting_session_ids=[1],
+            scoring_dimensions=["answer_correctness"],
+        )
+    ]
+
+    manager.save_scoring_report(report=report, case_scores=case_scores)
+    annotations = json.loads((manager.output_dir / "case_annotations.json").read_text(encoding="utf-8"))
+
+    assert annotations[0]["primary_case_type"] == "preference_recall"
+    assert annotations[0]["supporting_session_ids"] == [1]

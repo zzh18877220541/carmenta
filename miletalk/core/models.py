@@ -273,6 +273,53 @@ class ScheduleType(str, Enum):
     PREFERENCE_REASONING = "preference_reasoning"  # 偏好推理场景
 
 
+class TestCaseType(str, Enum):
+    __test__ = False
+    SCHEDULE_RECALL = "schedule_recall"
+    PREFERENCE_RECALL = "preference_recall"
+    PROCEDURAL_RECALL = "procedural_recall"
+    PREFERENCE_UPDATE = "preference_update"
+    PROCEDURAL_UPDATE = "procedural_update"
+    AVOIDANCE = "avoidance"
+    REASONING = "reasoning"
+    NAVIGATION_RECALL = "navigation_recall"
+
+
+class TestSessionRole(str, Enum):
+    __test__ = False
+    SETUP = "setup"
+    GAP = "gap"
+    TRIGGER = "trigger"
+    VERIFY = "verify"
+    SUPPORTING = "supporting"
+
+
+class SessionTestBinding(BaseModel):
+    __test__ = False
+    test_id: str = Field(description="显式 test case 标识")
+    role: TestSessionRole = Field(description="当前 session 在测试链中的角色")
+    is_primary: bool = Field(default=False, description="当前 session 是否承载该 test 的主触发")
+    topic_id: Optional[str] = Field(default=None, description="关联 topic ID（若有）")
+    payload_kind: Optional[str] = Field(default=None, description="附加 payload 类型，如 preference/procedural/schedule")
+    lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify"]] = Field(
+        default=None,
+        description="若该绑定代表 topic lifecycle payload，则记录当前 session 对应的阶段",
+    )
+    model_config = ConfigDict(extra="forbid")
+
+
+class TestCaseDefinition(BaseModel):
+    __test__ = False
+    test_id: str = Field(description="测试链唯一标识")
+    primary_case_type: str = Field(description="主测试类型，如 schedule_recall / preference_recall")
+    trigger_session_id: Optional[int] = Field(default=None, description="主触发 session ID")
+    supporting_session_ids: List[int] = Field(default_factory=list, description="支持/埋点 session IDs")
+    topic_refs: List[str] = Field(default_factory=list, description="关联的 topic/setup IDs")
+    verify_mode: Optional[str] = Field(default=None, description="验证模式，如 u1/u2/u3")
+    secondary_payloads: List[dict] = Field(default_factory=list, description="附加 payload 列表")
+    model_config = ConfigDict(extra="forbid")
+
+
 class NavigationRecord(BaseModel):
     """导航记录数据模型 - 用于存储单次导航行为"""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -287,6 +334,7 @@ class ScriptSchedule(BaseModel):
     scenario: Scenario
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
+    test_bindings: List[SessionTestBinding] = Field(default_factory=list, description="当前 schedule 参与的 test 链绑定")
     model_config = ConfigDict(extra="forbid")
 
 class StandardSchedule(ScriptSchedule):
@@ -301,11 +349,8 @@ class StandardSchedule(ScriptSchedule):
     forced_procedural_old_value_summary: str = Field(default="", description="显式指定程序性 topic 的旧值摘要")
     procedural_trigger_mode: Optional[Literal["explicit", "implicit"]] = Field(default=None, description="程序性 recall 的触发模式")
     package_id: Optional[str] = Field(default=None, description="所属 package ID")
-    package_step: Optional[str] = Field(default=None, description="所属 package 阶段：setup/gap/recall/update/verify")
     general_count_override: Optional[int] = Field(default=None, description="通用话题数量覆盖")
     tool_count_override: Optional[int] = Field(default=None, description="工具话题数量覆盖")
-    preference_count_override: Optional[int] = Field(default=None, description="偏好话题数量覆盖")
-    procedural_count_override: Optional[int] = Field(default=None, description="程序性话题数量覆盖")
     model_config = ConfigDict(extra="forbid")
 
 class MemorySchedule(ScriptSchedule):
@@ -437,6 +482,8 @@ class CaseMetadata(BaseModel):
     """评分元数据，固化在 Script 上供 scorer 直接消费"""
     case_id: Optional[str] = Field(default=None, description="case 唯一标识")
     primary_capability: Optional[str] = Field(default=None, description="主能力归属: C1-C7")
+    primary_case_type: Optional[str] = Field(default=None, description="主测试类型，如 schedule_recall")
+    supporting_session_ids: List[int] = Field(default_factory=list, description="同一测试链上的支持 session IDs")
     content_tags: List[str] = Field(default_factory=list, description="内容标签")
     difficulty_tags: List[str] = Field(default_factory=list, description="难度标签")
     scoring_dimensions: List[str] = Field(default_factory=list, description="启用的评分维度")
@@ -462,6 +509,7 @@ class Script(BaseModel):
     stages: List[Stage] = Field(default_factory=list)
     origin_type: Optional[str] = Field(default=None, description="起点类型: home | work | hometown | random | nearby_4s")
     case_metadata: Optional[CaseMetadata] = Field(default=None, description="评分元数据")
+    test_bindings: List[SessionTestBinding] = Field(default_factory=list, description="当前 script 参与的 test 链绑定")
     model_config = ConfigDict(extra="forbid")
 
 class Turn(BaseModel):

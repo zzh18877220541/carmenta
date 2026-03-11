@@ -65,6 +65,7 @@ class ScoreableCase(BaseModel):
     """运行时评分对象，可跨多个 session（C3 场景）"""
     case_id: str
     primary_capability: str
+    primary_case_type: Optional[str] = None
     content_tags: List[str] = Field(default_factory=list)
     difficulty_tags: List[str] = Field(default_factory=list)
     scoring_dimensions: List[str] = Field(default_factory=list)
@@ -81,11 +82,13 @@ class CaseScore(BaseModel):
     """单个 case 的正式三维度分数"""
     case_id: str
     primary_capability: str
+    primary_case_type: Optional[str] = None
     scores: Dict[str, float] = Field(default_factory=dict)
     per_case_score: Optional[float] = None
     content_tags: List[str] = Field(default_factory=list)
     difficulty_tags: List[str] = Field(default_factory=list)
     trigger_session_id: int = 0
+    supporting_session_ids: List[int] = Field(default_factory=list)
     scoring_dimensions: List[str] = Field(default_factory=list)
     model_config = ConfigDict(extra="forbid")
 
@@ -246,6 +249,50 @@ def _infer_content_tags(topic_ids: List[str]) -> List[str]:
     return sorted(tags)
 
 
+def _infer_primary_case_type_from_bindings(script: "Script") -> Optional[str]:
+    bindings = list(getattr(script, "test_bindings", None) or [])
+    if not bindings and getattr(script, "schedule", None) is not None:
+        bindings = list(getattr(script.schedule, "test_bindings", None) or [])
+
+    primary_binding = next((binding for binding in bindings if getattr(binding, "is_primary", False)), None)
+    if primary_binding is None:
+        return None
+
+    payload_kind = getattr(primary_binding, "payload_kind", None)
+    lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
+
+    if payload_kind == "schedule":
+        return "schedule_recall"
+    if payload_kind == "preference":
+        if lifecycle_stage in ("update", "verify"):
+            return "preference_update"
+        if lifecycle_stage == "recall":
+            return "preference_recall"
+    if payload_kind == "procedural":
+        if lifecycle_stage in ("update", "verify"):
+            return "procedural_update"
+        if lifecycle_stage == "recall":
+            return "procedural_recall"
+    if payload_kind == "avoidance":
+        return "avoidance"
+    if payload_kind == "reasoning":
+        return "reasoning"
+    if payload_kind == "navigation":
+        return "navigation_recall"
+    return None
+
+
+def _infer_primary_test_id_from_bindings(script: "Script") -> Optional[str]:
+    bindings = list(getattr(script, "test_bindings", None) or [])
+    if not bindings and getattr(script, "schedule", None) is not None:
+        bindings = list(getattr(script.schedule, "test_bindings", None) or [])
+
+    primary_binding = next((binding for binding in bindings if getattr(binding, "is_primary", False)), None)
+    if primary_binding is None:
+        return None
+    return getattr(primary_binding, "test_id", None)
+
+
 # ============================================================
 # case_metadata 填充
 # ============================================================
@@ -355,11 +402,13 @@ def populate_case_metadata(script: "Script", session_id: int) -> None:
             verify_mode = "u1"
             break
 
-    case_id = f"session_{session_id}_{capability.lower()}"
+    primary_case_type = _infer_primary_case_type_from_bindings(script)
+    case_id = _infer_primary_test_id_from_bindings(script) or f"session_{session_id}_{capability.lower()}"
 
     script.case_metadata = CaseMetadata(
         case_id=case_id,
         primary_capability=capability,
+        primary_case_type=primary_case_type,
         content_tags=content_tags,
         difficulty_tags=difficulty_tags,
         scoring_dimensions=scoring_dimensions,
@@ -405,12 +454,14 @@ class MileTalkScorer:
         return ScoreableCase(
             case_id=case_id,
             primary_capability=meta.primary_capability,
+            primary_case_type=getattr(meta, "primary_case_type", None),
             content_tags=list(meta.content_tags),
             difficulty_tags=list(meta.difficulty_tags),
             scoring_dimensions=list(meta.scoring_dimensions),
             proactive_expected=meta.proactive_expected,
             safety_sensitive=meta.safety_sensitive,
             trigger_session_id=session_id,
+            supporting_session_ids=list(getattr(meta, "supporting_session_ids", []) or []),
             verify_mode=getattr(meta, "verify_mode", None),
             review_result=review_result,
         )
@@ -447,11 +498,13 @@ class MileTalkScorer:
         cs = CaseScore(
             case_id=case.case_id,
             primary_capability=case.primary_capability,
+            primary_case_type=case.primary_case_type,
             scores=scores,
             per_case_score=per_case,
             content_tags=case.content_tags,
             difficulty_tags=case.difficulty_tags,
             trigger_session_id=case.trigger_session_id,
+            supporting_session_ids=case.supporting_session_ids,
             scoring_dimensions=active_dimensions,
         )
         self._case_scores.append(cs)

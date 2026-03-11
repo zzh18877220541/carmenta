@@ -48,132 +48,63 @@ class SelectedTopics:
     raw_topic_ids: List[str]
 
 
-_ELECTRIC_CAR_KEYWORDS = [
-    "特斯拉", "Tesla", "Model 3", "Model Y", "Model S", "Model X",
-    "蔚来", "NIO", "ES6", "ES8", "ET5", "ET7",
-    "小鹏", "XPENG", "P7", "G6", "G9",
-    "极氪", "ZEEKR", "极越", "智己", "IM",
-    "阿维塔", "Avatr", "岚图", "Voyah",
-    "哪吒", "Neta", "零跑", "Leapmotor", "飞凡",
-    "smart", "极狐", "ARCFOX",
-]
+def _build_old_value_summary(answer_store, category: str, topic_id: str) -> str:
+    if not answer_store:
+        return ""
+    truth = answer_store.resolve_effective_truth(category, topic_id)
+    if not truth or not truth.sourced_texts:
+        return ""
+    return "；".join(st.text for st in truth.sourced_texts[:2])
 
 
-def _infer_car_type(car_model: Optional[str]) -> Optional[str]:
-    """从车型名称推断动力类型: 'electric' / 'fuel'，无法判断时返回 None"""
-    if not car_model:
-        return None
-    lower = car_model.lower()
-    for kw in _ELECTRIC_CAR_KEYWORDS:
-        if kw.lower() in lower:
-            return "electric"
-    return "fuel"
-
-
-def _resolve_profile_attr(user_profile: Optional[UserProfile], key: str) -> Optional[str]:
-    """从 UserProfile 获取属性值，支持 car_type 等派生属性"""
-    if user_profile is None:
-        return None
-    if key == "car_type":
-        return _infer_car_type(user_profile.car_model)
-    return getattr(user_profile, key, None)
-
-
-def _topic_matches_profile(
-    topic: PreferenceTopic,
-    user_profile: Optional[UserProfile],
-) -> bool:
-    """检查偏好话题的 requires 条件是否与用户画像兼容"""
-    requires = getattr(topic, "requires", None)
-    if not requires:
-        return True
-    if user_profile is None:
-        return True
-    for key, required_value in requires.items():
-        actual = _resolve_profile_attr(user_profile, key)
-        if actual is not None and actual != required_value:
-            return False
-    return True
-
-
-def _scenario_matches(
-    scenario_ids: List[str],
-    current_scenario_id: Optional[str],
-) -> bool:
-    if not scenario_ids:
-        return True
-    if not current_scenario_id:
-        return False
-    return current_scenario_id in scenario_ids
-
-
-def _pref_topic_available(
-    topic: PreferenceTopic,
-    pref_manager,
-    current_scenario_id: Optional[str],
-) -> bool:
-    """判断一个偏好话题在当前场景下是否可用。"""
-    stage = pref_manager.get_lifecycle_stage(topic.id)
-    if stage in ("setup", "recall"):
-        return True
-    if stage == "update":
-        return _scenario_matches(getattr(topic, "linked_update_scenario_ids", []), current_scenario_id)
-    if stage == "verify":
-        return _scenario_matches(getattr(topic, "linked_verify_scenario_ids", []), current_scenario_id)
-    return True
-
-
-def _proc_topic_available(
-    topic: "ProceduralTopic",
-    proc_manager,
-    current_scenario_id: Optional[str],
-) -> bool:
-    """判断一个程序性话题在当前场景下是否可用。
-
-    - 未解锁 → True（setup 可在任何场景教学）
-    - 已解锁 + recall 无场景限制 → True
-    - 已解锁 + recall 的 linked_scenario_ids 包含当前场景 → True
-    - 已解锁 + recall 的 linked_scenario_ids 不包含当前场景 → False（跳过）
-    """
-    stage = proc_manager.get_lifecycle_stage(topic.id)
-    if stage == "setup":
-        return True
-    if stage == "update":
-        return _scenario_matches(getattr(topic, "linked_update_scenario_ids", []), current_scenario_id)
-    if stage == "verify":
-        return _scenario_matches(getattr(topic, "linked_verify_scenario_ids", []), current_scenario_id)
-    if not topic.linked_recall_topic:
-        return True
-    recall = topic.linked_recall_topic[0]
-    scenario_ids = getattr(recall, "linked_scenario_ids", [])
-    return _scenario_matches(scenario_ids, current_scenario_id)
-
-
-def _resolve_forced_package_topics(schedule: StandardSchedule) -> dict:
-    """解析 schedule 上显式指定的 package 话题，绕过随机生命周期路由。"""
+def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) -> dict:
+    """解析 schedule 上显式指定或 test-binding 指定的 package 话题。"""
     from miletalk.core.preference_manager import (
         get_preference_topic_manager,
         get_procedural_topic_manager,
     )
 
+    pref_manager = get_preference_topic_manager()
+    proc_manager = get_procedural_topic_manager()
     forced_preference_topics = []
-    if schedule.forced_preference_topic_id and schedule.forced_preference_stage:
-        pref_manager = get_preference_topic_manager()
-        topic = pref_manager.build_topic_for_stage(
-            schedule.forced_preference_topic_id,
-            schedule.forced_preference_stage,
-            old_value_summary=schedule.forced_preference_old_value_summary,
-        )
-        if topic is not None:
+    forced_procedural_topics = []
+
+    def _append_preference(topic):
+        if topic is not None and all(existing.id != topic.id for existing in forced_preference_topics):
             forced_preference_topics.append(topic)
 
-    forced_procedural_topics = []
-    if schedule.forced_procedural_topic_id and schedule.forced_procedural_stage:
-        proc_manager = get_procedural_topic_manager()
+    def _append_procedural(topic):
+        if topic is not None and all(existing.id != topic.id for existing in forced_procedural_topics):
+            forced_procedural_topics.append(topic)
+
+    if isinstance(schedule, StandardSchedule) and schedule.forced_preference_topic_id and schedule.forced_preference_stage:
+        old_value_summary = schedule.forced_preference_old_value_summary
+        if not old_value_summary and schedule.forced_preference_stage in ("update", "verify"):
+            old_value_summary = _build_old_value_summary(
+                answer_store or scheduler.script_schedule_factory.answer_store,
+                "preference",
+                schedule.forced_preference_topic_id,
+            )
+        _append_preference(
+            pref_manager.build_topic_for_stage(
+                schedule.forced_preference_topic_id,
+                schedule.forced_preference_stage,
+                old_value_summary=old_value_summary,
+            )
+        )
+
+    if isinstance(schedule, StandardSchedule) and schedule.forced_procedural_topic_id and schedule.forced_procedural_stage:
+        old_value_summary = schedule.forced_procedural_old_value_summary
+        if not old_value_summary and schedule.forced_procedural_stage in ("update", "verify"):
+            old_value_summary = _build_old_value_summary(
+                answer_store or scheduler.script_schedule_factory.answer_store,
+                "procedural",
+                schedule.forced_procedural_topic_id,
+            )
         topic = proc_manager.build_topic_for_stage(
             schedule.forced_procedural_topic_id,
             schedule.forced_procedural_stage,
-            old_value_summary=schedule.forced_procedural_old_value_summary,
+            old_value_summary=old_value_summary,
         )
         if topic is not None and (
             schedule.procedural_trigger_mode == "implicit"
@@ -185,8 +116,40 @@ def _resolve_forced_package_topics(schedule: StandardSchedule) -> dict:
                     f"只会自然进入场景。）"
                 )
             })
-        if topic is not None:
-            forced_procedural_topics.append(topic)
+        _append_procedural(topic)
+
+    for binding in getattr(schedule, "test_bindings", []) or []:
+        if not binding.topic_id or not binding.payload_kind or not binding.lifecycle_stage:
+            continue
+        if binding.payload_kind == "preference":
+            old_value_summary = ""
+            if binding.lifecycle_stage in ("update", "verify"):
+                old_value_summary = _build_old_value_summary(
+                    answer_store or scheduler.script_schedule_factory.answer_store,
+                    "preference",
+                    binding.topic_id,
+                )
+            _append_preference(
+                pref_manager.build_topic_for_stage(
+                    binding.topic_id,
+                    binding.lifecycle_stage,
+                    old_value_summary=old_value_summary,
+                )
+            )
+        elif binding.payload_kind == "procedural":
+            old_value_summary = ""
+            if binding.lifecycle_stage in ("update", "verify"):
+                old_value_summary = _build_old_value_summary(
+                    answer_store or scheduler.script_schedule_factory.answer_store,
+                    "procedural",
+                    binding.topic_id,
+                )
+            topic = proc_manager.build_topic_for_stage(
+                binding.topic_id,
+                binding.lifecycle_stage,
+                old_value_summary=old_value_summary,
+            )
+            _append_procedural(topic)
 
     return {
         "preference_topics": forced_preference_topics,
@@ -216,33 +179,18 @@ def random_select_topics(
     Args:
         general_topics: 所有通用话题
         tool_topics: 所有工具话题
-        preference_topics: 所有偏好话题
-        procedural_topics: 所有程序性记忆话题
         general_count: 选择的通用话题数量
         tool_count: 选择的工具话题数量
-        preference_count: 选择的偏好话题数量
-        procedural_count: 选择的程序性记忆话题数量
-        user_profile: 用户画像，用于过滤不兼容的偏好话题
-        current_scenario_id: 当前场景 ID，用于过滤不兼容的程序性 recall
+        preference_topics: 保留参数，兼容旧调用方；当前已忽略
+        procedural_topics: 保留参数，兼容旧调用方；当前已忽略
+        preference_count: 保留参数，兼容旧调用方；当前已忽略
+        procedural_count: 保留参数，兼容旧调用方；当前已忽略
+        user_profile: 保留参数，兼容旧调用方；当前已忽略
+        current_scenario_id: 保留参数，兼容旧调用方；当前已忽略
         
     Returns:
         SelectedTopics 对象，包含选中的话题
     """
-    from miletalk.core.preference_manager import get_preference_topic_manager, get_procedural_topic_manager
-    
-    procedural_topics = procedural_topics or []
-    pref_manager = get_preference_topic_manager()
-    
-    # 基于用户画像过滤不兼容的偏好话题
-    compatible_preference_topics = [
-        t for t in preference_topics
-        if _topic_matches_profile(t, user_profile)
-        and _pref_topic_available(t, pref_manager, current_scenario_id)
-    ]
-    filtered_count = len(preference_topics) - len(compatible_preference_topics)
-    if filtered_count > 0:
-        _log(f"[话题选择] 基于用户画像过滤了 {filtered_count} 个不兼容的偏好话题", "detail")
-    
     # 随机选择通用话题
     selected_general = random.sample(
         general_topics, 
@@ -254,95 +202,8 @@ def random_select_topics(
         tool_topics,
         min(tool_count, len(tool_topics))
     )
-    
-    # 随机选择偏好话题（概率性优先已解锁话题以触发 recall）
-    from miletalk.config import RECALL_PRIORITY_PROBABILITY
     selected_preference = []
-    
-    # 概率性优先：有已解锁话题时，以一定概率优先选取以触发 recall
-    unlocked_pref_ids = pref_manager.get_unlocked_setup_ids()
-    if unlocked_pref_ids and random.random() < RECALL_PRIORITY_PROBABILITY:
-        compatible_unlocked = [
-            uid for uid in unlocked_pref_ids
-            if _topic_matches_profile(pref_manager.get_topic(uid), user_profile)
-            and _pref_topic_available(pref_manager.get_topic(uid), pref_manager, current_scenario_id)
-        ]
-        if compatible_unlocked:
-            priority_id = random.choice(compatible_unlocked)
-            processed = pref_manager.process_selected_topic(priority_id)
-            if processed:
-                selected_preference.append(processed)
-                pref_manager.mark_assigned(priority_id)
-    
-    # 如果还没选够，从兼容候选中补充
-    if len(selected_preference) < preference_count:
-        remaining_count = preference_count - len(selected_preference)
-        already_selected_ids = {t.id for t in selected_preference}
-        remaining_candidates = [
-            t for t in compatible_preference_topics
-            if t.id not in already_selected_ids
-            and not pref_manager.is_assigned(t.id)
-        ]
-        candidate_prefs = random.sample(
-            remaining_candidates,
-            min(remaining_count * 2, len(remaining_candidates))
-        )
-        for topic in candidate_prefs:
-            if len(selected_preference) >= preference_count:
-                break
-            processed = pref_manager.process_selected_topic(topic.id)
-            if processed:
-                selected_preference.append(processed)
-                pref_manager.mark_assigned(topic.id)
-    
-    # 随机选择程序性记忆话题（基于场景过滤 + 概率性优先已解锁话题）
     selected_procedural = []
-    if procedural_topics and procedural_count > 0:
-        proc_manager = get_procedural_topic_manager()
-        
-        # 基于当前场景过滤可用的程序性话题
-        compatible_proc_topics = [
-            t for t in procedural_topics
-            if _proc_topic_available(t, proc_manager, current_scenario_id)
-        ]
-        proc_filtered = len(procedural_topics) - len(compatible_proc_topics)
-        if proc_filtered > 0:
-            _log(f"[话题选择] 基于场景过滤了 {proc_filtered} 个不兼容的程序性话题（场景: {current_scenario_id}）", "detail")
-        
-        # 概率性优先：有已解锁且场景兼容的话题时，以一定概率优先选取以触发 recall
-        unlocked_proc_ids = proc_manager.get_unlocked_setup_ids()
-        if unlocked_proc_ids and random.random() < RECALL_PRIORITY_PROBABILITY:
-            compatible_unlocked = [
-                uid for uid in unlocked_proc_ids
-                if _proc_topic_available(proc_manager.get_topic(uid), proc_manager, current_scenario_id)
-            ]
-            if compatible_unlocked:
-                priority_id = random.choice(compatible_unlocked)
-                processed = proc_manager.process_selected_topic(priority_id)
-                if processed:
-                    selected_procedural.append(processed)
-                    proc_manager.mark_assigned(priority_id)
-        
-        # 如果还没选够，从兼容候选中补充
-        if len(selected_procedural) < procedural_count:
-            remaining_count = procedural_count - len(selected_procedural)
-            already_selected_ids = {t.id for t in selected_procedural}
-            remaining_candidates = [
-                t for t in compatible_proc_topics
-                if t.id not in already_selected_ids
-                and not proc_manager.is_assigned(t.id)
-            ]
-            candidate_procs = random.sample(
-                remaining_candidates,
-                min(remaining_count * 2, len(remaining_candidates))
-            )
-            for topic in candidate_procs:
-                if len(selected_procedural) >= procedural_count:
-                    break
-                processed = proc_manager.process_selected_topic(topic.id)
-                if processed:
-                    selected_procedural.append(processed)
-                    proc_manager.mark_assigned(topic.id)
     
     # 收集所有选中的话题 ID
     raw_ids = (
@@ -352,7 +213,7 @@ def random_select_topics(
         [t.id for t in selected_procedural]
     )
     
-    _log(f"[话题选择] 随机选中: 通用={len(selected_general)}, 工具={len(selected_tool)}, 偏好={len(selected_preference)}, 程序性={len(selected_procedural)}", "detail")
+    _log(f"[话题选择] 随机选中: 通用={len(selected_general)}, 工具={len(selected_tool)}, 偏好=0, 程序性=0", "detail")
     
     return SelectedTopics(
         general_topics=selected_general,
@@ -521,7 +382,7 @@ class ScreenwriterAgent:
             on_script_generated: 脚本生成后的回调函数，签名为 (script: Script) -> None
             user_profile: 用户档案，用于话题选择
             navigation_sync_state: 导航同步状态（用于 NavigationSchedule 阻塞等待）
-            topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
+            topic_counts: 话题选择数量配置，包含 general_count, tool_count
         """
         # 延迟导入避免循环依赖
         from miletalk.resgistry import PREFERENCE_TOPICS
@@ -585,7 +446,7 @@ class ScreenwriterAgent:
             script_id: 脚本ID，用于回调记录
             on_script_generated: 脚本生成后的回调函数，签名为 (script: Script) -> None
             navigation_sync_state: 导航同步状态（用于递归调用时传递）
-            topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
+            topic_counts: 话题选择数量配置，包含 general_count, tool_count
         """
         # 先生成 pre_script
         self._gen_script_and_put(schedule, all_topics, tool_topics, callback_factory=callback_factory, script_id=script_id, on_script_generated=on_script_generated, user_profile=user_profile, topic_counts=topic_counts)
@@ -630,7 +491,7 @@ class ScreenwriterAgent:
             on_script_generated: 脚本生成后的回调函数
             user_profile: 用户档案
             navigation_sync_state: 导航同步状态（必须提供）
-            topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
+            topic_counts: 话题选择数量配置，包含 general_count, tool_count
         """
         if navigation_sync_state is None:
             _log(f"[编剧] ⚠️  NavigationSchedule 需要 navigation_sync_state，跳过", "warning")
@@ -787,7 +648,7 @@ class ScreenwriterAgent:
             script_id: 脚本ID，用于回调记录
             on_script_generated: 脚本生成后的回调函数，签名为 (script: Script) -> None
             user_profile: 用户档案，用于话题选择
-            topic_counts: 话题选择数量配置，包含 general_count, tool_count, preference_count
+            topic_counts: 话题选择数量配置，包含 general_count, tool_count
         """
         # 延迟导入避免循环依赖
         from miletalk.evaluation.agents.time_scheduler import time_scheduler
@@ -861,38 +722,29 @@ class ScreenwriterAgent:
             scenario_name = getattr(schedule.scenario, "name", "未知场景")
             _log(f"[编剧] 准备生成 {schedule_type.upper()} 脚本 · 场景: {scenario_name}", "info")
 
-            # ========== 第一步：随机选择话题 ==========
+            # ========== 第一步：随机选择通用/工具话题 ==========
             _log("[编剧] 随机选择话题...", "detail")
             
             topic_counts = topic_counts or {}
             general_count = schedule.general_count_override if isinstance(schedule, StandardSchedule) and schedule.general_count_override is not None else topic_counts.get("general_count", 1)
             tool_count = schedule.tool_count_override if isinstance(schedule, StandardSchedule) and schedule.tool_count_override is not None else topic_counts.get("tool_count", 1)
-            preference_count = schedule.preference_count_override if isinstance(schedule, StandardSchedule) and schedule.preference_count_override is not None else topic_counts.get("preference_count", 1)
-            
-            from miletalk.resgistry import PROCEDURAL_TOPICS
-            procedural_count = schedule.procedural_count_override if isinstance(schedule, StandardSchedule) and schedule.procedural_count_override is not None else topic_counts.get("procedural_count", 1) if topic_counts else 1
-
-            if isinstance(schedule, StandardSchedule):
-                if schedule.forced_preference_topic_id and schedule.preference_count_override is None:
-                    preference_count = 0
-                if schedule.forced_procedural_topic_id and schedule.procedural_count_override is None:
-                    procedural_count = 0
             
             selected = random_select_topics(
                 general_topics=all_topics,
                 tool_topics=tool_topics,
-                preference_topics=PREFERENCE_TOPICS,
-                procedural_topics=PROCEDURAL_TOPICS,
+                preference_topics=[],
+                procedural_topics=[],
                 general_count=general_count,
                 tool_count=tool_count,
-                preference_count=preference_count,
-                procedural_count=procedural_count,
                 user_profile=user_profile,
                 current_scenario_id=getattr(schedule.scenario, "id", None),
             )
 
-            if isinstance(schedule, StandardSchedule):
-                forced_topics = _resolve_forced_package_topics(schedule)
+            forced_topics = _resolve_forced_package_topics(
+                schedule,
+                answer_store=scheduler.script_schedule_factory.answer_store,
+            )
+            if forced_topics["preference_topics"] or forced_topics["procedural_topics"]:
                 existing_ids = set(selected.raw_topic_ids)
                 for topic in forced_topics["preference_topics"]:
                     if topic.id not in existing_ids:
@@ -1026,6 +878,7 @@ class ScreenwriterAgent:
                 schedule=schedule,
                 topics=topics,
                 stages=stages,
+                test_bindings=list(getattr(schedule, "test_bindings", []) or []),
             )
             
             self.script_queue.put(script)

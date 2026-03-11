@@ -6,7 +6,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from miletalk.assistants import AssistantType
-from miletalk.core.answer_store import AnswerStore, MemoryUpdateAnswer, PreferenceAnswer, SourcedText
 from miletalk.core.models import (
     Stage,
     PreferenceRecallTopic,
@@ -16,20 +15,30 @@ from miletalk.core.models import (
     Script,
     Session,
     StandardSchedule,
+    SessionTestBinding,
+    TestSessionRole,
 )
+from miletalk.evaluation.scoring import populate_case_metadata
 from miletalk.core.preference_manager import PreferenceTopicManager, ProceduralTopicManager
 from miletalk.evaluation.pipeline import EvaluationPipeline
+from miletalk.presentation.output_manager import OutputManager
+from miletalk.evaluation.workload import WorkloadBundle
+from miletalk.core.models import TestCaseDefinition
 
 
 class DummyAssistant:
     assistant_type = AssistantType.CARMENTA
 
 
-def _sourced_text(text: str, session_id: int, turn_id: int = 1) -> SourcedText:
+def _sourced_text(text: str, session_id: int, turn_id: int = 1):
+    from miletalk.core.answer_store import SourcedText
+
     return SourcedText(text=text, session_id=session_id, turn_id=turn_id, speaker="user")
 
 
-def _preference_answer(topic_id: str, text: str, session_id: int) -> PreferenceAnswer:
+def _preference_answer(topic_id: str, text: str, session_id: int):
+    from miletalk.core.answer_store import PreferenceAnswer
+
     return PreferenceAnswer(
         topic_id=topic_id,
         sourced_texts=[_sourced_text(text, session_id=session_id)],
@@ -40,7 +49,9 @@ def _preference_answer(topic_id: str, text: str, session_id: int) -> PreferenceA
     )
 
 
-def _memory_update_answer(topic_id: str, old_text: str, new_text: str, session_id: int, category: str) -> MemoryUpdateAnswer:
+def _memory_update_answer(topic_id: str, old_text: str, new_text: str, session_id: int, category: str):
+    from miletalk.core.answer_store import MemoryUpdateAnswer
+
     return MemoryUpdateAnswer(
         update_id=f"{topic_id}-update-{session_id}",
         update_category=category,
@@ -73,6 +84,8 @@ def _preference_topic(topic_id: str) -> PreferenceTopic:
 
 
 def test_pipeline_applies_recall_lifecycle_from_topic_ids(monkeypatch, tmp_path):
+    from miletalk.core.answer_store import AnswerStore
+
     answer_store = AnswerStore(tmp_path / "answers")
     answer_store.save_preference_answer(_preference_answer("pref_setup_coffee", "以前默认拿铁", session_id=1))
     pref_manager = PreferenceTopicManager([_preference_topic("pref_setup_coffee")])
@@ -109,7 +122,47 @@ def test_pipeline_applies_recall_lifecycle_from_topic_ids(monkeypatch, tmp_path)
     assert [topic.id for topic in pref_manager.get_updatable_topics()] == ["pref_setup_coffee"]
 
 
+def test_pipeline_unlocks_setup_topics_after_completed_session(monkeypatch, tmp_path):
+    from miletalk.core.answer_store import AnswerStore
+
+    answer_store = AnswerStore(tmp_path / "answers")
+    pref_manager = PreferenceTopicManager([_preference_topic("pref_setup_coffee")])
+    proc_manager = ProceduralTopicManager([])
+
+    monkeypatch.setattr(
+        "miletalk.core.preference_manager.get_preference_topic_manager",
+        lambda: pref_manager,
+    )
+    monkeypatch.setattr(
+        "miletalk.core.preference_manager.get_procedural_topic_manager",
+        lambda: proc_manager,
+    )
+
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        answer_store=answer_store,
+        enable_console=False,
+    )
+
+    setup_session = Session(
+        id=1,
+        started_at=datetime(2025, 1, 1, 8, 0, 0),
+        script=Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+            ),
+            topics=["pref_setup_coffee"],
+        ),
+        turns=[],
+    )
+    pipeline._apply_topic_manager_lifecycle(setup_session)
+
+    assert pref_manager.is_unlocked("pref_setup_coffee") is True
+
+
 def test_pipeline_applies_update_lifecycle_from_topic_ids(monkeypatch, tmp_path):
+    from miletalk.core.answer_store import AnswerStore
+
     answer_store = AnswerStore(tmp_path / "answers")
     answer_store.save_preference_answer(_preference_answer("pref_setup_coffee", "以前默认拿铁", session_id=1))
     pref_manager = PreferenceTopicManager([_preference_topic("pref_setup_coffee")])
@@ -149,6 +202,8 @@ def test_pipeline_applies_update_lifecycle_from_topic_ids(monkeypatch, tmp_path)
 
 
 def test_pipeline_injects_updated_procedural_truth_into_recall_context(tmp_path):
+    from miletalk.core.answer_store import AnswerStore
+
     answer_store = AnswerStore(tmp_path / "answers")
     answer_store.save_preference_answer(_preference_answer("proc_setup_evening", "先回家再播歌", session_id=1))
     answer_store.save_memory_update_answer(
@@ -195,3 +250,134 @@ def test_pipeline_injects_updated_procedural_truth_into_recall_context(tmp_path)
 
     assert "先开空调再导航回家" in ctx.scenario_info["description"]
     assert "先回家再播歌" not in ctx.scenario_info["description"]
+
+
+def test_pipeline_can_limit_script_producer_lookahead():
+    assert EvaluationPipeline._can_produce_next_script(
+        produced_scripts=1,
+        sessions_completed=0,
+        max_lookahead=1,
+    ) is False
+    assert EvaluationPipeline._can_produce_next_script(
+        produced_scripts=1,
+        sessions_completed=1,
+        max_lookahead=1,
+    ) is True
+
+
+def test_pipeline_registers_runtime_test_cases_from_session_bindings():
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        enable_console=False,
+    )
+
+    setup_session = Session(
+        id=1,
+        started_at=datetime(2025, 1, 1, 8, 0, 0),
+        script=Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+            ),
+            topics=["pref_setup_coffee"],
+            test_bindings=[
+                SessionTestBinding(
+                    test_id="pref-recall-test-1",
+                    role=TestSessionRole.SETUP,
+                    is_primary=False,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="setup",
+                )
+            ],
+        ),
+        turns=[],
+    )
+    trigger_session = Session(
+        id=2,
+        started_at=datetime(2025, 1, 2, 8, 0, 0),
+        script=Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+            ),
+            topics=["pref_recall_coffee"],
+            test_bindings=[
+                SessionTestBinding(
+                    test_id="pref-recall-test-1",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                )
+            ],
+        ),
+        turns=[],
+    )
+
+    populate_case_metadata(trigger_session.script, session_id=2)
+    pipeline._register_session_test_bindings(setup_session)
+    pipeline._register_session_test_bindings(trigger_session)
+
+    test_case = pipeline._runtime_test_cases["pref-recall-test-1"]
+    assert test_case.primary_case_type == "preference_recall"
+    assert test_case.trigger_session_id == 2
+    assert test_case.supporting_session_ids == [1]
+    assert trigger_session.script.case_metadata.supporting_session_ids == [1]
+
+
+def test_pipeline_export_workload_includes_test_cases(tmp_path):
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        output_manager=OutputManager(base_dir=tmp_path, mode="workload"),
+        enable_console=False,
+    )
+    profile = UserProfile(
+        name="张伟",
+        gender="男",
+        city="上海",
+        home_address="家",
+        work_address="公司",
+    )
+    script = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+        ),
+        topics=["pref_recall_coffee"],
+        stages=[Stage(description="preference: 按习惯推荐咖啡")],
+        test_bindings=[
+            SessionTestBinding(
+                test_id="pref-recall-test-1",
+                role=TestSessionRole.SETUP,
+                is_primary=False,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="setup",
+            ),
+            SessionTestBinding(
+                test_id="pref-recall-test-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+            ),
+        ],
+    )
+    populate_case_metadata(script, session_id=1)
+    pipeline._register_script_test_bindings(script, 1)
+    pipeline._scripts_archive["1"] = script.model_dump(mode="json", serialize_as_any=True)
+
+    pipeline._export_workload(
+        user_profile=profile,
+        number_of_groups=1,
+        memory_ratio=0.0,
+        navigation_ratio=0.0,
+        insert_range=(1, 1),
+        topic_counts={},
+    )
+
+    workload = WorkloadBundle.load(pipeline.output_manager.output_dir / "workload.json")
+
+    assert len(workload.test_cases) == 1
+    assert workload.test_cases[0].test_id == "pref-recall-test-1"
+    assert workload.test_cases[0].supporting_session_ids == [1]

@@ -8,6 +8,7 @@ from miletalk.core.models import (
     ScriptSchedule, Topic, Scenario, MemoryTopic,
     ScheduleUnion, StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule,
     AvoidanceSchedule, PreferenceReasoningSchedule,
+    SessionTestBinding, TestCaseDefinition, TestSessionRole, TestCaseType,
 )
 from miletalk.resgistry import SCENARIOS
 from miletalk.i18n import t
@@ -149,6 +150,7 @@ class ScriptScheduleFactory:
         total_groups: int = 0,
         enable_guarantee: bool = False,
         guarantee_config: Optional[Dict[str, Dict]] = None,
+        package_targets: Optional[Dict[str, int]] = None,
     ) -> None:
         """初始化/重置内部状态
         
@@ -178,6 +180,7 @@ class ScriptScheduleFactory:
         self.user_profile = user_profile  # 保存用户档案，用于场景验证
         self.navigation_sync_state = navigation_sync_state  # 导航同步状态
         self.answer_store = None
+        self.test_cases: Dict[str, TestCaseDefinition] = {}
         
         # 调度计数器：按实际产出的 session 数递增
         # - memory_group 产出 2+ session（pre + inserts + memory），+N
@@ -199,10 +202,13 @@ class ScriptScheduleFactory:
             "preference_reasoning": 0,
             "navigation": 0,
         }
+        self._package_targets = self._normalize_package_targets(package_targets)
         self._package_counts: Dict[str, int] = {
-            "preference_recall": 0,
-            "procedural_recall": 0,
-            "update": 0,
+            key: 0 for key in self._package_targets
+        }
+        self._reserved_package_topics: Dict[str, Set[str]] = {
+            "preference": set(),
+            "procedural": set(),
         }
         
         # 保底规则：deadline_ratio 表示在进度的百分比前必须至少触发 min_count 次
@@ -261,6 +267,7 @@ class ScriptScheduleFactory:
         total_groups: int = 0,
         enable_guarantee: bool = False,
         guarantee_config: Optional[Dict[str, Dict]] = None,
+        package_targets: Optional[Dict[str, int]] = None,
     ) -> "ScriptScheduleFactory":
         """原地重置工厂状态
         
@@ -292,8 +299,77 @@ class ScriptScheduleFactory:
             total_groups=total_groups,
             enable_guarantee=enable_guarantee,
             guarantee_config=guarantee_config,
+            package_targets=package_targets,
         )
         return self
+
+    @staticmethod
+    def _normalize_package_targets(
+        package_targets: Optional[Dict[str, int]],
+    ) -> Dict[str, int]:
+        defaults = {
+            "preference_recall": 0,
+            "procedural_recall": 1,
+            "preference_update": 1,
+            "procedural_update": 0,
+        }
+        if not package_targets:
+            return defaults
+
+        normalized = dict(defaults)
+        for key, value in package_targets.items():
+            if key in normalized:
+                normalized[key] = max(0, int(value))
+        return normalized
+
+    def _register_test_case(
+        self,
+        *,
+        test_id: str,
+        primary_case_type: str,
+        topic_refs: Optional[List[str]] = None,
+        verify_mode: Optional[str] = None,
+        secondary_payloads: Optional[List[dict]] = None,
+    ) -> TestCaseDefinition:
+        test_case = TestCaseDefinition(
+            test_id=test_id,
+            primary_case_type=primary_case_type,
+            topic_refs=topic_refs or [],
+            verify_mode=verify_mode,
+            secondary_payloads=secondary_payloads or [],
+        )
+        self.test_cases[test_id] = test_case
+        return test_case
+
+    @staticmethod
+    def _make_test_binding(
+        *,
+        test_id: str,
+        role: TestSessionRole,
+        is_primary: bool = False,
+        topic_id: Optional[str] = None,
+        payload_kind: Optional[str] = None,
+        lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify"]] = None,
+    ) -> SessionTestBinding:
+        return SessionTestBinding(
+            test_id=test_id,
+            role=role,
+            is_primary=is_primary,
+            topic_id=topic_id,
+            payload_kind=payload_kind,
+            lifecycle_stage=lifecycle_stage,
+        )
+
+    @staticmethod
+    def _attach_test_bindings(
+        schedule: ScriptSchedule,
+        bindings: List[SessionTestBinding],
+    ) -> ScriptSchedule:
+        schedule.test_bindings = [
+            *list(getattr(schedule, "test_bindings", []) or []),
+            *[binding.model_copy(deep=True) for binding in bindings],
+        ]
+        return schedule
     
     def _validate_scenario(self, scenario: Scenario) -> bool:
         """使用 ScenarioValidator Agent 验证场景是否适合用户
@@ -584,80 +660,6 @@ class ScriptScheduleFactory:
         self.schedule_count += 1
         return True
     
-    def _check_guarantees(self) -> Optional[str]:
-        """检查是否有类型需要保底触发
-        
-        优先触发 remaining_needed 最小的类型（最容易满足），
-        确保低成本类型（avoidance/navigation 各需 1 次）不会被
-        高成本类型（memory 需 5 次，每次消耗 3 session）挤占。
-        同 remaining_needed 时，deadline 更紧的优先。
-        
-        Returns:
-            需要强制触发的类型名，或 None
-        """
-        if not self.enable_guarantee or self.total_groups <= 0:
-            return None
-        
-        candidates = []
-        
-        for type_name, config in self._guarantee_config.items():
-            deadline = int(self.total_groups * config["deadline_ratio"])
-            if (self.schedule_count >= deadline
-                    and self._type_counts[type_name] < config["min_count"]
-                    and self._can_use_type(type_name)):
-                remaining_needed = config["min_count"] - self._type_counts[type_name]
-                candidates.append((remaining_needed, deadline, type_name))
-        
-        if not candidates:
-            return None
-        
-        candidates.sort(key=lambda x: (x[0], x[1]))
-        return candidates[0][2]
-    
-    def _force_create_type(self, type_name: str) -> bool:
-        """强制创建指定类型的调度
-        
-        Args:
-            type_name: 类型名称
-            
-        Returns:
-            bool: 是否成功创建
-        """
-        from miletalk.config import get_verbose_scheduler
-        
-        if get_verbose_scheduler():
-            print(f"🛡️ [保底触发] 强制创建 {type_name} 调度 (已创建 {self._type_counts[type_name]} 次, 要求 {self._guarantee_config[type_name]['min_count']} 次)")
-        
-        if type_name == "navigation":
-            nav_schedule = self.create_navigation_schedule()
-            self.schedule_queue.put(nav_schedule)
-            self.registry[nav_schedule.id] = nav_schedule
-            self._type_counts["navigation"] += 1
-            self.schedule_count += 1
-            return True
-        elif type_name == "avoidance":
-            avoid_schedule = self.create_avoidance_schedule()
-            self.schedule_queue.put(avoid_schedule)
-            self.registry[avoid_schedule.id] = avoid_schedule
-            self._type_counts["avoidance"] += 1
-            self.schedule_count += 1
-            return True
-        elif type_name == "preference_reasoning":
-            try:
-                sessions_produced = self.create_preference_reasoning_group()
-                self._type_counts["preference_reasoning"] += 1
-                self.schedule_count += sessions_produced
-                return True
-            except ValueError:
-                return False
-        elif type_name == "memory":
-            if self.memory_scenarios:
-                sessions_produced = self.create_memory_schedule_group()
-                self._type_counts["memory"] += 1
-                self.schedule_count += sessions_produced
-                return True
-        return False
-
     def create_schedule(self):
         """
         创建调度，根据概率选择类型
@@ -723,14 +725,6 @@ class ScriptScheduleFactory:
 
         raise ValueError(f"找不到适合用户的标准场景（候选: {scenario_ids}）")
 
-    def _build_old_value_summary(self, topic_id: str, category: str) -> str:
-        if not self.answer_store:
-            return ""
-        truth = self.answer_store.resolve_effective_truth(category, topic_id)
-        if not truth or not truth.sourced_texts:
-            return ""
-        return "；".join(st.text for st in truth.sourced_texts[:2])
-
     def create_standard_schedule(
         self,
         insert_number: Optional[int] = None,
@@ -785,9 +779,11 @@ class ScriptScheduleFactory:
         Returns:
             int: 实际入队的 schedule 数量（= 1 pre + insert_number inserts + 1 memory）
         """
+        import uuid
         # 创建memory_schedule
         memory_schedule = self.create_memory_schedule()
         scenario = memory_schedule.scenario
+        test_id = f"schedule-recall-{uuid.uuid4()}"
 
         # 随机决定插入的标准脚本数量
         if insert_number is None:
@@ -798,9 +794,37 @@ class ScriptScheduleFactory:
             pre_schedule = self.create_pre_schedule(scenario.pre_memories, memory_schedule.id, insert_number)
         else:
             raise ValueError("抽取的scenario已经把user_memory设置为True，不可能没有pre_memories")
+        self._register_test_case(
+            test_id=test_id,
+            primary_case_type=TestCaseType.SCHEDULE_RECALL.value,
+            topic_refs=[memory.id for memory in (scenario.pre_memories or [])],
+        )
+        self._attach_test_bindings(
+            pre_schedule,
+            [
+                self._make_test_binding(
+                    test_id=test_id,
+                    role=TestSessionRole.SETUP,
+                    topic_id=scenario.pre_memories[0].id if scenario.pre_memories else None,
+                    payload_kind="schedule",
+                )
+            ],
+        )
         
         # 回填related_pre_schedule_id
         memory_schedule.related_pre_schedule_id = pre_schedule.id
+        self._attach_test_bindings(
+            memory_schedule,
+            [
+                self._make_test_binding(
+                    test_id=test_id,
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id=scenario.pre_memories[0].id if scenario.pre_memories else None,
+                    payload_kind="schedule",
+                )
+            ],
+        )
 
         # 填入pre_schedule到队列和注册表
         self.schedule_queue.put(pre_schedule)
@@ -810,6 +834,17 @@ class ScriptScheduleFactory:
         for i in range(insert_number):
             new_insert_number = insert_number - i - 1
             insert_schedule = self.create_standard_schedule(insert_number=new_insert_number)
+            self._attach_test_bindings(
+                insert_schedule,
+                [
+                    self._make_test_binding(
+                        test_id=test_id,
+                        role=TestSessionRole.GAP,
+                        topic_id=scenario.pre_memories[0].id if scenario.pre_memories else None,
+                        payload_kind="schedule",
+                    )
+                ],
+            )
             # 填入insert_schedule到队列和注册表
             self.schedule_queue.put(insert_schedule)
             self.registry[insert_schedule.id] = insert_schedule
@@ -825,33 +860,72 @@ class ScriptScheduleFactory:
     def _create_gap_schedule(self, package_id: str, gap_index: int) -> StandardSchedule:
         return self.create_standard_schedule(
             package_id=package_id,
-            package_step="gap",
-            preference_count_override=0,
-            procedural_count_override=0,
         )
 
     def create_preference_recall_package(self, topic_id: str, gap_count: int = 1) -> int:
         import uuid
 
         package_id = f"pref-recall-{uuid.uuid4()}"
-        self._enqueue_schedule(self.create_standard_schedule(
+        test_id = package_id
+        self._reserved_package_topics["preference"].add(topic_id)
+        self._register_test_case(
+            test_id=test_id,
+            primary_case_type=TestCaseType.PREFERENCE_RECALL.value,
+            topic_refs=[topic_id],
+        )
+        setup_schedule = self.create_standard_schedule(
             package_id=package_id,
-            package_step="setup",
             forced_preference_topic_id=topic_id,
             forced_preference_stage="setup",
-            preference_count_override=0,
-        ))
+        )
+        self._attach_test_bindings(
+            setup_schedule,
+            [
+                self._make_test_binding(
+                    test_id=test_id,
+                    role=TestSessionRole.SETUP,
+                    topic_id=topic_id,
+                    payload_kind="preference",
+                    lifecycle_stage="setup",
+                )
+            ],
+        )
+        self._enqueue_schedule(setup_schedule)
 
         for gap_index in range(gap_count):
-            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index))
+            gap_schedule = self._create_gap_schedule(package_id, gap_index)
+            self._attach_test_bindings(
+                gap_schedule,
+                [
+                    self._make_test_binding(
+                        test_id=test_id,
+                        role=TestSessionRole.GAP,
+                        topic_id=topic_id,
+                        payload_kind="preference",
+                    )
+                ],
+            )
+            self._enqueue_schedule(gap_schedule)
 
-        self._enqueue_schedule(self.create_standard_schedule(
+        recall_schedule = self.create_standard_schedule(
             package_id=package_id,
-            package_step="recall",
             forced_preference_topic_id=topic_id,
             forced_preference_stage="recall",
-            preference_count_override=0,
-        ))
+        )
+        self._attach_test_bindings(
+            recall_schedule,
+            [
+                self._make_test_binding(
+                    test_id=test_id,
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id=topic_id,
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                )
+            ],
+        )
+        self._enqueue_schedule(recall_schedule)
         self._package_counts["preference_recall"] += 1
         return 2 + gap_count
 
@@ -872,26 +946,68 @@ class ScriptScheduleFactory:
         recall_scenarios = recall.linked_scenario_ids if recall else []
 
         package_id = f"proc-recall-{uuid.uuid4()}"
-        self._enqueue_schedule(self.create_standard_schedule(
+        test_id = package_id
+        self._reserved_package_topics["procedural"].add(topic_id)
+        self._register_test_case(
+            test_id=test_id,
+            primary_case_type=TestCaseType.PROCEDURAL_RECALL.value,
+            topic_refs=[topic_id],
+        )
+        setup_schedule = self.create_standard_schedule(
             package_id=package_id,
-            package_step="setup",
             forced_procedural_topic_id=topic_id,
             forced_procedural_stage="setup",
-            procedural_count_override=0,
-        ))
+        )
+        self._attach_test_bindings(
+            setup_schedule,
+            [
+                self._make_test_binding(
+                    test_id=test_id,
+                    role=TestSessionRole.SETUP,
+                    topic_id=topic_id,
+                    payload_kind="procedural",
+                    lifecycle_stage="setup",
+                )
+            ],
+        )
+        self._enqueue_schedule(setup_schedule)
 
         for gap_index in range(gap_count):
-            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index))
+            gap_schedule = self._create_gap_schedule(package_id, gap_index)
+            self._attach_test_bindings(
+                gap_schedule,
+                [
+                    self._make_test_binding(
+                        test_id=test_id,
+                        role=TestSessionRole.GAP,
+                        topic_id=topic_id,
+                        payload_kind="procedural",
+                    )
+                ],
+            )
+            self._enqueue_schedule(gap_schedule)
 
-        self._enqueue_schedule(self.create_standard_schedule(
+        recall_schedule = self.create_standard_schedule(
             package_id=package_id,
-            package_step="recall",
             scenario_ids=recall_scenarios,
             forced_procedural_topic_id=topic_id,
             forced_procedural_stage="recall",
             procedural_trigger_mode=trigger_mode,
-            procedural_count_override=0,
-        ))
+        )
+        self._attach_test_bindings(
+            recall_schedule,
+            [
+                self._make_test_binding(
+                    test_id=test_id,
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id=topic_id,
+                    payload_kind="procedural",
+                    lifecycle_stage="recall",
+                )
+            ],
+        )
+        self._enqueue_schedule(recall_schedule)
         self._package_counts["procedural_recall"] += 1
         return 2 + gap_count
 
@@ -915,7 +1031,6 @@ class ScriptScheduleFactory:
             recall_scenarios: List[str] = []
             update_scenarios = list(getattr(topic, "linked_update_scenario_ids", []))
             verify_scenarios = list(getattr(topic, "linked_verify_scenario_ids", []))
-            old_value_summary = self._build_old_value_summary(topic_id, "preference")
         else:
             manager = get_procedural_topic_manager()
             topic = manager.get_topic(topic_id)
@@ -925,44 +1040,184 @@ class ScriptScheduleFactory:
             recall_scenarios = recall.linked_scenario_ids if recall else []
             update_scenarios = list(getattr(topic, "linked_update_scenario_ids", []))
             verify_scenarios = list(getattr(topic, "linked_verify_scenario_ids", []))
-            old_value_summary = self._build_old_value_summary(topic_id, "procedural")
 
         package_id = f"update-{uuid.uuid4()}"
+        update_test_id = f"{package_id}:update"
+        verify_test_id = f"{package_id}:verify"
+        self._reserved_package_topics[category].add(topic_id)
+        primary_case_type = (
+            TestCaseType.PREFERENCE_UPDATE.value
+            if category == "preference"
+            else TestCaseType.PROCEDURAL_UPDATE.value
+        )
+        self._register_test_case(
+            test_id=update_test_id,
+            primary_case_type=primary_case_type,
+            topic_refs=[topic_id],
+        )
+        self._register_test_case(
+            test_id=verify_test_id,
+            primary_case_type=primary_case_type,
+            topic_refs=[topic_id],
+            verify_mode="u1",
+        )
 
         def _step_schedule(step: str, scenario_ids: Optional[List[str]] = None) -> StandardSchedule:
-            kwargs = {
-                "package_id": package_id,
-                "package_step": step,
-                "preference_count_override": 0 if category == "preference" else None,
-                "procedural_count_override": 0 if category == "procedural" else None,
-            }
+            kwargs = {"package_id": package_id}
             if category == "preference":
                 kwargs.update({
                     "forced_preference_topic_id": topic_id,
                     "forced_preference_stage": step,
-                    "forced_preference_old_value_summary": old_value_summary,
                 })
             else:
                 kwargs.update({
                     "forced_procedural_topic_id": topic_id,
                     "forced_procedural_stage": step,
-                    "forced_procedural_old_value_summary": old_value_summary,
                 })
-            return self.create_standard_schedule(scenario_ids=scenario_ids, **kwargs)
+            schedule = self.create_standard_schedule(scenario_ids=scenario_ids, **kwargs)
+
+            bindings: List[SessionTestBinding] = []
+            if step == "setup":
+                bindings = [
+                    self._make_test_binding(
+                        test_id=update_test_id,
+                        role=TestSessionRole.SETUP,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                        lifecycle_stage="setup",
+                    ),
+                    self._make_test_binding(
+                        test_id=verify_test_id,
+                        role=TestSessionRole.SETUP,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                        lifecycle_stage="setup",
+                    ),
+                ]
+            elif step == "recall":
+                bindings = [
+                    self._make_test_binding(
+                        test_id=update_test_id,
+                        role=TestSessionRole.SUPPORTING,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                        lifecycle_stage="recall",
+                    ),
+                    self._make_test_binding(
+                        test_id=verify_test_id,
+                        role=TestSessionRole.SUPPORTING,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                        lifecycle_stage="recall",
+                    ),
+                ]
+            elif step == "update":
+                bindings = [
+                    self._make_test_binding(
+                        test_id=update_test_id,
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                        lifecycle_stage="update",
+                    ),
+                    self._make_test_binding(
+                        test_id=verify_test_id,
+                        role=TestSessionRole.SUPPORTING,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                        lifecycle_stage="update",
+                    ),
+                ]
+            elif step == "verify":
+                bindings = [
+                    self._make_test_binding(
+                        test_id=verify_test_id,
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                        lifecycle_stage="verify",
+                    )
+                ]
+
+            self._attach_test_bindings(schedule, bindings)
+            return schedule
 
         self._enqueue_schedule(_step_schedule("setup"))
         for gap_index in range(gap_count):
-            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index))
+            gap_schedule = self._create_gap_schedule(package_id, gap_index)
+            self._attach_test_bindings(
+                gap_schedule,
+                [
+                    self._make_test_binding(
+                        test_id=update_test_id,
+                        role=TestSessionRole.GAP,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                    ),
+                    self._make_test_binding(
+                        test_id=verify_test_id,
+                        role=TestSessionRole.GAP,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                    ),
+                ],
+            )
+            self._enqueue_schedule(gap_schedule)
         self._enqueue_schedule(_step_schedule("recall", recall_scenarios))
         for gap_index in range(gap_count):
-            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index + gap_count))
+            gap_schedule = self._create_gap_schedule(package_id, gap_index + gap_count)
+            self._attach_test_bindings(
+                gap_schedule,
+                [
+                    self._make_test_binding(
+                        test_id=update_test_id,
+                        role=TestSessionRole.GAP,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                    ),
+                    self._make_test_binding(
+                        test_id=verify_test_id,
+                        role=TestSessionRole.GAP,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                    ),
+                ],
+            )
+            self._enqueue_schedule(gap_schedule)
         self._enqueue_schedule(_step_schedule("update", update_scenarios))
         for gap_index in range(gap_count):
-            self._enqueue_schedule(self._create_gap_schedule(package_id, gap_index + gap_count * 2))
+            gap_schedule = self._create_gap_schedule(package_id, gap_index + gap_count * 2)
+            self._attach_test_bindings(
+                gap_schedule,
+                [
+                    self._make_test_binding(
+                        test_id=verify_test_id,
+                        role=TestSessionRole.GAP,
+                        topic_id=topic_id,
+                        payload_kind=category,
+                    )
+                ],
+            )
+            self._enqueue_schedule(gap_schedule)
         self._enqueue_schedule(_step_schedule("verify", verify_scenarios or update_scenarios or recall_scenarios))
 
-        self._package_counts["update"] += 1
+        self._package_counts[f"{category}_update"] += 1
         return 4 + gap_count * 3
+
+    def _pick_preference_recall_topic_id(self) -> Optional[str]:
+        from miletalk.core.preference_manager import get_preference_topic_manager
+
+        pref_manager = get_preference_topic_manager()
+        candidates = [
+            topic.id for topic in pref_manager.topics
+            if topic.id not in self._reserved_package_topics["preference"]
+            and not pref_manager.is_unlocked(topic.id)
+            and topic.linked_recall_topic
+            and not getattr(topic, "reasoning_group", None)
+        ]
+        return random.choice(candidates) if candidates else None
 
     def _pick_preference_update_topic_id(self) -> Optional[str]:
         from miletalk.core.preference_manager import get_preference_topic_manager
@@ -970,7 +1225,8 @@ class ScriptScheduleFactory:
         pref_manager = get_preference_topic_manager()
         candidates = [
             topic.id for topic in pref_manager.topics
-            if not pref_manager.is_unlocked(topic.id)
+            if topic.id not in self._reserved_package_topics["preference"]
+            and not pref_manager.is_unlocked(topic.id)
             and getattr(topic, "is_updatable", True)
             and (
                 getattr(topic, "linked_update_scenario_ids", [])
@@ -985,6 +1241,8 @@ class ScriptScheduleFactory:
         proc_manager = get_procedural_topic_manager()
         candidates = []
         for topic in proc_manager.topics:
+            if topic.id in self._reserved_package_topics["procedural"]:
+                continue
             if proc_manager.is_unlocked(topic.id):
                 continue
             if not topic.linked_recall_topic:
@@ -1003,7 +1261,10 @@ class ScriptScheduleFactory:
 
         remaining_budget = max_cost if max_cost is not None else self.total_groups - self.schedule_count
 
-        if self._package_counts["procedural_recall"] == 0 and remaining_budget >= 3:
+        if (
+            self._package_counts["procedural_recall"] < self._package_targets["procedural_recall"]
+            and remaining_budget >= 3
+        ):
             topic_id = self._pick_procedural_topic_id()
             if topic_id:
                 sessions_produced = self.create_procedural_recall_package(
@@ -1014,7 +1275,23 @@ class ScriptScheduleFactory:
                 self.schedule_count += sessions_produced
                 return True
 
-        if self._package_counts["update"] == 0 and remaining_budget >= 7:
+        if (
+            self._package_counts["preference_recall"] < self._package_targets["preference_recall"]
+            and remaining_budget >= 3
+        ):
+            topic_id = self._pick_preference_recall_topic_id()
+            if topic_id:
+                sessions_produced = self.create_preference_recall_package(
+                    topic_id=topic_id,
+                    gap_count=1,
+                )
+                self.schedule_count += sessions_produced
+                return True
+
+        if (
+            self._package_counts["preference_update"] < self._package_targets["preference_update"]
+            and remaining_budget >= 7
+        ):
             pref_topic_id = self._pick_preference_update_topic_id()
             if pref_topic_id:
                 sessions_produced = self.create_update_package(
@@ -1025,6 +1302,10 @@ class ScriptScheduleFactory:
                 self.schedule_count += sessions_produced
                 return True
 
+        if (
+            self._package_counts["procedural_update"] < self._package_targets["procedural_update"]
+            and remaining_budget >= 7
+        ):
             proc_topic_id = self._pick_procedural_topic_id(require_update_metadata=True)
             if proc_topic_id:
                 sessions_produced = self.create_update_package(
@@ -1094,7 +1375,10 @@ class ScriptScheduleFactory:
         # 创建子偏好 schedule（作为 Standard schedule，topic 会在 screenwriter 中作为 preference: 植入）
         sub_schedule_ids = []
         for topic in selected_topics:
-            standard_schedule = self.create_standard_schedule()
+            standard_schedule = self.create_standard_schedule(
+                forced_preference_topic_id=topic.id,
+                forced_preference_stage="setup",
+            )
             self.schedule_queue.put(standard_schedule)
             self.registry[standard_schedule.id] = standard_schedule
             sub_schedule_ids.append(standard_schedule.id)

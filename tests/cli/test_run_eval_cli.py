@@ -27,7 +27,7 @@ class TestHelpOutput:
     def test_top_level_help(self):
         r = _run(["--help"])
         assert "build-workload" in r.stdout
-        assert "inspect-workload" in r.stdout
+        assert "eval" in r.stdout  # inspect-workload removed; merged into build-workload
         assert "eval" in r.stdout
         assert "live-eval" in r.stdout
         assert "resume" in r.stdout

@@ -3,8 +3,7 @@
 MileTalk 评测统一入口
 
 子命令：
-  build-workload      只生成冻结 workload（不跑助手）
-  inspect-workload    审阅 workload（CLI 摘要 + HTML 报告）
+  build-workload      只生成冻结 workload（出题，自动输出 CLI 摘要 + HTML 报告）
   eval                基于现成 workload 跑某个助手
   live-eval           在线生成 workload 并直接执行
   resume              从 checkpoint 继续当前 run
@@ -13,8 +12,7 @@ MileTalk 评测统一入口
   compare             比较多个 run 结果
 
 用法：
-  python scripts/run_eval.py build-workload --profile production
-  python scripts/run_eval.py inspect-workload output/workloads/<id>/workload.json -o
+  python scripts/run_eval.py build-workload --profile production [-o]
   python scripts/run_eval.py eval --workload output/workloads/<id>/workload.json --assistant-type mem0
   python scripts/run_eval.py live-eval --assistant-type carmenta
   python scripts/run_eval.py resume --checkpoint output/runs/<id>/checkpoint.json
@@ -82,8 +80,9 @@ def _print_profiling():
 
 
 def _run_pipeline(*, assistant_type, assistant_config, output_manager,
-                  workload_path=None, checkpoint_path=None, rewind_target=None):
-    """Core pipeline execution shared by eval / live-eval / resume / replay."""
+                  workload_path=None, checkpoint_path=None, rewind_target=None,
+                  workload_only=False):
+    """Core pipeline execution shared by eval / live-eval / resume / replay / build-workload."""
     import miletalk.config as cfg
     from miletalk.evaluation import generate_pipeline
 
@@ -111,12 +110,16 @@ def _run_pipeline(*, assistant_type, assistant_config, output_manager,
         assistant_config=assistant_config,
         rewind_target=rewind_target,
         workload_path=workload_path,
+        workload_only=workload_only,
     )
 
     _print_profiling()
 
-    print(f"\n完成！生成了 {len(conversation.sessions)} 个会话")
-    print(f"输出目录: {output_manager.output_dir}")
+    if workload_only:
+        print(f"\n完成！输出目录: {output_manager.output_dir}")
+    else:
+        print(f"\n完成！生成了 {len(conversation.sessions)} 个会话")
+        print(f"输出目录: {output_manager.output_dir}")
     return conversation, user_profile
 
 
@@ -128,77 +131,46 @@ def cmd_build_workload(args):
     """只生成冻结 workload，不跑助手。"""
     import miletalk.config as cfg
     from miletalk.presentation.output_manager import OutputManager
-    from miletalk.evaluation import generate_pipeline
     from miletalk.assistants import AssistantType
 
     if args.profile:
         _apply_profile(args.profile)
 
-    cfg.set_verbose_scheduler(False)
     output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="workload")
-    _init_profiling(output_manager.output_dir)
 
     assistant_type_str = cfg.ASSISTANT_TYPE
     assistant_type = AssistantType(assistant_type_str)
     assistant_config = cfg.get_assistant_config(assistant_type_str)
 
-    print(f"\n[build-workload] 生成冻结 workload")
+    print(f"\n[build-workload] 生成冻结 workload（仅出题，不执行对话）")
     print(f"   profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}")
     print(f"   会话数: {cfg.NUMBER_OF_GROUPS}")
     print(f"   输出目录: {output_manager.output_dir}")
     print()
 
-    generate_pipeline(
-        number_of_groups=cfg.NUMBER_OF_GROUPS,
-        output_manager=output_manager,
-        enable_console=cfg.ENABLE_CONSOLE,
-        memory_file_path=cfg.MEMORY_FILE,
-        clear_memory_on_exit=cfg.CLEAR_MEMORY_ON_EXIT,
-        memory_ratio=cfg.MEMORY_RATIO,
-        navigation_ratio=cfg.NAVIGATION_RATIO,
-        insert_range=cfg.INSERT_RANGE,
-        navigation_file_path=cfg.NAVIGATION_FILE,
-        enable_navigation_recording=cfg.ENABLE_NAVIGATION_RECORDING,
-        clear_navigation_on_exit=cfg.CLEAR_NAVIGATION_ON_EXIT,
-        topic_counts=cfg.TOPIC_COUNTS,
-        checkpoint_path=None,
-        checkpoint_interval=999,
-        enable_checkpoint=False,
-        review_reasoning_max_length=cfg.REVIEW_REASONING_MAX_LENGTH,
+    _run_pipeline(
         assistant_type=assistant_type,
         assistant_config=assistant_config,
+        output_manager=output_manager,
+        workload_only=True,
     )
 
-    _print_profiling()
     workload_file = output_manager.output_dir / "workload.json"
     if workload_file.exists():
-        print(f"\n[build-workload] workload 已生成: {workload_file}")
-    else:
-        print(f"\n[build-workload] 完成，输出目录: {output_manager.output_dir}")
+        data = json.loads(workload_file.read_text(encoding="utf-8"))
 
+        from miletalk.presentation.workload_report import save_workload_html, cli_summary
+        cli_summary(data, str(workload_file))
 
-# ============================================================
-# Subcommand: inspect-workload
-# ============================================================
-
-def cmd_inspect_workload(args):
-    """审阅 workload（CLI 摘要 + HTML 报告）"""
-    target = _resolve_workload_path(args.path)
-    if target is None:
-        print("错误: 未找到 workload.json")
-        sys.exit(1)
-
-    data = json.loads(target.read_text(encoding="utf-8"))
-
-    from miletalk.presentation.workload_report import save_workload_html, cli_summary
-    cli_summary(data, str(target))
-
-    if not args.cli_only:
-        html_path = target.with_name("workload.html")
-        save_workload_html(data, html_path, source_path=str(target))
+        html_path = workload_file.with_name("workload.html")
+        save_workload_html(data, html_path, source_path=str(workload_file))
         print(f"  HTML 报告: {html_path}")
-        if args.open:
+
+        if getattr(args, "open", False):
             webbrowser.open(f"file://{html_path.resolve()}")
+    else:
+        print(f"\n[build-workload] 未生成 workload.json，输出目录: {output_manager.output_dir}")
+
 
 
 # ============================================================
@@ -500,12 +472,7 @@ def main():
     # ---- build-workload ----
     p_build = subparsers.add_parser("build-workload", help="只生成冻结 workload")
     p_build.add_argument("--profile", type=str, default=None, help="workload profile (smoke/test/production)")
-
-    # ---- inspect-workload ----
-    p_inspect = subparsers.add_parser("inspect-workload", help="审阅 workload (CLI 摘要 + HTML)")
-    p_inspect.add_argument("path", nargs="?", default=None, help="workload.json 路径或所在目录")
-    p_inspect.add_argument("-o", "--open", action="store_true", help="生成 HTML 后在浏览器打开")
-    p_inspect.add_argument("--cli-only", action="store_true", help="仅 CLI 摘要")
+    p_build.add_argument("-o", "--open", action="store_true", help="生成后在浏览器打开 HTML 报告")
 
     # ---- eval ----
     p_eval = subparsers.add_parser("eval", help="基于 workload 跑某个助手")
@@ -542,7 +509,6 @@ def main():
 
     dispatch = {
         "build-workload": cmd_build_workload,
-        "inspect-workload": cmd_inspect_workload,
         "eval": cmd_eval,
         "live-eval": cmd_live_eval,
         "resume": cmd_resume,

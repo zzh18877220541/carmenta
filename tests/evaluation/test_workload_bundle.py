@@ -17,6 +17,7 @@ from miletalk.evaluation.workload import (
     WorldFixtureEntry,
     WORKLOAD_FORMAT_VERSION,
 )
+from miletalk.core.models import TestCaseDefinition, TestSessionRole, SessionTestBinding
 
 
 @pytest.fixture
@@ -93,6 +94,30 @@ class TestRoundTrip:
         assert "scripts" in data
         assert "answers" in data
 
+    def test_save_and_load_preserves_test_cases(self, tmp_path: Path):
+        bundle = WorkloadBundle(
+            metadata=WorkloadMetadata(description="test cases"),
+            user_profile={"name": "张三"},
+            scripts=[],
+            test_cases=[
+                TestCaseDefinition(
+                    test_id="tc_pref_1",
+                    primary_case_type="preference_recall",
+                    trigger_session_id=3,
+                    supporting_session_ids=[1, 2],
+                    topic_refs=["pref_setup_user_nickname"],
+                )
+            ],
+        )
+
+        path = tmp_path / "workload.json"
+        bundle.save(path)
+        loaded = WorkloadBundle.load(path)
+
+        assert len(loaded.test_cases) == 1
+        assert loaded.test_cases[0].test_id == "tc_pref_1"
+        assert loaded.test_cases[0].supporting_session_ids == [1, 2]
+
 
 class TestToScript:
     def test_standard_script(self, sample_bundle: WorkloadBundle):
@@ -116,6 +141,43 @@ class TestToScript:
         )
         with pytest.raises(ValueError, match="Unknown schedule_type"):
             entry.to_script()
+
+    def test_script_round_trip_preserves_test_bindings(self):
+        entry = WorkloadScriptEntry(
+            session_id=1,
+            script_json={
+                "schedule": {
+                    "schedule_type": "standard",
+                    "scenario": {"id": "s1", "name": "日常通勤", "interval": 30},
+                    "test_bindings": [
+                        {
+                            "test_id": "tc_pref_1",
+                            "role": "setup",
+                            "is_primary": False,
+                            "topic_id": "pref_setup_user_nickname",
+                            "payload_kind": "preference",
+                        }
+                    ],
+                },
+                "topics": ["pref_setup_user_nickname"],
+                "stages": [{"description": "preference: 记录称呼偏好"}],
+                "test_bindings": [
+                    {
+                        "test_id": "tc_pref_1",
+                        "role": "setup",
+                        "is_primary": False,
+                        "topic_id": "pref_setup_user_nickname",
+                        "payload_kind": "preference",
+                    }
+                ],
+            },
+        )
+
+        script = entry.to_script()
+
+        assert script.schedule.test_bindings[0].test_id == "tc_pref_1"
+        assert script.test_bindings[0].role == TestSessionRole.SETUP
+        assert script.test_bindings[0].payload_kind == "preference"
 
 
 class TestFromPipeline:

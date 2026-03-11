@@ -189,14 +189,15 @@ agent_memory_evaluation/
 - **通用助手接入协议**：[ASSISTANT_PROTOCOL v1.1](docs/ASSISTANT_PROTOCOL.md)，双向黑盒、最小化接口，协议兼容助手（Mem0/RAG/Letta）通过 GenericAPIAdapter 统一接入
 - **服务器自动启动**：`server_launcher.py` 管理协议兼容助手的本地服务器生命周期（启动、健康检查、退出清理）
 - **并行流水线**：Producer-Consumer 模式，Screenwriter 生产脚本，Pipeline 消费生成对话
-- **Workload Bundle**：在线生成模式会在 output 目录额外导出 `workload.json`，冻结 `user_profile`、execution-ready `scripts`、导航事实、world fixtures 与 `AnswerStore` ground truth
+- **Workload Bundle**：在线生成模式会在 output 目录额外导出 `workload.json`，冻结 `user_profile`、execution-ready `scripts`、显式 `test_cases`、导航事实、world fixtures 与 `AnswerStore` ground truth
 - **Workload 回放模式**：`run_eval.py eval --workload <path>` 会跳过 scheduler / screenwriter / time_scheduler / location_planner 的 workload 生成，直接回放 bundle 内冻结脚本，对不同助手做同 workload 对比
 - **Workload Profile**：`--profile` 控制 workload 生成规模，有 `smoke`（5 组，快速验证）、`test`（15 组，功能测试）、`production`（40 组，完整覆盖）三档。Profile 只影响 `build-workload` 和 `live-eval`，不影响 `eval --workload` 的执行阶段
+- **显式 TestCase 链**：正式测试粒度不再隐式等同于单个 session；`session` 只是 `setup / gap / trigger / verify` 的载体，调度阶段生成 `TestCaseDefinition + SessionTestBinding`，后续由 pipeline / reviewer / scoring / workload / checkpoint 通过 `test_id`、`primary_case_type`、`supporting_session_ids` 串起整条测试链
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
 - **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 package 统一决定 topic 在哪个阶段出现；`PreferenceTopicManager` / `ProceduralTopicManager` 保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，不再在 `screenwriter` 中充当随机生命周期 owner
 - **完成后解锁**：setup topic 在 session 正常完成后才解锁；producer 通过 lookahead 窗口限制，减少 update / verify 脚本生成时 truth 还未落盘的问题
 - **答案预存系统**：AnswerStore 在 setup 阶段按 stage 前缀逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth 做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
-- **评审指标体系**：多维度分类指标替代旧版 1-5 分制。按记忆类型统计 `memory_success_rates`（correct/partial/incorrect），按工具调用分类统计 `tool_statistics`（5种 classification）。Reviewer 注入 `<known_preferences>` 防止已建立偏好被误判为幻觉。详见 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
+- **评审指标体系**：多维度分类指标替代旧版 1-5 分制。正式评分对象优先读取显式 `test_id / primary_case_type`，session 级展示保留但不再作为唯一主语义来源。按记忆类型统计 `memory_success_rates`（correct/partial/incorrect），按工具调用分类统计 `tool_statistics`（5种 classification）。Reviewer 注入 `<known_preferences>` 防止已建立偏好被误判为幻觉。详见 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
 - **导航记忆**：隐式埋点 + 阻塞等待触发
 - **程序性记忆**：ProceduralTopic（setup/recall），与偏好同构的解锁机制，触发时注入工作流原文
 - **Skill 系统**：Router → Specialist 模式
@@ -204,7 +205,7 @@ agent_memory_evaluation/
 - **实时路况**：接入高德交通态势 v3 API（道路/圆形区域查询），`query_traffic` 工具供助手在回复前获取真实路况
 - **导航途经点**：`start_navigation` 支持 `waypoints` 参数（地点名称自动解析为坐标），用于绕行/途经场景
 - **Bad Case 重放**：支持在任意 turn 暂停（按 `p`）、交互式回溯到指定 session/turn、从 checkpoint 直接回溯启动。记忆快照按需保存（hash 变化检测），回溯时自动恢复内部记忆（Carmenta）或外部助手记忆（Mem0 通过 `delete_all` + `add(infer=False)` 去重导入，Letta 通过删除/重建 Agent + 写入 blocks/passages）。CLI: `python scripts/run_eval.py replay --checkpoint <path> --session <S> --turn <T>`
-- **统一 CLI 子命令**：所有运行模式通过 `scripts/run_eval.py` 的子命令调用：`build-workload`（出题）、`inspect-workload`（审题）、`eval`（考试）、`live-eval`（边出题边考）、`resume`（续跑）、`replay`（回放 bad case）、`batch-eval`（同一 workload 跑多个助手）、`compare`（对比结果）
+- **统一 CLI 子命令**：所有运行模式通过 `scripts/run_eval.py` 的子命令调用：`build-workload`（出题，自动输出 CLI 摘要 + HTML 报告）、`eval`（考试）、`live-eval`（边出题边考）、`resume`（续跑）、`replay`（回放 bad case）、`batch-eval`（同一 workload 跑多个助手）、`compare`（对比结果）
 
 ---
 
@@ -220,6 +221,7 @@ agent_memory_evaluation/
 | Workload schema | `miletalk/evaluation/workload.py` | `WorkloadBundle` |
 | Workload 导出 | `miletalk/evaluation/pipeline.py` | `_export_workload()` |
 | Workload 回放 | `miletalk/evaluation/pipeline.py` | `run(workload_path=...)` |
+| 显式测试链注册 | `miletalk/evaluation/pipeline.py` | `_register_script_test_bindings()`, `_register_session_test_bindings()` |
 | 脚本调度创建 | `miletalk/evaluation/scheduler.py` | `ScriptScheduleFactory.create_schedule()` |
 | 脚本生成 | `miletalk/evaluation/agents/screenwriter.py` | `ScreenwriterAgent.run()` |
 | 话题随机选择 | `miletalk/evaluation/agents/screenwriter.py` | `random_select_topics()` |
@@ -265,6 +267,17 @@ agent_memory_evaluation/
 | Pipeline 集成 | `miletalk/evaluation/pipeline.py` | `_capture_user_answer()`, `_apply_topic_manager_lifecycle()`, Producer lookahead 限制 |
 | Reviewer 集成 | `miletalk/evaluation/agents/reviewer.py` | `_extract_trigger_turns()`, `_resolve_ground_truth()` |
 
+### 显式测试链 (TestCase Chain)
+
+| 功能 | 文件 | 类/函数 |
+|-----|------|---------|
+| 测试链数据模型 | `miletalk/core/models.py` | `TestCaseDefinition`, `SessionTestBinding`, `TestSessionRole` |
+| 调度阶段 test 绑定 | `miletalk/evaluation/scheduler.py` | `_register_test_case()`, `_attach_test_bindings()`, `create_*_package()` |
+| payload 解析 | `miletalk/evaluation/agents/screenwriter.py` | `_resolve_forced_package_topics()` |
+| 运行时 test 注册 | `miletalk/evaluation/pipeline.py` | `_register_script_test_bindings()`, `_register_session_test_bindings()` |
+| 正式评分对象 | `miletalk/evaluation/scoring.py` | `ScoreableCase`, `CaseScore`, `build_scoreable_case()` |
+| Workload / Checkpoint 持久化 | `miletalk/evaluation/workload.py`, `miletalk/utils/checkpoint.py` | `WorkloadBundle.test_cases`, `PipelineState.test_cases` |
+
 ### 导航与路况
 
 | 功能 | 文件 | 类/函数 |
@@ -307,6 +320,7 @@ agent_memory_evaluation/
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 记忆调用质量审核 | `miletalk/evaluation/agents/reviewer.py` | `ReviewerAgent.review()` |
+| 主测试链 truth 解析 | `miletalk/evaluation/agents/reviewer.py` | `_resolve_ground_truth_from_primary_binding()` |
 | 已知偏好反幻觉 | `miletalk/evaluation/agents/reviewer.py` | `review()` 中构建 `known_preferences_text` |
 | 已知偏好查询 | `miletalk/core/answer_store.py` | `AnswerStore.list_current_truths()` |
 | 全局聚合（成功率+工具统计） | `miletalk/presentation/output_manager.py` | `save_reviews()` → `overall_statistics` |
@@ -321,7 +335,7 @@ agent_memory_evaluation/
 | 交互控制 & 回溯引擎 | `miletalk/utils/pipeline_controller.py`, `rewind.py` | `KeyboardController`, `RewindEngine.rewind_to()` |
 | 记忆快照 | `miletalk/utils/memory_tracker.py` | `MemoryTracker.check_and_snapshot()` |
 | 助手记忆导入导出 | `miletalk/assistants/interface.py` + 各 server | `export_memories()`, `import_memories()`, `/memories/export`, `/memories/import` |
-| Pipeline 集成 | `miletalk/evaluation/pipeline.py` | turn 边界检查 + `RewindRequest` 捕获 |
+| Pipeline 集成 | `miletalk/evaluation/pipeline.py` | turn 边界检查 + `RewindRequest` 捕获 + `test_cases` 运行态恢复 |
 | CLI 入口 | `scripts/run_eval.py` | `replay --checkpoint <path> --session <S> --turn <T>` |
 | Workload 回放 CLI | `scripts/run_eval.py` | `eval --workload <path>` |
 
@@ -330,7 +344,7 @@ agent_memory_evaluation/
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | HTML 报告生成 | `miletalk/presentation/html_report.py` | `generate_html_report()`, `save_html_report()` |
-| Workload 查看 | `scripts/run_eval.py` | `inspect-workload`（支持单个/批量/最新文件） |
+| Workload 报告 | `miletalk/presentation/workload_report.py` | `cli_summary()`, `save_workload_html()`（`build-workload` 完成后自动调用） |
 
 ### 国际化 (i18n)
 
@@ -433,6 +447,7 @@ agent_memory_evaluation/
 - [ ] 是否新增了提示词文件？→ 在 `prompts/zh/` 和 `prompts/en/` 下同时创建
 - [ ] 是否新增了外部助手类型？→ 考虑实现 `/memories/export` 和 `/memories/import` 端点以支持 Bad Case 重放
 - [ ] 是否修改了评审维度或指标？→ 同步更新 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)、Reviewer 提示词、`output_manager.py` 聚合逻辑和 `console.py`/`html_report.py` 展示逻辑
+- [ ] 是否修改了 test-level 绑定 / `primary_case_type` / `test_cases` 结构？→ 同步检查 `scheduler.py`、`screenwriter.py`、`pipeline.py`、`reviewer.py`、`scoring.py`、`workload.py`、`checkpoint.py`、`workload_report.py`
 - [ ] 是否修改了 scheduler / screenwriter / time_scheduler / location_planner 的产物结构？→ 同步检查 `workload.py` 序列化/反序列化是否仍兼容
 - [ ] 是否修改了 workload 产物结构？→ 检查 workload.py 序列化兼容
 
@@ -444,8 +459,7 @@ agent_memory_evaluation/
 
 | 子命令 | 用途 | 命令 |
 |--------|------|------|
-| `build-workload` | 只生成冻结 workload（出题） | `python scripts/run_eval.py build-workload --profile production` |
-| `inspect-workload` | 审阅 workload（CLI 摘要 + HTML） | `python scripts/run_eval.py inspect-workload output/workloads/<id>/workload.json -o` |
+| `build-workload` | 只生成冻结 workload（出题，自动输出摘要 + HTML） | `python scripts/run_eval.py build-workload --profile production [-o]` |
 | `eval` | 基于冻结 workload 评测某个助手 | `python scripts/run_eval.py eval --workload output/workloads/<id>/workload.json --assistant-type mem0` |
 | `live-eval` | 在线生成 + 评测（一步到位） | `python scripts/run_eval.py live-eval --assistant-type carmenta --profile smoke` |
 | `resume` | 从 checkpoint 继续 | `python scripts/run_eval.py resume --checkpoint output/runs/<id>/checkpoint.json` |
@@ -475,10 +489,8 @@ agent_memory_evaluation/
 find data/runtime/answers/ -name "*.json"
 # run 输出目录
 ls output/runs/<timestamp>/answers.json reviews.json conversation.json
-# workload 输出目录
+# workload 输出目录（build-workload 完成后自动生成 CLI 摘要 + HTML）
 ls output/workloads/<timestamp>/workload.json workload.html
-# 审阅 workload
-python scripts/run_eval.py inspect-workload output/workloads/<timestamp>/workload.json -o
 ```
 
 ---
@@ -501,4 +513,4 @@ Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:`
 
 ---
 
-*最后更新：2026-03-10* | [完整更新记录](docs/CHANGELOG.md)
+*最后更新：2026-03-11* | [完整更新记录](docs/CHANGELOG.md)

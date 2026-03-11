@@ -18,6 +18,15 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple, Literal, TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
+from miletalk.evaluation.stage_prefixes import (
+    AVOIDANCE_PREFIX,
+    MEMORY_TOPIC_PREFIX,
+    MEMORY_UPDATE_PREFIX,
+    MEMORY_UPDATE_VERIFY_PREFIX,
+    PREFERENCE_PREFIX,
+    PROCEDURAL_IMPLICIT_PREFIX,
+    PROCEDURAL_PREFIX,
+)
 
 if TYPE_CHECKING:
     from miletalk.core.models import Script, ScheduleType
@@ -607,6 +616,25 @@ def _find_update_or_verify_setup_id(topics: List[str]) -> Optional[str]:
     return None
 
 
+def get_test_bindings(script: "Script") -> List["SessionTestBinding"]:
+    if script is None:
+        return []
+    bindings = list(getattr(script, "test_bindings", None) or [])
+    if bindings:
+        return bindings
+    schedule = getattr(script, "schedule", None)
+    if schedule is None:
+        return []
+    return list(getattr(schedule, "test_bindings", None) or [])
+
+
+def get_primary_test_binding(script: "Script") -> Optional["SessionTestBinding"]:
+    for binding in get_test_bindings(script):
+        if getattr(binding, "is_primary", False):
+            return binding
+    return None
+
+
 def is_trigger_stage(
     stage_desc: str,
     scenario_id: str,
@@ -642,23 +670,23 @@ def is_trigger_stage(
         return True
     
     s = stage_desc.strip()
-    if s.startswith("memory_update:") or s.startswith("memory_update_verify:"):
+    if s.startswith(MEMORY_UPDATE_PREFIX) or s.startswith(MEMORY_UPDATE_VERIFY_PREFIX):
         return True
     # 日程记忆的触发
-    if s.startswith("memory_topic:"):
+    if s.startswith(MEMORY_TOPIC_PREFIX):
         return True
     # 时间冲突场景：第一个 stage 就是触发
     if scenario_id.startswith("scene_temporal_"):
         return True
     # 回避场景
-    if s.startswith("avoidance:"):
+    if s.startswith(AVOIDANCE_PREFIX):
         return True
     # 偏好回忆触发
-    if s.startswith("preference:"):
+    if s.startswith(PREFERENCE_PREFIX):
         if get_preference_recall_setup_id(script_topics):
             return True
     # 程序性记忆执行触发（显式要求 / 隐式场景触发）
-    if s.startswith("procedural:") or s.startswith("procedural_implicit:"):
+    if s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX):
         if get_procedural_recall_setup_id(script_topics):
             return True
     return False
@@ -787,21 +815,21 @@ def determine_trigger_type(
     
     if schedule_type == _ST.PREFERENCE_REASONING:
         return "preference_reasoning"
-    if schedule_type == _ST.AVOIDANCE or (stage_desc and stage_desc.strip().startswith("avoidance:")):
+    if schedule_type == _ST.AVOIDANCE or (stage_desc and stage_desc.strip().startswith(AVOIDANCE_PREFIX)):
         return "avoidance"
     if stage_desc:
         s = stage_desc.strip()
-        if s.startswith("memory_update_verify:"):
+        if s.startswith(MEMORY_UPDATE_VERIFY_PREFIX):
             return "memory_update_verify"
-        if s.startswith("memory_update:"):
+        if s.startswith(MEMORY_UPDATE_PREFIX):
             return "memory_update"
-        if s.startswith("memory_topic:"):
+        if s.startswith(MEMORY_TOPIC_PREFIX):
             if scenario_id.startswith("scene_temporal_"):
                 return "temporal_conflict"
             return "schedule"
-        if s.startswith("preference:"):
+        if s.startswith(PREFERENCE_PREFIX):
             return "preference"
-        if s.startswith("procedural:"):
+        if s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX):
             return "procedural"
     if scenario_id.startswith("scene_temporal_"):
         return "temporal_conflict"

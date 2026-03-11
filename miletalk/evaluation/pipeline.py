@@ -60,6 +60,7 @@ from miletalk.evaluation.scheduler import script_schedule_factory
 from miletalk.core.models import (
     Script, ToolCall, Session, Conversation, UserProfile, Turn,
     ScheduleType, NavigationSchedule, AvoidanceSchedule, PreferenceReasoningSchedule, Memory, Location,
+    TestCaseDefinition,
 )
 from miletalk.core.memorytools import MemoryTools
 from miletalk.core.navigationtools import NavigationTools
@@ -68,6 +69,7 @@ from miletalk.core.answer_store import (
     AnswerStore, ScheduleAnswer, PreferenceAnswer, AvoidanceAnswer, PreferenceReasoningAnswer,
     SourcedText, build_preference_lookup, get_preference_setup_topic_id,
     is_trigger_stage, resolve_ground_truth_for_user, determine_trigger_type,
+    get_test_bindings, get_primary_test_binding,
 )
 from miletalk.core.address_provider import (
     get_address_provider,
@@ -268,6 +270,92 @@ class EvaluationPipeline:
         self.memory_tracker = None  # MemoryTracker, set in run()
         self._checkpoint_config: Dict[str, Any] = {}
         self._workload_path: Optional[str] = None
+        self._runtime_test_cases: Dict[str, TestCaseDefinition] = {}
+
+    @staticmethod
+    def _infer_primary_case_type_from_binding(binding) -> Optional[str]:
+        if binding is None:
+            return None
+        payload_kind = getattr(binding, "payload_kind", None)
+        lifecycle_stage = getattr(binding, "lifecycle_stage", None)
+        if payload_kind == "schedule":
+            return "schedule_recall"
+        if payload_kind == "preference":
+            if lifecycle_stage in ("update", "verify"):
+                return "preference_update"
+            if lifecycle_stage == "recall":
+                return "preference_recall"
+        if payload_kind == "procedural":
+            if lifecycle_stage in ("update", "verify"):
+                return "procedural_update"
+            if lifecycle_stage == "recall":
+                return "procedural_recall"
+        if payload_kind == "avoidance":
+            return "avoidance"
+        if payload_kind == "reasoning":
+            return "reasoning"
+        if payload_kind == "navigation":
+            return "navigation_recall"
+        return None
+
+    def _register_script_test_bindings(self, script: Script, session_id: int) -> None:
+        if not script:
+            return
+
+        bindings = get_test_bindings(script)
+        if not bindings:
+            return
+
+        scheduler_cases = getattr(script_schedule_factory, "test_cases", {})
+        for binding in bindings:
+            test_id = getattr(binding, "test_id", None)
+            if not test_id:
+                continue
+
+            test_case = self._runtime_test_cases.get(test_id)
+            if test_case is None:
+                inferred_case_type = self._infer_primary_case_type_from_binding(binding)
+                if test_id in scheduler_cases:
+                    test_case = scheduler_cases[test_id].model_copy(deep=True)
+                else:
+                    test_case = TestCaseDefinition(
+                        test_id=test_id,
+                        primary_case_type=inferred_case_type or "schedule_recall",
+                    )
+                self._runtime_test_cases[test_id] = test_case
+            else:
+                inferred_case_type = self._infer_primary_case_type_from_binding(binding)
+                if inferred_case_type and (
+                    getattr(binding, "is_primary", False)
+                    or test_case.primary_case_type == "schedule_recall"
+                ):
+                    test_case.primary_case_type = inferred_case_type
+
+            topic_id = getattr(binding, "topic_id", None)
+            if topic_id and topic_id not in test_case.topic_refs:
+                test_case.topic_refs.append(topic_id)
+
+            if getattr(binding, "is_primary", False):
+                test_case.trigger_session_id = session_id
+            elif session_id not in test_case.supporting_session_ids:
+                test_case.supporting_session_ids.append(session_id)
+
+        primary_binding = get_primary_test_binding(script)
+        if primary_binding is None or script.case_metadata is None:
+            return
+
+        primary_test = self._runtime_test_cases.get(primary_binding.test_id)
+        if primary_test is None:
+            return
+
+        script.case_metadata.case_id = primary_test.test_id
+        script.case_metadata.primary_case_type = primary_test.primary_case_type
+        script.case_metadata.supporting_session_ids = list(primary_test.supporting_session_ids)
+
+    def _register_session_test_bindings(self, session: Session) -> None:
+        if not session.script:
+            return
+        self._register_script_test_bindings(session.script, session.id)
 
     def _build_pipeline_state_snapshot(
         self,
@@ -299,6 +387,7 @@ class EvaluationPipeline:
             preference_manager_state=preference_manager_state,
             procedural_manager_state=procedural_manager_state,
             scripts=self._scripts_archive,
+            test_cases=list(self._runtime_test_cases.values()),
             memory_snapshots_index=self.memory_tracker.index if self.memory_tracker else {},
             current_session_id=current_session_id,
             current_turn_id=current_turn_id,
@@ -376,6 +465,11 @@ class EvaluationPipeline:
             except Exception:
                 pass
 
+        test_cases_snapshot = list(self._runtime_test_cases.values())
+        if not test_cases_snapshot:
+            scheduler_cases = getattr(script_schedule_factory, "test_cases", {})
+            test_cases_snapshot = list(scheduler_cases.values())
+
         bundle = WorkloadBundle.from_pipeline(
             user_profile=user_profile,
             scripts_by_session=scripts_by_session,
@@ -383,6 +477,7 @@ class EvaluationPipeline:
             navigation_facts=nav_facts,
             world_fixtures=world_fixtures_list,
             answers=answers_snapshot,
+            test_cases=test_cases_snapshot,
             description=f"Auto-generated workload with {number_of_groups} sessions",
         )
 
@@ -1511,6 +1606,12 @@ class EvaluationPipeline:
             # 恢复 Bad Case 重放状态
             if state.scripts:
                 self._scripts_archive = state.scripts
+            if getattr(state, "test_cases", None):
+                self._runtime_test_cases = {
+                    test_case["test_id"]: TestCaseDefinition.model_validate(test_case)
+                    for test_case in state.test_cases
+                    if isinstance(test_case, dict) and test_case.get("test_id")
+                }
             if state.memory_snapshots_index and self.memory_tracker:
                 self.memory_tracker.restore_index(state.memory_snapshots_index)
             if self.enable_console:
@@ -1518,6 +1619,8 @@ class EvaluationPipeline:
                 print(f"📂 [Checkpoint] 从会话 {start_session_id} 继续")
                 if state.scripts:
                     print(f"📂 [Checkpoint] 已恢复 {len(state.scripts)} 个 Script 存档")
+                if getattr(state, "test_cases", None):
+                    print(f"📂 [Checkpoint] 已恢复 {len(self._runtime_test_cases)} 条 test case 定义")
         else:
             # 清理外部助手数据
             if hasattr(self.assistant, 'reset_user_data'):
@@ -1549,6 +1652,7 @@ class EvaluationPipeline:
     ):
         """单个 session 完成后的处理：review + 档案更新 + 指标 + 保存"""
         self._apply_topic_manager_lifecycle(session)
+        self._register_session_test_bindings(session)
 
         # 调用 Reviewer
         if session_id >= 1:
@@ -1571,6 +1675,15 @@ class EvaluationPipeline:
                     "scenario_id": session.script.schedule.scenario.id if session.script and session.script.schedule else None,
                     "schedule_type": session.script.schedule.schedule_type.value if session.script and session.script.schedule else None,
                     "script_topics": list(session.script.topics) if session.script else [],
+                    "test_ids": [binding.test_id for binding in get_test_bindings(session.script)] if session.script else [],
+                    "test_bindings": [
+                        binding.model_dump(mode="json") for binding in get_test_bindings(session.script)
+                    ] if session.script else [],
+                    "primary_case_type": (
+                        session.script.case_metadata.primary_case_type
+                        if session.script and session.script.case_metadata
+                        else None
+                    ),
                     **review_result,
                 }
             except Exception as e:
@@ -1591,6 +1704,8 @@ class EvaluationPipeline:
                 )
                 if case_score is not None:
                     review_data["primary_capability"] = case_score.primary_capability
+                    review_data["primary_case_type"] = case_score.primary_case_type
+                    review_data["case_id"] = case_score.case_id
                 if case_score and self.enable_console:
                     cap = case_score.primary_capability
                     score_str = f"{case_score.per_case_score:.2f}" if case_score.per_case_score is not None else "N/A"
@@ -1682,6 +1797,7 @@ class EvaluationPipeline:
         on_session_complete: Optional[Callable] = None,
         rewind_target: Optional[Tuple[int, int]] = None,
         workload_path: Optional[str] = None,
+        workload_only: bool = False,
     ) -> PipelineResult:
         """
         运行评估流水线
@@ -1702,15 +1818,20 @@ class EvaluationPipeline:
             on_session_complete: 会话完成回调
             workload_path: 预生成的 workload bundle 路径。
                 提供时跳过 scheduler/screenwriter，直接消费 bundle 内的冻结脚本。
+            workload_only: 只生成冻结 workload（出题模式），生成完脚本后
+                立即导出 workload bundle 并返回，不执行对话。
         
         Returns:
             PipelineResult
         """
         self._workload_path = workload_path
+
+        if workload_only:
+            enable_checkpoint = False
+
         try:
             wk_agent = get_world_knowledge_agent()
             if workload_path:
-                # replay fixture 稍后在 bundle 加载后注入；先清空旧状态
                 wk_agent.reset_record_mode()
             else:
                 wk_agent.reset_record_mode()
@@ -1733,17 +1854,21 @@ class EvaluationPipeline:
         from miletalk.utils.pipeline_controller import KeyboardController
         from miletalk.utils.memory_tracker import MemoryTracker
 
-        self.controller = KeyboardController()
-        self.controller.start()
+        if workload_only:
+            self.controller = None
+            self.memory_tracker = None
+        else:
+            self.controller = KeyboardController()
+            self.controller.start()
 
-        snapshot_dir = self.output_manager.output_dir / "memory_snapshots" if self.output_manager else Path("memory_snapshots")
-        tracker_user_id = getattr(self.assistant, "user_id", "miletalk_eval")
-        self.memory_tracker = MemoryTracker(
-            assistant=self.assistant,
-            memory_tools=self.memory_tools,
-            snapshot_dir=snapshot_dir,
-            user_id=tracker_user_id,
-        )
+            snapshot_dir = self.output_manager.output_dir / "memory_snapshots" if self.output_manager else Path("memory_snapshots")
+            tracker_user_id = getattr(self.assistant, "user_id", "miletalk_eval")
+            self.memory_tracker = MemoryTracker(
+                assistant=self.assistant,
+                memory_tools=self.memory_tools,
+                snapshot_dir=snapshot_dir,
+                user_id=tracker_user_id,
+            )
         
         # 初始化或恢复（workload 模式跳过 profile 生成，后续从 bundle 加载）
         user_profile, conversation, sessions_completed, start_session_id = self._init_or_restore(
@@ -1937,6 +2062,14 @@ class EvaluationPipeline:
                     total = sum(len(v) for v in _workload_bundle.answers.values() if isinstance(v, list))
                     print(f"📦 [Workload] 恢复 {total} 条 ground truth 答案")
 
+            if getattr(_workload_bundle, "test_cases", None):
+                self._runtime_test_cases = {
+                    test_case.test_id: test_case.model_copy(deep=True)
+                    for test_case in _workload_bundle.test_cases
+                }
+                if self.enable_console:
+                    print(f"📦 [Workload] 恢复 {len(self._runtime_test_cases)} 条 test case 定义")
+
             if _workload_bundle.navigation_facts and self.navigation_tools:
                 from miletalk.core.models import NavigationRecord
                 for nf in _workload_bundle.navigation_facts:
@@ -1980,20 +2113,27 @@ class EvaluationPipeline:
         script_lock = threading.Lock()
         
         if self.enable_console:
-            mode_label = "Workload 回放" if _workload_bundle else "并行模式"
-            print(f"{'='*21}")
-            print(f"   评估流水线对话生成   ")
-            print(f"{'='*21}")
-            print(f"\n📋 计划生成 {number_of_groups} 个对话组（{mode_label}）")
-            print(f"🤖 助手类型: {self.assistant.assistant_type}")
-            from miletalk.core.tools import ALL_TOOLS
-            print(f"🛠️  可用工具: {len(ALL_TOOLS)} 个")
-            print(f"🧠 记忆管理: {'已启用' if self.memory_tools else '未启用'}")
-            print(f"🧭 导航记录: {'已启用' if self.navigation_tools else '未启用'}")
-            print(f"💾 Checkpoint: {'已启用' if enable_checkpoint else '未启用'}")
+            if workload_only:
+                print(f"{'='*21}")
+                print(f"   Workload 脚本生成   ")
+                print(f"{'='*21}")
+                print(f"\n📋 计划生成 {number_of_groups} 个脚本")
+            else:
+                mode_label = "Workload 回放" if _workload_bundle else "并行模式"
+                print(f"{'='*21}")
+                print(f"   评估流水线对话生成   ")
+                print(f"{'='*21}")
+                print(f"\n📋 计划生成 {number_of_groups} 个对话组（{mode_label}）")
+                print(f"🤖 助手类型: {self.assistant.assistant_type}")
+                from miletalk.core.tools import ALL_TOOLS
+                print(f"🛠️  可用工具: {len(ALL_TOOLS)} 个")
+                print(f"🧠 记忆管理: {'已启用' if self.memory_tools else '未启用'}")
+                print(f"🧭 导航记录: {'已启用' if self.navigation_tools else '未启用'}")
+                print(f"💾 Checkpoint: {'已启用' if enable_checkpoint else '未启用'}")
         
-        # 初始化助手
-        self.assistant.initialize()
+        # 初始化助手（workload_only 模式不需要，因为不执行对话）
+        if not workload_only:
+            self.assistant.initialize()
 
         if _workload_bundle is not None:
             # ===== Workload 回放模式：直接灌入冻结脚本 =====
@@ -2022,6 +2162,7 @@ class EvaluationPipeline:
 
             def script_producer():
                 from miletalk.config import SCRIPT_PRODUCER_MAX_LOOKAHEAD
+                _lookahead = -1 if workload_only else SCRIPT_PRODUCER_MAX_LOOKAHEAD
                 target_sessions = number_of_groups
                 while not interrupted:
                     with script_lock:
@@ -2031,7 +2172,7 @@ class EvaluationPipeline:
                     if not self._can_produce_next_script(
                         produced_scripts=produced,
                         sessions_completed=sessions_completed,
-                        max_lookahead=SCRIPT_PRODUCER_MAX_LOOKAHEAD,
+                        max_lookahead=_lookahead,
                     ):
                         _time_mod.sleep(0.05)
                         continue
@@ -2062,7 +2203,115 @@ class EvaluationPipeline:
         
         # 记录流水线开始时间（用于 conversation 级性能指标）
         _pipeline_start_time = _time_mod.monotonic()
-        
+
+        # ===== workload_only 模式：只收集脚本、导出 workload，不执行对话 =====
+        if workload_only and _workload_bundle is None:
+            collected_count = 0
+            while True:
+                try:
+                    item = script_queue.get(timeout=1.0)
+                except Empty:
+                    if not producer_thread.is_alive():
+                        break
+                    continue
+                if item is None:
+                    break
+                session_id, script = item
+                location_planner = get_location_planner()
+                script = location_planner.plan_locations(
+                    scenario=script.schedule.scenario,
+                    script=script,
+                    user_profile=user_profile,
+                )
+                from miletalk.evaluation.scoring import populate_case_metadata
+                populate_case_metadata(script, session_id)
+                self._register_script_test_bindings(script, session_id)
+                self._scripts_archive[str(session_id)] = script.model_dump(mode="json", serialize_as_any=True)
+                collected_count += 1
+
+                if self.enable_console:
+                    schedule = script.schedule
+                    scenario = schedule.scenario
+                    scenario_name = scenario.name if scenario else "未知场景"
+                    start_time = getattr(schedule, "start_time", None)
+                    end_time = getattr(schedule, "end_time", None)
+                    sched_type = getattr(schedule, "schedule_type", "?")
+                    sched_label = sched_type.value if hasattr(sched_type, "value") else str(sched_type)
+
+                    from miletalk.evaluation.stage_prefixes import ALL_STAGE_PREFIXES
+                    _PREFIX_TAG = {
+                        "preference:": "偏好设置",
+                        "preference_recall:": "偏好回忆",
+                        "procedural:": "程序性记忆",
+                        "procedural_implicit:": "程序性隐式触发",
+                        "pre_memories:": "前置记忆",
+                        "memory_topic:": "记忆话题",
+                        "avoidance:": "回避测试",
+                        "memory_update:": "记忆更新",
+                        "memory_update_verify:": "更新验证",
+                    }
+                    memory_tags = []
+                    for stg in script.stages:
+                        desc = (stg.user_description or stg.description or "").strip()
+                        for pfx, tag in _PREFIX_TAG.items():
+                            if desc.startswith(pfx) and tag not in memory_tags:
+                                memory_tags.append(tag)
+
+                    divider = "═" * 70
+                    tag_str = f" | {', '.join(memory_tags)}" if memory_tags else ""
+                    print(f"\n{divider}")
+                    print(f"  📋 脚本 {collected_count}/{number_of_groups} - {scenario_name} ({sched_label}{tag_str})")
+                    if start_time:
+                        ts = start_time.strftime("%Y-%m-%d %H:%M:%S") if hasattr(start_time, "strftime") else str(start_time)
+                        print(f"  ⏰ 开始时间: {ts}")
+                    if end_time:
+                        ts = end_time.strftime("%Y-%m-%d %H:%M:%S") if hasattr(end_time, "strftime") else str(end_time)
+                        print(f"  ⏰ 结束时间: {ts}")
+                    stages_info = []
+                    for stg in script.stages:
+                        desc = stg.user_description or stg.description or ""
+                        if desc:
+                            stages_info.append(desc)
+                    if stages_info:
+                        print(f"  📖 阶段 ({len(stages_info)}):")
+                        for i, desc in enumerate(stages_info, 1):
+                            print(f"     {i}. {desc}")
+                    print(divider)
+
+            producer_thread.join(timeout=5.0)
+
+            if self.enable_console:
+                print(f"\n✅ 脚本生成完成: {collected_count}/{number_of_groups}")
+
+            if self.output_manager and self._scripts_archive:
+                self._export_workload(
+                    user_profile=user_profile,
+                    number_of_groups=number_of_groups,
+                    memory_ratio=memory_ratio,
+                    navigation_ratio=navigation_ratio,
+                    insert_range=insert_range,
+                    topic_counts=topic_counts,
+                )
+
+            signal.signal(signal.SIGINT, original_handler)
+            if self.controller:
+                self.controller.stop()
+            cleanup_memory()
+            cleanup_navigation()
+            self.assistant.cleanup()
+            try:
+                from miletalk.assistants.server_launcher import _shutdown_all
+                _shutdown_all()
+            except ImportError:
+                pass
+
+            return PipelineResult(
+                conversation=conversation,
+                user_profile=user_profile,
+                sessions_completed=0,
+                was_interrupted=False,
+            )
+
         from miletalk.utils.pipeline_controller import RewindRequest
         from miletalk.utils.rewind import RewindEngine
         rewind_engine = RewindEngine()
@@ -2279,6 +2528,7 @@ def generate_pipeline(
     assistant_config: Optional[Dict[str, Any]] = None,
     rewind_target: Optional[Tuple[int, int]] = None,
     workload_path: Optional[str] = None,
+    workload_only: bool = False,
 ) -> Tuple[Conversation, UserProfile]:
     """
     并行流水线主入口（向后兼容）
@@ -2359,6 +2609,7 @@ def generate_pipeline(
         on_session_complete=on_session_complete,
         rewind_target=rewind_target,
         workload_path=workload_path,
+        workload_only=workload_only,
     )
     
     return result.conversation, result.user_profile

@@ -24,7 +24,7 @@ from miletalk.core.models import (
     Scenario, Script, Stage, CaseMetadata,
     StandardSchedule, MemorySchedule, ScheduleType,
     AvoidanceSchedule, PreferenceReasoningSchedule,
-    NavigationSchedule,
+    NavigationSchedule, SessionTestBinding, TestSessionRole,
 )
 from miletalk.evaluation.scoring import (
     Capability, ALL_CAPABILITIES, CAPABILITY_NAMES,
@@ -173,6 +173,18 @@ class TestCaseMetadata:
         script = _make_script()
         assert script.case_metadata is None
 
+    def test_script_accepts_test_bindings(self):
+        script = _make_script()
+        script.test_bindings = [
+            SessionTestBinding(
+                test_id="tc_schedule_1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                payload_kind="schedule",
+            )
+        ]
+        assert script.test_bindings[0].test_id == "tc_schedule_1"
+
 
 # ============================================================
 # Test: populate_case_metadata
@@ -239,6 +251,55 @@ class TestPopulateCaseMetadata:
         populate_case_metadata(script, session_id=10)
         assert script.case_metadata.case_id == "manual"
         assert script.case_metadata.primary_capability == "C4"
+
+    def test_build_scoreable_case_carries_supporting_sessions_from_case_metadata(self):
+        meta = CaseMetadata(
+            case_id="tc_pref_recall_1",
+            primary_capability="C1",
+            primary_case_type="preference_recall",
+            supporting_session_ids=[1, 2],
+        )
+        script = _make_script(case_metadata=meta)
+
+        case = MileTalkScorer().build_scoreable_case(
+            session_id=3,
+            script=script,
+            review_result={"session_summary": {"answer_accuracy_score": "correct"}},
+        )
+
+        assert case is not None
+        assert case.case_id == "tc_pref_recall_1"
+        assert case.supporting_session_ids == [1, 2]
+
+    def test_populate_case_metadata_prefers_primary_test_binding_for_case_identity(self):
+        script = _make_script(
+            schedule_type=ScheduleType.MEMORY,
+            related_pre_schedule_id="pre_1",
+            topics=["pref_recall_coffee"],
+            stages=[Stage(description="memory_topic: 回忆之前的安排")],
+        )
+        script.test_bindings = [
+            SessionTestBinding(
+                test_id="schedule-recall-test-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                payload_kind="schedule",
+            ),
+            SessionTestBinding(
+                test_id="pref-recall-test-1",
+                role=TestSessionRole.SUPPORTING,
+                is_primary=False,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+            ),
+        ]
+
+        populate_case_metadata(script, session_id=11)
+
+        assert script.case_metadata is not None
+        assert script.case_metadata.case_id == "schedule-recall-test-1"
+        assert script.case_metadata.primary_case_type == "schedule_recall"
 
 
 # ============================================================

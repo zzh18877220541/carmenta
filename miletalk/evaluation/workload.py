@@ -31,6 +31,8 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from miletalk.core.models import TestCaseDefinition
+
 
 WORKLOAD_FORMAT_VERSION = "1.0"
 
@@ -157,6 +159,10 @@ class WorkloadBundle(BaseModel):
         default_factory=dict,
         description="AnswerStore.get_all_answers() 的快照，冻结 ground truth",
     )
+    test_cases: List[TestCaseDefinition] = Field(
+        default_factory=list,
+        description="显式 test-level 定义快照，供回放和统计使用",
+    )
     model_config = ConfigDict(extra="forbid")
 
     # ---- 序列化 ----
@@ -194,6 +200,7 @@ class WorkloadBundle(BaseModel):
         navigation_facts: Optional[List[NavigationFact]] = None,
         world_fixtures: Optional[List[SessionWorldFixtures]] = None,
         answers: Optional[Dict[str, Any]] = None,
+        test_cases: Optional[List[TestCaseDefinition]] = None,
         seed: Optional[int] = None,
         description: str = "",
     ) -> "WorkloadBundle":
@@ -244,4 +251,5 @@ class WorkloadBundle(BaseModel):
             navigation_facts=navigation_facts or [],
             world_fixtures=world_fixtures or [],
             answers=answers or {},
+            test_cases=test_cases or [],
         )

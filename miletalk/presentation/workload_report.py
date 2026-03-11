@@ -51,6 +51,7 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
     config = meta.get("config", {})
     profile = bundle_data.get("user_profile", {})
     scripts = bundle_data.get("scripts", [])
+    test_cases = bundle_data.get("test_cases", [])
     nav_facts = bundle_data.get("navigation_facts", [])
     world_fixtures = bundle_data.get("world_fixtures", [])
     answers = bundle_data.get("answers", {})
@@ -125,6 +126,7 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
     parts.append('<h2>概览</h2><div class="stats-grid">')
     stats = [
         (str(len(scripts)), "Scripts"),
+        (str(len(test_cases)), "Test Cases"),
         (str(len(set(type_counts.keys()))), "Schedule 类型"),
         (str(len(cap_counts)), "能力维度"),
         (str(total_answers), "Ground Truth"),
@@ -193,6 +195,21 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
         parts.append('<tr><th>能力</th><th>名称</th><th>数量</th></tr>')
         for cap in sorted(cap_counts):
             parts.append(f'<tr><td><b>{cap}</b></td><td>{CAPABILITY_LABELS.get(cap, "")}</td><td>{cap_counts[cap]}</td></tr>')
+        parts.append('</table></div>')
+
+    if test_cases:
+        parts.append(f'<h2>Test Cases ({len(test_cases)})</h2><div class="card"><table>')
+        parts.append('<tr><th>Test ID</th><th>Primary Case</th><th>Trigger Session</th><th>Supporting Sessions</th><th>Topic Refs</th></tr>')
+        for test_case in test_cases:
+            parts.append(
+                '<tr>'
+                f'<td>{_esc(test_case.get("test_id", ""))}</td>'
+                f'<td>{_esc(test_case.get("primary_case_type", ""))}</td>'
+                f'<td>{_esc(test_case.get("trigger_session_id", ""))}</td>'
+                f'<td>{_esc(", ".join(str(v) for v in test_case.get("supporting_session_ids", [])))}</td>'
+                f'<td>{_esc(", ".join(test_case.get("topic_refs", [])))}</td>'
+                '</tr>'
+            )
         parts.append('</table></div>')
 
     # ==================== Scripts ====================
@@ -374,6 +391,7 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
     config = meta.get("config", {})
     profile = data.get("user_profile", {})
     scripts = data.get("scripts", [])
+    test_cases = data.get("test_cases", [])
     nav_facts = data.get("navigation_facts", [])
     world_fixtures = data.get("world_fixtures", [])
     answers = data.get("answers", {})
@@ -397,7 +415,10 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
     print(f"  用户: {name} ({gender}, {age}岁)  城市: {city}  车型: {car}")
     print(f"{'─'*60}")
 
-    print(f"  Scripts: {len(scripts)}  |  Ground Truth: {answer_total}  |  Nav Facts: {len(nav_facts)}  |  Fixtures: {total_fixtures}")
+    print(
+        f"  Scripts: {len(scripts)}  |  Test Cases: {len(test_cases)}  |  "
+        f"Ground Truth: {answer_total}  |  Nav Facts: {len(nav_facts)}  |  Fixtures: {total_fixtures}"
+    )
     print()
 
     type_counts: Dict[str, int] = {}
@@ -432,6 +453,16 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         for cat, items in answers.items():
             if isinstance(items, list) and items:
                 print(f"    {cat:<20s} {len(items):>3d}")
+
+    if test_cases:
+        print()
+        print("  Test Cases:")
+        for test_case in test_cases:
+            test_id = test_case.get("test_id", "")
+            primary_case = test_case.get("primary_case_type", "")
+            trigger_session_id = test_case.get("trigger_session_id", "")
+            refs = ", ".join(test_case.get("topic_refs", [])[:2])
+            print(f"    {test_id:<28s} {primary_case:<20s} trigger={trigger_session_id} refs={refs}")
 
     print()
     print(f"  {'─'*60}")

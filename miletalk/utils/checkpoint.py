@@ -64,6 +64,9 @@ class PipelineState:
     # ===== 脚本存档（Bad Case 重放） =====
     scripts: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     """session_id(str) -> Script JSON，用于回溯时重建 SessionContext"""
+
+    # ===== 显式测试链运行态 =====
+    test_cases: List[Dict[str, Any]] = field(default_factory=list)
     
     # ===== 外部助手记忆快照索引 =====
     memory_snapshots_index: Dict[str, str] = field(default_factory=dict)
@@ -195,6 +198,7 @@ class CheckpointManager:
         groups_started: int = None,
         config: Dict[str, Any] = None,
         scripts: Dict[str, Dict[str, Any]] = None,
+        test_cases: List[Dict[str, Any]] = None,
         memory_snapshots_index: Dict[str, str] = None,
         current_session_id: int = None,
         current_turn_id: int = None,
@@ -233,6 +237,8 @@ class CheckpointManager:
                 self._current_state.config = config
             if scripts is not None:
                 self._current_state.scripts = scripts
+            if test_cases is not None:
+                self._current_state.test_cases = test_cases
             if memory_snapshots_index is not None:
                 self._current_state.memory_snapshots_index = memory_snapshots_index
             if current_session_id is not None:
@@ -241,6 +247,11 @@ class CheckpointManager:
                 self._current_state.current_turn_id = current_turn_id
             if current_script is not None:
                 self._current_state.current_script = current_script
+
+    def replace_state(self, state: PipelineState) -> None:
+        """使用完整快照替换当前状态。"""
+        with self._lock:
+            self._current_state = state
     
     def maybe_auto_save(self, sessions_completed: int) -> bool:
         """
@@ -274,7 +285,7 @@ class CheckpointManager:
 # 状态提取工具函数
 # ============================================================
 
-def extract_state_from_pipeline(
+def snapshot_pipeline_state(
     user_profile,
     conversation,
     memory_tools,
@@ -287,13 +298,14 @@ def extract_state_from_pipeline(
     preference_manager_state: Dict[str, Any] = None,
     procedural_manager_state: Dict[str, Any] = None,
     scripts: Dict[str, Dict[str, Any]] = None,
+    test_cases: List[Any] = None,
     memory_snapshots_index: Dict[str, str] = None,
     current_session_id: int = None,
     current_turn_id: int = None,
     current_script=None,
 ) -> PipelineState:
     """
-    从 Pipeline 运行时对象提取状态
+    从 Pipeline 运行时对象提取完整快照
     
     Args:
         user_profile: UserProfile 对象
@@ -305,6 +317,7 @@ def extract_state_from_pipeline(
         groups_started: 已开始的组数
         config: 配置参数
         scripts: session_id(str) -> Script JSON
+        test_cases: 显式 test case 运行态
         memory_snapshots_index: 记忆快照索引
         current_session_id: 暂停时的 session id
         current_turn_id: 暂停时的 turn id
@@ -313,23 +326,11 @@ def extract_state_from_pipeline(
     Returns:
         PipelineState 对象
     """
-    from miletalk.core.models import UserProfile, Conversation
-    
     # 序列化 user_profile
-    user_profile_dict = {}
-    if user_profile is not None:
-        if isinstance(user_profile, UserProfile):
-            user_profile_dict = user_profile.model_dump(mode="json")
-        elif isinstance(user_profile, dict):
-            user_profile_dict = user_profile
+    user_profile_dict = _serialize_modelish(user_profile, default={})
     
     # 序列化 conversation
-    conversation_dict = {}
-    if conversation is not None:
-        if isinstance(conversation, Conversation):
-            conversation_dict = conversation.model_dump(mode="json")
-        elif isinstance(conversation, dict):
-            conversation_dict = conversation
+    conversation_dict = _serialize_modelish(conversation, default={})
     
     # 提取 memories
     memories_list = []
@@ -342,13 +343,16 @@ def extract_state_from_pipeline(
         navigation_list = [r.model_dump(mode="json") for r in navigation_tools._records.values()]
     
     # 序列化 current_script
-    current_script_dict = None
-    if current_script is not None:
-        from pydantic import BaseModel
-        if isinstance(current_script, BaseModel):
-            current_script_dict = current_script.model_dump(mode="json", serialize_as_any=True)
-        elif isinstance(current_script, dict):
-            current_script_dict = current_script
+    current_script_dict = _serialize_modelish(
+        current_script,
+        default=None,
+        serialize_as_any=True,
+    )
+    test_case_list = []
+    for test_case in (test_cases or []):
+        serialized = _serialize_modelish(test_case, default=None, serialize_as_any=True)
+        if serialized is not None:
+            test_case_list.append(serialized)
     
     return PipelineState(
         user_profile=user_profile_dict,
@@ -363,10 +367,66 @@ def extract_state_from_pipeline(
         groups_started=groups_started,
         config=config,
         scripts=scripts or {},
+        test_cases=test_case_list,
         memory_snapshots_index=memory_snapshots_index or {},
         current_session_id=current_session_id,
         current_turn_id=current_turn_id,
         current_script=current_script_dict,
+    )
+
+
+def _serialize_modelish(value: Any, default: Any = None, *, serialize_as_any: bool = False):
+    if value is None:
+        return default
+    if isinstance(value, dict):
+        return value
+    model_dump = getattr(value, "model_dump", None)
+    if callable(model_dump):
+        kwargs = {"mode": "json"}
+        if serialize_as_any:
+            kwargs["serialize_as_any"] = True
+        return model_dump(**kwargs)
+    return default
+
+
+def extract_state_from_pipeline(
+    user_profile,
+    conversation,
+    memory_tools,
+    navigation_tools,
+    sessions_completed: int,
+    total_groups: int,
+    groups_started: int,
+    config: Dict[str, Any],
+    answers: Dict[str, Any] = None,
+    preference_manager_state: Dict[str, Any] = None,
+    procedural_manager_state: Dict[str, Any] = None,
+    scripts: Dict[str, Dict[str, Any]] = None,
+    test_cases: List[Any] = None,
+    memory_snapshots_index: Dict[str, str] = None,
+    current_session_id: int = None,
+    current_turn_id: int = None,
+    current_script=None,
+) -> PipelineState:
+    """向后兼容别名，统一委托给 snapshot_pipeline_state。"""
+    return snapshot_pipeline_state(
+        user_profile=user_profile,
+        conversation=conversation,
+        memory_tools=memory_tools,
+        navigation_tools=navigation_tools,
+        sessions_completed=sessions_completed,
+        total_groups=total_groups,
+        groups_started=groups_started,
+        config=config,
+        answers=answers,
+        preference_manager_state=preference_manager_state,
+        procedural_manager_state=procedural_manager_state,
+        scripts=scripts,
+        test_cases=test_cases,
+        memory_snapshots_index=memory_snapshots_index,
+        current_session_id=current_session_id,
+        current_turn_id=current_turn_id,
+        current_script=current_script,
     )
 
 
@@ -375,6 +435,8 @@ def restore_pipeline_from_state(
     memory_file_path: Optional[str] = None,
     navigation_file_path: Optional[str] = None,
     answer_store=None,
+    memory_tools=None,
+    navigation_tools=None,
 ):
     """
     从状态恢复 Pipeline 对象
@@ -384,6 +446,8 @@ def restore_pipeline_from_state(
         memory_file_path: 记忆文件路径
         navigation_file_path: 导航记录文件路径
         answer_store: AnswerStore 实例（可选，用于恢复预存答案）
+        memory_tools: 已存在的 MemoryTools 实例（可选，提供时原地恢复）
+        navigation_tools: 已存在的 NavigationTools 实例（可选，提供时原地恢复）
         
     Returns:
         元组 (user_profile, conversation, memory_tools, navigation_tools)
@@ -403,10 +467,9 @@ def restore_pipeline_from_state(
         conversation = Conversation.model_validate(state.conversation)
     
     # 恢复 memory_tools
-    memory_tools = None
-    if memory_file_path:
+    if memory_tools is None and memory_file_path:
         memory_tools = MemoryTools(memory_file_path)
-        # 清空并恢复
+    if memory_tools is not None:
         memory_tools.clear_all_memories()
         for mem_dict in state.memories:
             memory = Memory.model_validate(mem_dict)
@@ -414,10 +477,9 @@ def restore_pipeline_from_state(
         memory_tools.save_memories()
     
     # 恢复 navigation_tools
-    navigation_tools = None
-    if navigation_file_path:
+    if navigation_tools is None and navigation_file_path:
         navigation_tools = NavigationTools(navigation_file_path)
-        # 清空并恢复
+    if navigation_tools is not None:
         navigation_tools._records.clear()
         for nav_dict in state.navigation_records:
             record = NavigationRecord.model_validate(nav_dict)

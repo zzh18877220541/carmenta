@@ -269,9 +269,13 @@ class OutputManager:
 
             def _infer_memory_type(session_data: Dict[str, Any], summary: Dict[str, Any]) -> str:
                 topics = session_data.get("script_topics", []) or []
+                primary_case_type = session_data.get("primary_case_type")
                 primary_capability = session_data.get("primary_capability")
                 mem_result = summary.get("memory_test_result", "") or ""
                 scenario_name = session_data.get("scenario", "") or ""
+
+                if primary_case_type in memory_results:
+                    return primary_case_type
 
                 if any(str(topic_id).startswith("pref_recall_") for topic_id in topics):
                     return "preference_recall"
@@ -367,10 +371,12 @@ class OutputManager:
                 annotations.append({
                     "case_id": cs.get("case_id"),
                     "primary_capability": cs.get("primary_capability"),
+                    "primary_case_type": cs.get("primary_case_type"),
                     "content_tags": cs.get("content_tags", []),
                     "difficulty_tags": cs.get("difficulty_tags", []),
                     "scoring_dimensions": cs.get("scoring_dimensions", []),
                     "trigger_session_id": cs.get("trigger_session_id"),
+                    "supporting_session_ids": cs.get("supporting_session_ids", []),
                 })
             with annotations_path.open("w", encoding="utf-8") as f:
                 f.write(json.dumps(annotations, indent=2, ensure_ascii=False))

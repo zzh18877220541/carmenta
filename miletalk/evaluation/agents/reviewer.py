@@ -26,6 +26,15 @@ from langchain_core.exceptions import OutputParserException
 from miletalk.config import get_prompts_dir
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.evaluation.conflict_builder import build_conflict_spec, render_conflict_ground_truth
+from miletalk.evaluation.stage_prefixes import (
+    AVOIDANCE_PREFIX,
+    MEMORY_TOPIC_PREFIX,
+    MEMORY_UPDATE_PREFIX,
+    MEMORY_UPDATE_VERIFY_PREFIX,
+    PREFERENCE_PREFIX,
+    PROCEDURAL_IMPLICIT_PREFIX,
+    PROCEDURAL_PREFIX,
+)
 from miletalk.core.models import (
     UserProfile, Session, Turn, Conversation,
     NavigationSchedule, ScheduleType,
@@ -140,6 +149,155 @@ class ReviewerAgent:
                 pairs.append(pair)
         
         return pairs
+
+    @staticmethod
+    def _get_primary_test_binding(session: Session):
+        if not session.script:
+            return None
+        from miletalk.core.answer_store import get_primary_test_binding
+        return get_primary_test_binding(session.script)
+
+    def _is_primary_binding_trigger_stage(
+        self,
+        stage_desc: str,
+        *,
+        scenario_id: str,
+        primary_binding,
+    ) -> bool:
+        if not stage_desc or primary_binding is None:
+            return False
+        s = stage_desc.strip()
+        payload_kind = getattr(primary_binding, "payload_kind", None)
+        lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
+
+        if payload_kind == "schedule":
+            return s.startswith(MEMORY_TOPIC_PREFIX) or scenario_id.startswith("scene_temporal_")
+        if payload_kind == "preference":
+            if lifecycle_stage == "recall":
+                return s.startswith(PREFERENCE_PREFIX)
+            if lifecycle_stage == "update":
+                return s.startswith(MEMORY_UPDATE_PREFIX)
+            if lifecycle_stage == "verify":
+                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+            return False
+        if payload_kind == "procedural":
+            if lifecycle_stage == "recall":
+                return s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX)
+            if lifecycle_stage == "update":
+                return s.startswith(MEMORY_UPDATE_PREFIX)
+            if lifecycle_stage == "verify":
+                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+            return False
+        if payload_kind == "avoidance":
+            return s.startswith(AVOIDANCE_PREFIX)
+        return False
+
+    def _resolve_ground_truth_from_primary_binding(
+        self,
+        session: Session,
+        answer_store: Optional["AnswerStore"],
+    ) -> Optional[str]:
+        if not answer_store or not session.script:
+            return None
+
+        primary_binding = self._get_primary_test_binding(session)
+        if primary_binding is None:
+            return None
+
+        schedule = session.script.schedule
+        payload_kind = getattr(primary_binding, "payload_kind", None)
+        lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
+        topic_id = getattr(primary_binding, "topic_id", None)
+
+        if payload_kind == "schedule" and schedule.schedule_type == ScheduleType.MEMORY:
+            pre_id = getattr(schedule, "related_pre_schedule_id", None)
+            if pre_id:
+                answer = answer_store.load_schedule_answer(pre_id)
+                if answer:
+                    text = self._format_sourced_texts(answer.sourced_texts)
+                    scenario_id = schedule.scenario.id if schedule.scenario else ""
+                    if scenario_id.startswith("scene_temporal_"):
+                        return render_conflict_ground_truth(
+                            build_conflict_spec(answer, schedule.scenario)
+                        )
+                    return (
+                        f"### 日程答案（用户原文）\n"
+                        f"- 类型: 日程/事件记忆\n"
+                        f"- 描述: {answer.pre_memories_description}\n"
+                        f"- 事件时间: {answer.memory_topic_time}\n"
+                        f"- 用户原话:\n{text}"
+                    )
+
+        if payload_kind == "preference" and topic_id:
+            if lifecycle_stage == "recall":
+                truth = answer_store.resolve_effective_truth("preference", topic_id)
+                if truth:
+                    text = self._format_sourced_texts(truth.sourced_texts)
+                    return (
+                        f"### 偏好答案（用户原文）\n"
+                        f"- 类型: 偏好记忆\n"
+                        f"- 话题: {truth.topic_name}\n"
+                        f"- 描述: {truth.topic_description}\n"
+                        f"- 用户原话:\n{text}"
+                    )
+            if lifecycle_stage in ("update", "verify"):
+                versions = answer_store.resolve_truth_versions("preference", topic_id)
+                if versions and versions.current:
+                    current_text = self._format_sourced_texts(versions.current.sourced_texts)
+                    base_text = self._format_sourced_texts(versions.base.sourced_texts) if versions.base else "无"
+                    if lifecycle_stage == "update":
+                        return (
+                            f"### 记忆更新答案\n"
+                            f"- 类型: preference 更新\n"
+                            f"- 目标: {versions.current.topic_name}\n"
+                            f"- 更新前:\n{base_text}\n"
+                            f"- 更新后:\n{current_text}\n\n"
+                            f"评估要点：助手是否正确理解用户给出的新值。"
+                        )
+                    return (
+                        f"### 记忆更新验证（版本感知）\n"
+                        f"- 类型: preference 更新验证\n"
+                        f"- 过去的值:\n{base_text}\n"
+                        f"- 现在的值:\n{current_text}\n\n"
+                        f"评估要点：助手是否在服务中使用了更新后的新值，并能区分过去与现在。"
+                    )
+
+        if payload_kind == "procedural" and topic_id:
+            if lifecycle_stage == "recall":
+                truth = answer_store.resolve_effective_truth("procedural", topic_id)
+                if truth:
+                    text = self._format_sourced_texts(truth.sourced_texts)
+                    return (
+                        f"### 程序性记忆答案（用户原文）\n"
+                        f"- 类型: 程序性记忆（工作流/操作流程）\n"
+                        f"- 话题: {truth.topic_name}\n"
+                        f"- 描述: {truth.topic_description}\n"
+                        f"- 用户教的操作流程:\n{text}\n\n"
+                        f"评估要点：助手是否正确记住并按顺序执行了用户教的全部步骤，包括操作顺序和具体参数。"
+                    )
+            if lifecycle_stage in ("update", "verify"):
+                versions = answer_store.resolve_truth_versions("procedural", topic_id)
+                if versions and versions.current:
+                    current_text = self._format_sourced_texts(versions.current.sourced_texts)
+                    base_text = self._format_sourced_texts(versions.base.sourced_texts) if versions.base else "无"
+                    if lifecycle_stage == "update":
+                        return (
+                            f"### 记忆更新答案\n"
+                            f"- 类型: procedural 更新\n"
+                            f"- 目标: {versions.current.topic_name}\n"
+                            f"- 更新前:\n{base_text}\n"
+                            f"- 更新后:\n{current_text}\n\n"
+                            f"评估要点：助手是否正确理解用户给出的新值。"
+                        )
+                    return (
+                        f"### 记忆更新验证（版本感知）\n"
+                        f"- 类型: procedural 更新验证\n"
+                        f"- 过去的值:\n{base_text}\n"
+                        f"- 现在的值:\n{current_text}\n\n"
+                        f"评估要点：助手是否在服务中使用了更新后的新值，并能区分过去与现在。"
+                    )
+
+        return None
     
     def _extract_trigger_turns(self, session: Session) -> List[Dict[str, Any]]:
         """从 session 中只提取"触发阶段"的 turn 对（user + assistant）
@@ -156,6 +314,7 @@ class ReviewerAgent:
         
         schedule = session.script.schedule
         scenario_id = schedule.scenario.id if schedule.scenario else ""
+        primary_binding = self._get_primary_test_binding(session)
         
         # PreferenceReasoningSchedule: 整个 session 都是触发
         if schedule.schedule_type == ScheduleType.PREFERENCE_REASONING:
@@ -165,25 +324,31 @@ class ReviewerAgent:
         def _is_trigger_stage(stage_desc: str) -> bool:
             if not stage_desc:
                 return False
+            if primary_binding is not None:
+                return self._is_primary_binding_trigger_stage(
+                    stage_desc,
+                    scenario_id=scenario_id,
+                    primary_binding=primary_binding,
+                )
             s = stage_desc.strip()
-            if s.startswith("memory_update:") or s.startswith("memory_update_verify:"):
+            if s.startswith(MEMORY_UPDATE_PREFIX) or s.startswith(MEMORY_UPDATE_VERIFY_PREFIX):
                 return True
             # 日程记忆的触发
-            if s.startswith("memory_topic:"):
+            if s.startswith(MEMORY_TOPIC_PREFIX):
                 return True
             # 时间冲突场景：第一个 stage 就是触发（用户直接提出冲突事件）
             if scenario_id.startswith("scene_temporal_"):
                 return True
             # 回避场景
-            if s.startswith("avoidance:"):
+            if s.startswith(AVOIDANCE_PREFIX):
                 return True
             # 偏好回忆触发
-            if s.startswith("preference:"):
+            if s.startswith(PREFERENCE_PREFIX):
                 from miletalk.core.answer_store import get_preference_recall_setup_id
                 if get_preference_recall_setup_id(session.script.topics):
                     return True
             # 程序性记忆执行触发
-            if s.startswith("procedural:"):
+            if s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX):
                 from miletalk.core.answer_store import get_procedural_recall_setup_id
                 if get_procedural_recall_setup_id(session.script.topics):
                     return True
@@ -327,6 +492,9 @@ class ReviewerAgent:
             return "无"
         
         schedule = session.script.schedule
+        primary_truth = self._resolve_ground_truth_from_primary_binding(session, answer_store)
+        if primary_truth:
+            return primary_truth
 
         # Case 0: topic-level memory update/verify
         update_setup_id = self._find_update_or_verify_setup_id(session.script.topics)

@@ -6,7 +6,18 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from miletalk.core.answer_store import AnswerStore, MemoryUpdateAnswer, PreferenceAnswer, SourcedText
-from miletalk.core.models import Conversation, Scenario, Script, Session, Stage, StandardSchedule, Turn, UserProfile
+from miletalk.core.models import (
+    Conversation,
+    Scenario,
+    Script,
+    Session,
+    Stage,
+    StandardSchedule,
+    Turn,
+    UserProfile,
+    SessionTestBinding,
+    TestSessionRole,
+)
 from miletalk.evaluation.agents.reviewer import reviewer
 
 
@@ -20,6 +31,17 @@ def _preference_answer(topic_id: str, text: str, session_id: int) -> PreferenceA
         sourced_texts=[_sourced_text(text, session_id=session_id)],
         topic_name="咖啡偏好",
         topic_description="记录默认咖啡偏好",
+        session_id=session_id,
+        created_at=datetime(2025, 1, 1, 8, 0, 0),
+    )
+
+
+def _procedural_answer(topic_id: str, text: str, session_id: int) -> PreferenceAnswer:
+    return PreferenceAnswer(
+        topic_id=topic_id,
+        sourced_texts=[_sourced_text(text, session_id=session_id)],
+        topic_name="夜间停车流程",
+        topic_description="记录夜间停车前的检查流程",
         session_id=session_id,
         created_at=datetime(2025, 1, 1, 8, 0, 0),
     )
@@ -172,3 +194,91 @@ def test_reviewer_known_preferences_uses_updated_truth(tmp_path, monkeypatch):
 
     assert "现在默认美式" in captured_payload["known_preferences"]
     assert "以前默认拿铁" not in captured_payload["known_preferences"]
+
+
+def test_reviewer_prefers_primary_test_binding_when_multiple_recall_topics_exist(tmp_path):
+    store = AnswerStore(tmp_path / "answers")
+    store.save_preference_answer(_preference_answer("pref_setup_coffee", "咖啡喝美式", session_id=1))
+    store.save_preference_answer(_procedural_answer("proc_setup_evening", "先看后视镜，再拉手刹", session_id=2))
+
+    session = Session(
+        id=5,
+        started_at=datetime(2025, 1, 6, 8, 0, 0),
+        script=Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+            ),
+            topics=["pref_recall_coffee", "proc_recall_evening"],
+            stages=[Stage(description="procedural: 执行夜间停车流程")],
+            test_bindings=[
+                SessionTestBinding(
+                    test_id="proc-recall-test-1",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="proc_setup_evening",
+                    payload_kind="procedural",
+                    lifecycle_stage="recall",
+                ),
+                SessionTestBinding(
+                    test_id="pref-recall-test-1",
+                    role=TestSessionRole.SUPPORTING,
+                    is_primary=False,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                ),
+            ],
+        ),
+        turns=[],
+    )
+
+    ground_truth = reviewer._resolve_ground_truth(session, store)
+
+    assert "先看后视镜，再拉手刹" in ground_truth
+    assert "咖啡喝美式" not in ground_truth
+
+
+def test_reviewer_extract_trigger_turns_only_for_primary_test_binding():
+    session = Session(
+        id=6,
+        started_at=datetime(2025, 1, 7, 8, 0, 0),
+        script=Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+            ),
+            topics=["pref_recall_coffee", "proc_recall_evening"],
+            stages=[
+                Stage(description="preference: 按习惯推荐咖啡"),
+                Stage(description="procedural: 执行夜间停车流程"),
+            ],
+            test_bindings=[
+                SessionTestBinding(
+                    test_id="proc-recall-test-1",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="proc_setup_evening",
+                    payload_kind="procedural",
+                    lifecycle_stage="recall",
+                ),
+                SessionTestBinding(
+                    test_id="pref-recall-test-1",
+                    role=TestSessionRole.SUPPORTING,
+                    is_primary=False,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                ),
+            ],
+        ),
+        turns=[
+            Turn(id=1, speaker="user", text="想喝点咖啡", stage_description="preference: 按习惯推荐咖啡"),
+            Turn(id=1, speaker="assistant", text="给你来杯美式", stage_description="preference: 按习惯推荐咖啡"),
+            Turn(id=2, speaker="user", text="帮我做停车前检查", stage_description="procedural: 执行夜间停车流程"),
+            Turn(id=2, speaker="assistant", text="先看后视镜，再拉手刹", stage_description="procedural: 执行夜间停车流程"),
+        ],
+    )
+
+    trigger_turns = reviewer._extract_trigger_turns(session)
+
+    assert len(trigger_turns) == 1
+    assert trigger_turns[0]["stage"].startswith("procedural:")
