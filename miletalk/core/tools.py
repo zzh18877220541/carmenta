@@ -1948,7 +1948,7 @@ def order_takeout(
     """
     创建虚拟外卖下单请求。
 
-    当前用于 benchmark 中的饮品/奶茶偏好执行，默认 provider 为美团。
+    当前用于 workload 中的饮品/奶茶偏好执行，默认 provider 为美团。
     该工具不接入真实平台，只返回结构化的虚拟下单结果，便于评估动作执行链路。
 
     Args:

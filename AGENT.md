@@ -10,8 +10,7 @@
 agent_memory_evaluation/
 │
 ├── scripts/
-│   ├── run_pipeline.py              # [入口] 主运行入口
-│   ├── view_conversation.py         # [可视化] 对话 HTML 报告生成
+│   ├── run_eval.py                  # [统一入口] 评测 CLI（子命令：build-workload / eval / live-eval / ...）
 │   ├── test_new_features.py         # [测试] 强制测试特定记忆场景
 │   ├── test_avoidance.py            # [测试] 回避/幻觉抵抗专项测试
 │   ├── test_preference_reasoning.py # [测试] 偏好推理专项测试
@@ -24,7 +23,7 @@ agent_memory_evaluation/
 │   ├── evaluation/                  # [评估框架层] 数据编排和质量评估
 │   │   ├── __init__.py
 │   │   ├── pipeline.py              # [评估流水线] EvaluationPipeline 类
-│   │   ├── benchmark.py             # [Benchmark] 冻结的 benchmark bundle（scripts + answers + fixtures）
+│   │   ├── workload.py              # [Workload] 冻结的 workload bundle
 │   │   ├── scheduler.py             # [调度器] ScriptScheduleFactory
 │   │   ├── session_checker.py       # [会话质量] 重复/角色互换检测
 │   │   ├── memory_manager.py        # [记忆管理] Carmenta 记忆操作（从 pipeline 分离）
@@ -90,7 +89,7 @@ agent_memory_evaluation/
 │   │   └── output_patches.py        # [补丁] LLM 输出修复链
 │   │
 │   ├── presentation/                # [表现层] 输出管理
-│   │   ├── output_manager.py        # 统一输出 + save_answers() + save_benchmark()
+│   │   ├── output_manager.py        # 统一输出 + save_answers() + save_workload()
 │   │   ├── html_report.py           # [HTML报告] 对话可视化报告生成器
 │   │   └── formatters/
 │   │       ├── base.py              # OutputFormatter 抽象类
@@ -148,8 +147,11 @@ agent_memory_evaluation/
 │           ├── reasoning/           # 偏好推理答案
 │           └── memory_updates/      # 记忆更新答案（新旧版本 truth）
 │
-├── output/                          # [输出] 自动生成的时间戳子目录
-│   └── yyyy-mm-dd-hh-mm-ss/
+├── output/                          # [输出] workloads + runs 两级结构
+│   ├── workloads/<id>/
+│   │   └── workload.json            # 冻结的 workload bundle
+│   └── runs/<id>/
+│       ├── run_manifest.json        # 运行元信息（workload 来源、助手类型等）
 │       ├── conversation.json        # 对话数据
 │       ├── conversation.html        # 可视化 HTML 报告
 │       ├── user_profile.json        # 用户档案
@@ -158,7 +160,8 @@ agent_memory_evaluation/
 │       ├── scoring_report.json      # 正式评分报告
 │       ├── case_scores.json         # 每个 case 的明细分数
 │       ├── case_annotations.json    # 每个 case 的标注信息
-│       ├── benchmark.json           # 冻结 benchmark bundle（可供不同助手回放）
+│       ├── workload.json            # 冻结 workload bundle（可供不同助手回放）
+│       ├── workload.html            # workload 可视化报告
 │       ├── checkpoint.json          # 断点恢复（含 scripts 存档 + 记忆快照索引）
 │       ├── script.log               # 脚本日志
 │       ├── memory_snapshots/        # 记忆快照（按需保存，s{S}_t{T}.json）
@@ -186,8 +189,8 @@ agent_memory_evaluation/
 - **通用助手接入协议**：[ASSISTANT_PROTOCOL v1.1](docs/ASSISTANT_PROTOCOL.md)，双向黑盒、最小化接口，协议兼容助手（Mem0/RAG/Letta）通过 GenericAPIAdapter 统一接入
 - **服务器自动启动**：`server_launcher.py` 管理协议兼容助手的本地服务器生命周期（启动、健康检查、退出清理）
 - **并行流水线**：Producer-Consumer 模式，Screenwriter 生产脚本，Pipeline 消费生成对话
-- **Benchmark Bundle**：在线生成模式会在 output 目录额外导出 `benchmark.json`，冻结 `user_profile`、execution-ready `scripts`、导航事实、world fixtures 与 `AnswerStore` ground truth
-- **Benchmark 回放模式**：`run_pipeline.py --benchmark <path>` 会跳过 scheduler / screenwriter / time_scheduler / location_planner 的 workload 生成，直接回放 bundle 内冻结脚本，对不同助手做同 workload 对比
+- **Workload Bundle**：在线生成模式会在 output 目录额外导出 `workload.json`，冻结 `user_profile`、execution-ready `scripts`、导航事实、world fixtures 与 `AnswerStore` ground truth
+- **Workload 回放模式**：`run_eval.py eval --workload <path>` 会跳过 scheduler / screenwriter / time_scheduler / location_planner 的 workload 生成，直接回放 bundle 内冻结脚本，对不同助手做同 workload 对比
 - **Pipeline Profile**：支持 `smoke`（冒烟测试）和 `production`（正式测试）两种运行配置
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
 - **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 package 统一决定 topic 在哪个阶段出现；`PreferenceTopicManager` / `ProceduralTopicManager` 保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，不再在 `screenwriter` 中充当随机生命周期 owner
@@ -200,7 +203,7 @@ agent_memory_evaluation/
 - **POI 搜索**：两阶段交互协议，防止 LLM 编造地址
 - **实时路况**：接入高德交通态势 v3 API（道路/圆形区域查询），`query_traffic` 工具供助手在回复前获取真实路况
 - **导航途经点**：`start_navigation` 支持 `waypoints` 参数（地点名称自动解析为坐标），用于绕行/途经场景
-- **Bad Case 重放**：支持在任意 turn 暂停（按 `p`）、交互式回溯到指定 session/turn、从 checkpoint 直接回溯启动。记忆快照按需保存（hash 变化检测），回溯时自动恢复内部记忆（Carmenta）或外部助手记忆（Mem0 通过 `delete_all` + `add(infer=False)` 去重导入，Letta 通过删除/重建 Agent + 写入 blocks/passages）。CLI: `python scripts/run_pipeline.py --checkpoint <path> --rewind <S> <T>`
+- **Bad Case 重放**：支持在任意 turn 暂停（按 `p`）、交互式回溯到指定 session/turn、从 checkpoint 直接回溯启动。记忆快照按需保存（hash 变化检测），回溯时自动恢复内部记忆（Carmenta）或外部助手记忆（Mem0 通过 `delete_all` + `add(infer=False)` 去重导入，Letta 通过删除/重建 Agent + 写入 blocks/passages）。CLI: `python scripts/run_eval.py replay --checkpoint <path> --rewind <S> <T>`
 
 ---
 
@@ -210,12 +213,12 @@ agent_memory_evaluation/
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
-| 运行入口 | `scripts/run_pipeline.py` | `main()` |
+| 运行入口 | `scripts/run_eval.py` | `main()` (子命令：build-workload / eval / live-eval / replay) |
 | 并行流水线 | `miletalk/evaluation/pipeline.py` | `EvaluationPipeline.run()` |
 | 向后兼容入口 | `miletalk/evaluation/pipeline.py` | `generate_pipeline()` |
-| Benchmark schema | `miletalk/evaluation/benchmark.py` | `BenchmarkBundle`, `BenchmarkScriptEntry` |
-| Benchmark 导出 | `miletalk/evaluation/pipeline.py` | `_export_benchmark_bundle()` |
-| Benchmark 回放 | `miletalk/evaluation/pipeline.py` | `run(benchmark_path=...)` |
+| Workload schema | `miletalk/evaluation/workload.py` | `WorkloadBundle` |
+| Workload 导出 | `miletalk/evaluation/pipeline.py` | `_export_workload()` |
+| Workload 回放 | `miletalk/evaluation/pipeline.py` | `run(workload_path=...)` |
 | 脚本调度创建 | `miletalk/evaluation/scheduler.py` | `ScriptScheduleFactory.create_schedule()` |
 | 脚本生成 | `miletalk/evaluation/agents/screenwriter.py` | `ScreenwriterAgent.run()` |
 | 话题随机选择 | `miletalk/evaluation/agents/screenwriter.py` | `random_select_topics()` |
@@ -308,7 +311,7 @@ agent_memory_evaluation/
 | 全局聚合（成功率+工具统计） | `miletalk/presentation/output_manager.py` | `save_reviews()` → `overall_statistics` |
 | 正式评分报告 | `miletalk/presentation/output_manager.py` | `save_scoring_report()` |
 | 答案快照输出 | `miletalk/presentation/output_manager.py` | `OutputManager.save_answers()` |
-| Benchmark 输出 | `miletalk/presentation/output_manager.py` | `OutputManager.save_benchmark()` |
+| Workload 输出 | `miletalk/presentation/output_manager.py` | `OutputManager.save_workload()` |
 
 ### Bad Case 重放
 
@@ -318,15 +321,15 @@ agent_memory_evaluation/
 | 记忆快照 | `miletalk/utils/memory_tracker.py` | `MemoryTracker.check_and_snapshot()` |
 | 助手记忆导入导出 | `miletalk/assistants/interface.py` + 各 server | `export_memories()`, `import_memories()`, `/memories/export`, `/memories/import` |
 | Pipeline 集成 | `miletalk/evaluation/pipeline.py` | turn 边界检查 + `RewindRequest` 捕获 |
-| CLI 入口 | `scripts/run_pipeline.py` | `--checkpoint <path> --rewind <S> <T>` |
-| Benchmark 回放 CLI | `scripts/run_pipeline.py` | `--benchmark <path>` |
+| CLI 入口 | `scripts/run_eval.py` | `replay --checkpoint <path> --rewind <S> <T>` |
+| Workload 回放 CLI | `scripts/run_eval.py` | `eval --workload <path>` |
 
 ### 可视化与报告
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | HTML 报告生成 | `miletalk/presentation/html_report.py` | `generate_html_report()`, `save_html_report()` |
-| 对话查看脚本 | `scripts/view_conversation.py` | `main()`（支持单个/批量/最新文件） |
+| Workload 查看 | `scripts/run_eval.py` | `inspect-workload`（支持单个/批量/最新文件） |
 
 ### 国际化 (i18n)
 
@@ -400,7 +403,7 @@ agent_memory_evaluation/
 |------|---------|
 | `configs/paths.py` | `PROJECT_ROOT`, `PROMPTS_DIR`, `DATA_DIR`, `OUTPUT_DIR`, `ANSWER_STORE_DIR`, `get_prompts_dir()` |
 | `configs/llm.py` | `AGENT_MODELS`, `AGENT_TEMPERATURES`, `DEFAULT_PROVIDER` |
-| `configs/pipeline.py` | `PIPELINE_PROFILE`, `NUMBER_OF_GROUPS`, `MEMORY_RATIO`, `NAVIGATION_RATIO`, `AVOIDANCE_RATIO`, `ENABLE_CHECKPOINT` |
+| `configs/pipeline.py` | `WORKLOAD_PROFILE`, `NUMBER_OF_GROUPS`, `MEMORY_RATIO`, `NAVIGATION_RATIO`, `AVOIDANCE_RATIO`, `ENABLE_CHECKPOINT` |
 | `configs/assistant.py` | `ASSISTANT_TYPE`, Mem0/RAG/Letta/FullContext API 端点与超时，RAG v2 环境变量（`RAG_EMBEDDING_BACKEND`/`RAG_RETRIEVAL_MODE`/`RAG_CHUNK_STRATEGY` 等） |
 | `configs/topic.py` | `TOPIC_COUNTS`, `FIXED_DESTINATIONS` |
 | `configs/language.py` | `LANGUAGE`（`MILETALK_LANGUAGE` 环境变量，`zh`/`en`，默认 `zh`） |
@@ -410,7 +413,7 @@ agent_memory_evaluation/
 注意：
 
 - `configs/pipeline.py` 当前支持 `test` / `smoke` / `production` 三个 profile
-- `PIPELINE_PROFILE` 当前是**文件内常量**，不是环境变量开关
+- `WORKLOAD_PROFILE` 当前是**文件内常量**，不是环境变量开关
 - 一次性运行时优先使用 CLI `--assistant-type`，这样会自动隔离 `data/runtime/<assistant>/`
 
 ---
@@ -429,7 +432,8 @@ agent_memory_evaluation/
 - [ ] 是否新增了提示词文件？→ 在 `prompts/zh/` 和 `prompts/en/` 下同时创建
 - [ ] 是否新增了外部助手类型？→ 考虑实现 `/memories/export` 和 `/memories/import` 端点以支持 Bad Case 重放
 - [ ] 是否修改了评审维度或指标？→ 同步更新 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)、Reviewer 提示词、`output_manager.py` 聚合逻辑和 `console.py`/`html_report.py` 展示逻辑
-- [ ] 是否修改了 scheduler / screenwriter / time_scheduler / location_planner 的产物结构？→ 同步检查 `benchmark.py` 序列化/反序列化是否仍兼容
+- [ ] 是否修改了 scheduler / screenwriter / time_scheduler / location_planner 的产物结构？→ 同步检查 `workload.py` 序列化/反序列化是否仍兼容
+- [ ] 是否修改了 workload 产物结构？→ 检查 workload.py 序列化兼容
 
 ---
 
@@ -439,10 +443,10 @@ agent_memory_evaluation/
 
 | 脚本 | 用途 | 命令 |
 |------|------|------|
-| `scripts/run_pipeline.py` | 主入口，完整流水线（运行时按 `p` 暂停） | `python scripts/run_pipeline.py` |
-| `scripts/run_pipeline.py` | 从 checkpoint 回溯到指定位置继续 | `python scripts/run_pipeline.py --checkpoint <path> --rewind <S> <T>` |
-| `scripts/run_pipeline.py` | 用冻结 benchmark 回放同一组 workload | `python scripts/run_pipeline.py --benchmark output/<timestamp>/benchmark.json` |
-| `scripts/view_conversation.py` | 生成 HTML 可视化报告 | `python scripts/view_conversation.py -o` |
+| `scripts/run_eval.py` | 主入口，完整评测（运行时按 `p` 暂停） | `python scripts/run_eval.py eval` |
+| `scripts/run_eval.py` | 从 checkpoint 回溯到指定位置继续 | `python scripts/run_eval.py replay --checkpoint <path> --rewind <S> <T>` |
+| `scripts/run_eval.py` | 用冻结 workload 回放同一组 workload | `python scripts/run_eval.py eval --workload output/workloads/<id>/workload.json` |
+| `scripts/run_eval.py` | 查看 workload / 对话报告 | `python scripts/run_eval.py inspect-workload` |
 | `scripts/test_new_features.py` | 强制测试特定记忆场景 | `python scripts/test_new_features.py --only temporal` |
 | `scripts/test_avoidance.py` | 最小 token 测试回避 | `python scripts/test_avoidance.py` |
 | `scripts/test_preference_reasoning.py` | 最小 token 测试偏好推理 | `python scripts/test_preference_reasoning.py` |
@@ -454,9 +458,9 @@ agent_memory_evaluation/
 # 答案文件
 find data/runtime/answers/ -name "*.json"
 # 输出目录
-ls output/<timestamp>/answers.json reviews.json conversation.json benchmark.json
-# 生成可视化报告（自动打开浏览器）
-python scripts/view_conversation.py output/<timestamp>/conversation.json -o
+ls output/runs/<timestamp>/answers.json reviews.json conversation.json workload.json
+# 查看 workload / 对话报告
+python scripts/run_eval.py inspect-workload output/runs/<timestamp>/conversation.json
 ```
 
 ---

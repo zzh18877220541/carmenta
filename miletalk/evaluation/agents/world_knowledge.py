@@ -63,7 +63,7 @@ class WorldKnowledgeAgent:
     
     每个工具有独立的提示词文件，支持传入场景上下文。
 
-    支持 record/replay 模式，用于 benchmark 冻结：
+    支持 record/replay 模式，用于 workload 冻结：
     - record 模式（默认）：正常生成后将结果记录到 fixture store
     - replay 模式：优先从 fixture store 读取，无匹配时回退到 LLM
     """
@@ -97,7 +97,7 @@ class WorldKnowledgeAgent:
 
     @staticmethod
     def _normalize_tool_args(tool_args: Dict[str, Any]) -> str:
-        """稳定序列化 tool_args，用于 benchmark fixture 索引 key。"""
+        """稳定序列化 tool_args，用于 workload fixture 索引 key。"""
         try:
             return json.dumps(tool_args or {}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         except TypeError:
@@ -108,7 +108,7 @@ class WorldKnowledgeAgent:
         return f"{session_id}::{tool_name}::{self._normalize_tool_args(tool_args)}"
 
     def set_replay_fixtures(self, fixtures: List[Dict[str, Any]]) -> None:
-        """加载 benchmark 中的 world fixtures 并开启 replay 模式
+        """加载 workload 中的 world fixtures 并开启 replay 模式
 
         按 `session_id + tool_name + tool_args` 建索引，每个 key 维护独立 cursor。
         同一工具跨 session 或参数不同都不会串位。
@@ -133,7 +133,7 @@ class WorldKnowledgeAgent:
     def reset_record_mode(self) -> None:
         """切回 record 模式并清空历史 fixture。
 
-        同一 Python 进程里多次运行 pipeline 时，避免 benchmark 回放状态泄漏到下一次生成。
+        同一 Python 进程里多次运行 pipeline 时，避免 workload 回放状态泄漏到下一次生成。
         """
         self._replay_mode = False
         self._recorded_fixtures = []

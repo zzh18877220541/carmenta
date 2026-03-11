@@ -1,7 +1,7 @@
 """
-Benchmark HTML Report Generator
+Workload HTML Report Generator
 
-将 benchmark.json 转换为可审阅的单文件 HTML 报告。
+将 workload.json 转换为可审阅的单文件 HTML 报告。
 展示：元信息、用户档案、每个 script 的 schedule/stages/topics/case_metadata、
 ground truth 答案、导航事实和 world fixtures 统计。
 """
@@ -46,7 +46,7 @@ def _badge(text: str, color: str) -> str:
     )
 
 
-def generate_benchmark_html(bundle_data: Dict[str, Any], source_path: str = "") -> str:
+def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -> str:
     meta = bundle_data.get("metadata", {})
     config = meta.get("config", {})
     profile = bundle_data.get("user_profile", {})
@@ -79,7 +79,7 @@ def generate_benchmark_html(bundle_data: Dict[str, Any], source_path: str = "") 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Benchmark Report</title>
+<title>Workload Report</title>
 <style>
 :root {{
   --bg: #f8fafc; --card: #fff; --text: #1e293b; --muted: #64748b;
@@ -117,7 +117,7 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
 </style>
 </head>
 <body>
-<h1>Benchmark Report</h1>
+<h1>Workload Report</h1>
 <p class="meta">生成时间: {generated_at} | 源文件: {_esc(source_path)}</p>
 """)
 
@@ -336,9 +336,125 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
     return "\n".join(parts)
 
 
-def save_benchmark_html(bundle_data: Dict[str, Any], output_path: Path, source_path: str = "") -> Path:
+def save_workload_html(bundle_data: Dict[str, Any], output_path: Path, source_path: str = "") -> Path:
     output_path = Path(output_path)
-    html = generate_benchmark_html(bundle_data, source_path=source_path)
+    html = generate_workload_html(bundle_data, source_path=source_path)
     with open(output_path, "w", encoding="utf-8") as f:
         f.write(html)
     return output_path
+
+
+# ============================================================
+# CLI Summary (terminal output)
+# ============================================================
+
+_CLI_SCHEDULE_LABELS = {
+    "standard": "Standard",
+    "memory": "Memory",
+    "pre": "Pre",
+    "navigation": "Navigation",
+    "avoidance": "Avoidance",
+    "preference_reasoning": "Pref.Reasoning",
+}
+
+_CLI_CAPABILITY_LABELS = {
+    "C1": "精准检索",
+    "C2": "时间/状态推理",
+    "C3": "更新/版本管理",
+    "C4": "归纳/抽象推理",
+    "C5": "程序性学习",
+    "C6": "主动服务",
+    "C7": "校准/幻觉抵抗",
+}
+
+
+def cli_summary(data: Dict[str, Any], path: str) -> None:
+    """在终端输出 workload 结构化摘要。"""
+    meta = data.get("metadata", {})
+    config = meta.get("config", {})
+    profile = data.get("user_profile", {})
+    scripts = data.get("scripts", [])
+    nav_facts = data.get("navigation_facts", [])
+    world_fixtures = data.get("world_fixtures", [])
+    answers = data.get("answers", {})
+
+    total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
+    answer_total = sum(len(v) for v in answers.values() if isinstance(v, list))
+
+    print(f"\n{'='*60}")
+    print(f"  WORKLOAD SUMMARY")
+    print(f"{'='*60}")
+    print(f"  文件: {path}")
+    print(f"  版本: {meta.get('format_version', '?')}  |  创建: {meta.get('created_at', '?')[:19]}")
+    print(f"  描述: {meta.get('description', '-')}")
+    print(f"{'─'*60}")
+
+    name = profile.get("name", "?")
+    gender = profile.get("gender", "")
+    age = profile.get("age", "")
+    city = profile.get("city", "")
+    car = profile.get("car_model", "")
+    print(f"  用户: {name} ({gender}, {age}岁)  城市: {city}  车型: {car}")
+    print(f"{'─'*60}")
+
+    print(f"  Scripts: {len(scripts)}  |  Ground Truth: {answer_total}  |  Nav Facts: {len(nav_facts)}  |  Fixtures: {total_fixtures}")
+    print()
+
+    type_counts: Dict[str, int] = {}
+    for entry in scripts:
+        st = entry.get("script_json", {}).get("schedule", {}).get("schedule_type", "?")
+        type_counts[st] = type_counts.get(st, 0) + 1
+
+    print("  Schedule 类型分布:")
+    for st in sorted(type_counts, key=lambda x: type_counts[x], reverse=True):
+        label = _CLI_SCHEDULE_LABELS.get(st, st)
+        bar_len = int(type_counts[st] / len(scripts) * 30) if scripts else 0
+        pct = f"{type_counts[st] / len(scripts) * 100:.0f}%" if scripts else "0%"
+        print(f"    {label:<20s} {'█' * bar_len}{'░' * (30 - bar_len)} {type_counts[st]:>3d} ({pct})")
+
+    cap_counts: Dict[str, int] = {}
+    for entry in scripts:
+        cm = entry.get("script_json", {}).get("case_metadata") or {}
+        cap = cm.get("primary_capability", "")
+        if cap:
+            cap_counts[cap] = cap_counts.get(cap, 0) + 1
+
+    if cap_counts:
+        print()
+        print("  能力维度分布:")
+        for cap in sorted(cap_counts):
+            label = _CLI_CAPABILITY_LABELS.get(cap, cap)
+            print(f"    {cap} {label:<16s} {cap_counts[cap]:>3d}")
+
+    if answers:
+        print()
+        print("  Ground Truth 分布:")
+        for cat, items in answers.items():
+            if isinstance(items, list) and items:
+                print(f"    {cat:<20s} {len(items):>3d}")
+
+    print()
+    print(f"  {'─'*60}")
+    print(f"  {'#':<4s} {'Type':<18s} {'Scenario':<22s} {'Cap':<4s} {'Stages':<7s} {'Topics'}")
+    print(f"  {'─'*60}")
+    for entry in scripts:
+        sid = entry.get("session_id", "?")
+        sj = entry.get("script_json", {})
+        sched = sj.get("schedule", {})
+        st = sched.get("schedule_type", "?")
+        scenario = sched.get("scenario", {}).get("name", "?")
+        cm = sj.get("case_metadata") or {}
+        cap = cm.get("primary_capability", "")
+        stages = sj.get("stages", [])
+        topics = sj.get("topics", [])
+        label = _CLI_SCHEDULE_LABELS.get(st, st)
+
+        scenario_short = scenario[:20] + ".." if len(str(scenario)) > 22 else scenario
+        topics_str = ", ".join(topics[:3])
+        if len(topics) > 3:
+            topics_str += f" +{len(topics)-3}"
+
+        print(f"  {sid:<4} {label:<18s} {scenario_short:<22s} {cap:<4s} {len(stages):<7d} {topics_str}")
+
+    print(f"  {'─'*60}")
+    print()

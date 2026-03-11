@@ -20,8 +20,9 @@ from __future__ import annotations
 from pathlib import Path
 from datetime import datetime
 from typing import Optional, Dict, Any, Union
-import threading
+import copy
 import json
+import threading
 
 
 class OutputManager:
@@ -63,6 +64,7 @@ class OutputManager:
         base_dir: Union[str, Path] = "output",
         timestamp: Optional[str] = None,
         create_dirs: bool = True,
+        mode: str = "run",
     ):
         """初始化输出管理器
         
@@ -70,9 +72,11 @@ class OutputManager:
             base_dir: 输出基础目录
             timestamp: 自定义时间戳，格式 "yyyy-mm-dd-hh-mm-ss"。如果为 None，自动生成
             create_dirs: 是否立即创建目录结构
+            mode: "workload" 时输出到 base_dir/workloads/；"run" 时输出到 base_dir/runs/
         """
         self._lock = threading.Lock()
         self._base_dir = Path(base_dir)
+        self._mode = mode
         
         # 生成时间戳
         if timestamp is None:
@@ -80,8 +84,11 @@ class OutputManager:
         else:
             self._timestamp = timestamp
         
-        # 输出根目录
-        self._output_dir = self._base_dir / self._timestamp
+        # 输出根目录：workload 模式 -> workloads/；run 模式 -> runs/
+        if mode == "workload":
+            self._output_dir = self._base_dir / "workloads" / self._timestamp
+        else:
+            self._output_dir = self._base_dir / "runs" / self._timestamp
         
         # Agent 提示词计数器
         self._agent_counters: Dict[str, int] = {name: 0 for name in self.AGENT_NAMES}
@@ -532,29 +539,68 @@ class OutputManager:
         return summary
     
     @property
-    def benchmark_file(self) -> Path:
-        """benchmark bundle 文件路径"""
-        return self._output_dir / "benchmark.json"
+    def workload_file(self) -> Path:
+        """workload bundle 文件路径"""
+        return self._output_dir / "workload.json"
 
-    def save_benchmark(self, bundle) -> Path:
-        """保存 benchmark bundle 到输出目录，同时生成 HTML 报告
+    def save_workload(self, bundle) -> Path:
+        """保存 workload bundle 到输出目录，同时生成 HTML 报告
 
         Args:
-            bundle: BenchmarkBundle 实例
+            bundle: WorkloadBundle 实例
 
         Returns:
             保存的 JSON 文件路径
         """
         with self._lock:
-            json_path = bundle.save(self.benchmark_file)
+            json_path = bundle.save(self.workload_file)
             try:
-                from miletalk.presentation.benchmark_report import save_benchmark_html
-                html_path = self.benchmark_file.with_suffix(".html")
+                from miletalk.presentation.workload_report import save_workload_html
+                html_path = self.workload_file.with_suffix(".html")
                 bundle_data = bundle.model_dump(mode="json")
-                save_benchmark_html(bundle_data, html_path, source_path=str(json_path))
+                save_workload_html(bundle_data, html_path, source_path=str(json_path))
             except Exception:
                 pass
             return json_path
+
+    def save_run_manifest(
+        self,
+        run_mode: str,
+        assistant_type: str,
+        workload_path: Optional[str] = None,
+        checkpoint_parent: Optional[str] = None,
+        config_snapshot: Optional[Dict[str, Any]] = None,
+    ) -> Path:
+        """保存 run_manifest.json 到输出目录
+
+        Args:
+            run_mode: 运行模式，如 "eval", "live-eval", "resume", "replay"
+            assistant_type: 助手类型
+            workload_path: 可选的 workload 路径
+            checkpoint_parent: 可选的 checkpoint 父路径
+            config_snapshot: 可选的 pipeline 配置快照（会被深拷贝）
+
+        Returns:
+            保存的文件路径
+        """
+        with self._lock:
+            manifest = {
+                "run_id": self._timestamp,
+                "mode": run_mode,
+                "assistant_type": assistant_type,
+                "started_at": datetime.now().isoformat(),
+            }
+            if workload_path is not None:
+                manifest["workload_path"] = workload_path
+            if checkpoint_parent is not None:
+                manifest["checkpoint_parent"] = checkpoint_parent
+            if config_snapshot is not None:
+                manifest["config_snapshot"] = copy.deepcopy(config_snapshot)
+
+            file_path = self._output_dir / "run_manifest.json"
+            with file_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(manifest, indent=2, ensure_ascii=False))
+            return file_path
 
     def __repr__(self) -> str:
         return f"OutputManager(output_dir={self._output_dir})"

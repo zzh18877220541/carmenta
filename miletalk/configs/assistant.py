@@ -7,30 +7,38 @@
 """
 import os
 
+from miletalk.assistants.registry import get_assistant_spec, get_registered_assistant_types
+
 # ============================================================
 # 助手类型
 # ============================================================
 
-# 可选值: "carmenta" | "mem0" | "rag" | "letta" | "fullcontext" | "generic_api"
+# 可选值由 assistant registry 驱动
 ASSISTANT_TYPE = os.environ.get("MILETALK_ASSISTANT_TYPE", "carmenta")
+
+
+def _spec_defaults(assistant_type: str):
+    spec = get_assistant_spec(assistant_type)
+    config = spec.build_default_config()
+    return (
+        config.get("api_endpoint"),
+        config.get("user_id"),
+        config.get("timeout"),
+    )
 
 
 # ============================================================
 # Mem0 配置（仅当 ASSISTANT_TYPE = "mem0" 时使用）
 # ============================================================
 
-MEM0_API_ENDPOINT = "http://localhost:8001"
-MEM0_USER_ID = "eval_user"
-MEM0_TIMEOUT = 60.0
+MEM0_API_ENDPOINT, MEM0_USER_ID, MEM0_TIMEOUT = _spec_defaults("mem0")
 
 
 # ============================================================
 # RAG 配置（仅当 ASSISTANT_TYPE = "rag" 时使用）
 # ============================================================
 
-RAG_API_ENDPOINT = "http://localhost:8002"
-RAG_USER_ID = "eval_user"
-RAG_TIMEOUT = 60.0
+RAG_API_ENDPOINT, RAG_USER_ID, RAG_TIMEOUT = _spec_defaults("rag")
 
 # RAG v2 — 以下通过环境变量控制，此处仅做文档说明
 # RAG_EMBEDDING_BACKEND: openai (默认) | bge
@@ -46,18 +54,21 @@ RAG_TIMEOUT = 60.0
 # Letta 配置（仅当 ASSISTANT_TYPE = "letta" 时使用）
 # ============================================================
 
-LETTA_API_ENDPOINT = "http://localhost:8003"
-LETTA_USER_ID = "eval_user"
-LETTA_TIMEOUT = 120.0  # Letta Agent 创建可能较慢
+LETTA_API_ENDPOINT, LETTA_USER_ID, LETTA_TIMEOUT = _spec_defaults("letta")
 
 
 # ============================================================
 # Full Context 配置（仅当 ASSISTANT_TYPE = "fullcontext" 时使用）
 # ============================================================
 
-FULLCONTEXT_API_ENDPOINT = "http://localhost:8004"
-FULLCONTEXT_USER_ID = "eval_user"
-FULLCONTEXT_TIMEOUT = 120.0  # 全量上下文可能较慢
+FULLCONTEXT_API_ENDPOINT, FULLCONTEXT_USER_ID, FULLCONTEXT_TIMEOUT = _spec_defaults("fullcontext")
+
+
+# ============================================================
+# Generic API 配置（仅当 ASSISTANT_TYPE = "generic_api" 时使用）
+# ============================================================
+
+GENERIC_API_ENDPOINT, GENERIC_API_USER_ID, GENERIC_API_TIMEOUT = _spec_defaults("generic_api")
 
 
 # ============================================================
@@ -72,41 +83,12 @@ def get_assistant_config(assistant_type: str = None) -> dict:
         assistant_type: 显式指定助手类型，为 None 时使用模块级 ASSISTANT_TYPE
     """
     at = assistant_type or ASSISTANT_TYPE
-
+    spec = get_assistant_spec(at)
+    config = spec.build_default_config()
     if at == "carmenta":
-        return {}
+        # 评测默认关闭 skills，避免 specialist scaffold 干扰 workload。
+        config.setdefault("enable_skills", False)
+    return config
 
-    elif at == "mem0":
-        return {
-            "api_endpoint": MEM0_API_ENDPOINT,
-            "user_id": MEM0_USER_ID,
-            "timeout": MEM0_TIMEOUT,
-            "assistant_name": "mem0",
-        }
 
-    elif at == "rag":
-        return {
-            "api_endpoint": RAG_API_ENDPOINT,
-            "user_id": RAG_USER_ID,
-            "timeout": RAG_TIMEOUT,
-            "assistant_name": "rag",
-        }
-
-    elif at == "letta":
-        return {
-            "api_endpoint": LETTA_API_ENDPOINT,
-            "user_id": LETTA_USER_ID,
-            "timeout": LETTA_TIMEOUT,
-            "assistant_name": "letta",
-        }
-
-    elif at == "fullcontext":
-        return {
-            "api_endpoint": FULLCONTEXT_API_ENDPOINT,
-            "user_id": FULLCONTEXT_USER_ID,
-            "timeout": FULLCONTEXT_TIMEOUT,
-            "assistant_name": "fullcontext",
-        }
-
-    else:
-        raise ValueError(f"Unknown assistant type: {at}")
+SUPPORTED_ASSISTANT_TYPES = get_registered_assistant_types()

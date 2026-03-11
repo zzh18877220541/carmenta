@@ -1,11 +1,11 @@
 """
 流水线配置
 
-支持两种运行 profile：
+支持两种 workload profile：
 - smoke: 冒烟测试，最小规模快速验证流水线是否跑通
 - production: 正式测试，完整规模覆盖所有记忆类型
 
-切换方式：修改下方 PIPELINE_PROFILE 的值。
+切换方式：修改下方 WORKLOAD_PROFILE 的值。
 """
 from .paths import OUTPUT_DIR
 
@@ -14,14 +14,14 @@ from .paths import OUTPUT_DIR
 # 当前 Profile（修改这里切换）
 # ============================================================
 
-PIPELINE_PROFILE = "production"  # "smoke" | "production"
+WORKLOAD_PROFILE = "production"  # "smoke" | "production"
 
 
 # ============================================================
 # Profile 定义
 # ============================================================
 
-PIPELINE_PROFILES = {
+WORKLOAD_PROFILES = {
     # ── 功能测试：小规模但覆盖所有记忆类型 + 保底 ──
     "test": {
         "NUMBER_OF_GROUPS": 15,
@@ -39,6 +39,12 @@ PIPELINE_PROFILES = {
         },
         "ENABLE_CHECKPOINT": False,
         "CHECKPOINT_INTERVAL": 999,
+        "PACKAGE_TARGETS": {
+            "preference_recall": 1,
+            "procedural_recall": 0,
+            "preference_update": 0,
+            "procedural_update": 0,
+        },
     },
 
     # ── 冒烟测试：快速验证流水线能否跑通 ──
@@ -53,6 +59,12 @@ PIPELINE_PROFILES = {
         "GUARANTEE_CONFIG": {},
         "ENABLE_CHECKPOINT": False,      # 冒烟不需要断点
         "CHECKPOINT_INTERVAL": 999,
+        "PACKAGE_TARGETS": {
+            "preference_recall": 0,
+            "procedural_recall": 1,
+            "preference_update": 0,
+            "procedural_update": 0,
+        },
     },
 
     # ── 正式测试：完整覆盖所有记忆类型 ──
@@ -72,6 +84,12 @@ PIPELINE_PROFILES = {
         },
         "ENABLE_CHECKPOINT": True,
         "CHECKPOINT_INTERVAL": 1,
+        "PACKAGE_TARGETS": {
+            "preference_recall": 1,
+            "procedural_recall": 1,
+            "preference_update": 1,
+            "procedural_update": 1,
+        },
     },
 }
 
@@ -80,11 +98,11 @@ PIPELINE_PROFILES = {
 # 加载 Profile
 # ============================================================
 
-_profile = PIPELINE_PROFILES.get(PIPELINE_PROFILE)
+_profile = WORKLOAD_PROFILES.get(WORKLOAD_PROFILE)
 if _profile is None:
     raise ValueError(
-        f"未知的 PIPELINE_PROFILE: '{PIPELINE_PROFILE}'，"
-        f"可选值: {list(PIPELINE_PROFILES.keys())}"
+        f"未知的 WORKLOAD_PROFILE: '{WORKLOAD_PROFILE}'，"
+        f"可选值: {list(WORKLOAD_PROFILES.keys())}"
     )
 
 
@@ -102,6 +120,7 @@ ENABLE_GUARANTEE = _profile["ENABLE_GUARANTEE"]
 GUARANTEE_CONFIG = _profile["GUARANTEE_CONFIG"]
 ENABLE_CHECKPOINT = _profile["ENABLE_CHECKPOINT"]
 CHECKPOINT_INTERVAL = _profile["CHECKPOINT_INTERVAL"]
+PACKAGE_TARGETS = _profile["PACKAGE_TARGETS"]
 
 
 # ============================================================
@@ -113,6 +132,7 @@ MAX_SCENARIO_VALIDATION_RETRIES = 10    # 场景验证最大重试次数
 NAVIGATION_WAIT_TIMEOUT = 30.0          # 导航脚本阻塞等待超时（秒）
 NAVIGATION_LINK_RANGE = (1, 7)          # 导航回忆时间范围（天）
 REASONING_SUB_PREF_RANGE = (2, 4)       # 偏好推理子偏好数量范围
+SCRIPT_PRODUCER_MAX_LOOKAHEAD = 1       # Producer 最多领先多少个未完成 script
 
 # 会话质量检测
 REPETITION_THRESHOLD = 0.85   # 重复检测相似度阈值

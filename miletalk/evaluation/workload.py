@@ -1,5 +1,5 @@
 """
-Benchmark Bundle - 冻结的评测基准
+Workload Bundle - 冻结的评测基准
 
 将 scheduler -> screenwriter -> location_planner 的在线生成产物
 序列化为静态结构化 manifest，保证不同助手在同一份 workload 上测试。
@@ -13,11 +13,11 @@ Bundle 包含：
 
 用法：
     # 生成阶段 —— 在 pipeline 跑完 location_planner + populate_case_metadata 后导出
-    bundle = BenchmarkBundle.from_pipeline(user_profile, scripts, config)
-    bundle.save(Path("benchmarks/v1.json"))
+    bundle = WorkloadBundle.from_pipeline(user_profile, scripts, config)
+    bundle.save(Path("workloads/v1.json"))
 
     # 执行阶段 —— 任何助手直接消费
-    bundle = BenchmarkBundle.load(Path("benchmarks/v1.json"))
+    bundle = WorkloadBundle.load(Path("workloads/v1.json"))
     for entry in bundle.scripts:
         script = entry.to_script()
         ...
@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
-BENCHMARK_FORMAT_VERSION = "1.0"
+WORKLOAD_FORMAT_VERSION = "1.0"
 
 
 # ============================================================
@@ -67,10 +67,10 @@ class NavigationFact(BaseModel):
 
 
 # ============================================================
-# Benchmark Script Entry
+# Workload Script Entry
 # ============================================================
 
-class BenchmarkScriptEntry(BaseModel):
+class WorkloadScriptEntry(BaseModel):
     """bundle 中的一条 execution-ready script（JSON 友好）"""
     session_id: int
     script_json: Dict[str, Any] = Field(
@@ -106,7 +106,7 @@ class BenchmarkScriptEntry(BaseModel):
         schedule_cls = type_map.get(schedule_type)
         if schedule_cls is None:
             raise ValueError(
-                f"Unknown schedule_type '{schedule_type}' in benchmark script "
+                f"Unknown schedule_type '{schedule_type}' in workload script "
                 f"(session_id={self.session_id}). "
                 f"Known types: {list(type_map.keys())}"
             )
@@ -115,11 +115,11 @@ class BenchmarkScriptEntry(BaseModel):
 
 
 # ============================================================
-# Benchmark Metadata
+# Workload Metadata
 # ============================================================
 
-class BenchmarkConfig(BaseModel):
-    """生成 benchmark 时的配置快照"""
+class WorkloadConfig(BaseModel):
+    """生成 workload 时的配置快照"""
     number_of_groups: int = 0
     memory_ratio: float = 0.0
     navigation_ratio: float = 0.0
@@ -130,15 +130,15 @@ class BenchmarkConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class BenchmarkMetadata(BaseModel):
-    """benchmark 元信息"""
-    format_version: str = BENCHMARK_FORMAT_VERSION
+class WorkloadMetadata(BaseModel):
+    """workload 元信息"""
+    format_version: str = WORKLOAD_FORMAT_VERSION
     created_at: str = Field(default_factory=lambda: datetime.now().isoformat())
     language: str = "zh"
     seed: Optional[int] = None
     generator_version: str = ""
     description: str = ""
-    config: BenchmarkConfig = Field(default_factory=BenchmarkConfig)
+    config: WorkloadConfig = Field(default_factory=WorkloadConfig)
     model_config = ConfigDict(extra="forbid")
 
 
@@ -146,11 +146,11 @@ class BenchmarkMetadata(BaseModel):
 # Top-level Bundle
 # ============================================================
 
-class BenchmarkBundle(BaseModel):
-    """顶层 benchmark bundle，包含一次评测所需的全部静态信息"""
-    metadata: BenchmarkMetadata = Field(default_factory=BenchmarkMetadata)
+class WorkloadBundle(BaseModel):
+    """顶层 workload bundle，包含一次评测所需的全部静态信息"""
+    metadata: WorkloadMetadata = Field(default_factory=WorkloadMetadata)
     user_profile: Dict[str, Any] = Field(default_factory=dict)
-    scripts: List[BenchmarkScriptEntry] = Field(default_factory=list)
+    scripts: List[WorkloadScriptEntry] = Field(default_factory=list)
     navigation_facts: List[NavigationFact] = Field(default_factory=list)
     world_fixtures: List[SessionWorldFixtures] = Field(default_factory=list)
     answers: Dict[str, Any] = Field(
@@ -162,7 +162,7 @@ class BenchmarkBundle(BaseModel):
     # ---- 序列化 ----
 
     def save(self, path: Path) -> Path:
-        """保存 benchmark bundle 到 JSON 文件"""
+        """保存 workload bundle 到 JSON 文件"""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         content = json.dumps(
@@ -175,8 +175,8 @@ class BenchmarkBundle(BaseModel):
         return path
 
     @classmethod
-    def load(cls, path: Path) -> "BenchmarkBundle":
-        """从 JSON 文件加载 benchmark bundle"""
+    def load(cls, path: Path) -> "WorkloadBundle":
+        """从 JSON 文件加载 workload bundle"""
         path = Path(path)
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -196,7 +196,7 @@ class BenchmarkBundle(BaseModel):
         answers: Optional[Dict[str, Any]] = None,
         seed: Optional[int] = None,
         description: str = "",
-    ) -> "BenchmarkBundle":
+    ) -> "WorkloadBundle":
         """
         从 pipeline 运行态构建 bundle。
 
@@ -216,22 +216,22 @@ class BenchmarkBundle(BaseModel):
             else dict(user_profile)
         )
 
-        entries: List[BenchmarkScriptEntry] = []
+        entries: List[WorkloadScriptEntry] = []
         for sid in sorted(scripts_by_session.keys()):
             script = scripts_by_session[sid]
             if hasattr(script, "model_dump"):
                 script_json = script.model_dump(mode="json", serialize_as_any=True)
             else:
                 script_json = dict(script)
-            entries.append(BenchmarkScriptEntry(session_id=sid, script_json=script_json))
+            entries.append(WorkloadScriptEntry(session_id=sid, script_json=script_json))
 
         if config:
-            filtered = {k: v for k, v in config.items() if k in BenchmarkConfig.model_fields}
-            bench_config = BenchmarkConfig.model_validate(filtered)
+            filtered = {k: v for k, v in config.items() if k in WorkloadConfig.model_fields}
+            bench_config = WorkloadConfig.model_validate(filtered)
         else:
-            bench_config = BenchmarkConfig()
+            bench_config = WorkloadConfig()
 
-        metadata = BenchmarkMetadata(
+        metadata = WorkloadMetadata(
             seed=seed,
             description=description,
             config=bench_config,

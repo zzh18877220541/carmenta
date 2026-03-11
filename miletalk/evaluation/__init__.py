@@ -27,7 +27,7 @@ __all__ = [
     "generate_pipeline",
     "script_schedule_factory",
     "ScriptScheduleFactory",
-    "BenchmarkBundle",
+    "WorkloadBundle",
 ]
 
 
@@ -50,8 +50,8 @@ def __getattr__(name: str):
         }
         return exports[name]
 
-    if name == "BenchmarkBundle":
-        from miletalk.evaluation.benchmark import BenchmarkBundle
-        return BenchmarkBundle
+    if name == "WorkloadBundle":
+        from miletalk.evaluation.workload import WorkloadBundle
+        return WorkloadBundle
 
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
