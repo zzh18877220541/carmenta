@@ -1,7 +1,7 @@
 services:
   mem0-assistant:
     volumes:
-      - .:/app
+      - ..:/app
     working_dir: /app
     environment:
       - PYTHONPATH=/app
@@ -19,7 +19,7 @@ services:
 
   rag-assistant:
     volumes:
-      - .:/app
+      - ..:/app
     working_dir: /app
     environment:
       - PYTHONPATH=/app

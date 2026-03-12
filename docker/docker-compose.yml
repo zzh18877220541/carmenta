@@ -1,15 +1,15 @@
 # MileTalk 多记忆系统 Docker Compose 配置
 #
 # 使用方式:
-#   启动 mem0: docker-compose --env-file .env.mem0 up -d mem0-assistant
-#   查看日志: docker-compose logs -f mem0-assistant
-#   停止: docker-compose down
+#   启动 mem0: docker-compose -f docker/docker-compose.yml --env-file .env.mem0 up -d mem0-assistant
+#   查看日志: docker-compose -f docker/docker-compose.yml logs -f mem0-assistant
+#   停止: docker-compose -f docker/docker-compose.yml down
 
 services:
   # Mem0 记忆助手
   mem0-assistant:
     build:
-      context: .
+      context: ..
       dockerfile: miletalk/assistants/mem0/Dockerfile
     ports:
       - "8001:8001"
@@ -44,7 +44,7 @@ services:
   # RAG 助手（基于向量检索，使用 Qwen3-Embedding-8B）
   rag-assistant:
     build:
-      context: .
+      context: ..
       dockerfile: miletalk/assistants/rag/Dockerfile
     ports:
       - "8002:8002"
