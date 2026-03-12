@@ -615,8 +615,6 @@ class EvaluationPipeline:
             user_profile.home_address or "",
             user_profile.work_address or "",
         ]
-        for place in user_profile.frequent_places or []:
-            candidates.append(place.get("address", ""))
 
         for city in SUPPORTED_CITIES:
             for text in candidates:
@@ -978,7 +976,6 @@ class EvaluationPipeline:
         
         answer = ScheduleAnswer(
             pre_schedule_id=schedule.id,
-            trigger_date=memory_topic_time.date() if memory_topic_time else datetime.now().date(),
             sourced_texts=user_texts,
             pre_memories_description=", ".join([m.name for m in pre_memories]) if pre_memories else "",
             memory_topic_time=memory_topic_time or datetime.now(),
@@ -1007,7 +1004,6 @@ class EvaluationPipeline:
             update_id=str(_uuid.uuid4()),
             update_category=ctx.update_category,
             target_id=ctx.update_setup_id,
-            base_ref=ctx.update_setup_id,
             topic_name=topic_name,
             topic_description=topic_description,
             old_sourced_texts=old_sourced_texts,
@@ -1136,18 +1132,27 @@ class EvaluationPipeline:
             return
         
         ctx.setup_topic_id = get_preference_setup_topic_id(ctx.script.topics)
-        from miletalk.core.answer_store import get_procedural_setup_topic_id, get_procedural_recall_setup_id, _find_update_or_verify_setup_id
+        from miletalk.core.answer_store import get_procedural_setup_topic_id
         ctx.procedural_setup_topic_id = get_procedural_setup_topic_id(ctx.script.topics)
 
-        update_setup_id = _find_update_or_verify_setup_id(ctx.script.topics)
-        if update_setup_id and any(tid.endswith("_update") for tid in ctx.script.topics):
-            ctx.update_setup_id = update_setup_id
-            ctx.update_category = "preference" if update_setup_id.startswith("pref_") else "procedural"
+        primary_binding = get_primary_test_binding(ctx.script)
+        if (
+            primary_binding is not None
+            and getattr(primary_binding, "payload_kind", None) in {"preference", "procedural"}
+            and getattr(primary_binding, "lifecycle_stage", None) == "update"
+            and getattr(primary_binding, "topic_id", None)
+        ):
+            ctx.update_setup_id = primary_binding.topic_id
+            ctx.update_category = primary_binding.payload_kind
 
         # 程序性记忆 recall：注入工作流原文
-        proc_recall_setup_id = get_procedural_recall_setup_id(ctx.script.topics)
-        if proc_recall_setup_id:
-            proc_truth = self.answer_store.resolve_effective_truth("procedural", proc_recall_setup_id)
+        if (
+            primary_binding is not None
+            and getattr(primary_binding, "payload_kind", None) == "procedural"
+            and getattr(primary_binding, "lifecycle_stage", None) == "recall"
+            and getattr(primary_binding, "topic_id", None)
+        ):
+            proc_truth = self.answer_store.resolve_effective_truth("procedural", primary_binding.topic_id)
             if proc_truth:
                 procedure_text = "\n".join([st.text for st in proc_truth.sourced_texts])
                 ctx.scenario_info["description"] += (
@@ -1331,7 +1336,9 @@ class EvaluationPipeline:
             return
         if is_trigger_stage(
             stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
-            script_topics=ctx.script.topics, schedule_type=ctx.schedule.schedule_type,
+            script_topics=ctx.script.topics,
+            schedule_type=ctx.schedule.schedule_type,
+            primary_binding=get_primary_test_binding(ctx.script),
         ):
             # procedural_implicit 阶段：不传递 ground truth 给用户，防止信息泄露。
             # 该阶段仍是 trigger（reviewer 会评分），但 user agent 不应知道流程步骤。
@@ -1467,7 +1474,6 @@ class EvaluationPipeline:
         if not session.script:
             return
 
-        from miletalk.core.answer_store import get_preference_recall_setup_id, get_procedural_recall_setup_id
         from miletalk.core.preference_manager import (
             get_preference_topic_manager,
             get_procedural_topic_manager,
@@ -1485,21 +1491,22 @@ class EvaluationPipeline:
             if topic_id in proc_manager._topics:
                 proc_manager.unlock(topic_id)
 
-        pref_setup_id = get_preference_recall_setup_id(session.script.topics)
-        if pref_setup_id:
-            pref_manager.mark_recalled(pref_setup_id)
-
-        proc_setup_id = get_procedural_recall_setup_id(session.script.topics)
-        if proc_setup_id:
-            proc_manager.mark_recalled(proc_setup_id)
-
-        for topic_id in session.script.topics:
-            if topic_id.endswith("_update"):
-                setup_id = topic_id.removesuffix("_update")
-                if setup_id in pref_manager._topics:
-                    pref_manager.mark_updated(setup_id)
-                elif setup_id in proc_manager._topics:
-                    proc_manager.mark_updated(setup_id)
+        for binding in get_test_bindings(session.script):
+            payload_kind = getattr(binding, "payload_kind", None)
+            lifecycle_stage = getattr(binding, "lifecycle_stage", None)
+            topic_id = getattr(binding, "topic_id", None)
+            if not topic_id or payload_kind not in {"preference", "procedural"}:
+                continue
+            if lifecycle_stage == "recall" and getattr(binding, "is_primary", False):
+                if payload_kind == "preference" and topic_id in pref_manager._topics:
+                    pref_manager.mark_recalled(topic_id)
+                if payload_kind == "procedural" and topic_id in proc_manager._topics:
+                    proc_manager.mark_recalled(topic_id)
+            if lifecycle_stage == "update" and getattr(binding, "is_primary", False):
+                if payload_kind == "preference" and topic_id in pref_manager._topics:
+                    pref_manager.mark_updated(topic_id)
+                if payload_kind == "procedural" and topic_id in proc_manager._topics:
+                    proc_manager.mark_updated(topic_id)
     
     # ========== generate_session 编排方法 ==========
     

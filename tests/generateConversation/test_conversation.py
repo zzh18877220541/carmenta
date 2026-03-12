@@ -161,17 +161,6 @@ def describe_user_profile(profile: "UserProfile") -> None:
     log_print(f"  家庭住址: {profile.home_address}", "detail")
     log_print(f"  工作地址: {profile.work_address if profile.work_address else '未设置'}", "detail")
     
-    # 常去地点
-    log_print("\n【常去地点】", "info")
-    if profile.frequent_places:
-        for i, place in enumerate(profile.frequent_places, 1):
-            name = place.get('name', '未知')
-            address = place.get('address', '未知')
-            log_print(f"  {i}. {name}", "detail")
-            log_print(f"     地址: {address}", "detail")
-    else:
-        log_print("  (无)", "detail")
-    
     # 偏好信息
     log_print("\n【偏好信息】", "info")
     log_print(f"  音乐偏好: {profile.music_preference if profile.music_preference else '未设置'}", "detail")

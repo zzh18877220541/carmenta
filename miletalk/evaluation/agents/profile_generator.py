@@ -3,7 +3,7 @@ ProfileGenerator Agent - 用户档案生成智能体
 
 采用两阶段生成策略：
 1. LLM 生成基本信息（姓名、年龄、职业、偏好等）和选择城市
-2. AddressProvider 提供真实地址数据（家庭住址、工作地址、常去地点）
+2. AddressProvider 提供真实地址数据（家庭住址、工作地址）
 
 这样既保证了人物设定的多样性和一致性，又确保了地址的真实性。
 """
@@ -139,20 +139,6 @@ class ProfileGeneratorAgent:
                         address_type=t("addr_office"),
                         name=office.name,
                         address=office.to_named_address(),
-                    )
-        
-        # 获取常去地点
-        frequent_count = len(profile_data.get("frequent_places", [])) or 3
-        places = self.address_provider.get_frequent_places(city, count=frequent_count)
-        if places:
-            profile_data["frequent_places"] = [p.to_dict() for p in places]
-            for place in places:
-                address_count += 1
-                if formatter and hasattr(formatter, 'address_selection_result'):
-                    formatter.address_selection_result(
-                        address_type=place.type_name,  # 类型名称（如：电影院）
-                        name=place.name,               # POI 名称（如：CGV影城）
-                        address=place.to_full_address(),
                     )
         
         # 获取孩子学校地址（如果有孩子）

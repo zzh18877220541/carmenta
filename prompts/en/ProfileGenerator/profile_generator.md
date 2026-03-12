@@ -25,9 +25,6 @@ Must include the following fields:
 ### Address Information
 - **home_address**: Home address (full address: city + district + street + residential complex)
 - **work_address**: Work address (optional, city + district + street + office building/company)
-- **frequent_places**: List of frequently visited places (2-5 locations)
-  - Each location includes name and address
-  - Examples: gym, supermarket, parents' home, friend's home, restaurant, etc.
 
 ### Preference Information (Optional)
 - **music_preference**: Music preference (e.g., pop music, classical music, rock, etc.)
@@ -57,11 +54,6 @@ Must include the following fields:
   "age": 28,
   "home_address": "北京市朝阳区建外大街1号国贸公寓",
   "work_address": "北京市海淀区中关村大街1号科技园",
-  "frequent_places": [
-    {{"name": "Gym", "address": "北京市朝阳区国贸商城地下一层"}},
-    {{"name": "Starbucks", "address": "北京市朝阳区建外SOHO西塔一层"}},
-    {{"name": "Parents' home", "address": "北京市西城区新街口外大街28号"}}
-  ],
   "music_preference": "Pop music and electronic music",
   "driving_style": "Rather aggressive, likes to overtake",
   "car_model": "Tesla Model 3",
@@ -82,11 +74,6 @@ Must include the following fields:
   "age": 42,
   "home_address": "上海市浦东新区世纪大道88号金茂大厦",
   "work_address": "上海市黄浦区南京东路100号商务楼",
-  "frequent_places": [
-    {{"name": "Golf course", "address": "上海市闵行区虹桥路3999号"}},
-    {{"name": "In-laws' home", "address": "上海市静安区南京西路1266号"}},
-    {{"name": "Business restaurant", "address": "上海市黄浦区外滩18号"}}
-  ],
   "music_preference": "Classical music and light music",
   "driving_style": "Steady, values safety",
   "car_model": "Mercedes-Benz E-Class",
@@ -109,11 +96,6 @@ Must include the following fields:
   "age": 35,
   "home_address": "深圳市南山区科技园南区粤海街道",
   "work_address": "深圳市福田区福华三路卓越世纪中心",
-  "frequent_places": [
-    {{"name": "Yoga studio", "address": "深圳市南山区海岸城购物中心三楼"}},
-    {{"name": "Supermarket", "address": "深圳市南山区科技园沃尔玛"}},
-    {{"name": "Beauty salon", "address": "深圳市南山区海德三道天利中央商务广场"}}
-  ],
   "music_preference": "Folk music and light music",
   "driving_style": "Cautious, doesn't like driving fast",
   "car_model": "BMW X3",

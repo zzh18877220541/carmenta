@@ -9,7 +9,7 @@ Letta 协议兼容服务器 - 基于 Letta (MemGPT) 的有状态记忆助手
 启动：python server.py
 或者：uvicorn server:app --host 0.0.0.0 --port 8003
 
-环境变量（通过 .env.letta 配置）：
+环境变量（通过 .env 配置）：
 - LETTA_API_KEY: Letta Cloud API Key（必需）
 - LETTA_MODEL: Letta 使用的模型（默认 openai/gpt-4o-mini）
 - LETTA_BASE_URL: Letta 自托管地址（可选，默认使用 Cloud）

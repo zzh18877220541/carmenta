@@ -30,8 +30,9 @@ def _create_protocol_assistant(assistant_type: AssistantType, **kwargs):
     api_endpoint = merged_kwargs.get("api_endpoint", spec.default_endpoint)
 
     if spec.env_file_name:
-        server_script = _PROJECT_ROOT / "miletalk" / "assistants" / spec.type_name / "server.py"
-        env_file = _PROJECT_ROOT / spec.env_file_name
+        assistant_dir = _PROJECT_ROOT / "miletalk" / "assistants" / spec.type_name
+        server_script = assistant_dir / "server.py"
+        env_file = assistant_dir / spec.env_file_name
         if not ensure_server_running(
             name=spec.assistant_name,
             server_script=server_script,
@@ -40,7 +41,7 @@ def _create_protocol_assistant(assistant_type: AssistantType, **kwargs):
         ):
             raise RuntimeError(
                 f"{spec.display_name} 服务器无法启动或连接 ({api_endpoint})。"
-                f"请检查 {spec.env_file_name} 配置或手动运行: {spec.startup_command}"
+                f"请检查 miletalk/assistants/{spec.type_name}/{spec.env_file_name} 配置或手动运行: {spec.startup_command}"
             )
 
     from miletalk.assistants.generic.adapter import GenericAPIAdapter

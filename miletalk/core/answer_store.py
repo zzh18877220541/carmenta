@@ -48,7 +48,6 @@ class SourcedText(BaseModel):
 class ScheduleAnswer(BaseModel):
     """日程答案 - 保存 pre_memories 阶段的用户原文"""
     pre_schedule_id: str                  # PreSchedule.id（用作文件名）
-    trigger_date: date                    # memory_topic_time 的日期（信息字段）
     sourced_texts: List[SourcedText]      # 带溯源的文本列表
     pre_memories_description: str         # pre_memories 的描述
     memory_topic_time: datetime           # 事件发生时间
@@ -94,7 +93,6 @@ class MemoryUpdateAnswer(BaseModel):
     update_id: str
     update_category: Literal["preference", "procedural"]
     target_id: str
-    base_ref: str
     topic_name: str
     topic_description: str
     old_sourced_texts: List[SourcedText]
@@ -122,7 +120,6 @@ class ResolvedTruthVersions(BaseModel):
     target_id: str
     update_category: Literal["preference", "procedural"]
     base: Optional[ResolvedTruth] = None
-    past: Optional[ResolvedTruth] = None
     current: Optional[ResolvedTruth] = None
     model_config = ConfigDict(extra="forbid")
 
@@ -343,13 +340,11 @@ class AnswerStore:
             return None
 
         current_truth = self._build_resolved_truth_from_update(updates[-1]) if updates else base_truth
-        past_truth = base_truth if updates else None
 
         return ResolvedTruthVersions(
             target_id=target_id,
             update_category=update_category,
             base=base_truth,
-            past=past_truth,
             current=current_truth,
         )
 
@@ -640,6 +635,7 @@ def is_trigger_stage(
     scenario_id: str,
     script_topics: List[str],
     schedule_type: "ScheduleType",
+    primary_binding: Optional["SessionTestBinding"] = None,
 ) -> bool:
     """判断一个 stage 是否是触发阶段（trigger stage）
     
@@ -665,6 +661,34 @@ def is_trigger_stage(
     if not stage_desc:
         return False
     
+    if primary_binding is not None:
+        payload_kind = getattr(primary_binding, "payload_kind", None)
+        lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
+        s = stage_desc.strip()
+        if payload_kind in {"reasoning", "navigation"}:
+            return True
+        if payload_kind == "schedule":
+            return s.startswith(MEMORY_TOPIC_PREFIX) or scenario_id.startswith("scene_temporal_")
+        if payload_kind == "preference":
+            if lifecycle_stage == "recall":
+                return s.startswith(PREFERENCE_PREFIX)
+            if lifecycle_stage == "update":
+                return s.startswith(MEMORY_UPDATE_PREFIX)
+            if lifecycle_stage == "verify":
+                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+            return False
+        if payload_kind == "procedural":
+            if lifecycle_stage == "recall":
+                return s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX)
+            if lifecycle_stage == "update":
+                return s.startswith(MEMORY_UPDATE_PREFIX)
+            if lifecycle_stage == "verify":
+                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+            return False
+        if payload_kind == "avoidance":
+            return s.startswith(AVOIDANCE_PREFIX)
+        return False
+
     # PreferenceReasoningSchedule: 整个 session 都是触发
     if schedule_type == _ST.PREFERENCE_REASONING:
         return True
@@ -714,22 +738,22 @@ def resolve_ground_truth_for_user(
         return None
     
     schedule = script.schedule
+    primary_binding = get_primary_test_binding(script)
+    payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
+    lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None) if primary_binding else None
+    topic_id = getattr(primary_binding, "topic_id", None) if primary_binding else None
 
-    update_setup_id = _find_update_or_verify_setup_id(script.topics)
-    if update_setup_id:
-        category = "preference" if update_setup_id.startswith("pref_") else "procedural"
-        versions = answer_store.resolve_truth_versions(category, update_setup_id)
+    if payload_kind in {"preference", "procedural"} and topic_id and lifecycle_stage in {"update", "verify"}:
+        versions = answer_store.resolve_truth_versions(payload_kind, topic_id)
         if versions and versions.current:
             current_text = "\n".join([st.text for st in versions.current.sourced_texts])
-            past_text = "\n".join([st.text for st in versions.past.sourced_texts]) if versions.past else ""
-
-            is_update = any(tid.endswith("_update") for tid in script.topics)
-            if is_update:
+            base_text = "\n".join([st.text for st in versions.base.sourced_texts]) if versions.base else ""
+            if lifecycle_stage == "update":
                 return (
-                    f"你之前的旧习惯是：{past_text}。"
+                    f"你之前的旧习惯是：{base_text}。"
                     f"这次需要自然表达一个新的当前值。"
                 )
-            return f"你过去的值是：{past_text}。你现在的值是：{current_text}。"
+            return f"你过去的值是：{base_text}。你现在的值是：{current_text}。"
 
     # Case 1: MemorySchedule → 日程/程序性/时间冲突记忆
     if schedule.schedule_type == _ST.MEMORY:
@@ -753,9 +777,8 @@ def resolve_ground_truth_for_user(
                     )
     
     # Case 2: preference_recall → 偏好回忆
-    setup_id = get_preference_recall_setup_id(script.topics)
-    if setup_id:
-        truth = answer_store.resolve_effective_truth("preference", setup_id)
+    if payload_kind == "preference" and topic_id and lifecycle_stage == "recall":
+        truth = answer_store.resolve_effective_truth("preference", topic_id)
         if truth:
             user_texts = "\n".join([st.text for st in truth.sourced_texts])
             return (
@@ -764,9 +787,8 @@ def resolve_ground_truth_for_user(
             )
     
     # Case 2.5: procedural_recall → 程序性记忆回忆
-    proc_setup_id = get_procedural_recall_setup_id(script.topics)
-    if proc_setup_id:
-        truth = answer_store.resolve_effective_truth("procedural", proc_setup_id)
+    if payload_kind == "procedural" and topic_id and lifecycle_stage == "recall":
+        truth = answer_store.resolve_effective_truth("procedural", topic_id)
         if truth:
             user_texts = "\n".join([st.text for st in truth.sourced_texts])
             return (

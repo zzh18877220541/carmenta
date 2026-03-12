@@ -175,10 +175,6 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
     for label, val in profile_rows:
         if val and str(val).strip() and str(val).strip() != "(岁)":
             parts.append(f'<tr><th style="width:120px">{label}</th><td>{_esc(val)}</td></tr>')
-    places = profile.get("frequent_places", [])
-    if places:
-        place_str = ", ".join(p.get("name", "") for p in places if p.get("name"))
-        parts.append(f'<tr><th>常去地点</th><td>{_esc(place_str)}</td></tr>')
     parts.append('</table></div>')
 
     # ==================== Schedule Type Distribution ====================
@@ -281,11 +277,6 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             "correct": "时间正确",
             "expected_super_category": "期望超类别",
             "sub_preference_ids": "子偏好 IDs",
-            "forced_preference_topic_id": "指定偏好 topic",
-            "forced_preference_stage": "指定偏好阶段",
-            "forced_procedural_topic_id": "指定程序性 topic",
-            "forced_procedural_stage": "指定程序性阶段",
-            "procedural_trigger_mode": "程序性触发模式",
         }
         extra_rows = []
         for key, label in sched_keys.items():

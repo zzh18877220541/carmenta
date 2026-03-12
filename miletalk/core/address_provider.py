@@ -9,7 +9,6 @@
     provider = get_address_provider()
     home = provider.get_residential_address("杭州")
     work = provider.get_office_address("杭州")
-    places = provider.get_frequent_places("杭州", count=3)
 """
 
 from __future__ import annotations
@@ -116,20 +115,6 @@ class AddressProviderInterface(ABC):
         pass
     
     @abstractmethod
-    def get_frequent_places(self, city: str, count: int = 3) -> List[Address]:
-        """
-        获取常去地点列表
-        
-        Args:
-            city: 城市名称
-            count: 返回数量
-            
-        Returns:
-            Address 列表
-        """
-        pass
-    
-    @abstractmethod
     def search_poi_candidates(
         self,
         city: str,
@@ -171,9 +156,6 @@ class AMapAddressProvider(AddressProviderInterface):
         # 获取办公地址
         office = provider.get_office_address("上海")
         
-        # 获取常去地点
-        places = provider.get_frequent_places("北京", count=5)
-        
         # 搜索 POI
         restaurants = provider.search_poi_candidates(
             city="深圳",
@@ -182,19 +164,6 @@ class AMapAddressProvider(AddressProviderInterface):
             limit=10
         )
     """
-    
-    # 常去地点类型池
-    FREQUENT_PLACE_TYPES = [
-        ("gym", "健身房"),
-        ("supermarket", "超市"),
-        ("restaurant", "餐厅"),
-        ("cafe", "咖啡厅"),
-        ("mall", "商场"),
-        ("cinema", "电影院"),
-        ("park", "公园"),
-        ("hospital", "医院"),
-        ("bank", "银行"),
-    ]
     
     def __init__(self):
         """初始化高德地图地址提供者"""
@@ -273,41 +242,6 @@ class AMapAddressProvider(AddressProviderInterface):
             poi = random.choice(pois)
             return self._poi_to_address(poi, "写字楼")
         return None
-    
-    def get_frequent_places(self, city: str, count: int = 3) -> List[Address]:
-        """
-        获取常去地点列表
-        
-        从多种类型（健身房、超市、餐厅、咖啡厅等）中随机选择，
-        并从高德地图获取真实 POI。
-        
-        Args:
-            city: 城市名称
-            count: 返回数量，默认 3
-            
-        Returns:
-            Address 列表，每个包含：
-            - name: 地点名称（真实 POI 名称）
-            - address: 完整地址
-            - city: 城市
-            - district: 区县
-            - type_name: 类型名称（如 "健身房"、"餐厅"）
-            - location: 经纬度
-        """
-        # 随机选择地点类型
-        selected_types = random.sample(
-            self.FREQUENT_PLACE_TYPES, 
-            min(count, len(self.FREQUENT_PLACE_TYPES))
-        )
-        
-        places = []
-        for type_key, type_name in selected_types:
-            pois = self._client.search_poi_by_type(city, type_key, limit=20)
-            if pois:
-                poi = random.choice(pois)
-                places.append(self._poi_to_address(poi, type_name))
-        
-        return places
     
     def search_poi_candidates(
         self,

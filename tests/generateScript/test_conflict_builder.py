@@ -23,7 +23,6 @@ def _schedule_answer(pre_schedule_id: str) -> ScheduleAnswer:
     event_time = datetime(2025, 1, 10, 14, 0, 0)
     return ScheduleAnswer(
         pre_schedule_id=pre_schedule_id,
-        trigger_date=date(2025, 1, 10),
         sourced_texts=[
             SourcedText(
                 text="明天下午两点要去看牙医。",

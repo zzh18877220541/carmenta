@@ -56,7 +56,6 @@ def _memory_update_answer(topic_id: str, old_text: str, new_text: str, session_i
         update_id=f"{topic_id}-update-{session_id}",
         update_category=category,
         target_id=topic_id,
-        base_ref=topic_id,
         topic_name="流程偏好" if category == "procedural" else "咖啡偏好",
         topic_description="记录流程更新" if category == "procedural" else "记录默认咖啡偏好",
         old_sourced_texts=[_sourced_text(old_text, session_id=max(session_id - 1, 1))],
@@ -112,8 +111,18 @@ def test_pipeline_applies_recall_lifecycle_from_topic_ids(monkeypatch, tmp_path)
         script=Script(
             schedule=StandardSchedule(
                 scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+                test_bindings=[
+                    SessionTestBinding(
+                        test_id="tc_pref_recall",
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="recall",
+                    )
+                ],
             ),
-            topics=["pref_recall_coffee"],
+            topics=[],
         ),
         turns=[],
     )
@@ -191,8 +200,18 @@ def test_pipeline_applies_update_lifecycle_from_topic_ids(monkeypatch, tmp_path)
         script=Script(
             schedule=StandardSchedule(
                 scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+                test_bindings=[
+                    SessionTestBinding(
+                        test_id="tc_pref_update",
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="update",
+                    )
+                ],
             ),
-            topics=["pref_setup_coffee_update"],
+            topics=[],
         ),
         turns=[],
     )
@@ -233,8 +252,18 @@ def test_pipeline_injects_updated_procedural_truth_into_recall_context(tmp_path)
             scenario=Scenario(id="scene_commute_evening", name="晚高峰回家", interval=30),
             start_time=datetime(2025, 1, 2, 18, 0, 0),
             end_time=datetime(2025, 1, 2, 18, 30, 0),
+            test_bindings=[
+                SessionTestBinding(
+                    test_id="tc_proc_recall",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="proc_setup_evening",
+                    payload_kind="procedural",
+                    lifecycle_stage="recall",
+                )
+            ],
         ),
-        topics=["proc_recall_evening"],
+        topics=[],
         stages=[Stage(description="procedural: 执行下班流程")],
         origin_type="work",
     )

@@ -111,19 +111,6 @@ class ConsoleOutputFormatter(OutputFormatter):
                 if user_profile.child_school_address:
                     print(self._colorize(f"    🏫 学校地址: {user_profile.child_school_address}", "detail"))
             
-            # 常去地点
-            if user_profile.frequent_places:
-                print(self._colorize(f"  📍 常去地点:", "detail"))
-                for place in user_profile.frequent_places:
-                    place_type = place.get('type', '')
-                    place_name = place.get('name', '未知')
-                    place_addr = place.get('address', '未知')
-                    # 格式：类型: 名称（地址）
-                    if place_type:
-                        print(self._colorize(f"    • {place_type}: {place_name}（{place_addr}）", "detail"))
-                    else:
-                        print(self._colorize(f"    • {place_name}（{place_addr}）", "detail"))
-            
             # 偏好信息
             if user_profile.music_preference:
                 print(self._colorize(f"  🎵 音乐偏好: {user_profile.music_preference}", "detail"))

@@ -52,7 +52,6 @@ def _memory_update_answer(target_id: str) -> MemoryUpdateAnswer:
         update_id="update-1",
         update_category="preference",
         target_id=target_id,
-        base_ref=target_id,
         topic_name="咖啡偏好",
         topic_description="记录默认咖啡偏好",
         old_sourced_texts=[_sourced_text("以前默认拿铁", session_id=1)],
@@ -73,8 +72,18 @@ def test_reviewer_uses_updated_truth_for_preference_recall(tmp_path):
         script=Script(
             schedule=StandardSchedule(
                 scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+                test_bindings=[
+                    SessionTestBinding(
+                        test_id="tc_pref_recall",
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="recall",
+                    )
+                ],
             ),
-            topics=["pref_recall_coffee"],
+            topics=[],
             stages=[Stage(description="preference: 按习惯推荐咖啡")],
         ),
         turns=[],
@@ -96,8 +105,18 @@ def test_reviewer_builds_versioned_truth_for_topic_level_verify(tmp_path):
         script=Script(
             schedule=StandardSchedule(
                 scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+                test_bindings=[
+                    SessionTestBinding(
+                        test_id="tc_pref_verify",
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="verify",
+                    )
+                ],
             ),
-            topics=["pref_setup_coffee_verify"],
+            topics=[],
             stages=[Stage(description="memory_update_verify: 按现在偏好推荐")],
         ),
         turns=[],
@@ -116,8 +135,18 @@ def test_reviewer_extracts_memory_update_verify_stage_as_trigger():
         script=Script(
             schedule=StandardSchedule(
                 scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+                test_bindings=[
+                    SessionTestBinding(
+                        test_id="tc_pref_verify",
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="verify",
+                    )
+                ],
             ),
-            topics=["pref_setup_coffee_verify"],
+            topics=[],
             stages=[Stage(description="memory_update_verify: 按现在偏好推荐")],
         ),
         turns=[
@@ -167,8 +196,18 @@ def test_reviewer_known_preferences_uses_updated_truth(tmp_path, monkeypatch):
         script=Script(
             schedule=StandardSchedule(
                 scenario=Scenario(id="scene_commute", name="通勤", interval=30),
+                test_bindings=[
+                    SessionTestBinding(
+                        test_id="tc_pref_recall",
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="recall",
+                    )
+                ],
             ),
-            topics=["pref_recall_coffee"],
+            topics=[],
             stages=[Stage(description="preference: 按习惯推荐咖啡")],
         ),
         turns=[

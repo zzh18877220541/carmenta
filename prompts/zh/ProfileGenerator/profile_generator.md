@@ -25,9 +25,6 @@
 ### 地址信息
 - **home_address**: 家庭住址（完整地址：城市+区+街道+小区）
 - **work_address**: 工作地址（可选，城市+区+街道+写字楼/公司）
-- **frequent_places**: 常去地点列表（2-5个地点）
-  - 每个地点包含 name 和 address
-  - 例如：健身房、超市、父母家、朋友家、餐厅等
 
 ### 偏好信息（可选）
 - **music_preference**: 音乐偏好（如：流行音乐、古典音乐、摇滚等）
@@ -57,11 +54,6 @@
   "age": 28,
   "home_address": "北京市朝阳区建外大街1号国贸公寓",
   "work_address": "北京市海淀区中关村大街1号科技园",
-  "frequent_places": [
-    {{"name": "健身房", "address": "北京市朝阳区国贸商城地下一层"}},
-    {{"name": "星巴克", "address": "北京市朝阳区建外SOHO西塔一层"}},
-    {{"name": "父母家", "address": "北京市西城区新街口外大街28号"}}
-  ],
   "music_preference": "流行音乐和电子音乐",
   "driving_style": "比较激进，喜欢超车",
   "car_model": "特斯拉Model 3",
@@ -82,11 +74,6 @@
   "age": 42,
   "home_address": "上海市浦东新区世纪大道88号金茂大厦",
   "work_address": "上海市黄浦区南京东路100号商务楼",
-  "frequent_places": [
-    {{"name": "高尔夫球场", "address": "上海市闵行区虹桥路3999号"}},
-    {{"name": "岳父母家", "address": "上海市静安区南京西路1266号"}},
-    {{"name": "商务餐厅", "address": "上海市黄浦区外滩18号"}}
-  ],
   "music_preference": "古典音乐和轻音乐",
   "driving_style": "稳重，注重安全",
   "car_model": "奔驰E级",
@@ -109,11 +96,6 @@
   "age": 35,
   "home_address": "深圳市南山区科技园南区粤海街道",
   "work_address": "深圳市福田区福华三路卓越世纪中心",
-  "frequent_places": [
-    {{"name": "瑜伽馆", "address": "深圳市南山区海岸城购物中心三楼"}},
-    {{"name": "超市", "address": "深圳市南山区科技园沃尔玛"}},
-    {{"name": "美容院", "address": "深圳市南山区海德三道天利中央商务广场"}}
-  ],
   "music_preference": "民谣和轻音乐",
   "driving_style": "谨慎，不喜欢开快车",
   "car_model": "宝马X3",

@@ -58,7 +58,7 @@ def _build_old_value_summary(answer_store, category: str, topic_id: str) -> str:
 
 
 def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) -> dict:
-    """解析 schedule 上显式指定或 test-binding 指定的 package 话题。"""
+    """仅从 test-bindings 解析 topic-level testcase 话题。"""
     from miletalk.core.preference_manager import (
         get_preference_topic_manager,
         get_procedural_topic_manager,
@@ -76,47 +76,6 @@ def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) 
     def _append_procedural(topic):
         if topic is not None and all(existing.id != topic.id for existing in forced_procedural_topics):
             forced_procedural_topics.append(topic)
-
-    if isinstance(schedule, StandardSchedule) and schedule.forced_preference_topic_id and schedule.forced_preference_stage:
-        old_value_summary = schedule.forced_preference_old_value_summary
-        if not old_value_summary and schedule.forced_preference_stage in ("update", "verify"):
-            old_value_summary = _build_old_value_summary(
-                answer_store or scheduler.script_schedule_factory.answer_store,
-                "preference",
-                schedule.forced_preference_topic_id,
-            )
-        _append_preference(
-            pref_manager.build_topic_for_stage(
-                schedule.forced_preference_topic_id,
-                schedule.forced_preference_stage,
-                old_value_summary=old_value_summary,
-            )
-        )
-
-    if isinstance(schedule, StandardSchedule) and schedule.forced_procedural_topic_id and schedule.forced_procedural_stage:
-        old_value_summary = schedule.forced_procedural_old_value_summary
-        if not old_value_summary and schedule.forced_procedural_stage in ("update", "verify"):
-            old_value_summary = _build_old_value_summary(
-                answer_store or scheduler.script_schedule_factory.answer_store,
-                "procedural",
-                schedule.forced_procedural_topic_id,
-            )
-        topic = proc_manager.build_topic_for_stage(
-            schedule.forced_procedural_topic_id,
-            schedule.forced_procedural_stage,
-            old_value_summary=old_value_summary,
-        )
-        if topic is not None and (
-            schedule.procedural_trigger_mode == "implicit"
-            and isinstance(topic, ProceduralRecallTopic)
-        ):
-            topic = topic.model_copy(update={
-                "description": (
-                    f"{topic.description}（隐式触发：用户不会直接提起之前教过的流程，"
-                    f"只会自然进入场景。）"
-                )
-            })
-        _append_procedural(topic)
 
     for binding in getattr(schedule, "test_bindings", []) or []:
         if not binding.topic_id or not binding.payload_kind or not binding.lifecycle_stage:

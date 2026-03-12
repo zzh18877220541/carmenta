@@ -44,7 +44,6 @@ def _memory_update_answer(
         update_id=update_id,
         update_category=update_category,
         target_id=target_id,
-        base_ref=target_id,
         topic_name="咖啡偏好",
         topic_description="记录默认咖啡偏好",
         old_sourced_texts=[_sourced_text(old_text, session_id=max(session_id - 1, 1))],

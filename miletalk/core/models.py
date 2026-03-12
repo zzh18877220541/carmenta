@@ -29,7 +29,6 @@ class UserProfile(BaseModel):
     city: Optional[str] = Field(default=None, description="所在城市")
     home_address: str = Field(description="家庭住址")
     work_address: Optional[str] = Field(default=None, description="工作地址")
-    frequent_places: List[dict] = Field(default_factory=list, description="常去地点，格式: [{'name': '地点名', 'address': '地址'}]")
     
     # 老家信息
     hometown_city: Optional[str] = Field(default=None, description="老家城市")
@@ -345,14 +344,6 @@ class StandardSchedule(ScriptSchedule):
     schedule_type: ScheduleType = Field(default=ScheduleType.STANDARD, frozen=True)
     insert_number: Optional[int] = None
     memory_topic_time: Optional[datetime] = None
-    forced_preference_topic_id: Optional[str] = Field(default=None, description="显式指定的偏好 setup topic ID")
-    forced_preference_stage: Optional[Literal["setup", "recall", "update", "verify"]] = Field(default=None, description="显式指定的偏好生命周期阶段")
-    forced_preference_old_value_summary: str = Field(default="", description="显式指定偏好 topic 的旧值摘要")
-    forced_procedural_topic_id: Optional[str] = Field(default=None, description="显式指定的程序性 setup topic ID")
-    forced_procedural_stage: Optional[Literal["setup", "recall", "update", "verify"]] = Field(default=None, description="显式指定的程序性生命周期阶段")
-    forced_procedural_old_value_summary: str = Field(default="", description="显式指定程序性 topic 的旧值摘要")
-    procedural_trigger_mode: Optional[Literal["explicit", "implicit"]] = Field(default=None, description="程序性 recall 的触发模式")
-    package_id: Optional[str] = Field(default=None, description="所属 package ID")
     general_count_override: Optional[int] = Field(default=None, description="通用话题数量覆盖")
     tool_count_override: Optional[int] = Field(default=None, description="工具话题数量覆盖")
     model_config = ConfigDict(extra="forbid")

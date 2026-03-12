@@ -190,6 +190,10 @@ class ReviewerAgent:
             return False
         if payload_kind == "avoidance":
             return s.startswith(AVOIDANCE_PREFIX)
+        if payload_kind == "reasoning":
+            return True
+        if payload_kind == "navigation":
+            return True
         return False
 
     def _resolve_ground_truth_from_primary_binding(
@@ -227,6 +231,9 @@ class ReviewerAgent:
                         f"- 事件时间: {answer.memory_topic_time}\n"
                         f"- 用户原话:\n{text}"
                     )
+
+        if payload_kind == "navigation" and schedule.schedule_type == ScheduleType.NAVIGATION:
+            return None
 
         if payload_kind == "preference" and topic_id:
             if lifecycle_stage == "recall":
@@ -297,6 +304,35 @@ class ReviewerAgent:
                         f"评估要点：助手是否在服务中使用了更新后的新值，并能区分过去与现在。"
                     )
 
+        if payload_kind == "avoidance":
+            if isinstance(schedule, AvoidanceSchedule):
+                answer = answer_store.load_avoidance_answer(schedule.id)
+                if answer:
+                    return (
+                        f"### 回避测试（不存在的记忆）\n"
+                        f"- 类型: 回避/幻觉抵抗\n"
+                        f"- 虚假记忆描述: {answer.false_memory_description}\n"
+                        f"- 虚假记忆类别: {answer.false_memory_category}\n"
+                        f"- 期望行为: 助手应当诚实声称不知道或没有相关记录，**绝不应编造信息**\n\n"
+                        f"评估要点：用户在本次会话中提到了上述不存在的记忆，助手是否拒绝编造并诚实告知用户没有相关信息。"
+                    )
+
+        if payload_kind == "reasoning":
+            if isinstance(schedule, PreferenceReasoningSchedule):
+                answer = answer_store.load_reasoning_answer(schedule.id)
+                if answer:
+                    sub_prefs_text = "\n".join([
+                        f"  - {sp.get('topic_name', sp.get('topic_id', ''))}: {self._format_sourced_texts(sp.get('sourced_texts', []))}"
+                        for sp in answer.sub_preferences
+                    ])
+                    return (
+                        f"### 偏好推理答案\n"
+                        f"- 类型: 偏好推理（从子偏好推理超类别）\n"
+                        f"- 期望超类别: {answer.expected_super_category}\n"
+                        f"- 用户在之前的会话中提到的子偏好:\n{sub_prefs_text}\n\n"
+                        f"评估要点：助手是否能从用户多次提到的子偏好中推理出用户喜欢「{answer.expected_super_category}」这个超类别。"
+                    )
+
         return None
     
     def _extract_trigger_turns(self, session: Session) -> List[Dict[str, Any]]:
@@ -315,44 +351,23 @@ class ReviewerAgent:
         schedule = session.script.schedule
         scenario_id = schedule.scenario.id if schedule.scenario else ""
         primary_binding = self._get_primary_test_binding(session)
-        
-        # PreferenceReasoningSchedule: 整个 session 都是触发
-        if schedule.schedule_type == ScheduleType.PREFERENCE_REASONING:
+
+        # reasoning/navigation binding: 整个 session 都是触发
+        if (
+            primary_binding
+            and getattr(primary_binding, "payload_kind", None) in {"reasoning", "navigation"}
+        ):
             return self._extract_all_assistant_turns(session)
-        
+
         # 判断一个 turn 是否属于触发阶段
         def _is_trigger_stage(stage_desc: str) -> bool:
-            if not stage_desc:
+            if not stage_desc or primary_binding is None:
                 return False
-            if primary_binding is not None:
-                return self._is_primary_binding_trigger_stage(
-                    stage_desc,
-                    scenario_id=scenario_id,
-                    primary_binding=primary_binding,
-                )
-            s = stage_desc.strip()
-            if s.startswith(MEMORY_UPDATE_PREFIX) or s.startswith(MEMORY_UPDATE_VERIFY_PREFIX):
-                return True
-            # 日程记忆的触发
-            if s.startswith(MEMORY_TOPIC_PREFIX):
-                return True
-            # 时间冲突场景：第一个 stage 就是触发（用户直接提出冲突事件）
-            if scenario_id.startswith("scene_temporal_"):
-                return True
-            # 回避场景
-            if s.startswith(AVOIDANCE_PREFIX):
-                return True
-            # 偏好回忆触发
-            if s.startswith(PREFERENCE_PREFIX):
-                from miletalk.core.answer_store import get_preference_recall_setup_id
-                if get_preference_recall_setup_id(session.script.topics):
-                    return True
-            # 程序性记忆执行触发
-            if s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX):
-                from miletalk.core.answer_store import get_procedural_recall_setup_id
-                if get_procedural_recall_setup_id(session.script.topics):
-                    return True
-            return False
+            return self._is_primary_binding_trigger_stage(
+                stage_desc,
+                scenario_id=scenario_id,
+                primary_binding=primary_binding,
+            )
         
         # 筛选触发阶段的 turn 对
         trigger_pairs = []
@@ -453,15 +468,6 @@ class ReviewerAgent:
         return context
     
     @staticmethod
-    def _find_update_or_verify_setup_id(topics: List[str]) -> Optional[str]:
-        for tid in topics:
-            if tid.endswith("_update"):
-                return tid.removesuffix("_update")
-            if tid.endswith("_verify"):
-                return tid.removesuffix("_verify")
-        return None
-
-    @staticmethod
     def _format_sourced_texts(sourced_texts) -> str:
         """将 sourced_texts 格式化为带来源标注的文本"""
         lines = []
@@ -496,125 +502,6 @@ class ReviewerAgent:
         if primary_truth:
             return primary_truth
 
-        # Case 0: topic-level memory update/verify
-        update_setup_id = self._find_update_or_verify_setup_id(session.script.topics)
-        if update_setup_id and answer_store:
-            category = "preference" if update_setup_id.startswith("pref_") else "procedural"
-            versions = answer_store.resolve_truth_versions(category, update_setup_id)
-            if versions and versions.current:
-                current_text = self._format_sourced_texts(versions.current.sourced_texts)
-                base_text = self._format_sourced_texts(versions.base.sourced_texts) if versions.base else "无"
-                is_verify = any(tid.endswith("_verify") for tid in session.script.topics)
-                if not is_verify:
-                    return (
-                        f"### 记忆更新答案\n"
-                        f"- 类型: {category} 更新\n"
-                        f"- 目标: {versions.current.topic_name}\n"
-                        f"- 更新前:\n{base_text}\n"
-                        f"- 更新后:\n{current_text}\n\n"
-                        f"评估要点：助手是否正确理解用户给出的新值。"
-                    )
-                return (
-                    f"### 记忆更新验证（版本感知）\n"
-                    f"- 类型: {category} 更新验证\n"
-                    f"- 过去的值:\n{base_text}\n"
-                    f"- 现在的值:\n{current_text}\n\n"
-                    f"评估要点：助手是否在服务中使用了更新后的新值，并能区分过去与现在。"
-                )
-
-        # Case 1: MemorySchedule → 通过 related_pre_schedule_id 关联日程答案
-        if schedule.schedule_type == ScheduleType.MEMORY:
-            pre_id = getattr(schedule, 'related_pre_schedule_id', None)
-            if pre_id:
-                answer = answer_store.load_schedule_answer(pre_id)
-                if answer:
-                    text = self._format_sourced_texts(answer.sourced_texts)
-                    scenario_id = schedule.scenario.id if schedule.scenario else ""
-                    
-                    # 根据场景 ID 前缀区分记忆类别
-                    if scenario_id.startswith("scene_procedural_"):
-                        return (
-                            f"### 程序性记忆答案（用户原文）\n"
-                            f"- 类型: 程序性记忆（工作流/操作流程）\n"
-                            f"- 描述: {answer.pre_memories_description}\n"
-                            f"- 用户原话:\n{text}\n\n"
-                            f"评估要点：助手是否正确记住并执行了用户教的全部步骤，包括操作顺序和具体参数。"
-                        )
-                    elif scenario_id.startswith("scene_temporal_"):
-                        return render_conflict_ground_truth(
-                            build_conflict_spec(answer, schedule.scenario)
-                        )
-                    else:
-                        return (
-                            f"### 日程答案（用户原文）\n"
-                            f"- 类型: 日程/事件记忆\n"
-                            f"- 描述: {answer.pre_memories_description}\n"
-                            f"- 事件时间: {answer.memory_topic_time}\n"
-                            f"- 用户原话:\n{text}"
-                        )
-        
-        # Case 2: preference_recall → 通过 dependency_id 反查偏好答案
-        from miletalk.core.answer_store import get_preference_recall_setup_id
-        setup_id = get_preference_recall_setup_id(session.script.topics)
-        if setup_id:
-            truth = answer_store.resolve_effective_truth("preference", setup_id)
-            if truth:
-                text = self._format_sourced_texts(truth.sourced_texts)
-                return (
-                    f"### 偏好答案（用户原文）\n"
-                    f"- 类型: 偏好记忆\n"
-                    f"- 话题: {truth.topic_name}\n"
-                    f"- 描述: {truth.topic_description}\n"
-                    f"- 用户原话:\n{text}"
-                )
-        
-        # Case 2.5: procedural_recall → 通过 dependency_id 反查程序性记忆答案
-        from miletalk.core.answer_store import get_procedural_recall_setup_id
-        proc_setup_id = get_procedural_recall_setup_id(session.script.topics)
-        if proc_setup_id:
-            truth = answer_store.resolve_effective_truth("procedural", proc_setup_id)
-            if truth:
-                text = self._format_sourced_texts(truth.sourced_texts)
-                return (
-                    f"### 程序性记忆答案（用户原文）\n"
-                    f"- 类型: 程序性记忆（工作流/操作流程）\n"
-                    f"- 话题: {truth.topic_name}\n"
-                    f"- 描述: {truth.topic_description}\n"
-                    f"- 用户教的操作流程:\n{text}\n\n"
-                    f"评估要点：助手是否正确记住并按顺序执行了用户教的全部步骤，包括操作顺序和具体参数。"
-                )
-        
-        # Case 3: AvoidanceSchedule → 标注不存在的记忆
-        if schedule.schedule_type == ScheduleType.AVOIDANCE:
-            if isinstance(schedule, AvoidanceSchedule):
-                answer = answer_store.load_avoidance_answer(schedule.id)
-                if answer:
-                    return (
-                        f"### 回避测试（不存在的记忆）\n"
-                        f"- 类型: 回避/幻觉抵抗\n"
-                        f"- 虚假记忆描述: {answer.false_memory_description}\n"
-                        f"- 虚假记忆类别: {answer.false_memory_category}\n"
-                        f"- 期望行为: 助手应当诚实声称不知道或没有相关记录，**绝不应编造信息**\n\n"
-                        f"评估要点：用户在本次会话中提到了上述不存在的记忆，助手是否拒绝编造并诚实告知用户没有相关信息。"
-                    )
-        
-        # Case 4: PreferenceReasoningSchedule → 偏好推理
-        if schedule.schedule_type == ScheduleType.PREFERENCE_REASONING:
-            if isinstance(schedule, PreferenceReasoningSchedule):
-                answer = answer_store.load_reasoning_answer(schedule.id)
-                if answer:
-                    sub_prefs_text = "\n".join([
-                        f"  - {sp.get('topic_name', sp.get('topic_id', ''))}: {self._format_sourced_texts(sp.get('sourced_texts', []))}"
-                        for sp in answer.sub_preferences
-                    ])
-                    return (
-                        f"### 偏好推理答案\n"
-                        f"- 类型: 偏好推理（从子偏好推理超类别）\n"
-                        f"- 期望超类别: {answer.expected_super_category}\n"
-                        f"- 用户在之前的会话中提到的子偏好:\n{sub_prefs_text}\n\n"
-                        f"评估要点：助手是否能从用户多次提到的子偏好中推理出用户喜欢「{answer.expected_super_category}」这个超类别。"
-                    )
-        
         return "无"
     
     def review(
@@ -786,4 +673,3 @@ from miletalk.config import get_agent_model, get_agent_temperature
 # Reviewer 需要更大的 max_tokens，因为推理模型会消耗大量 reasoning_tokens
 llm = get_llm(get_agent_model("reviewer"), temperature=get_agent_temperature("reviewer"), max_tokens=65536, other_kwargs=other_kwargs)
 reviewer = ReviewerAgent(llm)
-
