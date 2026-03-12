@@ -872,7 +872,7 @@ class ScriptScheduleFactory:
         return 1 + insert_number + 1
 
     def _pick_preference_recall_topic_id(self) -> Optional[str]:
-        from miletalk.core.preference_manager import get_preference_topic_manager
+        from miletalk.evaluation.testchain.topic_lifecycle import get_preference_topic_manager
 
         pref_manager = get_preference_topic_manager()
         candidates = [
@@ -885,7 +885,7 @@ class ScriptScheduleFactory:
         return random.choice(candidates) if candidates else None
 
     def _pick_preference_update_topic_id(self) -> Optional[str]:
-        from miletalk.core.preference_manager import get_preference_topic_manager
+        from miletalk.evaluation.testchain.topic_lifecycle import get_preference_topic_manager
 
         pref_manager = get_preference_topic_manager()
         candidates = [
@@ -901,7 +901,7 @@ class ScriptScheduleFactory:
         return random.choice(candidates) if candidates else None
 
     def _pick_procedural_topic_id(self, *, require_update_metadata: bool = False) -> Optional[str]:
-        from miletalk.core.preference_manager import get_procedural_topic_manager
+        from miletalk.evaluation.testchain.topic_lifecycle import get_procedural_topic_manager
 
         proc_manager = get_procedural_topic_manager()
         candidates = []

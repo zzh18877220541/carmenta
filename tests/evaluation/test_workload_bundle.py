@@ -17,7 +17,7 @@ from miletalk.evaluation.workload import (
     WorldFixtureEntry,
     WORKLOAD_FORMAT_VERSION,
 )
-from miletalk.core.models import TestCaseDefinition, TestSessionRole, SessionTestBinding
+from miletalk.evaluation.testchain.models import TestCaseDefinition, TestSessionRole, SessionTestBinding
 
 
 @pytest.fixture

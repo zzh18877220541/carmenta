@@ -16,7 +16,7 @@ from miletalk.core.models import (
     ProceduralRecallTopic,
     ProceduralTopic,
 )
-from miletalk.core.preference_manager import (
+from miletalk.evaluation.testchain.topic_lifecycle import (
     PreferenceTopicManager,
     ProceduralTopicManager,
 )
@@ -66,7 +66,7 @@ def _build_procedural_topic(topic_id: str) -> ProceduralTopic:
         (ProceduralTopicManager, _build_procedural_topic, "proc_setup_test"),
     ],
 )
-def test_topic_manager_only_exposes_recalled_not_updated_topics(
+def test_topic_manager_recalled_and_updated_lifecycle(
     manager_factory,
     topic_factory,
     topic_id,
@@ -74,15 +74,12 @@ def test_topic_manager_only_exposes_recalled_not_updated_topics(
     topic = topic_factory(topic_id)
     manager = manager_factory([topic])
 
-    assert manager.get_updatable_topics() == []
-
     manager.mark_recalled(topic.id)
-
-    assert [candidate.id for candidate in manager.get_updatable_topics()] == [topic.id]
-
     manager.mark_updated(topic.id)
 
-    assert manager.get_updatable_topics() == []
+    state = manager.get_runtime_state()
+    assert topic.id in state["recalled"]
+    assert topic.id in state["updated"]
 
 
 @pytest.mark.parametrize(
@@ -92,7 +89,7 @@ def test_topic_manager_only_exposes_recalled_not_updated_topics(
         (ProceduralTopicManager, _build_procedural_topic, "proc_setup_reset"),
     ],
 )
-def test_topic_manager_can_clear_assignment_and_reset_runtime_update_state(
+def test_topic_manager_reset_clears_runtime_state(
     manager_factory,
     topic_factory,
     topic_id,
@@ -100,19 +97,15 @@ def test_topic_manager_can_clear_assignment_and_reset_runtime_update_state(
     topic = topic_factory(topic_id)
     manager = manager_factory([topic])
 
-    manager.mark_assigned(topic.id)
-    assert manager.is_assigned(topic.id) is True
-
-    manager.clear_assigned(topic.id)
-    assert manager.is_assigned(topic.id) is False
-
     manager.mark_recalled(topic.id)
     manager.mark_updated(topic.id)
+    manager.unlock(topic.id)
     manager.reset()
 
-    assert manager.is_assigned(topic.id) is False
     assert manager.is_unlocked(topic.id) is False
-    assert manager.get_updatable_topics() == []
+    state = manager.get_runtime_state()
+    assert state["recalled"] == []
+    assert state["updated"] == []
 
 
 @pytest.mark.parametrize(
@@ -130,7 +123,6 @@ def test_topic_manager_can_dump_and_restore_runtime_state(
     topic = topic_factory(topic_id)
     manager = manager_factory([topic])
     manager.unlock(topic.id)
-    manager.mark_assigned(topic.id)
     manager.mark_recalled(topic.id)
 
     state = manager.get_runtime_state()
@@ -139,8 +131,8 @@ def test_topic_manager_can_dump_and_restore_runtime_state(
     restored.restore_runtime_state(state)
 
     assert restored.is_unlocked(topic.id) is True
-    assert restored.is_assigned(topic.id) is True
-    assert [candidate.id for candidate in restored.get_updatable_topics()] == [topic.id]
+    restored_state = restored.get_runtime_state()
+    assert topic.id in restored_state["recalled"]
 
 
 def test_random_select_topics_only_returns_general_and_tool_topics(monkeypatch):
@@ -150,11 +142,11 @@ def test_random_select_topics_only_returns_general_and_tool_topics(monkeypatch):
     proc_manager = ProceduralTopicManager([proc_topic])
 
     monkeypatch.setattr(
-        "miletalk.core.preference_manager.get_preference_topic_manager",
+        "miletalk.evaluation.testchain.topic_lifecycle.get_preference_topic_manager",
         lambda: pref_manager,
     )
     monkeypatch.setattr(
-        "miletalk.core.preference_manager.get_procedural_topic_manager",
+        "miletalk.evaluation.testchain.topic_lifecycle.get_procedural_topic_manager",
         lambda: proc_manager,
     )
     monkeypatch.setattr(screenwriter_module.random, "sample", lambda seq, k: list(seq)[:k])

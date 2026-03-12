@@ -99,7 +99,9 @@ class UserAgent:
                 "schedule_type": lambda x: x.get("schedule_type") or "",
                 "memory_topic_time": format_memory_topic_time,
                 "pre_memories": lambda x: json.dumps(x.get("pre_memories") or [], ensure_ascii=False),
-                "poi_candidates": lambda x: json.dumps(x.get("poi_candidates") or [], ensure_ascii=False),
+                "resolved_destination": lambda x: json.dumps(
+                    x["resolved_destination"].model_dump(mode="json"), ensure_ascii=False
+                ) if x.get("resolved_destination") else "",
                 "confirmed_memories": lambda x: json.dumps(x.get("confirmed_memories") or [], ensure_ascii=False),
             }
             | prompt
@@ -127,26 +129,8 @@ class UserAgent:
             return {"type": "say", "text": json.dumps(raw_action, ensure_ascii=False)}
 
         action_type = str(action_type).strip().lower()
-        if action_type == "say_with_poi":
-            action_type = "say"
-
-        if action_type == "say":
-            return {
-                "type": "say",
-                "text": raw_action.get("text", ""),
-                "poi_id": raw_action.get("poi_id"),
-            }
-
-        if action_type == "search_poi":
-            return {
-                "type": "search_poi",
-                "category": raw_action.get("category", ""),
-                "keywords": raw_action.get("keywords", ""),
-                "city": raw_action.get("city", ""),
-                "near": raw_action.get("near", ""),
-                "time_hint": raw_action.get("time_hint", ""),
-                "reason": raw_action.get("reason", ""),
-            }
+        if action_type in ("say_with_poi", "say"):
+            return {"type": "say", "text": raw_action.get("text", "")}
 
         return {"type": "say", "text": raw_action.get("text", "")}
 
@@ -165,13 +149,13 @@ class UserAgent:
         schedule_type: str = None,
         memory_topic_time=None,
         pre_memories: list = None,
-        poi_candidates: Optional[List[Dict[str, Any]]] = None,
+        resolved_destination=None,
         confirmed_memories: Optional[List[Dict[str, Any]]] = None,
         log_stage: bool = True,
         callbacks: list = None,
     ) -> Dict[str, Any]:
         """
-        生成用户动作（search_poi 或 say）
+        生成用户动作（say）
         """
         # 打印传入的阶段信息
         if log_stage:
@@ -208,7 +192,7 @@ class UserAgent:
             # 只在 pre_memories 阶段才提供这些信息
             "memory_topic_time": memory_topic_time if is_pre_memories_stage else None,
             "pre_memories": pre_memories if is_pre_memories_stage else [],
-            "poi_candidates": poi_candidates or [],
+            "resolved_destination": resolved_destination,
             # 用户记忆反馈：trigger_turn 后累积的正确记忆列表
             "confirmed_memories": confirmed_memories or [],
         }
@@ -246,7 +230,7 @@ class UserAgent:
         schedule_type: str = None,
         memory_topic_time = None,
         pre_memories: list = None,
-        poi_candidates: Optional[List[Dict[str, Any]]] = None,
+        resolved_destination=None,
         callbacks: list = None
     ) -> Turn:
         """
@@ -285,7 +269,7 @@ class UserAgent:
             schedule_type=schedule_type,
             memory_topic_time=memory_topic_time,
             pre_memories=pre_memories,
-            poi_candidates=poi_candidates,
+            resolved_destination=resolved_destination,
             callbacks=callbacks,
         )
 

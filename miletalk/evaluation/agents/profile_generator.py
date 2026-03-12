@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Optional, Tuple, TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
@@ -23,7 +23,7 @@ import random
 from miletalk.config import get_prompts_dir
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.i18n import t
-from miletalk.core.models import UserProfile, Session, get_school_type_by_age, SCHOOL_TYPE_KEYWORDS
+from miletalk.core.models import UserProfile, get_school_type_by_age, SCHOOL_TYPE_KEYWORDS
 from miletalk.core.output_patches import fix_json_output
 from miletalk.core.address_provider import get_address_provider, get_random_city, SUPPORTED_CITIES
 
@@ -304,145 +304,6 @@ class ProfileGeneratorAgent:
         
         return profile
     
-    def check_and_update_profile(
-        self,
-        session: Session,
-        user_profile: UserProfile,
-        runtime_path: Optional[Path] = None,
-        callbacks: list = None,
-    ) -> Tuple[bool, Optional[UserProfile]]:
-        """
-        检查对话中是否有档案变更信息，如有变更则更新档案文件
-        
-        Args:
-            session: 刚结束的会话
-            user_profile: 当前用户档案
-            runtime_path: 档案文件路径（可选）
-            callbacks: LangChain 回调列表（可选）
-            
-        Returns:
-            (changed: bool, updated_profile: Optional[UserProfile])
-            - changed: 档案是否发生变更
-            - updated_profile: 更新后的档案（如果变更），否则为 None
-        """
-        # 构建对话文本
-        conversation_text = self._format_session_for_analysis(session)
-        
-        if not conversation_text.strip():
-            return False, None
-        
-        # 加载变更检测 prompt
-        try:
-            change_prompt = load_prompt_with_kvcache(PROMPTS_DIR / "profile_change_detector.md")
-        except Exception as e:
-            logger.warning(f"加载变更检测 prompt 失败: {e}")
-            return False, None
-        
-        # 创建变更检测链
-        change_chain = (
-            change_prompt
-            | self.llm
-            | fix_json_output
-            | self.output_parser
-        )
-        
-        # 准备输入
-        current_profile_json = json.dumps(
-            user_profile.model_dump(mode="json"),
-            ensure_ascii=False,
-            indent=2
-        )
-        
-        # 构建 config
-        config = {}
-        if callbacks:
-            config["callbacks"] = callbacks
-        
-        try:
-            # 调用 LLM 分析变更
-            result = change_chain.invoke({
-                "current_profile": current_profile_json,
-                "conversation": conversation_text,
-            }, config=config if config else None)
-            
-            has_changes = result.get("has_changes", False)
-            
-            if not has_changes:
-                logger.info("档案无变更")
-                return False, None
-            
-            # 解析更新后的档案
-            updated_profile_data = result.get("updated_profile")
-            if not updated_profile_data:
-                logger.warning("检测到变更但无更新后的档案数据")
-                return False, None
-            
-            # 创建新的 UserProfile（过滤掉 LLM 可能幻想出的未知字段）
-            known_fields = set(UserProfile.model_fields.keys())
-            extra_fields = set(updated_profile_data.keys()) - known_fields
-            if extra_fields:
-                # 将未知字段移入 metadata
-                metadata = updated_profile_data.get("metadata", {})
-                for f in extra_fields:
-                    metadata[f] = updated_profile_data.pop(f)
-                updated_profile_data["metadata"] = metadata
-                logger.info(f"档案更新：将 LLM 新增的未知字段移入 metadata: {extra_fields}")
-            updated_profile = UserProfile.model_validate(updated_profile_data)
-            
-            # 记录变更内容
-            changes = result.get("changes", [])
-            for change in changes:
-                logger.info(f"档案变更: {change.get('field')} = {change.get('new_value')} (原因: {change.get('evidence', 'N/A')})")
-            
-            # 保存到文件（如果提供了路径）
-            if runtime_path:
-                self._save_profile_to_file(updated_profile, runtime_path)
-            
-            return True, updated_profile
-            
-        except Exception as e:
-            logger.error(f"档案变更检测失败: {e}")
-            return False, None
-    
-    def _format_session_for_analysis(self, session: Session) -> str:
-        """
-        将会话格式化为用于分析的文本
-        
-        Args:
-            session: 会话对象
-            
-        Returns:
-            格式化的对话文本
-        """
-        lines = []
-        for turn in session.turns:
-            speaker = t("speaker_user") if turn.speaker == "user" else t("speaker_assistant")
-            text = turn.text or ""
-            if text:
-                lines.append(f"{speaker}: {text}")
-        
-        return "\n".join(lines)
-    
-    def _save_profile_to_file(self, profile: UserProfile, path: Path) -> None:
-        """
-        保存档案到文件
-        
-        Args:
-            profile: 用户档案
-            path: 文件路径
-        """
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(
-                    profile.model_dump(mode="json"),
-                    f,
-                    ensure_ascii=False,
-                    indent=2
-                )
-            logger.info(f"档案已保存: {path}")
-        except Exception as e:
-            logger.error(f"保存档案失败: {e}")
 
 
 # 创建全局实例

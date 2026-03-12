@@ -21,7 +21,6 @@ AGENT_MODELS = {
     "scenario_validator": "DEEPSEEK",
     "reviewer": "GEMINI",  # 需要支持 response_format: json_object
     "world_knowledge": "DEEPSEEK",
-    "session_quality": "DEEPSEEK",  # 会话质量检测，使用便宜的模型
     "location_planner": "DEEPSEEK",  # 位置规划
 }
 
@@ -47,7 +46,6 @@ AGENT_TEMPERATURES = {
     "reviewer": 0.3,
     "location_planner": 0.3,
     "world_knowledge": 0.7,
-    "session_quality": 0.1,  # 会话质量检测，低温度确保稳定判断
 }
 
 

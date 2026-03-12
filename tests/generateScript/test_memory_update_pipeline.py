@@ -19,11 +19,11 @@ from miletalk.core.models import (
     TestSessionRole,
 )
 from miletalk.evaluation.scoring import populate_case_metadata
-from miletalk.core.preference_manager import PreferenceTopicManager, ProceduralTopicManager
+from miletalk.evaluation.testchain.topic_lifecycle import PreferenceTopicManager, ProceduralTopicManager
 from miletalk.evaluation.pipeline import EvaluationPipeline
 from miletalk.presentation.output_manager import OutputManager
 from miletalk.evaluation.workload import WorkloadBundle
-from miletalk.core.models import TestCaseDefinition
+from miletalk.evaluation.testchain.models import TestCaseDefinition
 
 
 class DummyAssistant:
@@ -91,11 +91,11 @@ def test_pipeline_applies_recall_lifecycle_from_topic_ids(monkeypatch, tmp_path)
     proc_manager = ProceduralTopicManager([])
 
     monkeypatch.setattr(
-        "miletalk.core.preference_manager.get_preference_topic_manager",
+        "miletalk.evaluation.testchain.topic_lifecycle.get_preference_topic_manager",
         lambda: pref_manager,
     )
     monkeypatch.setattr(
-        "miletalk.core.preference_manager.get_procedural_topic_manager",
+        "miletalk.evaluation.testchain.topic_lifecycle.get_procedural_topic_manager",
         lambda: proc_manager,
     )
 
@@ -128,7 +128,8 @@ def test_pipeline_applies_recall_lifecycle_from_topic_ids(monkeypatch, tmp_path)
     )
     pipeline._apply_topic_manager_lifecycle(recall_session)
 
-    assert [topic.id for topic in pref_manager.get_updatable_topics()] == ["pref_setup_coffee"]
+    state = pref_manager.get_runtime_state()
+    assert "pref_setup_coffee" in state["recalled"]
 
 
 def test_pipeline_unlocks_setup_topics_after_completed_session(monkeypatch, tmp_path):
@@ -139,11 +140,11 @@ def test_pipeline_unlocks_setup_topics_after_completed_session(monkeypatch, tmp_
     proc_manager = ProceduralTopicManager([])
 
     monkeypatch.setattr(
-        "miletalk.core.preference_manager.get_preference_topic_manager",
+        "miletalk.evaluation.testchain.topic_lifecycle.get_preference_topic_manager",
         lambda: pref_manager,
     )
     monkeypatch.setattr(
-        "miletalk.core.preference_manager.get_procedural_topic_manager",
+        "miletalk.evaluation.testchain.topic_lifecycle.get_procedural_topic_manager",
         lambda: proc_manager,
     )
 
@@ -180,11 +181,11 @@ def test_pipeline_applies_update_lifecycle_from_topic_ids(monkeypatch, tmp_path)
     proc_manager = ProceduralTopicManager([])
 
     monkeypatch.setattr(
-        "miletalk.core.preference_manager.get_preference_topic_manager",
+        "miletalk.evaluation.testchain.topic_lifecycle.get_preference_topic_manager",
         lambda: pref_manager,
     )
     monkeypatch.setattr(
-        "miletalk.core.preference_manager.get_procedural_topic_manager",
+        "miletalk.evaluation.testchain.topic_lifecycle.get_procedural_topic_manager",
         lambda: proc_manager,
     )
 
@@ -217,7 +218,8 @@ def test_pipeline_applies_update_lifecycle_from_topic_ids(monkeypatch, tmp_path)
     )
     pipeline._apply_topic_manager_lifecycle(update_session)
 
-    assert pref_manager.get_updatable_topics() == []
+    state = pref_manager.get_runtime_state()
+    assert "pref_setup_coffee" in state["updated"]
 
 
 def test_pipeline_injects_updated_procedural_truth_into_recall_context(tmp_path):
@@ -344,10 +346,10 @@ def test_pipeline_registers_runtime_test_cases_from_session_bindings():
     )
 
     populate_case_metadata(trigger_session.script, session_id=2)
-    pipeline._register_session_test_bindings(setup_session)
-    pipeline._register_session_test_bindings(trigger_session)
+    pipeline._test_registry.register_session(setup_session)
+    pipeline._test_registry.register_session(trigger_session)
 
-    test_case = pipeline._runtime_test_cases["pref-recall-test-1"]
+    test_case = pipeline._test_registry.cases["pref-recall-test-1"]
     assert test_case.primary_case_type == "preference_recall"
     assert test_case.trigger_session_id == 2
     assert test_case.supporting_session_ids == [1]
@@ -393,7 +395,7 @@ def test_pipeline_export_workload_includes_test_cases(tmp_path):
         ],
     )
     populate_case_metadata(script, session_id=1)
-    pipeline._register_script_test_bindings(script, 1)
+    pipeline._test_registry.register_script(script, 1)
     pipeline._scripts_archive["1"] = script.model_dump(mode="json", serialize_as_any=True)
 
     pipeline._export_workload(

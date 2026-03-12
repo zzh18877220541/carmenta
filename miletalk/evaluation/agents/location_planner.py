@@ -175,6 +175,9 @@ class LocationPlannerAgent:
             if destination_location and len(script.stages) > 1:
                 script.stages[-1].location = destination_location
 
+        if destination_location:
+            script.resolved_destination = destination_location
+
         logger.info(
             f"位置规划完成: origin={origin_type}, "
             f"dest_type={destination_type}, dest_query={destination_query}, "

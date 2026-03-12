@@ -12,8 +12,6 @@ agent_memory_evaluation/
 ├── scripts/
 │   ├── run_eval.py                  # [统一入口] 评测 CLI（子命令：build-workload / eval / live-eval / ...）
 │   ├── test_new_features.py         # [测试] 强制测试特定记忆场景
-│   ├── test_avoidance.py            # [测试] 回避/幻觉抵抗专项测试
-│   ├── test_preference_reasoning.py # [测试] 偏好推理专项测试
 │   ├── test_supermate_api.py        # [测试] SuperMate API 适配器测试
 │   ├── test_mem0_adapter.py         # [测试] Mem0 适配器测试
 │   └── test_memory_refactoring.py   # [测试] 记忆重构验证
@@ -192,11 +190,11 @@ agent_memory_evaluation/
 - **Workload Bundle**：在线生成模式会在 output 目录额外导出 `workload.json`，冻结 `user_profile`、execution-ready `scripts`、显式 `test_cases`、导航事实、world fixtures 与 `AnswerStore` ground truth
 - **Workload 回放模式**：`run_eval.py eval --workload <path>` 会跳过 scheduler / screenwriter / time_scheduler / location_planner 的 workload 生成，直接回放 bundle 内冻结脚本，对不同助手做同 workload 对比
 - **Workload Profile**：`--profile` 控制 workload 生成规模，有 `smoke`（5 组，快速验证）、`test`（15 组，功能测试）、`production`（40 组，完整覆盖）三档。Profile 只影响 `build-workload` 和 `live-eval`，不影响 `eval --workload` 的执行阶段
-- **显式 TestCase 链**：正式测试粒度不再隐式等同于单个 session；`session` 只是 `setup / gap / trigger / verify` 的载体，调度阶段生成 `TestCaseDefinition + SessionTestBinding`，后续由 pipeline / reviewer / scoring / workload / checkpoint 通过 `test_id`、`primary_case_type`、`supporting_session_ids` 串起整条测试链
+- **显式 TestCase 链**：正式测试粒度不再隐式等同于单个 session；`session` 只是 `setup / gap / trigger / verify` 的载体，调度阶段生成 `TestCaseDefinition + SessionTestBinding`，后续由 pipeline / reviewer / scoring / workload / checkpoint 通过 `test_id`、`primary_case_type`、`supporting_session_ids` 串起整条测试链。`memory / navigation / avoidance / reasoning` 是 schedule-level testcase；`preference / procedural recall/update` 是 topic-level testcase，只通过 binding 表达
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
-- **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 package 统一决定 topic 在哪个阶段出现；`PreferenceTopicManager` / `ProceduralTopicManager` 保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，不再在 `screenwriter` 中充当随机生命周期 owner
+- **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 `_pending_binding_batches` 和 topic testcase planner 规划 binding 批次，`create_schedule()` 是唯一生产构造入口；`PreferenceTopicManager` / `ProceduralTopicManager` 保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，不再在 `screenwriter` 中充当随机生命周期 owner
 - **完成后解锁**：setup topic 在 session 正常完成后才解锁；producer 通过 lookahead 窗口限制，减少 update / verify 脚本生成时 truth 还未落盘的问题
-- **答案预存系统**：AnswerStore 在 setup 阶段按 stage 前缀逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth 做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
+- **答案预存系统**：AnswerStore 在 setup 阶段按 binding 生命周期逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth 做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。truth 解析优先走 primary binding，不再依赖 topic suffix 或 legacy schedule 字段。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
 - **评审指标体系**：多维度分类指标替代旧版 1-5 分制。正式评分对象优先读取显式 `test_id / primary_case_type`，session 级展示保留但不再作为唯一主语义来源。按记忆类型统计 `memory_success_rates`（correct/partial/incorrect），按工具调用分类统计 `tool_statistics`（5种 classification）。Reviewer 注入 `<known_preferences>` 防止已建立偏好被误判为幻觉。详见 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
 - **导航记忆**：隐式埋点 + 阻塞等待触发
 - **程序性记忆**：ProceduralTopic（setup/recall），与偏好同构的解锁机制，触发时注入工作流原文
@@ -272,8 +270,8 @@ agent_memory_evaluation/
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 测试链数据模型 | `miletalk/core/models.py` | `TestCaseDefinition`, `SessionTestBinding`, `TestSessionRole` |
-| 调度阶段 test 绑定 | `miletalk/evaluation/scheduler.py` | `_register_test_case()`, `_attach_test_bindings()`, `create_*_package()` |
-| payload 解析 | `miletalk/evaluation/agents/screenwriter.py` | `_resolve_forced_package_topics()` |
+| 调度阶段 test 绑定 | `miletalk/evaluation/scheduler.py` | `_register_test_case()`, `_attach_test_bindings()`, `_plan_recall_overlay()`, `_plan_update_overlay()`, `_validate_schedule_test_bindings()` |
+| payload 解析 | `miletalk/evaluation/agents/screenwriter.py` | `_resolve_forced_package_topics()`（仅从 `test_bindings` 解析 payload） |
 | 运行时 test 注册 | `miletalk/evaluation/pipeline.py` | `_register_script_test_bindings()`, `_register_session_test_bindings()` |
 | 正式评分对象 | `miletalk/evaluation/scoring.py` | `ScoreableCase`, `CaseScore`, `build_scoreable_case()` |
 | Workload / Checkpoint 持久化 | `miletalk/evaluation/workload.py`, `miletalk/utils/checkpoint.py` | `WorkloadBundle.test_cases`, `PipelineState.test_cases` |
@@ -296,13 +294,14 @@ agent_memory_evaluation/
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 答案存储管理器 | `miletalk/core/answer_store.py` | `AnswerStore` |
-| 答案数据模型 | `miletalk/core/answer_store.py` | `ScheduleAnswer`, `PreferenceAnswer`, `AvoidanceAnswer`, `PreferenceReasoningAnswer`, `MemoryUpdateAnswer`, `SourcedText` |
+| 答案数据模型 | `miletalk/core/answer_store.py` | `ScheduleAnswer`, `PreferenceAnswer`, `AvoidanceAnswer`, `PreferenceReasoningAnswer`, `MemoryUpdateAnswer`, `ResolvedTruthVersions`, `SourcedText` |
 | 偏好话题查找 | `miletalk/core/answer_store.py` | `build_preference_lookup()`, `get_preference_recall_setup_id()` |
 | 程序性话题查找 | `miletalk/core/answer_store.py` | `build_procedural_lookup()`, `get_procedural_recall_setup_id()` |
 | 答案捕获(日程) | `miletalk/evaluation/pipeline.py` | `_save_schedule_answer()` |
 | 答案捕获(偏好/程序性) | `miletalk/evaluation/pipeline.py` | `_save_preference_answer()` |
-| ground_truth 解析 | `miletalk/evaluation/agents/reviewer.py` | `_resolve_ground_truth()` |
-| trigger_turns 提取 | `miletalk/evaluation/agents/reviewer.py` | `_extract_trigger_turns()` |
+| 生命周期初始化 | `miletalk/evaluation/pipeline.py` | `_init_answer_capture_state()`, `_apply_topic_manager_lifecycle()` |
+| ground_truth 解析 | `miletalk/evaluation/agents/reviewer.py` | `_resolve_ground_truth()`, `_resolve_ground_truth_from_primary_binding()` |
+| trigger_turns 提取 | `miletalk/evaluation/agents/reviewer.py` | `_extract_trigger_turns()`（binding 驱动） |
 
 ### 调度（新记忆类型）
 
@@ -393,11 +392,12 @@ agent_memory_evaluation/
 ### 新增记忆类型规范
 
 1. 在 `data/` 下定义场景或话题 YAML
-2. 在 `models.py` 中定义 Schedule/Topic 类型
-3. 在 `answer_store.py` 中定义 Answer 类型 + 查找工具
-4. 在 `pipeline.py` 中添加捕获逻辑（stage 前缀检测）
-5. 在 `reviewer.py` 的 `_resolve_ground_truth` 中添加 Case
-6. 在 `reviewer.py` 的 `_extract_trigger_turns` 中添加前缀
+2. 在 `models.py` 中定义 Schedule/Topic 类型，并补齐 `TestCaseDefinition` / `SessionTestBinding` 所需 payload
+3. 在 `scheduler.py` 中为新类型注册 testcase，并明确它是 schedule-level 还是 topic-level
+4. 在 `screenwriter.py` 中从 binding payload 解析脚本输入，禁止新增 `forced_*` / `package_id` 旁路
+5. 在 `answer_store.py` 中定义 Answer 类型 + truth 解析工具
+6. 在 `pipeline.py` 中添加捕获逻辑，并确保生命周期状态来自 binding 而不是 topic suffix
+7. 在 `reviewer.py` / `scoring.py` 中补齐 primary binding 的 truth 解析与评分分类
 
 ### 提示词规范
 
@@ -472,8 +472,11 @@ agent_memory_evaluation/
 | 脚本 | 用途 | 命令 |
 |------|------|------|
 | `scripts/test_new_features.py` | 强制测试特定记忆场景 | `python scripts/test_new_features.py --only temporal` |
-| `scripts/test_avoidance.py` | 最小 token 测试回避 | `python scripts/test_avoidance.py` |
-| `scripts/test_preference_reasoning.py` | 最小 token 测试偏好推理 | `python scripts/test_preference_reasoning.py` |
+| `tests/generateScript/test_schedule_packages.py` | testcase binding 调度与序列化 | `pytest -q tests/generateScript/test_schedule_packages.py` |
+| `tests/generateScript/test_memory_update_pipeline.py` | memory update 生命周期与 capture | `pytest -q tests/generateScript/test_memory_update_pipeline.py` |
+| `tests/generateScript/test_memory_update_reviewer.py` | reviewer 按 binding 解析 truth | `pytest -q tests/generateScript/test_memory_update_reviewer.py` |
+| `tests/evaluation/test_scoring.py` | scoreable case / case type 分类 | `pytest -q tests/evaluation/test_scoring.py` |
+| `tests/evaluation/test_workload_bundle.py` | workload 持久化与 round-trip | `pytest -q tests/evaluation/test_workload_bundle.py` |
 
 **Workload Profile 说明**：
 
@@ -509,8 +512,8 @@ ls output/workloads/<timestamp>/workload.json workload.html
 
 > 详细文档：[docs/PROMPT_ROUTING.md](docs/PROMPT_ROUTING.md)
 
-Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:` / `procedural_implicit:` / `avoidance:` / `memory_update:` / `memory_update_verify:`
+Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:` / `procedural_implicit:` / `avoidance:` / `reasoning:` / `memory_update:` / `memory_update_verify:`
 
 ---
 
-*最后更新：2026-03-11* | [完整更新记录](docs/CHANGELOG.md)
+*最后更新：2026-03-12* | [完整更新记录](docs/CHANGELOG.md)

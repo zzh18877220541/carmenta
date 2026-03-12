@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from miletalk.core.models import TestCaseDefinition
+from miletalk.evaluation.testchain.models import TestCaseDefinition
 
 
 WORKLOAD_FORMAT_VERSION = "1.0"

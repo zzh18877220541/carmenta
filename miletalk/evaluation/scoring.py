@@ -297,6 +297,35 @@ def _infer_primary_test_id_from_bindings(script: "Script") -> Optional[str]:
 # case_metadata 填充
 # ============================================================
 
+def _resolve_expected_action(script: "Script") -> Optional[Dict[str, str]]:
+    """从 preference topic 查找 expected_action 并传播到 case_metadata。
+
+    仅在 primary binding 为 preference recall 时生效。
+    """
+    bindings = list(getattr(script, "test_bindings", None) or [])
+    if not bindings and getattr(script, "schedule", None) is not None:
+        bindings = list(getattr(script.schedule, "test_bindings", None) or [])
+
+    primary = next((b for b in bindings if getattr(b, "is_primary", False)), None)
+    if primary is None:
+        return None
+    if getattr(primary, "payload_kind", None) != "preference":
+        return None
+    if getattr(primary, "lifecycle_stage", None) != "recall":
+        return None
+
+    topic_id = getattr(primary, "topic_id", None)
+    if not topic_id:
+        return None
+
+    from miletalk.evaluation.testchain.topic_lifecycle import get_preference_topic_manager
+    mgr = get_preference_topic_manager()
+    topic = mgr.get_topic(topic_id)
+    if topic is None:
+        return None
+    return getattr(topic, "expected_action", None)
+
+
 def populate_case_metadata(script: "Script", session_id: int) -> None:
     """在脚本生成/消费时固化评分元数据到 Script.case_metadata。
 
@@ -405,6 +434,8 @@ def populate_case_metadata(script: "Script", session_id: int) -> None:
     primary_case_type = _infer_primary_case_type_from_bindings(script)
     case_id = _infer_primary_test_id_from_bindings(script) or f"session_{session_id}_{capability.lower()}"
 
+    expected_action = _resolve_expected_action(script)
+
     script.case_metadata = CaseMetadata(
         case_id=case_id,
         primary_capability=capability,
@@ -415,6 +446,7 @@ def populate_case_metadata(script: "Script", session_id: int) -> None:
         proactive_expected=proactive_expected,
         safety_sensitive=safety_sensitive,
         verify_mode=verify_mode,
+        expected_action=expected_action,
     )
 
 

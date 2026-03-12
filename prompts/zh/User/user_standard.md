@@ -26,9 +26,8 @@
 ## 关键步骤
 
 1. **理解当前阶段**：仔细阅读 `current_stage`，理解这个阶段需要完成什么
-2. **判断是否需要地点**：如果这轮表达需要具体地点或地址，先输出地点检索请求
-3. **记忆反馈**：如果 `confirmed_memories` 非空，先检查助手上一轮的回复是否与你的正确记忆一致，给出自然反馈
-4. **生成对话**：根据当前阶段的要求和本 session 每一轮对话，生成自然的用户对话
+2. **记忆反馈**：如果 `confirmed_memories` 非空，先检查助手上一轮的回复是否与你的正确记忆一致，给出自然反馈
+3. **生成对话**：根据当前阶段的要求和本 session 每一轮对话，生成自然的用户对话
     - 如果是第一轮对话，自然地开始当前阶段的话题
     - 如果之前的对话和当前阶段相关，继续推进对话
     - 如果是新的阶段，自然地过渡到新话题
@@ -60,25 +59,17 @@
 - 反馈风格保持口语化、自然，符合你的用户画像
 - 如果当前阶段的任务与记忆反馈无关，可以先完成阶段任务再顺带提一句反馈
 
-## 地点检索协议
+## 地点使用规则
 
-1. 如果你需要具体地点或地址，必须先输出 `type="search_poi"` 的检索请求
-2. 系统会返回 `poi_candidates` 列表，**只要该列表非空，你必须从中选择一个地点**
-3. 选择地点后输出 `type="say"`，并提供 `poi_id`（必须来自候选列表）
-4. 禁止编造地点；不确定时先检索
+- 如果系统提供了 `resolved_destination`，直接在对话中自然地提到这个地点，不需要搜索
+- 禁止编造不存在的地点
 
 ## 输出格式
 
 输出必须是 JSON 对象，字段规范如下：
 
-- `type`: "search_poi" 或 "say"
-- 当 `type="say"` 时：
-  - `text`: 你为了完成`current_stage`要说的话（必填）
-  - `poi_id`: 当 `poi_candidates` 非空时必填，必须来自候选列表
-- 当 `type="search_poi"` 时：
-  - `keywords`: 要搜索的地点类型或名称，用中文描述（如 "汽车维修"、"火锅店"、"健身房"、"药房"、"加油站"、"充电桩"、"咖啡厅"）
-  - `city`: 城市名称（可根据用户档案推断）
-  - `near`: "home" | "work" | "none"
+- `type`: "say"
+- `text`: 你为了完成`current_stage`要说的话（必填）
 
 注意：
 - JSON 中只能使用英文双引号包裹 key 和字符串
@@ -109,9 +100,9 @@
 {turns}
 </turns>
 
-<poi_candidates>
-{poi_candidates}
-</poi_candidates>
+<resolved_destination>
+{resolved_destination}
+</resolved_destination>
 
 <confirmed_memories>
 {confirmed_memories}

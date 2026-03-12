@@ -7,7 +7,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from miletalk.utils.checkpoint import CheckpointManager, snapshot_pipeline_state
-from miletalk.core.models import TestCaseDefinition
+from miletalk.evaluation.testchain.models import TestCaseDefinition
 
 
 class DummyModel:

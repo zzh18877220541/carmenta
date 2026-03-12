@@ -34,8 +34,6 @@ from miletalk.evaluation.agents.profile_generator import profile_generator, Prof
 from miletalk.evaluation.agents.scenario_validator import scenario_validator, ScenarioValidatorAgent
 from miletalk.evaluation.agents.reviewer import reviewer, ReviewerAgent
 from miletalk.evaluation.agents.world_knowledge import get_world_knowledge_agent, WorldKnowledgeAgent
-from miletalk.evaluation.agents.session_quality import session_quality_agent, SessionQualityAgent
-
 __all__ = [
     # 数据编排
     "screenwriter", "ScreenwriterAgent", "NavigationSyncState",
@@ -51,7 +49,4 @@ __all__ = [
     
     # 辅助
     "get_world_knowledge_agent", "WorldKnowledgeAgent",
-    
-    # 会话质量检测
-    "session_quality_agent", "SessionQualityAgent",
 ]

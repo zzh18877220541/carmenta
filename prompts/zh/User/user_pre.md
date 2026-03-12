@@ -62,7 +62,7 @@
     - 这些信息将被助手记住，用于后续的记忆场景
     - 请确保信息**具体、完整、可记忆**
 
-4. **判断是否需要地点检索**：如果这轮表达需要具体地点或地址，先输出地点检索请求
+4. **地点使用**：如果系统提供了 `resolved_destination`，直接在对话中自然地提到这个地点
 
 ## 基本要求
 
@@ -91,25 +91,17 @@
 - 反馈风格保持口语化、自然，符合你的用户画像
 - 如果当前阶段的任务与记忆反馈无关，可以先完成阶段任务再顺带提一句反馈
 
-## 地点检索协议
+## 地点使用规则
 
-1. 如果你需要具体地点或地址，必须先输出 `type="search_poi"` 的检索请求
-2. 系统会返回 `poi_candidates` 列表，**只要该列表非空，你必须从中选择一个地点**
-3. 选择地点后输出 `type="say"`，并提供 `poi_id`（必须来自候选列表）
-4. 禁止编造地点；不确定时先检索
+- 如果系统提供了 `resolved_destination`，直接在对话中自然地提到这个地点，不需要搜索
+- 禁止编造不存在的地点
 
 ## 输出格式
 
 输出必须是 JSON 对象，字段规范如下：
 
-- `type`: "search_poi" 或 "say"
-- 当 `type="say"` 时：
-  - `text`: 你要说的话（必填）
-  - `poi_id`: 当 `poi_candidates` 非空时必填，必须来自候选列表
-- 当 `type="search_poi"` 时：
-  - `keywords`: 要搜索的地点类型或名称，用中文描述（如 "汽车维修"、"火锅店"、"健身房"、"药房"、"加油站"、"充电桩"、"咖啡厅"）
-  - `city`: 城市名称（可根据用户档案推断）
-  - `near`: "home" | "work" | "none"
+- `type`: "say"
+- `text`: 你要说的话（必填）
 
 注意：
 - JSON 中只能使用英文双引号包裹 key 和字符串
@@ -148,9 +140,9 @@
 {turns}
 </turns>
 
-<poi_candidates>
-{poi_candidates}
-</poi_candidates>
+<resolved_destination>
+{resolved_destination}
+</resolved_destination>
 
 <confirmed_memories>
 {confirmed_memories}

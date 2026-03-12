@@ -63,7 +63,7 @@ User: Mibi, tomorrow morning at 8:30 I need to leave home... ← Wrong: directly
     - This information will be remembered by the assistant for use in subsequent memory scenarios
     - Ensure the information is **specific, complete, and memorable**
 
-4. **Determine if location lookup is needed**: If this turn requires a specific place or address, first output a location search request
+4. **Location usage**: If the system provides a `resolved_destination`, naturally mention this location in your dialogue
 
 ## Basic Requirements
 
@@ -92,25 +92,17 @@ Notes:
 - Keep feedback style colloquial and natural, consistent with your user profile
 - If the current stage's task is unrelated to memory feedback, complete the stage task first and then casually add the feedback
 
-## Location Search Protocol
+## Location Usage Rules
 
-1. If you need a specific place or address, you must first output a `type="search_poi"` search request
-2. The system will return a `poi_candidates` list — **as long as this list is non-empty, you must choose a location from it**
-3. After selecting a location, output `type="say"` and provide the `poi_id` (must come from the candidate list)
-4. Do not fabricate locations; search first when uncertain
+- If the system provides a `resolved_destination`, naturally mention this location in your dialogue — no search needed
+- Do not fabricate locations that do not exist
 
 ## Output Format
 
 Output must be a JSON object with the following field specifications:
 
-- `type`: "search_poi" or "say"
-- When `type="say"`:
-  - `text`: What you want to say (required)
-  - `poi_id`: Required when `poi_candidates` is non-empty, must come from the candidate list
-- When `type="search_poi"`:
-  - `keywords`: The type or name of the place to search for (e.g., "auto repair", "hot pot restaurant", "gym", "pharmacy", "gas station", "charging station", "coffee shop")
-  - `city`: City name (can be inferred from user profile)
-  - `near`: "home" | "work" | "none"
+- `type`: "say"
+- `text`: What you want to say (required)
 
 Notes:
 - Only use double quotes to wrap keys and strings in JSON
@@ -149,9 +141,9 @@ Stage {stage_index} of {total_stages}
 {turns}
 </turns>
 
-<poi_candidates>
-{poi_candidates}
-</poi_candidates>
+<resolved_destination>
+{resolved_destination}
+</resolved_destination>
 
 <confirmed_memories>
 {confirmed_memories}

@@ -59,7 +59,7 @@ def _build_old_value_summary(answer_store, category: str, topic_id: str) -> str:
 
 def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) -> dict:
     """仅从 test-bindings 解析 topic-level testcase 话题。"""
-    from miletalk.core.preference_manager import (
+    from miletalk.evaluation.testchain.topic_lifecycle import (
         get_preference_topic_manager,
         get_procedural_topic_manager,
     )
@@ -193,7 +193,7 @@ def random_select_topics(
         raw_topic_ids=raw_ids,
     )
 from miletalk.evaluation import scheduler
-from miletalk.core.preference_manager import get_preference_topic_manager
+from miletalk.evaluation.testchain.topic_lifecycle import get_preference_topic_manager
 
 if TYPE_CHECKING:
     from miletalk.core.navigationtools import NavigationTools

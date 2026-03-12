@@ -208,6 +208,72 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             )
         parts.append('</table></div>')
 
+    # ==================== Test Chain 链路视图 ====================
+    if test_cases:
+        session_index = {
+            entry.get("session_id"): entry.get("script_json", {})
+            for entry in scripts
+        }
+
+        CASE_TYPE_COLORS = {
+            "preference_recall": "#8b5cf6",
+            "preference_update": "#a855f7",
+            "procedural_recall": "#06b6d4",
+            "procedural_update": "#0891b2",
+            "schedule_recall": "#3b82f6",
+            "navigation_recall": "#10b981",
+            "avoidance": "#ef4444",
+            "reasoning": "#ec4899",
+        }
+
+        def _script_label(sid):
+            sj = session_index.get(sid, {})
+            sched = sj.get("schedule", {})
+            st = sched.get("schedule_type", "?")
+            scenario_name = sched.get("scenario", {}).get("name", "?")
+            short = scenario_name[:18] + ".." if len(str(scenario_name)) > 20 else scenario_name
+            type_label, _ = SCHEDULE_TYPE_LABELS.get(st, (st, "#6b7280"))
+            return f"#{sid} {type_label} · {short}"
+
+        parts.append(f'<h2>Test Chain 链路视图</h2>')
+        for tc in test_cases:
+            test_id = tc.get("test_id", "")
+            primary = tc.get("primary_case_type", "")
+            trigger_sid = tc.get("trigger_session_id")
+            setup_sids = tc.get("supporting_session_ids", [])
+            topic_refs = tc.get("topic_refs", [])
+            tc_color = CASE_TYPE_COLORS.get(primary, "#6b7280")
+
+            parts.append(f'<div class="card" style="border-left:4px solid {tc_color}">')
+            parts.append(
+                f'<div class="card-header">'
+                f'<code style="font-size:13px">{_esc(test_id)}</code>'
+                f' {_badge(primary, tc_color)}'
+                f'</div>'
+            )
+            if topic_refs:
+                parts.append(
+                    f'<p class="meta" style="margin-bottom:8px">话题: '
+                    + " ".join(f'<span class="topic-tag">{_esc(t)}</span>' for t in topic_refs)
+                    + '</p>'
+                )
+            parts.append('<table style="font-size:13px">')
+            if setup_sids:
+                for sid in sorted(setup_sids):
+                    parts.append(
+                        f'<tr><td style="width:90px;color:var(--muted)">Setup</td>'
+                        f'<td><a href="#script-{sid}" style="color:var(--accent)">'
+                        f'{_esc(_script_label(sid))}</a></td></tr>'
+                    )
+            if trigger_sid is not None:
+                role_label = "Trigger / Recall" if not setup_sids else "Trigger"
+                parts.append(
+                    f'<tr><td style="width:90px;font-weight:600">{role_label}</td>'
+                    f'<td><a href="#script-{trigger_sid}" style="color:{tc_color};font-weight:600">'
+                    f'{_esc(_script_label(trigger_sid))}</a></td></tr>'
+                )
+            parts.append('</table></div>')
+
     # ==================== Scripts ====================
     parts.append(f'<h2>Scripts ({len(scripts)})</h2>')
     for entry in scripts:
@@ -445,15 +511,45 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
             if isinstance(items, list) and items:
                 print(f"    {cat:<20s} {len(items):>3d}")
 
+    # Build session index for chain view
+    session_index_cli: Dict[int, Dict] = {
+        entry.get("session_id"): entry.get("script_json", {})
+        for entry in scripts
+    }
+
+    def _cli_script_label(sid: int) -> str:
+        sj = session_index_cli.get(sid, {})
+        sched = sj.get("schedule", {})
+        st = sched.get("schedule_type", "?")
+        name = sched.get("scenario", {}).get("name", "?")
+        short = name[:20] + ".." if len(str(name)) > 22 else name
+        type_label = _CLI_SCHEDULE_LABELS.get(st, st)
+        return f"#{sid} {type_label}/{short}"
+
     if test_cases:
         print()
-        print("  Test Cases:")
+        print("  Test Chain 链路视图:")
+        print(f"  {'─'*60}")
         for test_case in test_cases:
             test_id = test_case.get("test_id", "")
             primary_case = test_case.get("primary_case_type", "")
-            trigger_session_id = test_case.get("trigger_session_id", "")
-            refs = ", ".join(test_case.get("topic_refs", [])[:2])
-            print(f"    {test_id:<28s} {primary_case:<20s} trigger={trigger_session_id} refs={refs}")
+            trigger_session_id = test_case.get("trigger_session_id")
+            setup_sids = sorted(test_case.get("supporting_session_ids", []))
+            topic_refs = test_case.get("topic_refs", [])
+
+            refs_str = ", ".join(topic_refs[:2])
+            if len(topic_refs) > 2:
+                refs_str += f" +{len(topic_refs)-2}"
+
+            short_id = test_id[:26] + ".." if len(test_id) > 28 else test_id
+            print(f"  [{short_id}] {primary_case}")
+            if refs_str:
+                print(f"    话题: {refs_str}")
+            for sid in setup_sids:
+                print(f"    Setup  : {_cli_script_label(sid)}")
+            if trigger_session_id is not None:
+                role = "Trigger" if setup_sids else "Trigger/Recall"
+                print(f"    {role:<10}: {_cli_script_label(trigger_session_id)}")
 
     print()
     print(f"  {'─'*60}")

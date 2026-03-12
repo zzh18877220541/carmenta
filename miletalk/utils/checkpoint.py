@@ -492,11 +492,11 @@ def restore_pipeline_from_state(
         answer_store.restore_from_dict(state.answers)
 
     if state.preference_manager_state:
-        from miletalk.core.preference_manager import get_preference_topic_manager
+        from miletalk.evaluation.testchain.topic_lifecycle import get_preference_topic_manager
         get_preference_topic_manager().restore_runtime_state(state.preference_manager_state)
 
     if state.procedural_manager_state:
-        from miletalk.core.preference_manager import get_procedural_topic_manager
+        from miletalk.evaluation.testchain.topic_lifecycle import get_procedural_topic_manager
         get_procedural_topic_manager().restore_runtime_state(state.procedural_manager_state)
     
     return user_profile, conversation, memory_tools, navigation_tools

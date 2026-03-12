@@ -154,7 +154,7 @@ class ReviewerAgent:
     def _get_primary_test_binding(session: Session):
         if not session.script:
             return None
-        from miletalk.core.answer_store import get_primary_test_binding
+        from miletalk.evaluation.testchain.resolver import get_primary_test_binding
         return get_primary_test_binding(session.script)
 
     def _is_primary_binding_trigger_stage(
@@ -240,12 +240,21 @@ class ReviewerAgent:
                 truth = answer_store.resolve_effective_truth("preference", topic_id)
                 if truth:
                     text = self._format_sourced_texts(truth.sourced_texts)
+                    action_clause = ""
+                    meta = getattr(session.script, "case_metadata", None)
+                    ea = getattr(meta, "expected_action", None) if meta else None
+                    if ea:
+                        action_clause = (
+                            f"\n- 期望动作: 助手应调用工具 `{ea.get('tool', '?')}` "
+                            f"（类型: {ea.get('kind', '?')}）来执行该偏好"
+                        )
                     return (
                         f"### 偏好答案（用户原文）\n"
                         f"- 类型: 偏好记忆\n"
                         f"- 话题: {truth.topic_name}\n"
                         f"- 描述: {truth.topic_description}\n"
                         f"- 用户原话:\n{text}"
+                        f"{action_clause}"
                     )
             if lifecycle_stage in ("update", "verify"):
                 versions = answer_store.resolve_truth_versions("preference", topic_id)

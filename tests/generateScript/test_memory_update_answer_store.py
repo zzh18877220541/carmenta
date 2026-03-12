@@ -10,6 +10,8 @@ from miletalk.core.answer_store import (
     MemoryUpdateAnswer,
     PreferenceAnswer,
     SourcedText,
+)
+from miletalk.evaluation.testchain.resolver import (
     determine_trigger_type,
     is_trigger_stage,
     resolve_ground_truth_for_user,

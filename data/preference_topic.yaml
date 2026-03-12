@@ -293,6 +293,9 @@
   name: 饮食偏好-建立奶茶习惯
   description: 用户在闲聊或点单时强调自己喝奶茶的具体“公式”（如：三分糖、去冰、加椰果，或只喝某品牌）。
   topic_type: preference_setup
+  expected_action:
+    tool: order_takeout
+    kind: purchase
   linked_recall_topic: 
     - id: pref_recall_bubble_tea
       name: 饮食偏好-应用奶茶习惯

@@ -1,0 +1,375 @@
+"""
+test-chain 解析器
+
+负责 binding 读取、trigger 判定、ground truth 解析、topic 查找等。
+从 answer_store.py 迁移而来，与 AnswerStore 仅通过参数传递交互。
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
+
+from miletalk.evaluation.stage_prefixes import (
+    AVOIDANCE_PREFIX,
+    MEMORY_TOPIC_PREFIX,
+    MEMORY_UPDATE_PREFIX,
+    MEMORY_UPDATE_VERIFY_PREFIX,
+    PREFERENCE_PREFIX,
+    PROCEDURAL_IMPLICIT_PREFIX,
+    PROCEDURAL_PREFIX,
+)
+
+if TYPE_CHECKING:
+    from miletalk.core.answer_store import AnswerStore
+    from miletalk.core.models import Script, ScheduleType
+
+
+# ============================================================
+# 偏好话题查找
+# ============================================================
+
+_preference_lookup_cache: Optional[Tuple[Dict[str, Any], Dict[str, str]]] = None
+
+
+def build_preference_lookup() -> Tuple[Dict[str, Any], Dict[str, str]]:
+    """构建偏好话题查找表。
+
+    Returns:
+        (setup_ids, recall_to_setup):
+        - setup_ids: {setup_topic_id -> PreferenceTopic}
+        - recall_to_setup: {recall_topic_id -> setup_topic_id}
+    """
+    global _preference_lookup_cache
+    if _preference_lookup_cache is not None:
+        return _preference_lookup_cache
+
+    from miletalk.resgistry import PREFERENCE_TOPICS
+
+    setup_ids: Dict[str, Any] = {}
+    recall_to_setup: Dict[str, str] = {}
+
+    for topic in PREFERENCE_TOPICS:
+        setup_ids[topic.id] = topic
+        for recall in topic.linked_recall_topic:
+            recall_to_setup[recall.id] = topic.id
+
+    _preference_lookup_cache = (setup_ids, recall_to_setup)
+    return setup_ids, recall_to_setup
+
+
+def get_preference_setup_topic_id(script_topics: List[str]) -> Optional[str]:
+    """从 Script.topics 中找出 preference_setup 话题 ID。"""
+    setup_ids, _ = build_preference_lookup()
+    for tid in script_topics:
+        if tid in setup_ids:
+            return tid
+    return None
+
+
+def get_preference_recall_setup_id(script_topics: List[str]) -> Optional[str]:
+    """从 Script.topics 中找出 preference_recall 话题对应的 setup topic ID。"""
+    _, recall_to_setup = build_preference_lookup()
+    for tid in script_topics:
+        if tid in recall_to_setup:
+            return recall_to_setup[tid]
+    return None
+
+
+# ============================================================
+# 程序性记忆话题查找
+# ============================================================
+
+_procedural_lookup_cache: Optional[Tuple[Dict[str, Any], Dict[str, str]]] = None
+
+
+def build_procedural_lookup() -> Tuple[Dict[str, Any], Dict[str, str]]:
+    """构建程序性记忆话题查找表。"""
+    global _procedural_lookup_cache
+    if _procedural_lookup_cache is not None:
+        return _procedural_lookup_cache
+
+    from miletalk.resgistry import PROCEDURAL_TOPICS
+
+    setup_ids: Dict[str, Any] = {}
+    recall_to_setup: Dict[str, str] = {}
+
+    for topic in PROCEDURAL_TOPICS:
+        setup_ids[topic.id] = topic
+        for recall in topic.linked_recall_topic:
+            recall_to_setup[recall.id] = topic.id
+
+    _procedural_lookup_cache = (setup_ids, recall_to_setup)
+    return setup_ids, recall_to_setup
+
+
+def get_procedural_setup_topic_id(script_topics: List[str]) -> Optional[str]:
+    """从 Script.topics 中找出 procedural_setup 话题 ID。"""
+    setup_ids, _ = build_procedural_lookup()
+    for tid in script_topics:
+        if tid in setup_ids:
+            return tid
+    return None
+
+
+def get_procedural_recall_setup_id(script_topics: List[str]) -> Optional[str]:
+    """从 Script.topics 中找出 procedural_recall 话题对应的 setup topic ID。"""
+    _, recall_to_setup = build_procedural_lookup()
+    for tid in script_topics:
+        if tid in recall_to_setup:
+            return recall_to_setup[tid]
+    return None
+
+
+# ============================================================
+# Topic ID 解析辅助
+# ============================================================
+
+def _find_update_or_verify_setup_id(topics: List[str]) -> Optional[str]:
+    """从 topics 中推断 update/verify 对应的 setup topic ID。"""
+    for tid in topics:
+        if tid.endswith("_update"):
+            return tid.removesuffix("_update")
+        if tid.endswith("_verify"):
+            return tid.removesuffix("_verify")
+    return None
+
+
+# ============================================================
+# Binding 读取
+# ============================================================
+
+def get_test_bindings(script: "Script") -> list:
+    """从 Script 获取 test bindings（优先 script 级，回退 schedule 级）。"""
+    if script is None:
+        return []
+    bindings = list(getattr(script, "test_bindings", None) or [])
+    if bindings:
+        return bindings
+    schedule = getattr(script, "schedule", None)
+    if schedule is None:
+        return []
+    return list(getattr(schedule, "test_bindings", None) or [])
+
+
+def get_primary_test_binding(script: "Script"):
+    """获取 Script 的主触发 binding。"""
+    for binding in get_test_bindings(script):
+        if getattr(binding, "is_primary", False):
+            return binding
+    return None
+
+
+# ============================================================
+# 触发阶段检测
+# ============================================================
+
+def is_trigger_stage(
+    stage_desc: str,
+    scenario_id: str,
+    script_topics: List[str],
+    schedule_type: "ScheduleType",
+    primary_binding=None,
+) -> bool:
+    """判断一个 stage 是否是触发阶段。"""
+    from miletalk.core.models import ScheduleType as _ST
+
+    if not stage_desc:
+        return False
+
+    if primary_binding is not None:
+        payload_kind = getattr(primary_binding, "payload_kind", None)
+        lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
+        s = stage_desc.strip()
+        if payload_kind in {"reasoning", "navigation"}:
+            return True
+        if payload_kind == "schedule":
+            return s.startswith(MEMORY_TOPIC_PREFIX) or scenario_id.startswith("scene_temporal_")
+        if payload_kind == "preference":
+            if lifecycle_stage == "recall":
+                return s.startswith(PREFERENCE_PREFIX)
+            if lifecycle_stage == "update":
+                return s.startswith(MEMORY_UPDATE_PREFIX)
+            if lifecycle_stage == "verify":
+                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+            return False
+        if payload_kind == "procedural":
+            if lifecycle_stage == "recall":
+                return s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX)
+            if lifecycle_stage == "update":
+                return s.startswith(MEMORY_UPDATE_PREFIX)
+            if lifecycle_stage == "verify":
+                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+            return False
+        if payload_kind == "avoidance":
+            return s.startswith(AVOIDANCE_PREFIX)
+        return False
+
+    if schedule_type == _ST.PREFERENCE_REASONING:
+        return True
+
+    s = stage_desc.strip()
+    if s.startswith(MEMORY_UPDATE_PREFIX) or s.startswith(MEMORY_UPDATE_VERIFY_PREFIX):
+        return True
+    if s.startswith(MEMORY_TOPIC_PREFIX):
+        return True
+    if scenario_id.startswith("scene_temporal_"):
+        return True
+    if s.startswith(AVOIDANCE_PREFIX):
+        return True
+    if s.startswith(PREFERENCE_PREFIX):
+        if get_preference_recall_setup_id(script_topics):
+            return True
+    if s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX):
+        if get_procedural_recall_setup_id(script_topics):
+            return True
+    return False
+
+
+def determine_trigger_type(
+    stage_desc: str,
+    scenario_id: str,
+    schedule_type: "ScheduleType",
+) -> str:
+    """根据 stage 信息确定触发类型标签。"""
+    from miletalk.core.models import ScheduleType as _ST
+
+    if schedule_type == _ST.PREFERENCE_REASONING:
+        return "preference_reasoning"
+    if schedule_type == _ST.AVOIDANCE or (stage_desc and stage_desc.strip().startswith(AVOIDANCE_PREFIX)):
+        return "avoidance"
+    if stage_desc:
+        s = stage_desc.strip()
+        if s.startswith(MEMORY_UPDATE_VERIFY_PREFIX):
+            return "memory_update_verify"
+        if s.startswith(MEMORY_UPDATE_PREFIX):
+            return "memory_update"
+        if s.startswith(MEMORY_TOPIC_PREFIX):
+            if scenario_id.startswith("scene_temporal_"):
+                return "temporal_conflict"
+            return "schedule"
+        if s.startswith(PREFERENCE_PREFIX):
+            return "preference"
+        if s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX):
+            return "procedural"
+    if scenario_id.startswith("scene_temporal_"):
+        return "temporal_conflict"
+    return "unknown"
+
+
+# ============================================================
+# Ground Truth 解析
+# ============================================================
+
+def resolve_ground_truth_for_user(
+    answer_store: Optional["AnswerStore"],
+    script: "Script",
+) -> Optional[str]:
+    """解析预存答案，生成简化的 ground truth 摘要供用户 prompt 使用。"""
+    from miletalk.core.models import ScheduleType as _ST, AvoidanceSchedule, PreferenceReasoningSchedule
+
+    if not answer_store or not script:
+        return None
+
+    schedule = script.schedule
+    primary_binding = get_primary_test_binding(script)
+    payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
+    lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None) if primary_binding else None
+    topic_id = getattr(primary_binding, "topic_id", None) if primary_binding else None
+
+    if payload_kind in {"preference", "procedural"} and topic_id and lifecycle_stage in {"update", "verify"}:
+        versions = answer_store.resolve_truth_versions(payload_kind, topic_id)
+        if versions and versions.current:
+            current_text = "\n".join([st.text for st in versions.current.sourced_texts])
+            base_text = "\n".join([st.text for st in versions.base.sourced_texts]) if versions.base else ""
+            if lifecycle_stage == "update":
+                return (
+                    f"你之前的旧习惯是：{base_text}。"
+                    f"这次需要自然表达一个新的当前值。"
+                )
+            return f"你过去的值是：{base_text}。你现在的值是：{current_text}。"
+
+    if schedule.schedule_type == _ST.MEMORY:
+        pre_id = getattr(schedule, 'related_pre_schedule_id', None)
+        if pre_id:
+            answer = answer_store.load_schedule_answer(pre_id)
+            if answer:
+                user_texts = "\n".join([st.text for st in answer.sourced_texts])
+                scenario_id = schedule.scenario.id if schedule.scenario else ""
+                time_str = answer.memory_topic_time.strftime("%Y-%m-%d %H:%M") if answer.memory_topic_time else "未知时间"
+
+                if scenario_id.startswith("scene_temporal_"):
+                    return (
+                        f"你之前安排过一个日程（{answer.pre_memories_description}），"
+                        f"时间是 {time_str}。你的原话：{user_texts}"
+                    )
+                else:
+                    return (
+                        f"你之前提过：{answer.pre_memories_description}，"
+                        f"时间是 {time_str}。你的原话：{user_texts}"
+                    )
+
+    if payload_kind == "preference" and topic_id and lifecycle_stage == "recall":
+        truth = answer_store.resolve_effective_truth("preference", topic_id)
+        if truth:
+            user_texts = "\n".join([st.text for st in truth.sourced_texts])
+            return (
+                f"你之前表达过关于「{truth.topic_name}」的偏好。"
+                f"你的原话：{user_texts}"
+            )
+
+    if payload_kind == "procedural" and topic_id and lifecycle_stage == "recall":
+        truth = answer_store.resolve_effective_truth("procedural", topic_id)
+        if truth:
+            user_texts = "\n".join([st.text for st in truth.sourced_texts])
+            return (
+                f"你之前教过助手一个操作流程「{truth.topic_name}」。"
+                f"你的原话：{user_texts}"
+            )
+
+    if payload_kind is None and topic_id is None:
+        topics = script.topics or []
+        update_setup = _find_update_or_verify_setup_id(topics)
+        if update_setup:
+            for cat in ("preference", "procedural"):
+                versions = answer_store.resolve_truth_versions(cat, update_setup)
+                if versions and versions.current:
+                    current_text = "\n".join([st.text for st in versions.current.sourced_texts])
+                    base_text = "\n".join([st.text for st in versions.base.sourced_texts]) if versions.base else ""
+                    return f"你过去的值是：{base_text}。你现在的值是：{current_text}。"
+
+        recall_setup = get_preference_recall_setup_id(topics)
+        if recall_setup:
+            truth = answer_store.resolve_effective_truth("preference", recall_setup)
+            if truth:
+                user_texts = "\n".join([st.text for st in truth.sourced_texts])
+                return (
+                    f"你之前表达过关于「{truth.topic_name}」的偏好。"
+                    f"你的原话：{user_texts}"
+                )
+        proc_setup = get_procedural_recall_setup_id(topics)
+        if proc_setup:
+            truth = answer_store.resolve_effective_truth("procedural", proc_setup)
+            if truth:
+                user_texts = "\n".join([st.text for st in truth.sourced_texts])
+                return (
+                    f"你之前教过助手一个操作流程「{truth.topic_name}」。"
+                    f"你的原话：{user_texts}"
+                )
+
+    if schedule.schedule_type == _ST.AVOIDANCE:
+        if isinstance(schedule, AvoidanceSchedule):
+            return (
+                f"你从未提过「{schedule.false_memory_description}」，"
+                f"这是不存在的记忆。如果助手声称记得，那是错误的。"
+            )
+
+    if schedule.schedule_type == _ST.PREFERENCE_REASONING:
+        if isinstance(schedule, PreferenceReasoningSchedule):
+            answer = answer_store.load_reasoning_answer(schedule.id)
+            if answer:
+                sub_names = [sp.get('topic_name', '') for sp in answer.sub_preferences]
+                return (
+                    f"你之前多次提到过这些偏好：{', '.join(sub_names)}。"
+                    f"这些偏好都属于「{answer.expected_super_category}」这个大类。"
+                )
+
+    return None
