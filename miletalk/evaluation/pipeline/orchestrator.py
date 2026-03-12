@@ -13,7 +13,8 @@ from typing import List, Dict, Any, Optional, Tuple, Callable
 
 from miletalk.evaluation.agents import (
     screenwriter,
-    NavigationSyncState,
+    HistorySyncState,
+    NavigationSyncState,  # backward-compat alias
     profile_generator,
     reviewer,
     get_world_knowledge_agent,
@@ -48,11 +49,14 @@ from miletalk.utils.checkpoint import (
 )
 from miletalk.presentation.formatters.console import ConsoleOutputFormatter
 from miletalk.evaluation.testchain.registry import TestCaseRegistry
+from miletalk.evaluation.testchain.answer_compiler import get_benchmark_compiler
+from miletalk.evaluation.testchain.answer_specs import serialize_answer_specs, deserialize_answer_specs
 from miletalk.evaluation.testchain.resolver import get_test_bindings
 from miletalk.evaluation.pipeline.helpers import (
     PipelineResult,
     SessionContext,
     _prefill_route_for_script,
+    _extract_canonical_nav_fact,
     _pipeline_log,
     _get_topic_manager_checkpoint_state,
     _serialize_checkpoint_conversation,
@@ -104,6 +108,8 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         self._workload_path: Optional[str] = None
         self._navigation_waypoints_filled: bool = False
         self._test_registry = TestCaseRegistry()
+        self._history_sync_state: Optional[HistorySyncState] = None  # set in run()
+        self._compiled_answer_specs: list = []  # CompiledAnswerSpec list, accumulated across scripts
 
     # ------------------------------------------------------------------
     # Topic 生命周期
@@ -169,12 +175,15 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         effective_groups_started = sessions_completed if groups_started is None else groups_started
         effective_config = self._checkpoint_config if config is None else config
 
+        _hist = self._history_sync_state
         return snapshot_pipeline_state(
             user_profile=user_profile,
             conversation=conversation,
             memory_tools=self.memory_tools,
             navigation_tools=self.navigation_tools,
             sessions_completed=sessions_completed,
+            history_scripts_ready=_hist.history_scripts_ready if _hist else sessions_completed,
+            canonical_navigation_facts=_hist.get_canonical_facts_as_dicts() if _hist else [],
             total_groups=total_groups,
             groups_started=effective_groups_started,
             config=effective_config,
@@ -209,6 +218,23 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         return (produced_scripts - sessions_completed) < max_lookahead
 
     # ------------------------------------------------------------------
+    # Benchmark Answer Compiler 辅助
+    # ------------------------------------------------------------------
+
+    def _compile_and_store_answer_specs(self, script, session_id: int) -> None:
+        """为已物化的 script 编译 CompiledAnswerSpec 并追加到 _compiled_answer_specs。"""
+        try:
+            from miletalk.evaluation.testchain.answer_compiler import get_benchmark_compiler
+            compiler = get_benchmark_compiler()
+            new_specs = compiler.compile_for_script(script, session_id)
+            self._compiled_answer_specs.extend(new_specs)
+            if new_specs and self.enable_console:
+                kinds = [s.kind for s in new_specs]
+                _pipeline_log(f"[AnswerCompiler] Session {session_id}: 编译 {len(new_specs)} specs {kinds}", "detail")
+        except Exception as e:
+            _pipeline_log(f"[AnswerCompiler] Session {session_id} 编译失败（跳过）: {e}", "warning")
+
+    # ------------------------------------------------------------------
     # Workload 导出
     # ------------------------------------------------------------------
 
@@ -231,8 +257,18 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         )
         from miletalk.config import AVOIDANCE_RATIO, PREFERENCE_REASONING_RATIO
 
+        # 导出 canonical navigation facts（来自已物化脚本，而非 runtime tool 调用记录）
         nav_facts: List[NavigationFact] = []
-        if self.navigation_tools:
+        if self._history_sync_state and self._history_sync_state._canonical_records:
+            for record in self._history_sync_state._canonical_records.values():
+                ts = record.timestamp.replace(tzinfo=None) if record.timestamp.tzinfo else record.timestamp
+                nav_facts.append(NavigationFact(
+                    destination=record.destination,
+                    timestamp=ts.isoformat(),
+                    metadata=record.metadata,
+                ))
+        elif self.navigation_tools:
+            # 回退：live 模式下如果 canonical 为空，使用 runtime records（兼容旧行为）
             for record in self.navigation_tools._records.values():
                 ts = record.timestamp.replace(tzinfo=None) if record.timestamp.tzinfo else record.timestamp
                 nav_facts.append(NavigationFact(
@@ -298,6 +334,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
             world_fixtures=world_fixtures_list,
             answers=answers_snapshot,
             test_cases=test_cases_snapshot,
+            answer_specs=list(self._compiled_answer_specs),
             description=f"Auto-generated workload with {number_of_groups} sessions",
         )
 
@@ -400,6 +437,21 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                 self._test_registry.restore_from_dicts(state.test_cases)
             if state.memory_snapshots_index and self.memory_tracker:
                 self.memory_tracker.restore_index(state.memory_snapshots_index)
+            # 恢复 canonical navigation facts
+            canonical_facts = getattr(state, "canonical_navigation_facts", None) or []
+            if canonical_facts and self._history_sync_state:
+                from miletalk.core.models import NavigationRecord
+                from datetime import datetime as _dt
+                for fact_dict in canonical_facts:
+                    ts = fact_dict.get("timestamp")
+                    if isinstance(ts, str):
+                        ts = _dt.fromisoformat(ts)
+                    rec = NavigationRecord(
+                        destination=fact_dict["destination"],
+                        timestamp=ts,
+                        metadata=fact_dict.get("metadata", {}),
+                    )
+                    self._history_sync_state._canonical_records[rec.id] = rec
             if self.enable_console:
                 print(f"📂 [Checkpoint] 已恢复 {sessions_completed} 个会话")
                 print(f"📂 [Checkpoint] 从会话 {start_session_id} 继续")
@@ -407,6 +459,8 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                     print(f"📂 [Checkpoint] 已恢复 {len(state.scripts)} 个 Script 存档")
                 if getattr(state, "test_cases", None):
                     print(f"📂 [Checkpoint] 已恢复 {len(self._test_registry.cases)} 条 test case 定义")
+                if canonical_facts:
+                    print(f"📂 [Checkpoint] 已恢复 {len(canonical_facts)} 条 canonical nav facts")
         else:
             if hasattr(self.assistant, "reset_user_data"):
                 if self.enable_console:
@@ -809,12 +863,17 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
 
         original_handler = signal.signal(signal.SIGINT, signal_handler)
 
-        navigation_sync_state = NavigationSyncState(
+        history_sync_state = HistorySyncState(
             navigation_tools=self.navigation_tools,
         )
+        self._history_sync_state = history_sync_state
+        # 向后兼容别名，传入 screenwriter.run() 时仍用 navigation_sync_state 参数名
+        navigation_sync_state = history_sync_state
 
         if sessions_completed > 0:
-            navigation_sync_state.sessions_completed = sessions_completed
+            # resume 时：安全地将 readiness 折叠为 sessions_completed（已执行 ≤ 已就绪）
+            history_sync_state.sessions_completed = sessions_completed
+            history_sync_state.history_scripts_ready = sessions_completed
             if self.enable_console:
                 print(f"📂 [Checkpoint] 恢复 sessions_completed = {sessions_completed}")
 
@@ -872,6 +931,34 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                 self._test_registry.restore_from_models(_workload_bundle.test_cases)
                 if self.enable_console:
                     print(f"📦 [Workload] 恢复 {len(self._test_registry.cases)} 条 test case 定义")
+
+            # 恢复 compiled answer specs
+            if getattr(_workload_bundle, "answer_specs", None):
+                from miletalk.evaluation.testchain.answer_specs import deserialize_answer_specs
+                try:
+                    self._compiled_answer_specs = list(
+                        deserialize_answer_specs(_workload_bundle.answer_specs)
+                    )
+                    if self.enable_console:
+                        print(f"📦 [Workload] 恢复 {len(self._compiled_answer_specs)} 条 compiled answer specs")
+                except Exception as e:
+                    _pipeline_log(f"[Workload] compiled answer specs 恢复失败（跳过）: {e}", "warning")
+
+            # 恢复 canonical navigation facts 到 HistorySyncState
+            if _workload_bundle.navigation_facts and history_sync_state:
+                from miletalk.core.models import NavigationRecord as _NRec
+                from datetime import datetime as _dt
+                for nf in _workload_bundle.navigation_facts:
+                    ts = _dt.fromisoformat(nf.timestamp)
+                    rec = _NRec(
+                        destination=nf.destination,
+                        timestamp=ts,
+                        metadata={**nf.metadata, "source": "canonical"},
+                    )
+                    history_sync_state._canonical_records[rec.id] = rec
+                    history_sync_state.history_scripts_ready += 1
+                if self.enable_console:
+                    print(f"📦 [Workload] 恢复 {len(_workload_bundle.navigation_facts)} 条 canonical nav facts")
 
             if _workload_bundle.navigation_facts and self.navigation_tools:
                 from miletalk.core.models import NavigationRecord as _NR
@@ -1027,6 +1114,14 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                 self._scripts_archive[str(session_id)] = script.model_dump(
                     mode="json", serialize_as_any=True
                 )
+
+                # 脚本物化完成 → 通知 HistorySyncState，解锁可能等待的 navigation 脚本
+                canonical_record = _extract_canonical_nav_fact(script, session_id)
+                history_sync_state.notify_script_ready(canonical_record)
+
+                # 编译 benchmark answer specs
+                self._compile_and_store_answer_specs(script, session_id)
+
                 collected_count += 1
 
                 if self.enable_console:
@@ -1170,9 +1265,18 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                         )
                         from miletalk.evaluation.scoring import populate_case_metadata
                         populate_case_metadata(script, session_id)
+                        # live 模式下也尽早注册 test case（与 workload_only 统一）
+                        scheduler_cases = getattr(script_schedule_factory, "test_cases", {})
+                        self._test_registry.register_script(script, session_id, scheduler_cases)
                         self._scripts_archive[str(session_id)] = script.model_dump(
                             mode="json", serialize_as_any=True
                         )
+                        # 脚本物化完成 → 通知 HistorySyncState，解锁等待中的 navigation 脚本
+                        canonical_record = _extract_canonical_nav_fact(script, session_id)
+                        history_sync_state.notify_script_ready(canonical_record)
+
+                        # 编译 benchmark answer specs（live 与 workload_only 共用同一路径）
+                        self._compile_and_store_answer_specs(script, session_id)
 
                     session = self.generate_session(
                         script=script,

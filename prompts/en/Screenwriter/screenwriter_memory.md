@@ -30,9 +30,10 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
      - Example: `"memory_update_verify: Coffee recommendations should use the updated preference"`
 8. **Special handling for time conflict scenarios**: If `scenario.description` contains the word "conflict" (usually the scenario name also contains "conflict"), this is a schedule conflict detection scenario. In such scenarios:
    - **Do not** use `memory_topic:` prefix as the starting stage
-   - The first stage should be the **user directly proposing a new schedule** (which conflicts with an existing schedule described in `scenario.pre_memories`)
+   - The first stage should be the **user directly proposing a new event that overlaps exactly with `memory_topic_time`**
+   - **The specific time from `memory_topic_time` must be explicitly written in the first stage description**, so the new event's time matches the existing appointment exactly — do not invent other times
    - The assistant should detect the conflict and alert the user in its response
-   - Example stages: `["User proposes scheduling a meeting that conflicts with an existing dentist appointment", "Assistant detects the conflict and alerts the user", ...]`
+   - Example (if memory_topic_time is next Wednesday at 3pm): `["User proposes scheduling an important meeting next Wednesday at 3pm, which conflicts exactly with the existing dentist appointment", ...]`
 
 ## Workflow
 
@@ -105,3 +106,7 @@ Notes:
 <selected_topics>
 {selected_topics}
 </selected_topics>
+
+<memory_topic_time>
+{memory_topic_time}
+</memory_topic_time>

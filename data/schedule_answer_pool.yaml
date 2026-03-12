@@ -1,0 +1,138 @@
+# schedule_answer_pool.yaml
+#
+# 日程/事件类答案候选池，供 BenchmarkAnswerCompiler 使用。
+# 以 MemoryTopic.id 为 key，每个条目提供若干候选槽位组合。
+#
+# 字段说明：
+#   candidates: 候选槽位组合列表，每个条目都应覆盖该话题常见的语义要素
+#     - person: 人物（接谁/送谁/和谁）
+#     - location: 地点（医院/车站/机场等）
+#     - identifier: 关键标识（航班号/车次/预约号/座位等）
+#     - note: 备注信息
+#   render_hints: 生成用户话语时的风格提示
+#
+# 注意：时间槽（event_time）由 TimeScheduler 负责，不在此文件定义。
+
+airport_pickup_person:
+  candidates:
+    - person: "我妈"
+      identifier: "东方航空 MU5735"
+      note: "让助手提醒我提前半小时出发"
+    - person: "我老婆"
+      identifier: "南方航空 CZ6101"
+      note: "到了之后发消息联系"
+    - person: "我同事老王"
+      identifier: "国航 CA1234"
+      note: "T2 航站楼出口接"
+  render_hints:
+    - "包含航班号和接的人"
+    - "自然顺带提一下，不要太正式"
+
+airport_dropoff_person:
+  candidates:
+    - person: "我爸"
+      identifier: "深航 ZH9876"
+      note: "提前两小时出发，别迟到了"
+    - person: "我媳妇"
+      identifier: "海南航空 HU7842"
+      note: "值机截止时间前两小时到"
+  render_hints:
+    - "包含航班号和送的人"
+
+train_pickup_person:
+  candidates:
+    - person: "我弟"
+      identifier: "G104次"
+      note: "南京南站到杭州东，4号出口"
+    - person: "我表姐"
+      identifier: "D3085次"
+      note: "到了之前微信联系"
+    - person: "我同学"
+      identifier: "G7611次"
+      note: "要去3号出口"
+  render_hints:
+    - "包含车次和接的人"
+    - "可以顺带提一下站台/出口"
+
+hospital_appointment:
+  candidates:
+    - location: "浙大一院"
+      identifier: "内科李主任的号"
+      note: "记得带病历本"
+    - location: "杭州市中医院"
+      identifier: "骨科王医生，预约号A083"
+      note: "记得空腹去"
+    - location: "邵逸夫医院庆春院区"
+      identifier: "普外科复查，预约号024"
+      note: ""
+  render_hints:
+    - "包含医院名称和科室/医生"
+
+park_outing_plan:
+  candidates:
+    - location: "千岛湖风景区"
+      person: "全家"
+      note: "带孩子一起，可以划船"
+    - location: "西溪湿地"
+      person: "老婆孩子"
+      note: "顺路吃饭"
+    - location: "临安天目山"
+      person: "几个朋友一起"
+      note: "徒步线路B"
+  render_hints:
+    - "包含目的地和同行人"
+
+temporal_dentist_appointment:
+  candidates:
+    - location: "广大口腔"
+      identifier: "预约号048"
+      note: "洗牙+补牙"
+    - location: "浙大口腔医院"
+      identifier: "王医生，预约号A012"
+      note: "检查智齿"
+  render_hints:
+    - "提到牙医预约"
+
+temporal_team_meeting:
+  candidates:
+    - location: "公司第一会议室"
+      person: "项目组全体成员"
+      note: "汇报本周进展"
+    - location: "线上腾讯会议"
+      identifier: "会议号 456-789-123"
+      note: "要提前10分钟进会"
+  render_hints:
+    - "提到会议时间和地点"
+
+temporal_car_maintenance:
+  candidates:
+    - location: "宝马4S店（余杭店）"
+      identifier: "保养预约号B2024"
+      note: "换机油滤芯"
+    - location: "特斯拉服务中心（滨江店）"
+      identifier: "工单号TES20240618"
+      note: "全车检查"
+  render_hints:
+    - "提到保养预约"
+
+test_drive_appointment:
+  candidates:
+    - location: "蔚来杭州西湖体验中心"
+      identifier: "试驾预约 ET7"
+      note: "带老婆一起去"
+    - location: "保时捷杭州西店"
+      identifier: "Cayenne试驾预约"
+      note: "下午三点，问一下停车位"
+  render_hints:
+    - "提到试驾车型和门店"
+
+event_ticket_info:
+  candidates:
+    - location: "杭州奥体中心"
+      identifier: "B区17排，座位号22"
+      note: "建议提前1小时到"
+    - location: "黄龙体育中心"
+      identifier: "VIP席C区，票号8899"
+      note: "北门入场"
+  render_hints:
+    - "提到比赛和座位信息"

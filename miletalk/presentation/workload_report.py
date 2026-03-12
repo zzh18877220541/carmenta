@@ -68,6 +68,7 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
         if cap:
             cap_counts[cap] = cap_counts.get(cap, 0) + 1
 
+    answer_specs = bundle_data.get("answer_specs", []) or []
     answer_counts = {k: len(v) for k, v in answers.items() if isinstance(v, list)}
     total_answers = sum(answer_counts.values())
     total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
@@ -127,10 +128,11 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
     stats = [
         (str(len(scripts)), "Scripts"),
         (str(len(test_cases)), "Test Cases"),
+        (str(len(answer_specs)), "Answer Specs"),
         (str(len(set(type_counts.keys()))), "Schedule 类型"),
         (str(len(cap_counts)), "能力维度"),
-        (str(total_answers), "Ground Truth"),
-        (str(len(nav_facts)), "导航事实"),
+        (str(total_answers), "Ground Truth (legacy)"),
+        (str(len(nav_facts)), "Canonical Nav Facts"),
         (str(total_fixtures), "World Fixtures"),
     ]
     for val, label in stats:
@@ -374,9 +376,22 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
 
         parts.append('</div>')
 
-    # ==================== Answers ====================
+    # ==================== Compiled Answer Specs ====================
+    if answer_specs:
+        parts.append(f'<h2>Compiled Answer Specs ({len(answer_specs)})</h2>')
+        kind_groups: dict = {}
+        for spec in answer_specs:
+            k = spec.get("kind", "unknown")
+            kind_groups.setdefault(k, []).append(spec)
+        for k, items in sorted(kind_groups.items()):
+            parts.append(f'<details><summary>{_esc(k)} ({len(items)})</summary>')
+            for item in items:
+                parts.append(f'<pre>{_esc(json.dumps(item, ensure_ascii=False, indent=2))}</pre>')
+            parts.append('</details>')
+
+    # ==================== Answers (legacy) ====================
     if answers:
-        parts.append(f'<h2>Ground Truth 答案 ({total_answers})</h2>')
+        parts.append(f'<h2>Ground Truth 答案 (legacy: {total_answers})</h2>')
         for category, items in answers.items():
             if not isinstance(items, list) or not items:
                 continue
@@ -455,6 +470,7 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
 
     total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
     answer_total = sum(len(v) for v in answers.values() if isinstance(v, list))
+    answer_specs = data.get("answer_specs", []) or []
 
     print(f"\n{'='*60}")
     print(f"  WORKLOAD SUMMARY")
@@ -474,7 +490,8 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
 
     print(
         f"  Scripts: {len(scripts)}  |  Test Cases: {len(test_cases)}  |  "
-        f"Ground Truth: {answer_total}  |  Nav Facts: {len(nav_facts)}  |  Fixtures: {total_fixtures}"
+        f"Answer Specs: {len(answer_specs)}  |  Ground Truth: {answer_total}  |  "
+        f"Nav Facts: {len(nav_facts)}  |  Fixtures: {total_fixtures}"
     )
     print()
 

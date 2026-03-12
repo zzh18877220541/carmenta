@@ -10,6 +10,20 @@ from miletalk.evaluation.testchain.models import (
     SessionTestBinding,
     TestCaseDefinition,
 )
+from miletalk.evaluation.testchain.answer_specs import (
+    CompiledAnswerSpec,
+    ScheduleAnswerSpec,
+    PreferenceAnswerSpec,
+    ProceduralAnswerSpec,
+    MemoryUpdateAnswerSpec,
+    MemoryVerifyAnswerSpec,
+    AvoidanceAnswerSpec,
+    ReasoningAnswerSpec,
+    NavigationAnswerSpec,
+    deserialize_answer_spec,
+    deserialize_answer_specs,
+    serialize_answer_specs,
+)
 from miletalk.evaluation.testchain.resolver import (
     get_test_bindings,
     get_primary_test_binding,
@@ -24,12 +38,31 @@ from miletalk.evaluation.testchain.resolver import (
     get_procedural_recall_setup_id,
 )
 from miletalk.evaluation.testchain.registry import TestCaseRegistry
+from miletalk.evaluation.testchain.answer_compiler import (
+    BenchmarkAnswerCompiler,
+    get_benchmark_compiler,
+)
 
 __all__ = [
+    # 模型
     "TestCaseType",
     "TestSessionRole",
     "SessionTestBinding",
     "TestCaseDefinition",
+    # compiled answer specs
+    "CompiledAnswerSpec",
+    "ScheduleAnswerSpec",
+    "PreferenceAnswerSpec",
+    "ProceduralAnswerSpec",
+    "MemoryUpdateAnswerSpec",
+    "MemoryVerifyAnswerSpec",
+    "AvoidanceAnswerSpec",
+    "ReasoningAnswerSpec",
+    "NavigationAnswerSpec",
+    "deserialize_answer_spec",
+    "deserialize_answer_specs",
+    "serialize_answer_specs",
+    # resolver
     "get_test_bindings",
     "get_primary_test_binding",
     "is_trigger_stage",
@@ -41,5 +74,9 @@ __all__ = [
     "build_procedural_lookup",
     "get_procedural_setup_topic_id",
     "get_procedural_recall_setup_id",
+    # registry
     "TestCaseRegistry",
+    # compiler
+    "BenchmarkAnswerCompiler",
+    "get_benchmark_compiler",
 ]

@@ -148,9 +148,10 @@ class TestScenarioMetadata:
         assert "event" in temporal.default_content_tags
         assert "cross_session" in temporal.default_difficulty_tags
 
-        avoidance = next(s for s in SCENARIOS if s.id == "scene_avoidance")
-        assert avoidance.primary_capability == "C7"
-        assert avoidance.safety_sensitive is True
+        # scene_avoidance 已迁移到 planner-driven，从 scenarios.yaml 删除，
+        # 测试 avoidance capability 改为通过 TestCaseType / scoring 路径验证
+        nav_recall = next(s for s in SCENARIOS if s.id == "scene_navigation_recall")
+        assert nav_recall.primary_capability == "C2"
 
 
 # ============================================================

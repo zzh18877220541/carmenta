@@ -259,6 +259,100 @@ def determine_trigger_type(
 # Ground Truth 解析
 # ============================================================
 
+def render_spec_truth_for_user(
+    spec,
+    payload_kind: str,
+    lifecycle_stage: Optional[str],
+) -> Optional[str]:
+    """
+    从 CompiledAnswerSpec 渲染简化的 ground truth 摘要供用户 prompt 使用。
+
+    Benchmark 模式（workload replay）优先走此路径；live 模式继续用 AnswerStore。
+    """
+    if spec is None:
+        return None
+
+    kind = getattr(spec, "kind", None)
+
+    if kind == "schedule":
+        slots = getattr(spec, "canonical_slots", {}) or {}
+        event_time = getattr(spec, "event_time", None)
+        parts = []
+        if event_time:
+            parts.append(f"事件时间: {event_time}")
+        for k, v in slots.items():
+            parts.append(f"{k}: {v}")
+        event_desc = getattr(spec, "event_description", "") or ""
+        if event_desc:
+            parts.insert(0, event_desc)
+        if parts:
+            return "你之前安排了: " + "，".join(parts)
+
+    if kind == "preference":
+        val = getattr(spec, "canonical_value", None)
+        topic_id = getattr(spec, "topic_id", "")
+        if val:
+            return f"你之前表达过关于偏好「{topic_id}」的内容：{val}"
+
+    if kind == "procedural":
+        steps = getattr(spec, "canonical_steps", []) or []
+        topic_id = getattr(spec, "topic_id", "")
+        if steps:
+            return f"你之前教过的「{topic_id}」操作流程：" + " → ".join(steps)
+
+    if kind == "memory_update":
+        nv = getattr(spec, "new_canonical_value", None)
+        ns = getattr(spec, "new_canonical_steps", []) or []
+        topic_id = getattr(spec, "topic_id", "")
+        if lifecycle_stage == "update":
+            if nv:
+                return f"这次需要自然表达新的偏好：{nv}（关于「{topic_id}」）"
+            if ns:
+                return f"这次需要告知新的操作流程：{' → '.join(ns)}（关于「{topic_id}」）"
+        if lifecycle_stage == "verify":
+            if nv:
+                return f"你之前更新的偏好现在是：{nv}（关于「{topic_id}」）"
+            if ns:
+                return f"你之前更新的操作流程是：{' → '.join(ns)}（关于「{topic_id}」）"
+
+    if kind == "avoidance":
+        fmd = getattr(spec, "false_memory_description", "")
+        return f"你从未提过「{fmd}」，这是不存在的记忆。"
+
+    if kind == "reasoning":
+        super_cat = getattr(spec, "expected_super_category", "")
+        return f"你多次提到了「{super_cat}」这个类别下的偏好。"
+
+    if kind == "navigation":
+        dest = getattr(spec, "destination", "某地点")
+        user_time = getattr(spec, "user_time_expression", "")
+        correct = getattr(spec, "correct", True)
+        if correct:
+            return f"你之前导航去过「{dest}」，时间是「{user_time}」。"
+        actual = getattr(spec, "actual_time_expression", "")
+        return f"你之前导航去过「{dest}」，你说的是「{user_time}」，实际是「{actual}」。"
+
+    return None
+
+
+def _find_compiled_spec_for_script(script: "Script"):
+    """从 script 的 test_bindings 中查找 primary binding 对应的 compiled answer spec。
+
+    需要 orchestrator 已经把 compiled specs 存到某处可查询——
+    当前通过 script.case_metadata.case_id 与 binding.answer_spec_id 关联。
+    这是一个轻量查找，如果没有就返回 None（降级到 live AnswerStore 路径）。
+    """
+    primary_binding = get_primary_test_binding(script)
+    if primary_binding is None:
+        return None
+    spec_id = getattr(primary_binding, "answer_spec_id", None)
+    if not spec_id:
+        return None
+    # 当前暂无全局 spec store，需要 pipeline 在回放阶段注入
+    # 此处预留接口，返回 None 触发 AnswerStore 降级
+    return None
+
+
 def resolve_ground_truth_for_user(
     answer_store: Optional["AnswerStore"],
     script: "Script",
@@ -355,14 +449,40 @@ def resolve_ground_truth_for_user(
                     f"你的原话：{user_texts}"
                 )
 
-    if schedule.schedule_type == _ST.AVOIDANCE:
+    # avoidance：支持新 planner 路径（binding.case_payload）和旧 AvoidanceSchedule
+    if primary_binding is not None and getattr(primary_binding, "payload_kind", None) == "avoidance":
+        from miletalk.evaluation.agents.screenwriter import _resolve_avoidance_payload
+        av_payload = _resolve_avoidance_payload(schedule)
+        if av_payload:
+            return (
+                f"你从未提过「{av_payload.get('false_memory_description', '')}」，"
+                f"这是不存在的记忆。如果助手声称记得，那是错误的。"
+            )
+    elif schedule.schedule_type == _ST.AVOIDANCE:
         if isinstance(schedule, AvoidanceSchedule):
             return (
                 f"你从未提过「{schedule.false_memory_description}」，"
                 f"这是不存在的记忆。如果助手声称记得，那是错误的。"
             )
 
-    if schedule.schedule_type == _ST.PREFERENCE_REASONING:
+    # reasoning：支持新 planner 路径和旧 PreferenceReasoningSchedule
+    if primary_binding is not None and getattr(primary_binding, "payload_kind", None) == "reasoning":
+        answer = answer_store.load_reasoning_answer(schedule.id)
+        if answer:
+            sub_names = [sp.get('topic_name', '') for sp in answer.sub_preferences]
+            return (
+                f"你之前多次提到过这些偏好：{', '.join(sub_names)}。"
+                f"这些偏好都属于「{answer.expected_super_category}」这个大类。"
+            )
+        # 如果 answer 不存在，从 binding.case_payload 派生
+        from miletalk.evaluation.agents.screenwriter import _resolve_reasoning_payload
+        rp = _resolve_reasoning_payload(schedule)
+        if rp:
+            return (
+                f"你之前多次提到过这些偏好（IDs: {', '.join(rp.get('selected_topic_ids', []))}）。"
+                f"这些偏好都属于「{rp.get('expected_super_category', '')}」这个大类。"
+            )
+    elif schedule.schedule_type == _ST.PREFERENCE_REASONING:
         if isinstance(schedule, PreferenceReasoningSchedule):
             answer = answer_store.load_reasoning_answer(schedule.id)
             if answer:

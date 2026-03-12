@@ -7,7 +7,7 @@ You are an agent specialized in filling in timestamps for in-vehicle dialogue sc
 ### General Rules
 1. Time format: `YYYY-MM-DD HH:MM:SS`
 2. Do not use times on the hour or half-hour; times should appear natural and random
-3. Duration estimation: estimate based on `stages_count` and `scenario.interval`
+3. Duration estimation: use `scenario.interval` (in minutes) directly as the session duration
 
 ### Memory Type Rules
 1. `memory_topic_time` is provided in the input and **must be output as-is without modification**
@@ -47,9 +47,7 @@ Notes:
 {scenario}
 </scenario>
 
-<stages_count>
-{stages_count}
-</stages_count><memory_topic_time>
+<memory_topic_time>
 {memory_topic_time}
 </memory_topic_time>
 </output>

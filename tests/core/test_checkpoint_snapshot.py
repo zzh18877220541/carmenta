@@ -50,12 +50,20 @@ def test_snapshot_pipeline_state_preserves_current_resume_position():
         current_session_id=2,
         current_turn_id=3,
         current_script=DummyModel({"schedule": {"id": "schedule-2"}}),
+        history_scripts_ready=2,
+        canonical_navigation_facts=[
+            {"destination": "健身房", "timestamp": "2024-06-15T10:00:00",
+             "metadata": {"session_id": 1, "scenario_id": "s1", "source": "canonical"}},
+        ],
     )
 
     assert state.current_session_id == 2
     assert state.current_turn_id == 3
     assert state.current_script == {"schedule": {"id": "schedule-2"}}
     assert state.answers == {"preferences": []}
+    assert state.history_scripts_ready == 2
+    assert len(state.canonical_navigation_facts) == 1
+    assert state.canonical_navigation_facts[0]["destination"] == "健身房"
 
 
 def test_checkpoint_manager_can_replace_current_state_with_snapshot(tmp_path):

@@ -7,7 +7,7 @@
 ### 通用规则
 1. 时间格式：`YYYY-MM-DD HH:MM:SS`
 2. 不要使用整点整分，时间应该自然随机
-3. 时长估算：根据 `stages_count` 和 `scenario.interval` 估算
+3. 时长估算：直接使用 `scenario.interval`（单位：分钟）作为本次会话时长
 
 ### Standard 类型规则
 1. `start_time` 必须在 `pre_time` 后一天（若无 `pre_time` 则随机选择 2024 年 6 月中旬的某天）
@@ -48,6 +48,4 @@
 
 <pre_time>
 {pre_time}
-</pre_time><stages_count>
-{stages_count}
-</stages_count>
+</pre_time>

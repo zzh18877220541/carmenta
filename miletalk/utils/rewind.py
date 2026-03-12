@@ -87,6 +87,13 @@ class RewindEngine:
             navigation_tools=navigation_tools,
         )
 
+        # 截断 canonical_navigation_facts，只保留 session_id < target_session 的记录
+        if hasattr(state, "canonical_navigation_facts") and state.canonical_navigation_facts:
+            state.canonical_navigation_facts = [
+                f for f in state.canonical_navigation_facts
+                if f.get("metadata", {}).get("session_id", 0) < target_session
+            ]
+
         conversation, truncated_session = self._truncate_conversation(
             conversation, target_session, target_turn
         )

@@ -10,6 +10,7 @@
 4. **记忆话题处理**：必须使用 `memory_topics` 中的全部记忆话题。
    - 在 stages 中用 `pre_memories:` 前缀标记这些记忆话题
    - 让用户自然地提供记忆信息（时间、地点等）
+   - **必须在 `pre_memories:` stage 中引用 `memory_topic_time` 所表示的具体日期**，例如"你告诉面壁同学下周三下午3点要去看牙医"——日期必须与 `memory_topic_time` 一致，不要编造其他日期
 5. **偏好话题处理**：
    - 偏好话题必须使用 `preference:` 前缀标记
    - `preference_setup` 类型：设计让用户透露偏好的对话
@@ -86,3 +87,7 @@
 <memory_topics>
 {memory_topics}
 </memory_topics>
+
+<memory_topic_time>
+{memory_topic_time}
+</memory_topic_time>

@@ -32,6 +32,11 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from miletalk.evaluation.testchain.models import TestCaseDefinition
+from miletalk.evaluation.testchain.answer_specs import (
+    CompiledAnswerSpec,
+    deserialize_answer_specs,
+    serialize_answer_specs,
+)
 
 
 WORKLOAD_FORMAT_VERSION = "1.0"
@@ -157,11 +162,15 @@ class WorkloadBundle(BaseModel):
     world_fixtures: List[SessionWorldFixtures] = Field(default_factory=list)
     answers: Dict[str, Any] = Field(
         default_factory=dict,
-        description="AnswerStore.get_all_answers() 的快照，冻结 ground truth",
+        description="AnswerStore.get_all_answers() 的快照（legacy/live 模式兼容字段，benchmark 请用 answer_specs）",
     )
     test_cases: List[TestCaseDefinition] = Field(
         default_factory=list,
         description="显式 test-level 定义快照，供回放和统计使用",
+    )
+    answer_specs: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="CompiledAnswerSpec 列表（序列化 JSON），benchmark canonical truth model",
     )
     model_config = ConfigDict(extra="forbid")
 
@@ -201,6 +210,7 @@ class WorkloadBundle(BaseModel):
         world_fixtures: Optional[List[SessionWorldFixtures]] = None,
         answers: Optional[Dict[str, Any]] = None,
         test_cases: Optional[List[TestCaseDefinition]] = None,
+        answer_specs: Optional[List["CompiledAnswerSpec"]] = None,
         seed: Optional[int] = None,
         description: str = "",
     ) -> "WorkloadBundle":
@@ -244,6 +254,12 @@ class WorkloadBundle(BaseModel):
             config=bench_config,
         )
 
+        # 序列化 answer_specs（CompiledAnswerSpec 对象列表 → dict 列表）
+        if answer_specs:
+            answer_specs_dicts = serialize_answer_specs(answer_specs)
+        else:
+            answer_specs_dicts = []
+
         return cls(
             metadata=metadata,
             user_profile=profile_dict,
@@ -252,4 +268,5 @@ class WorkloadBundle(BaseModel):
             world_fixtures=world_fixtures or [],
             answers=answers or {},
             test_cases=test_cases or [],
+            answer_specs=answer_specs_dicts,
         )

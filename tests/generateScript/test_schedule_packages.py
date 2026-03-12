@@ -284,23 +284,29 @@ def test_screenwriter_resolves_verify_payload_topics_with_late_bound_truth(tmp_p
 
 
 def test_preference_reasoning_group_uses_binding_topics_for_setup_sessions():
+    """测试 _plan_reasoning_case() 产出正确的 testcase 链（已迁移到新 planner）。"""
     factory = _factory()
     factory.schedule_count = 10
 
-    produced = factory.create_preference_reasoning_group(sub_pref_count=2)
+    produced = factory._plan_reasoning_case(sub_pref_count=2)
     queued = list(factory.schedule_queue.queue)
 
     assert produced == 3
     sub1, sub2, trigger = queued
-    assert sub1.test_bindings[0].payload_kind == "preference"
-    assert sub1.test_bindings[0].lifecycle_stage == "setup"
-    assert sub2.test_bindings[0].payload_kind == "preference"
-    assert trigger.test_bindings[0].payload_kind == "reasoning"
-    assert trigger.test_bindings[0].is_primary is True
-    assert trigger.sub_preference_ids == [
-        sub1.test_bindings[0].topic_id,
-        sub2.test_bindings[0].topic_id,
-    ]
+    # sub-pref setup sessions
+    assert sub1.test_bindings[-1].payload_kind == "preference"
+    assert sub1.test_bindings[-1].lifecycle_stage == "setup"
+    assert sub2.test_bindings[-1].payload_kind == "preference"
+    # reasoning trigger session
+    trigger_binding = next(b for b in trigger.test_bindings if b.payload_kind == "reasoning")
+    assert trigger_binding.is_primary is True
+    # case_payload 携带了 selected_topic_ids
+    payload = trigger_binding.case_payload
+    assert payload is not None
+    sub1_topic = sub1.test_bindings[-1].topic_id
+    sub2_topic = sub2.test_bindings[-1].topic_id
+    assert sub1_topic in payload.get("selected_topic_ids", [])
+    assert sub2_topic in payload.get("selected_topic_ids", [])
 
 
 def test_reviewer_resolves_topic_case_ground_truth_from_primary_binding(tmp_path):

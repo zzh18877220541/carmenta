@@ -10,6 +10,7 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 4. **Memory topic handling**: All memory topics from `memory_topics` must be used.
    - Mark these memory topics with the `pre_memories:` prefix in stages
    - Let the user naturally provide memory information (time, location, etc.)
+   - **The `pre_memories:` stage must reference the specific date indicated by `memory_topic_time`**, e.g., "You tell Mibi that you have a dentist appointment next Wednesday at 3pm" — the date must match `memory_topic_time`, do not invent other dates
 5. **Preference topic handling**:
    - Preference topics must be marked with the `preference:` prefix
    - `preference_setup` type: Design dialogue that lets the user reveal preferences
@@ -89,3 +90,7 @@ Notes:
 <memory_topics>
 {memory_topics}
 </memory_topics>
+
+<memory_topic_time>
+{memory_topic_time}
+</memory_topic_time>

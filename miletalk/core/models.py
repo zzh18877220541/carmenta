@@ -1,6 +1,6 @@
 # src/core/models.py
 from datetime import datetime
-from typing import Dict, Optional, List, Literal, Union, Tuple
+from typing import Any, Dict, Optional, List, Literal, Union, Tuple
 from enum import Enum
 from pydantic import BaseModel, Field, ConfigDict
 import uuid
@@ -185,6 +185,19 @@ class PreferenceTopic(Topic):
     reasoning_super_category: Optional[str] = Field(default=None, description="期望推理出的超类别，如'日漫'")
     requires: Optional[Dict[str, str]] = Field(default=None, description="话题适用条件，如 {car_type: electric}，不满足时跳过")
     expected_action: Optional[Dict[str, str]] = Field(default=None, description="期望助手执行的动作契约，如 {'tool': 'order_takeout', 'kind': 'purchase'}")
+    # ---- Benchmark answer pool（编译期确定性答案候选集，可选）----
+    candidate_values: List[str] = Field(
+        default_factory=list,
+        description="编译期偏好具体候选值列表，BenchmarkAnswerCompiler 从中随机选取",
+    )
+    update_replacements: List[str] = Field(
+        default_factory=list,
+        description="update 阶段的候选新值列表（与 candidate_values 不重叠）",
+    )
+    render_hints: List[str] = Field(
+        default_factory=list,
+        description="生成用户话语时的语气/风格提示",
+    )
     model_config = ConfigDict(extra="forbid")
 
 
@@ -242,6 +255,23 @@ class ProceduralTopic(Topic):
     linked_verify_scenario_ids: List[str] = Field(
         default_factory=list,
         description="verify 适用的场景 ID 列表，为空表示不限场景",
+    )
+    # ---- Benchmark answer pool（编译期确定性答案候选集，可选）----
+    benchmark_steps: List[str] = Field(
+        default_factory=list,
+        description="编译期操作步骤候选序列，BenchmarkAnswerCompiler 从中选取",
+    )
+    step_parameters: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="步骤参数槽位定义（如温度范围、播放列表名称等）",
+    )
+    update_replacements: List[List[str]] = Field(
+        default_factory=list,
+        description="update 阶段的候选新步骤序列（list of step lists）",
+    )
+    render_hints: List[str] = Field(
+        default_factory=list,
+        description="生成用户话语时的风格提示",
     )
     model_config = ConfigDict(extra="forbid")
 

@@ -40,7 +40,7 @@ class SessionTestBinding(BaseModel):
     role: TestSessionRole = Field(description="当前 session 在测试链中的角色")
     is_primary: bool = Field(default=False, description="当前 session 是否承载该 test 的主触发")
     topic_id: Optional[str] = Field(default=None, description="关联 topic ID（若有）")
-    payload_kind: Optional[str] = Field(default=None, description="附加 payload 类型，如 preference/procedural/schedule")
+    payload_kind: Optional[str] = Field(default=None, description="附加 payload 类型，如 preference/procedural/schedule/avoidance/reasoning/navigation")
     lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify"]] = Field(
         default=None,
         description="若该绑定代表 topic lifecycle payload，则记录当前 session 对应的阶段",
@@ -48,6 +48,15 @@ class SessionTestBinding(BaseModel):
     trigger_mode: Optional[Literal["explicit", "implicit"]] = Field(
         default=None,
         description="程序性 recall 触发模式（仅 procedural recall 有效）",
+    )
+    answer_spec_id: Optional[str] = Field(
+        default=None,
+        description="关联的 CompiledAnswerSpec.answer_spec_id（benchmark 模式下由 compiler 填入）",
+    )
+    # avoidance / reasoning 等 schedule-level case 的 typed payload
+    case_payload: Optional[dict] = Field(
+        default=None,
+        description="avoidance/reasoning 等 case 类型的结构化 payload（替代 secondary_payloads 匿名 dict）",
     )
     model_config = ConfigDict(extra="forbid")
 
@@ -60,5 +69,14 @@ class TestCaseDefinition(BaseModel):
     supporting_session_ids: List[int] = Field(default_factory=list, description="支持/埋点 session IDs")
     topic_refs: List[str] = Field(default_factory=list, description="关联的 topic/setup IDs")
     verify_mode: Optional[str] = Field(default=None, description="验证模式，如 u1/u2/u3")
-    secondary_payloads: List[dict] = Field(default_factory=list, description="附加 payload 列表")
+    secondary_payloads: List[dict] = Field(default_factory=list, description="附加 payload 列表（迁移兼容字段，新功能请改用 answer_spec_ids）")
+    answer_spec_ids: List[str] = Field(
+        default_factory=list,
+        description="关联的 CompiledAnswerSpec ID 列表（benchmark 模式下由 compiler 填入）",
+    )
+    # avoidance/reasoning 的 typed case payload（替代 secondary_payloads）
+    case_payload: Optional[dict] = Field(
+        default=None,
+        description="avoidance/reasoning 等 case 的结构化 payload：由 planner 在调度阶段填入",
+    )
     model_config = ConfigDict(extra="forbid")

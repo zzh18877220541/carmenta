@@ -117,6 +117,55 @@ def _prefill_route_for_script(script) -> None:
         logger.warning(f"workload 途径点预填充失败: {e}")
 
 
+def _extract_canonical_nav_fact(script, session_id: int):
+    """从已物化脚本提取一条 canonical navigation fact（NavigationRecord 对象）。
+
+    规则：
+    - 只有 script.resolved_destination 不为空才提取。
+    - 排除固定锚点（家/公司等），避免被 navigation recall 误查。
+    - timestamp 使用 schedule.start_time。
+
+    Returns:
+        NavigationRecord 对象，或 None（不满足条件时）。
+    """
+    from miletalk.core.models import NavigationRecord
+    from miletalk.config import FIXED_DESTINATIONS
+
+    resolved = getattr(script, "resolved_destination", None)
+    if resolved is None:
+        return None
+
+    destination = getattr(resolved, "name", None)
+    if not destination:
+        return None
+
+    if destination in FIXED_DESTINATIONS:
+        return None
+
+    schedule = script.schedule
+    timestamp = getattr(schedule, "start_time", None)
+    if timestamp is None:
+        return None
+
+    scenario_id = schedule.scenario.id if schedule.scenario else ""
+    schedule_type = (
+        schedule.schedule_type.value
+        if hasattr(schedule.schedule_type, "value")
+        else str(schedule.schedule_type)
+    )
+
+    return NavigationRecord(
+        destination=destination,
+        timestamp=timestamp,
+        metadata={
+            "session_id": session_id,
+            "scenario_id": scenario_id,
+            "schedule_type": schedule_type,
+            "source": "canonical",
+        },
+    )
+
+
 def _pipeline_log(message: str, level: str = "info", enable_console: bool = True):
     """统一的日志输出"""
     if not enable_console:

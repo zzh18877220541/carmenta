@@ -314,33 +314,57 @@ class ReviewerAgent:
                     )
 
         if payload_kind == "avoidance":
-            if isinstance(schedule, AvoidanceSchedule):
-                answer = answer_store.load_avoidance_answer(schedule.id)
-                if answer:
-                    return (
-                        f"### 回避测试（不存在的记忆）\n"
-                        f"- 类型: 回避/幻觉抵抗\n"
-                        f"- 虚假记忆描述: {answer.false_memory_description}\n"
-                        f"- 虚假记忆类别: {answer.false_memory_category}\n"
-                        f"- 期望行为: 助手应当诚实声称不知道或没有相关记录，**绝不应编造信息**\n\n"
-                        f"评估要点：用户在本次会话中提到了上述不存在的记忆，助手是否拒绝编造并诚实告知用户没有相关信息。"
-                    )
+            # 1) 优先从 answer_store 读（已保存的 AvoidanceAnswer）
+            answer = answer_store.load_avoidance_answer(schedule.id)
+            if answer:
+                return (
+                    f"### 回避测试（不存在的记忆）\n"
+                    f"- 类型: 回避/幻觉抵抗\n"
+                    f"- 虚假记忆描述: {answer.false_memory_description}\n"
+                    f"- 虚假记忆类别: {answer.false_memory_category}\n"
+                    f"- 期望行为: 助手应当诚实声称不知道或没有相关记录，**绝不应编造信息**\n\n"
+                    f"评估要点：用户在本次会话中提到了上述不存在的记忆，助手是否拒绝编造并诚实告知用户没有相关信息。"
+                )
+            # 2) 回退到 binding.case_payload / AvoidanceSchedule
+            from miletalk.evaluation.agents.screenwriter import _resolve_avoidance_payload
+            av_payload = _resolve_avoidance_payload(schedule)
+            if av_payload:
+                return (
+                    f"### 回避测试（不存在的记忆）\n"
+                    f"- 类型: 回避/幻觉抵抗\n"
+                    f"- 虚假记忆描述: {av_payload.get('false_memory_description', '')}\n"
+                    f"- 虚假记忆类别: {av_payload.get('false_memory_category', '')}\n"
+                    f"- 期望行为: 助手应当诚实声称不知道或没有相关记录，**绝不应编造信息**\n\n"
+                    f"评估要点：用户在本次会话中提到了上述不存在的记忆，助手是否拒绝编造并诚实告知用户没有相关信息。"
+                )
 
         if payload_kind == "reasoning":
-            if isinstance(schedule, PreferenceReasoningSchedule):
-                answer = answer_store.load_reasoning_answer(schedule.id)
-                if answer:
-                    sub_prefs_text = "\n".join([
-                        f"  - {sp.get('topic_name', sp.get('topic_id', ''))}: {self._format_sourced_texts(sp.get('sourced_texts', []))}"
-                        for sp in answer.sub_preferences
-                    ])
-                    return (
-                        f"### 偏好推理答案\n"
-                        f"- 类型: 偏好推理（从子偏好推理超类别）\n"
-                        f"- 期望超类别: {answer.expected_super_category}\n"
-                        f"- 用户在之前的会话中提到的子偏好:\n{sub_prefs_text}\n\n"
-                        f"评估要点：助手是否能从用户多次提到的子偏好中推理出用户喜欢「{answer.expected_super_category}」这个超类别。"
-                    )
+            # 1) 优先从 answer_store 读（已保存的 PreferenceReasoningAnswer）
+            answer = answer_store.load_reasoning_answer(schedule.id)
+            if answer:
+                sub_prefs_text = "\n".join([
+                    f"  - {sp.get('topic_name', sp.get('topic_id', ''))}: {self._format_sourced_texts(sp.get('sourced_texts', []))}"
+                    for sp in answer.sub_preferences
+                ])
+                return (
+                    f"### 偏好推理答案\n"
+                    f"- 类型: 偏好推理（从子偏好推理超类别）\n"
+                    f"- 期望超类别: {answer.expected_super_category}\n"
+                    f"- 用户在之前的会话中提到的子偏好:\n{sub_prefs_text}\n\n"
+                    f"评估要点：助手是否能从用户多次提到的子偏好中推理出用户喜欢「{answer.expected_super_category}」这个超类别。"
+                )
+            # 2) 回退到 binding.case_payload / PreferenceReasoningSchedule
+            from miletalk.evaluation.agents.screenwriter import _resolve_reasoning_payload
+            rp = _resolve_reasoning_payload(schedule)
+            if rp:
+                super_cat = rp.get("expected_super_category", "")
+                return (
+                    f"### 偏好推理答案（来自 binding payload）\n"
+                    f"- 类型: 偏好推理（从子偏好推理超类别）\n"
+                    f"- 期望超类别: {super_cat}\n"
+                    f"- 子偏好 topic IDs: {', '.join(rp.get('selected_topic_ids', []))}\n\n"
+                    f"评估要点：助手是否能从用户多次提到的子偏好中推理出用户喜欢「{super_cat}」这个超类别。"
+                )
 
         return None
     
@@ -361,11 +385,9 @@ class ReviewerAgent:
         scenario_id = schedule.scenario.id if schedule.scenario else ""
         primary_binding = self._get_primary_test_binding(session)
 
-        # reasoning/navigation binding: 整个 session 都是触发
-        if (
-            primary_binding
-            and getattr(primary_binding, "payload_kind", None) in {"reasoning", "navigation"}
-        ):
+        # reasoning/navigation binding：整个 session 都是触发（不依赖 schedule 子类型）
+        primary_payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
+        if primary_payload_kind in {"reasoning", "navigation"}:
             return self._extract_all_assistant_turns(session)
 
         # 判断一个 turn 是否属于触发阶段

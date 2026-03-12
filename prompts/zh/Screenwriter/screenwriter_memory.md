@@ -28,9 +28,10 @@
      - 示例：`"memory_update_verify: 注意助手推荐咖啡时是否用了更新后的偏好（冰美式），而不是旧偏好（拿铁）"`
 6. **时间冲突场景特殊处理**：如果 `scenario.description` 中包含"冲突"字样（通常场景名称中也包含"冲突"），说明这是一个日程冲突检测场景。在这种场景中：
    - **不要**使用 `memory_topic:` 前缀作为起始阶段
-   - 第一个阶段应该是**用户直接提出一个新的日程安排**（该日程与 `scenario.pre_memories` 中描述的已有日程时间冲突）
+   - 第一个阶段应该是**用户直接提出一个与 `memory_topic_time` 完全重叠的新日程安排**
+   - **必须在第一个 stage 的描述中明确写出 `memory_topic_time` 对应的具体时间**，让用户提出的新事件时间与已有预约完全一致，不要编造其他时间
    - 助手应在回复中检测到冲突并提醒用户
-   - 示例 stages: `["用户提出安排一个与已有牙医预约时间冲突的会议", "助手检测到冲突并提醒用户", ...]`
+   - 示例（若 memory_topic_time 为下周三下午3点）stages: `["用户提出下周三下午3点安排一个重要会议，与已有牙医预约时间完全冲突", ...]`
 
 ## 工作步骤
 
@@ -103,3 +104,7 @@
 <selected_topics>
 {selected_topics}
 </selected_topics>
+
+<memory_topic_time>
+{memory_topic_time}
+</memory_topic_time>

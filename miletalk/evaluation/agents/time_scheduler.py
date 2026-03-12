@@ -69,24 +69,21 @@ class TimeSchedulerAgent:
                 return "无"
             return dt.strftime("%Y-%m-%d %H:%M:%S") if hasattr(dt, 'strftime') else str(dt)
         
-        # 根据类型定义不同的输入映射
+        # 根据类型定义不同的输入映射（stages_count 已移除，时长由 scenario.interval 决定）
         if schedule_type == "standard":
             input_mapping = {
                 "scenario": lambda x: x["scenario"].model_dump_json(indent=2),
                 "pre_time": lambda x: format_time(x.get("pre_time")),
-                "stages_count": lambda x: x.get("stages_count", 10),
             }
         elif schedule_type == "pre":
             input_mapping = {
                 "scenario": lambda x: x["scenario"].model_dump_json(indent=2),
                 "pre_time": lambda x: format_time(x.get("pre_time")),
-                "stages_count": lambda x: x.get("stages_count", 10),
                 "insert_number": lambda x: x.get("insert_number") if x.get("insert_number") is not None else "无",
             }
         elif schedule_type == "memory":
             input_mapping = {
                 "scenario": lambda x: x["scenario"].model_dump_json(indent=2),
-                "stages_count": lambda x: x.get("stages_count", 10),
                 "memory_topic_time": lambda x: format_time(x.get("memory_topic_time")),
             }
         else:
@@ -105,7 +102,7 @@ class TimeSchedulerAgent:
         scenario: Scenario,
         schedule_type: str,  # "standard", "pre", "memory"
         pre_time: Optional[datetime] = None,
-        stages_count: int = 10,
+        stages_count: Optional[int] = None,  # 已废弃，时长由 scenario.interval 决定，保留仅作兼容
         insert_number: Optional[int] = None,
         memory_topic_time: Optional[datetime] = None,
         callbacks: list = None,
@@ -117,7 +114,7 @@ class TimeSchedulerAgent:
             scenario: 场景对象
             schedule_type: 脚本类型 ("standard", "pre", "memory")
             pre_time: 上一个脚本的结束时间
-            stages_count: 任务阶段数量（用于估算时长）
+            stages_count: 已废弃，不再使用，时长由 scenario.interval 决定
             insert_number: 记忆间隔天数（仅 pre 类型需要）
             memory_topic_time: 记忆事件时间（仅 memory 类型需要，由输入传入）
             
@@ -142,7 +139,6 @@ class TimeSchedulerAgent:
         payload = {
             "scenario": scenario,
             "pre_time": pre_time,
-            "stages_count": stages_count,
             "insert_number": insert_number_for_prompt,
             "memory_topic_time": memory_topic_time,
         }

@@ -97,26 +97,3 @@ def test_pipeline_attaches_conflict_spec_to_scenario_info(tmp_path):
 
     assert "conflict_spec" in ctx.scenario_info
     assert ctx.scenario_info["conflict_spec"]["conflict_type"] == "overlap"
-
-
-def test_reviewer_uses_conflict_spec_for_temporal_ground_truth(tmp_path):
-    assert importlib.util.find_spec("miletalk.evaluation.conflict_builder") is not None
-    answer_store = AnswerStore(tmp_path / "answers")
-    answer_store.save_schedule_answer(_schedule_answer("pre_1"))
-    session = Session(
-        id=2,
-        started_at=datetime(2025, 1, 11, 10, 0, 0),
-        script=Script(
-            schedule=MemorySchedule(
-                scenario=Scenario(id="scene_temporal_conflict_appointment", name="日程冲突-医疗预约", interval=30),
-                related_pre_schedule_id="pre_1",
-            ),
-            topics=[],
-        ),
-        turns=[],
-    )
-
-    ground_truth = reviewer._resolve_ground_truth(session, answer_store)
-
-    assert "预期冲突类型" in ground_truth
-    assert "overlap" in ground_truth

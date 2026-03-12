@@ -39,15 +39,20 @@ class PipelineState:
     # ===== 对话状态 =====
     conversation: Dict[str, Any] = field(default_factory=dict)  # 已完成的会话
     sessions_completed: int = 0                                  # 已完成会话数
-    
+    history_scripts_ready: int = 0                               # 已物化脚本数（供 navigation recall 等待）
+
     # ===== 记忆状态 =====
     memories: List[Dict[str, Any]] = field(default_factory=list)
-    
+
     # ===== 导航状态 =====
     navigation_records: List[Dict[str, Any]] = field(default_factory=list)
+    canonical_navigation_facts: List[Dict[str, Any]] = field(default_factory=list)
+    """从已物化脚本提取的 canonical nav facts，格式同 WorkloadBundle.navigation_facts"""
     
     # ===== 答案预存状态 =====
     answers: Dict[str, Any] = field(default_factory=dict)
+    answer_specs: List[Dict[str, Any]] = field(default_factory=list)
+    """CompiledAnswerSpec 序列化列表（benchmark canonical truth model）"""
 
     # ===== 话题管理器运行态 =====
     preference_manager_state: Dict[str, Any] = field(default_factory=dict)
@@ -189,8 +194,10 @@ class CheckpointManager:
         user_profile: Dict[str, Any] = None,
         conversation: Dict[str, Any] = None,
         sessions_completed: int = None,
+        history_scripts_ready: int = None,
         memories: List[Dict[str, Any]] = None,
         navigation_records: List[Dict[str, Any]] = None,
+        canonical_navigation_facts: List[Dict[str, Any]] = None,
         answers: Dict[str, Any] = None,
         preference_manager_state: Dict[str, Any] = None,
         procedural_manager_state: Dict[str, Any] = None,
@@ -219,10 +226,14 @@ class CheckpointManager:
                 self._current_state.conversation = conversation
             if sessions_completed is not None:
                 self._current_state.sessions_completed = sessions_completed
+            if history_scripts_ready is not None:
+                self._current_state.history_scripts_ready = history_scripts_ready
             if memories is not None:
                 self._current_state.memories = memories
             if navigation_records is not None:
                 self._current_state.navigation_records = navigation_records
+            if canonical_navigation_facts is not None:
+                self._current_state.canonical_navigation_facts = canonical_navigation_facts
             if answers is not None:
                 self._current_state.answers = answers
             if preference_manager_state is not None:
@@ -303,6 +314,9 @@ def snapshot_pipeline_state(
     current_session_id: int = None,
     current_turn_id: int = None,
     current_script=None,
+    history_scripts_ready: int = 0,
+    canonical_navigation_facts: List[Dict[str, Any]] = None,
+    answer_specs: List[Dict[str, Any]] = None,
 ) -> PipelineState:
     """
     从 Pipeline 运行时对象提取完整快照
@@ -358,9 +372,12 @@ def snapshot_pipeline_state(
         user_profile=user_profile_dict,
         conversation=conversation_dict,
         sessions_completed=sessions_completed,
+        history_scripts_ready=history_scripts_ready,
         memories=memories_list,
         navigation_records=navigation_list,
+        canonical_navigation_facts=canonical_navigation_facts or [],
         answers=answers or {},
+        answer_specs=answer_specs or [],
         preference_manager_state=preference_manager_state or {},
         procedural_manager_state=procedural_manager_state or {},
         total_groups=total_groups,
@@ -407,6 +424,9 @@ def extract_state_from_pipeline(
     current_session_id: int = None,
     current_turn_id: int = None,
     current_script=None,
+    history_scripts_ready: int = 0,
+    canonical_navigation_facts: List[Dict[str, Any]] = None,
+    answer_specs: List[Dict[str, Any]] = None,
 ) -> PipelineState:
     """向后兼容别名，统一委托给 snapshot_pipeline_state。"""
     return snapshot_pipeline_state(
@@ -427,6 +447,9 @@ def extract_state_from_pipeline(
         current_session_id=current_session_id,
         current_turn_id=current_turn_id,
         current_script=current_script,
+        history_scripts_ready=history_scripts_ready,
+        canonical_navigation_facts=canonical_navigation_facts,
+        answer_specs=answer_specs,
     )
 
 

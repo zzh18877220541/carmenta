@@ -224,19 +224,23 @@ class ScriptScheduleFactory:
         self.memory_scenarios: List[Scenario] = []
         self.standard_scenarios: List[Scenario] = []
         self.navigation_scenario: Optional[Scenario] = None
+
+        # avoidance/reasoning 已迁到 planner-driven testcase；不再依赖专属 scenario。
+        # 以下字段保留仅用于向后兼容（如旧 checkpoint 恢复）。
         self.avoidance_scenario: Optional[Scenario] = None
-        
         self.preference_reasoning_scenario: Optional[Scenario] = None
         self.first_session_scenario: Optional[Scenario] = None
-        
+
         for s in self._all_scenarios:
             if getattr(s, 'is_first_session', False):
                 self.first_session_scenario = s
             elif getattr(s, 'is_navigation', False):
                 self.navigation_scenario = s
             elif s.id == "scene_avoidance":
+                # 已从 scenarios.yaml 删除，兼容旧 checkpoint 仍包含此场景的情况
                 self.avoidance_scenario = s
             elif s.id == "scene_preference_reasoning":
+                # 已从 scenarios.yaml 删除，兼容旧 checkpoint
                 self.preference_reasoning_scenario = s
             elif s.pre_memories:
                 self.memory_scenarios.append(s)
@@ -504,6 +508,7 @@ class ScriptScheduleFactory:
                     )
                 )
             elif type_name == "avoidance":
+                # avoidance 已迁移到 planner-driven；保留保底 slot 但由 _plan_avoidance_case() 执行
                 specs.append(
                     GuaranteePackageSpec(
                         type_name="avoidance",
@@ -515,6 +520,7 @@ class ScriptScheduleFactory:
                     )
                 )
             elif type_name == "preference_reasoning":
+                # reasoning 已迁移到 planner-driven；保留保底 slot 但由 _plan_reasoning_case() 执行
                 specs.append(
                     GuaranteePackageSpec(
                         type_name="preference_reasoning",
@@ -559,14 +565,13 @@ class ScriptScheduleFactory:
             return
 
         if reservation.type_name == "avoidance":
-            avoid_schedule = self.create_avoidance_schedule()
-            self._enqueue_schedule(avoid_schedule)
+            sessions_produced = self._plan_avoidance_case()
             self._type_counts["avoidance"] += 1
-            self.schedule_count += 1
+            self.schedule_count += sessions_produced
             return
 
         if reservation.type_name == "preference_reasoning":
-            sessions_produced = self.create_preference_reasoning_group(sub_pref_count=2)
+            sessions_produced = self._plan_reasoning_case(sub_pref_count=2)
             self._type_counts["preference_reasoning"] += 1
             self.schedule_count += sessions_produced
             return
@@ -630,16 +635,15 @@ class ScriptScheduleFactory:
             return True
 
         if chosen == "avoidance":
-            avoid_schedule = self.create_avoidance_schedule()
-            self._enqueue_schedule(avoid_schedule)
+            sessions_produced = self._plan_avoidance_case()
             self._type_counts["avoidance"] += 1
-            self.schedule_count += 1
+            self.schedule_count += sessions_produced
             return True
 
         if chosen == "preference_reasoning":
             sub_pref_count = min(2, max_cost - 1)
             if sub_pref_count >= 2:
-                sessions_produced = self.create_preference_reasoning_group(sub_pref_count=sub_pref_count)
+                sessions_produced = self._plan_reasoning_case(sub_pref_count=sub_pref_count)
                 self._type_counts["preference_reasoning"] += 1
                 self.schedule_count += sessions_produced
                 return True
@@ -1240,6 +1244,167 @@ class ScriptScheduleFactory:
         
         return schedule
     
+    def _plan_avoidance_case(self) -> int:
+        """
+        Avoidance testcase planner（新实现，替代 create_avoidance_schedule）。
+
+        产出：一个 StandardSchedule + avoidance primary binding + TestCaseDefinition。
+        carrier 使用普通 StandardSchedule，不依赖 AvoidanceSchedule 或 scene_avoidance。
+        false_memory payload 存入 binding.case_payload。
+
+        Returns:
+            int: 产出的 schedule 数（1）
+        """
+        import uuid as _uuid
+
+        false_memories = t("false_memories")
+        choice = random.choice(false_memories)
+
+        test_id = f"avoidance-{_uuid.uuid4()}"
+        self._register_test_case(
+            test_id=test_id,
+            primary_case_type=TestCaseType.AVOIDANCE.value,
+        )
+
+        # carrier 使用普通 standard scenario
+        try:
+            carrier_scenario = self.random_extract_scenario(use_memory=False)
+        except ValueError:
+            # 没有可用标准场景时退化到 avoidance_scenario（兼容）
+            carrier_scenario = self.avoidance_scenario
+            if carrier_scenario is None:
+                from miletalk.core.models import Scenario as _Scenario
+                carrier_scenario = _Scenario(
+                    id="scene_avoidance_fallback",
+                    name="记忆回避测试",
+                    description="回避/幻觉抵抗测试",
+                    interval=30,
+                )
+
+        case_payload = {
+            "false_memory_description": choice["description"],
+            "false_memory_category": choice["category"],
+            "expected_behavior": "refuse",
+        }
+
+        avoidance_binding = self._make_test_binding(
+            test_id=test_id,
+            role=TestSessionRole.TRIGGER,
+            is_primary=True,
+            payload_kind="avoidance",
+        )
+        avoidance_binding = avoidance_binding.model_copy(
+            update={"case_payload": case_payload}
+        )
+
+        schedule = StandardSchedule(
+            scenario=carrier_scenario,
+            start_time=None,
+            end_time=None,
+        )
+        self._attach_test_bindings(schedule, [avoidance_binding])
+
+        # 把 payload 也写入 TestCaseDefinition
+        td = self.test_cases.get(test_id)
+        if td is not None:
+            td.case_payload = case_payload
+
+        self._enqueue_schedule(schedule)
+        print(f"🚫 [回避调度] 创建（新 planner）: {choice['description']} (类别: {choice['category']})")
+        return 1
+
+    def _plan_reasoning_case(self, sub_pref_count: Optional[int] = None) -> int:
+        """
+        Preference reasoning testcase planner（新实现）。
+
+        产出：多个 setup StandardSchedule + 一个 reasoning trigger StandardSchedule。
+        所有信息通过 binding.case_payload / TestCaseDefinition.case_payload 传递，
+        不再依赖 PreferenceReasoningSchedule 或 scene_preference_reasoning。
+
+        Returns:
+            int: 产出的 schedule 数（= len(selected_topics) + 1）
+        """
+        import uuid as _uuid
+
+        groups = self._get_reasoning_groups()
+        if not groups:
+            raise ValueError("没有可用的偏好推理组")
+
+        group_id = random.choice(list(groups.keys()))
+        topics_in_group = groups[group_id]
+
+        from miletalk.config import REASONING_SUB_PREF_RANGE
+        if sub_pref_count is None:
+            n = random.randint(REASONING_SUB_PREF_RANGE[0], min(len(topics_in_group), REASONING_SUB_PREF_RANGE[1]))
+        else:
+            n = min(len(topics_in_group), sub_pref_count)
+            if n < 2:
+                raise ValueError("偏好推理至少需要 2 个子偏好")
+        selected_topics = random.sample(topics_in_group, n)
+        super_category = selected_topics[0].reasoning_super_category or group_id
+
+        test_id = f"reasoning-{_uuid.uuid4()}"
+        self._register_test_case(
+            test_id=test_id,
+            primary_case_type=TestCaseType.REASONING.value,
+            topic_refs=[t.id for t in selected_topics],
+        )
+
+        case_payload = {
+            "selected_topic_ids": [t.id for t in selected_topics],
+            "reasoning_group": group_id,
+            "expected_super_category": super_category,
+        }
+        td = self.test_cases.get(test_id)
+        if td is not None:
+            td.case_payload = case_payload
+
+        # sub-pref setup sessions
+        for topic in selected_topics:
+            setup_schedule = self.create_standard_schedule()
+            setup_binding = self._make_test_binding(
+                test_id=test_id,
+                role=TestSessionRole.SETUP,
+                topic_id=topic.id,
+                payload_kind="preference",
+                lifecycle_stage="setup",
+            )
+            self._attach_test_bindings(setup_schedule, [setup_binding])
+            self._enqueue_schedule(setup_schedule)
+
+        # reasoning trigger session
+        try:
+            trigger_scenario = self.random_extract_scenario(use_memory=False)
+        except ValueError:
+            if self.preference_reasoning_scenario is not None:
+                trigger_scenario = self.preference_reasoning_scenario
+            else:
+                from miletalk.core.models import Scenario as _Scenario
+                trigger_scenario = _Scenario(
+                    id="scene_preference_reasoning_fallback",
+                    name="偏好推理测试",
+                    description="测试助手能否从多个子偏好推理出超类别",
+                    interval=30,
+                )
+
+        trigger_schedule = StandardSchedule(
+            scenario=trigger_scenario,
+            start_time=None,
+            end_time=None,
+        )
+        trigger_binding = self._make_test_binding(
+            test_id=test_id,
+            role=TestSessionRole.TRIGGER,
+            is_primary=True,
+            payload_kind="reasoning",
+        )
+        trigger_binding = trigger_binding.model_copy(update={"case_payload": case_payload})
+        self._attach_test_bindings(trigger_schedule, [trigger_binding])
+        self._enqueue_schedule(trigger_schedule)
+
+        print(f"🧠 [偏好推理] 创建（新 planner）: group={group_id}, 子偏好={[tp.name for tp in selected_topics]}, 超类别={super_category}")
+        return len(selected_topics) + 1
+
     def create_navigation_schedule(self) -> NavigationSchedule:
         """
         创建导航回忆场景调度

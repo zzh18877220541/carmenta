@@ -342,6 +342,23 @@ def populate_case_metadata(script: "Script", session_id: int) -> None:
 
     capability: Optional[str] = getattr(scenario, "primary_capability", None)
     if capability is None:
+        # 1) 优先从 primary binding payload_kind 推（test-chain 是唯一语义真源）
+        primary_ct = _infer_primary_case_type_from_bindings(script)
+        _CASE_TYPE_TO_CAPABILITY = {
+            "schedule_recall": "C1",
+            "navigation_recall": "C2",
+            "preference_recall": "C1",
+            "preference_update": "C3",
+            "procedural_recall": "C5",
+            "procedural_update": "C3",
+            "avoidance": "C7",
+            "reasoning": "C4",
+        }
+        if primary_ct and primary_ct in _CASE_TYPE_TO_CAPABILITY:
+            capability = _CASE_TYPE_TO_CAPABILITY[primary_ct]
+
+    if capability is None:
+        # 2) 退化到 schedule type 推断（保留为 legacy 路径）
         stype = schedule.schedule_type
         if stype == ScheduleType.AVOIDANCE:
             capability = "C7"

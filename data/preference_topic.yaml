@@ -16,6 +16,17 @@
       topic_type: preference_recall
       dependency_id: pref_setup_coffee
   is_unlocked: false
+  candidate_values:
+    - "只喝冰美式，不加糖不加奶"
+    - "每天早上一杯拿铁，用燕麦奶"
+    - "喜欢手冲，浅烘的最好，不要深烘"
+    - "只喝美式，不管热的冷的"
+  update_replacements:
+    - "改成每天喝绿茶，戒咖啡了"
+    - "换成冰拿铁了，不再喝美式"
+    - "改喝气泡水，最近不喝咖啡因了"
+  render_hints:
+    - "口语化表达，顺带提一句"
 
 # 早餐习惯
 - id: pref_setup_breakfast
@@ -60,6 +71,13 @@
       topic_type: preference_recall
       dependency_id: pref_setup_route_avoid
   is_unlocked: false
+  candidate_values:
+    - "高架桥太堵了，以后导航绕开高架"
+    - "隧道太压抑，不走隧道"
+    - "不走高速，哪怕绕路也要走国道"
+  update_replacements:
+    - "其实高架还好，改成走时间最短的路就行"
+    - "随便，按最快路线来就好，不用特别避什么了"
 
 # 路线偏好：成本考量
 - id: pref_setup_route_cost
@@ -134,6 +152,14 @@
       topic_type: preference_recall
       dependency_id: pref_setup_temp_feeling
   is_unlocked: false
+  candidate_values:
+    - "怕冷，空调不能低于26度"
+    - "怕热，上车就要调到22度以下"
+    - "26度最舒服，高一点低一点都不行"
+    - "冬天25度，夏天24度，其他季节26度"
+  update_replacements:
+    - "现在习惯了，调25度就好"
+    - "最近变怕热了，保持在23度吧"
 
 # 烟民/开窗习惯
 - id: pref_setup_window_smoking
@@ -274,6 +300,14 @@
       topic_type: preference_recall
       dependency_id: pref_setup_user_nickname
   is_unlocked: false
+  candidate_values:
+    - "别叫我车主了，叫我船长"
+    - "以后叫我Alex就好，别那么正式"
+    - "叫我阿周，这样亲切一点"
+    - "叫我老板就行"
+  update_replacements:
+    - "别叫船长了，改叫我小明吧"
+    - "以后还是叫名字好了，叫Alex"
 
 # 话痨程度
 - id: pref_setup_chat_verbosity

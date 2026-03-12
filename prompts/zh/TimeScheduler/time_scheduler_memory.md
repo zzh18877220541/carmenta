@@ -7,7 +7,7 @@
 ### 通用规则
 1. 时间格式：`YYYY-MM-DD HH:MM:SS`
 2. 不要使用整点整分，时间应该自然随机
-3. 时长估算：根据 `stages_count` 和 `scenario.interval` 估算
+3. 时长估算：直接使用 `scenario.interval`（单位：分钟）作为本次会话时长
 
 ### Memory 类型规则
 1. `memory_topic_time` 已由输入给定，**必须原样输出，不得修改**
@@ -47,8 +47,6 @@
 {scenario}
 </scenario>
 
-<stages_count>
-{stages_count}
-</stages_count><memory_topic_time>
+<memory_topic_time>
 {memory_topic_time}
 </memory_topic_time>

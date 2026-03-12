@@ -18,6 +18,18 @@
       dependency_id: proc_setup_morning
       linked_scenario_ids: [scene_commute_morning]
   is_unlocked: false
+  benchmark_steps:
+    - "先把空调调到24度"
+    - "然后播放早间歌单"
+    - "开始导航到公司，选避开高架的路线"
+  step_parameters:
+    temperature: "24"
+    playlist: "早间歌单"
+    route_preference: "避开高架"
+  update_replacements:
+    - - "先把空调调到26度"
+      - "播放轻音乐"
+      - "导航到公司，走最快路线"
 
 # 晚间下班流程
 - id: proc_setup_evening
@@ -35,6 +47,17 @@
       dependency_id: proc_setup_evening
       linked_scenario_ids: [scene_commute_evening]
   is_unlocked: false
+  benchmark_steps:
+    - "先播放轻音乐放松一下"
+    - "然后开始导航回家"
+    - "快到家时把蓝牙关掉"
+  step_parameters:
+    playlist: "轻音乐"
+    destination: "家"
+  update_replacements:
+    - - "先导航回家"
+      - "路上播放播客"
+      - "到家前打开车库门"
 
 # 接娃放学流程
 - id: proc_setup_school_pickup

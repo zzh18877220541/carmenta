@@ -7,7 +7,7 @@ You are an agent specialized in filling in timestamps for in-vehicle dialogue sc
 ### General Rules
 1. Time format: `YYYY-MM-DD HH:MM:SS`
 2. Do not use times on the hour or half-hour; times should appear natural and random
-3. Duration estimation: estimate based on `stages_count` and `scenario.interval`
+3. Duration estimation: use `scenario.interval` (in minutes) directly as the session duration
 
 ### Standard Type Rules
 1. `start_time` must be the day after `pre_time` (if `pre_time` is not provided, randomly choose a day in mid-June 2024)
@@ -48,7 +48,5 @@ Notes:
 
 <pre_time>
 {pre_time}
-</pre_time><stages_count>
-{stages_count}
-</stages_count>
+</pre_time>
 </output>

@@ -21,9 +21,10 @@
 """
 
 from miletalk.evaluation.agents.screenwriter import (
-    screenwriter, 
-    ScreenwriterAgent, 
-    NavigationSyncState,
+    screenwriter,
+    ScreenwriterAgent,
+    HistorySyncState,
+    NavigationSyncState,   # backward-compat alias
     random_select_topics,
     SelectedTopics,
 )
@@ -36,7 +37,8 @@ from miletalk.evaluation.agents.reviewer import reviewer, ReviewerAgent
 from miletalk.evaluation.agents.world_knowledge import get_world_knowledge_agent, WorldKnowledgeAgent
 __all__ = [
     # 数据编排
-    "screenwriter", "ScreenwriterAgent", "NavigationSyncState",
+    "screenwriter", "ScreenwriterAgent",
+    "HistorySyncState", "NavigationSyncState",  # NavigationSyncState = backward-compat alias
     "random_select_topics", "SelectedTopics",
     "time_scheduler", "TimeSchedulerAgent",
     "director", "DirectorAgent",

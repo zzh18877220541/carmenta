@@ -6,6 +6,7 @@ test-chain 运行时注册中心
 """
 from __future__ import annotations
 
+import logging
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from miletalk.evaluation.testchain.models import TestCaseDefinition
@@ -13,6 +14,13 @@ from miletalk.evaluation.testchain.resolver import get_test_bindings, get_primar
 
 if TYPE_CHECKING:
     from miletalk.core.models import Script, Session
+
+_logger = logging.getLogger(__name__)
+
+
+def _pipeline_log_safe(msg: str) -> None:
+    """安全 log，不依赖 pipeline helpers 以避免循环导入。"""
+    _logger.debug(msg)
 
 
 class TestCaseRegistry:
@@ -87,16 +95,28 @@ class TestCaseRegistry:
                 inferred = self.infer_case_type_from_binding(binding)
                 if test_id in scheduler_cases:
                     test_case = scheduler_cases[test_id].model_copy(deep=True)
-                else:
+                elif inferred:
                     test_case = TestCaseDefinition(
                         test_id=test_id,
-                        primary_case_type=inferred or "schedule_recall",
+                        primary_case_type=inferred,
+                    )
+                else:
+                    # 没有 scheduler case 且当前 binding 无法单独推断类型（如 setup/gap）。
+                    # 仍创建一个占位 case（type 留空待 primary binding 后续更新），
+                    # 这样 supporting_session_ids 不会因为 setup 先注册而丢失。
+                    _pipeline_log_safe(
+                        f"[TestRegistry] test_id={test_id} 暂无 scheduler case，创建占位定义（type 待更新）",
+                    )
+                    test_case = TestCaseDefinition(
+                        test_id=test_id,
+                        primary_case_type="",
                     )
                 self._cases[test_id] = test_case
             else:
                 inferred = self.infer_case_type_from_binding(binding)
                 if inferred and (
                     getattr(binding, "is_primary", False)
+                    or not test_case.primary_case_type  # 更新占位空 type
                     or test_case.primary_case_type == "schedule_recall"
                 ):
                     test_case.primary_case_type = inferred

@@ -163,34 +163,50 @@ class SessionRunnerMixin:
                 )
                 _pipeline_log(f"程序性记忆 recall：已注入工作流原文", "detail")
         
-        if isinstance(ctx.schedule, AvoidanceSchedule) and not self._workload_path:
+        # avoidance：优先从 binding.case_payload 读（新 planner 路径），
+        # 兼容旧的 AvoidanceSchedule 路径
+        _avoidance_payload = None
+        if not self._workload_path:
+            from miletalk.evaluation.agents.screenwriter import _resolve_avoidance_payload
+            _avoidance_payload = _resolve_avoidance_payload(ctx.schedule)
+
+        if _avoidance_payload and not self._workload_path:
             avoidance_answer = AvoidanceAnswer(
                 avoidance_id=ctx.schedule.id,
-                false_memory_description=ctx.schedule.false_memory_description,
-                false_memory_category=ctx.schedule.false_memory_category,
-                expected_behavior="refuse",
+                false_memory_description=_avoidance_payload.get("false_memory_description", ""),
+                false_memory_category=_avoidance_payload.get("false_memory_category", "schedule"),
+                expected_behavior=_avoidance_payload.get("expected_behavior", "refuse"),
                 session_id=ctx.session_id, created_at=datetime.now(),
             )
             path = self.answer_store.save_avoidance_answer(avoidance_answer)
             _pipeline_log(f"回避答案已保存: {path.name}", "detail")
         
-        if isinstance(ctx.schedule, PreferenceReasoningSchedule) and not self._workload_path:
-            sub_prefs = []
-            for topic_id in ctx.schedule.sub_preference_ids:
-                pref_answer = self.answer_store.load_preference_answer(topic_id)
-                if pref_answer:
-                    sub_prefs.append({
-                        "topic_id": pref_answer.topic_id,
-                        "sourced_texts": [st.model_dump(mode="json") for st in pref_answer.sourced_texts],
-                        "topic_name": pref_answer.topic_name,
-                    })
-            reasoning_answer = PreferenceReasoningAnswer(
-                reasoning_id=ctx.schedule.id, sub_preferences=sub_prefs,
-                expected_super_category=ctx.schedule.expected_super_category,
-                session_id=ctx.session_id, created_at=datetime.now(),
-            )
-            path = self.answer_store.save_reasoning_answer(reasoning_answer)
-            _pipeline_log(f"偏好推理答案已保存: {path.name} ({len(sub_prefs)} 个子偏好, 超类别={ctx.schedule.expected_super_category})", "detail")
+        # reasoning：优先从 binding.case_payload 读（新 planner 路径），
+        # 兼容旧的 PreferenceReasoningSchedule 路径
+        if not self._workload_path:
+            from miletalk.evaluation.agents.screenwriter import _resolve_reasoning_payload
+            _reasoning_payload = _resolve_reasoning_payload(ctx.schedule)
+            if _reasoning_payload:
+                sub_prefs = []
+                for topic_id in _reasoning_payload.get("selected_topic_ids", []):
+                    pref_answer = self.answer_store.load_preference_answer(topic_id)
+                    if pref_answer:
+                        sub_prefs.append({
+                            "topic_id": pref_answer.topic_id,
+                            "sourced_texts": [st.model_dump(mode="json") for st in pref_answer.sourced_texts],
+                            "topic_name": pref_answer.topic_name,
+                        })
+                super_cat = _reasoning_payload.get("expected_super_category", "")
+                # 兼容旧路径：也从 schedule 读
+                if not super_cat and isinstance(ctx.schedule, PreferenceReasoningSchedule):
+                    super_cat = ctx.schedule.expected_super_category
+                reasoning_answer = PreferenceReasoningAnswer(
+                    reasoning_id=ctx.schedule.id, sub_preferences=sub_prefs,
+                    expected_super_category=super_cat,
+                    session_id=ctx.session_id, created_at=datetime.now(),
+                )
+                path = self.answer_store.save_reasoning_answer(reasoning_answer)
+                _pipeline_log(f"偏好推理答案已保存: {path.name} ({len(sub_prefs)} 个子偏好, 超类别={super_cat})", "detail")
     
     def _generate_user_turn(self, ctx: SessionContext, current_stage, stage_index, user_stage, memories, user_callbacks):
         """生成用户轮次"""

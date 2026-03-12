@@ -20,21 +20,32 @@ agent_memory_evaluation/
 │   │
 │   ├── evaluation/                  # [评估框架层] 数据编排和质量评估
 │   │   ├── __init__.py
-│   │   ├── pipeline.py              # [评估流水线] EvaluationPipeline 类
+│   │   ├── pipeline/                # [评估流水线] 拆分为子包
+│   │   │   ├── __init__.py          # 统一导出 EvaluationPipeline, generate_pipeline 等
+│   │   │   ├── orchestrator.py      # [编排] EvaluationPipeline.run() + generate_pipeline()
+│   │   │   ├── session_runner.py    # [会话执行] SessionRunnerMixin.generate_session()
+│   │   │   ├── answer_capture.py    # [答案捕获] AnswerCaptureMixin（日程/偏好/记忆更新）
+│   │   │   ├── navigation_runtime.py# [导航运行时] NavigationRuntimeMixin（起点/途经点/导航填充）
+│   │   │   └── helpers.py           # [辅助] PipelineResult, SessionContext, 工具函数
+│   │   ├── testchain/               # [测试链] 显式测试链的数据模型与运行时
+│   │   │   ├── __init__.py          # 统一导出 TestCaseDefinition, resolver, registry 等
+│   │   │   ├── models.py            # TestCaseType, TestSessionRole, SessionTestBinding, TestCaseDefinition
+│   │   │   ├── resolver.py          # 话题查找、binding 解析、trigger 检测、ground_truth 解析
+│   │   │   ├── registry.py          # TestCaseRegistry 运行时注册与恢复
+│   │   │   └── topic_lifecycle.py   # PreferenceTopicManager / ProceduralTopicManager 状态管理
 │   │   ├── workload.py              # [Workload] 冻结的 workload bundle
 │   │   ├── scheduler.py             # [调度器] ScriptScheduleFactory
-│   │   ├── session_checker.py       # [会话质量] 重复/角色互换检测
+│   │   ├── session_checker.py       # [会话质量] 重复检测（纯算法）
 │   │   ├── memory_manager.py        # [记忆管理] Carmenta 记忆操作（从 pipeline 分离）
 │   │   └── agents/                  # [评估 Agents]
 │   │       ├── screenwriter.py      # [编剧] 生成对话脚本 + 话题选择
 │   │       ├── time_scheduler.py    # [时间调度] 为脚本填充时间
 │   │       ├── director.py          # [导演] 判断对话阶段进展
-│   │       ├── user.py              # [用户] 模拟用户发言
-│   │       ├── profile_generator.py # [用户档案] 生成用户画像
+│   │       ├── user.py              # [用户] 模拟用户发言（使用 resolved_destination）
+│   │       ├── profile_generator.py # [用户档案] 生成初始用户画像
 │   │       ├── scenario_validator.py# [场景验证] 验证场景适配
-│   │       ├── reviewer.py          # [审核] 评审助手质量（聚焦 trigger_turns）
-│   │       ├── session_quality.py   # [会话质量] 角色互换检测 Agent
-│   │       ├── location_planner.py  # [位置规划] 起终点位置规划
+│   │       ├── reviewer.py          # [审核] 评审助手质量（聚焦 trigger_turns + expected_action）
+│   │       ├── location_planner.py  # [位置规划] 起终点规划 → resolved_destination
 │   │       └── world_knowledge.py   # [世界知识] 生成工具返回值
 │   │
 │   ├── assistants/                  # [助手抽象层] 可插拔的助手实现
@@ -76,19 +87,21 @@ agent_memory_evaluation/
 │   │   ├── models.py                # [数据模型] 所有 Pydantic 模型
 │   │   ├── memorytools.py           # [记忆工具] 记忆的增删改查
 │   │   ├── navigationtools.py       # [导航工具] 导航记录管理
-│   │   ├── answer_store.py          # [答案预存] AnswerStore + SourcedText
-│   │   ├── tools.py                 # [助手工具] 所有 assistant 可调用的工具（含路况查询）
-│   │   ├── preference_manager.py    # [偏好/程序性管理] 话题解锁状态
-│   │   ├── user_profile_manager.py  # [档案管理] 运行时档案更新
+│   │   ├── answer_store.py          # [答案预存] AnswerStore + Answer 数据类
+│   │   ├── tools.py                 # [助手工具] 聚合导出（实现拆分到 tools_*.py）
+│   │   ├── tools_vehicle.py         # [车辆控制] car_control, control_seat, music_play 等
+│   │   ├── tools_navigation.py      # [导航工具] start_navigation, query_traffic 等
+│   │   ├── tools_communication.py   # [通讯工具] send_message, make_phone_call 等
+│   │   ├── tools_runtime.py         # [运行时状态] set_current_time, set_world_context 等
 │   │   ├── address_provider.py      # [地址提供] 高德 API + 本地数据
 │   │   ├── amap_client.py           # [高德客户端] POI/路径规划/交通态势 API + 位置模拟
 │   │   ├── time_utils.py            # [时间工具] 相对日期解析
-│   │   ├── repair.py                # [修复] JSON 修复工具
 │   │   └── output_patches.py        # [补丁] LLM 输出修复链
 │   │
 │   ├── presentation/                # [表现层] 输出管理
 │   │   ├── output_manager.py        # 统一输出 + save_answers() + save_workload()
 │   │   ├── html_report.py           # [HTML报告] 对话可视化报告生成器
+│   │   ├── workload_report.py       # [Workload报告] CLI 摘要 + HTML（含 Test Chain 链路视图）
 │   │   └── formatters/
 │   │       ├── base.py              # OutputFormatter 抽象类
 │   │       └── console.py           # 彩色控制台输出
@@ -116,17 +129,17 @@ agent_memory_evaluation/
 │       └── rewind.py                # [Bad Case 重放] 回溯引擎（截断/恢复/继续）
 │
 ├── prompts/                         # [提示词] 按语言分层的提示词模板
-│   ├── zh/                          # 中文提示词
+│   ├── zh/                          # 中文提示词（17 个子目录）
 │   │   ├── Assistant/               # assistant.md
 │   │   ├── Screenwriter/            # screenwriter_standard/pre/memory.md
-│   │   ├── User/                    # user_standard.md, user_pre.md
-│   │   ├── Reviewer/                # reviewer.md（含 ground_truth + trigger_turns）
-│   │   ├── Mem0/                    # mem0_system.md（从 server.py 提取）
-│   │   ├── RAG/                     # rag_system.md（从 server.py 提取）
-│   │   ├── Letta/                   # letta_persona.md（从 server.py 提取）
-│   │   └── ...                      # Director, Manager, Recaller 等共 17 个子目录
+│   │   ├── User/                    # user_standard.md, user_pre.md（使用 resolved_destination）
+│   │   ├── Reviewer/                # reviewer.md（含 ground_truth + trigger_turns + expected_action）
+│   │   ├── Mem0/                    # mem0_system.md
+│   │   ├── RAG/                     # rag_system.md
+│   │   ├── Letta/                   # letta_persona.md
+│   │   └── ...                      # Director, Manager, Recaller, LocationPlanner 等
 │   └── en/                          # 英文提示词（与 zh/ 完全镜像）
-│       └── ...                      # 同上 17 个子目录
+│       └── ...                      # 同上
 │
 ├── data/                            # [静态数据]
 │   ├── scenarios.yaml               # 场景（含时间冲突、回避、偏好推理）
@@ -190,16 +203,16 @@ agent_memory_evaluation/
 - **Workload Bundle**：在线生成模式会在 output 目录额外导出 `workload.json`，冻结 `user_profile`、execution-ready `scripts`、显式 `test_cases`、导航事实、world fixtures 与 `AnswerStore` ground truth
 - **Workload 回放模式**：`run_eval.py eval --workload <path>` 会跳过 scheduler / screenwriter / time_scheduler / location_planner 的 workload 生成，直接回放 bundle 内冻结脚本，对不同助手做同 workload 对比
 - **Workload Profile**：`--profile` 控制 workload 生成规模，有 `smoke`（5 组，快速验证）、`test`（15 组，功能测试）、`production`（40 组，完整覆盖）三档。Profile 只影响 `build-workload` 和 `live-eval`，不影响 `eval --workload` 的执行阶段
-- **显式 TestCase 链**：正式测试粒度不再隐式等同于单个 session；`session` 只是 `setup / gap / trigger / verify` 的载体，调度阶段生成 `TestCaseDefinition + SessionTestBinding`，后续由 pipeline / reviewer / scoring / workload / checkpoint 通过 `test_id`、`primary_case_type`、`supporting_session_ids` 串起整条测试链。`memory / navigation / avoidance / reasoning` 是 schedule-level testcase；`preference / procedural recall/update` 是 topic-level testcase，只通过 binding 表达
+- **显式 TestCase 链**：正式测试粒度不再隐式等同于单个 session；`session` 只是 `setup / gap / trigger / verify` 的载体，调度阶段生成 `TestCaseDefinition + SessionTestBinding`，后续由 pipeline / reviewer / scoring / workload / checkpoint 通过 `test_id`、`primary_case_type`、`supporting_session_ids` 串起整条测试链。`memory / navigation / avoidance / reasoning` 是 schedule-level testcase；`preference / procedural recall/update` 是 topic-level testcase，只通过 binding 表达。所有 test-chain 相关模型/解析/注册集中在 `miletalk/evaluation/testchain/` 包
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
-- **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 `_pending_binding_batches` 和 topic testcase planner 规划 binding 批次，`create_schedule()` 是唯一生产构造入口；`PreferenceTopicManager` / `ProceduralTopicManager` 保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，不再在 `screenwriter` 中充当随机生命周期 owner
+- **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 `_pending_binding_batches` 和 topic testcase planner 规划 binding 批次，`create_schedule()` 是唯一生产构造入口；`PreferenceTopicManager` / `ProceduralTopicManager`（位于 `testchain/topic_lifecycle.py`）保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，不再在 `screenwriter` 中充当随机生命周期 owner
 - **完成后解锁**：setup topic 在 session 正常完成后才解锁；producer 通过 lookahead 窗口限制，减少 update / verify 脚本生成时 truth 还未落盘的问题
-- **答案预存系统**：AnswerStore 在 setup 阶段按 binding 生命周期逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth 做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。truth 解析优先走 primary binding，不再依赖 topic suffix 或 legacy schedule 字段。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
+- **答案预存系统**：AnswerStore 在 setup 阶段按 binding 生命周期逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth（含 `expected_action` 契约）做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。truth 解析逻辑集中在 `testchain/resolver.py`，优先走 primary binding，不再依赖 topic suffix 或 legacy schedule 字段。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
 - **评审指标体系**：多维度分类指标替代旧版 1-5 分制。正式评分对象优先读取显式 `test_id / primary_case_type`，session 级展示保留但不再作为唯一主语义来源。按记忆类型统计 `memory_success_rates`（correct/partial/incorrect），按工具调用分类统计 `tool_statistics`（5种 classification）。Reviewer 注入 `<known_preferences>` 防止已建立偏好被误判为幻觉。详见 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
 - **导航记忆**：隐式埋点 + 阻塞等待触发
 - **程序性记忆**：ProceduralTopic（setup/recall），与偏好同构的解锁机制，触发时注入工作流原文
 - **Skill 系统**：Router → Specialist 模式
-- **POI 搜索**：两阶段交互协议，防止 LLM 编造地址
+- **显式终点**：LocationPlanner 规划终点后写入 `Script.resolved_destination`，User Agent 直接使用，不再需要两阶段 POI 搜索交互
 - **实时路况**：接入高德交通态势 v3 API（道路/圆形区域查询），`query_traffic` 工具供助手在回复前获取真实路况
 - **导航途经点**：`start_navigation` 支持 `waypoints` 参数（地点名称自动解析为坐标），用于绕行/途经场景
 - **Bad Case 重放**：支持在任意 turn 暂停（按 `p`）、交互式回溯到指定 session/turn、从 checkpoint 直接回溯启动。记忆快照按需保存（hash 变化检测），回溯时自动恢复内部记忆（Carmenta）或外部助手记忆（Mem0 通过 `delete_all` + `add(infer=False)` 去重导入，Letta 通过删除/重建 Agent + 写入 blocks/passages）。CLI: `python scripts/run_eval.py replay --checkpoint <path> --session <S> --turn <T>`
@@ -214,21 +227,23 @@ agent_memory_evaluation/
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 运行入口 | `scripts/run_eval.py` | `main()` (子命令：build-workload / eval / live-eval / replay) |
-| 并行流水线 | `miletalk/evaluation/pipeline.py` | `EvaluationPipeline.run()` |
-| 向后兼容入口 | `miletalk/evaluation/pipeline.py` | `generate_pipeline()` |
+| 并行流水线 | `miletalk/evaluation/pipeline/orchestrator.py` | `EvaluationPipeline.run()` |
+| 向后兼容入口 | `miletalk/evaluation/pipeline/orchestrator.py` | `generate_pipeline()` |
+| 单会话生成 | `miletalk/evaluation/pipeline/session_runner.py` | `SessionRunnerMixin.generate_session()` |
+| 答案捕获 | `miletalk/evaluation/pipeline/answer_capture.py` | `AnswerCaptureMixin`（日程/偏好/记忆更新） |
+| 导航运行时 | `miletalk/evaluation/pipeline/navigation_runtime.py` | `NavigationRuntimeMixin`（起点/途经点/导航填充） |
+| Pipeline 辅助 | `miletalk/evaluation/pipeline/helpers.py` | `PipelineResult`, `SessionContext` |
 | Workload schema | `miletalk/evaluation/workload.py` | `WorkloadBundle` |
-| Workload 导出 | `miletalk/evaluation/pipeline.py` | `_export_workload()` |
-| Workload 回放 | `miletalk/evaluation/pipeline.py` | `run(workload_path=...)` |
-| 显式测试链注册 | `miletalk/evaluation/pipeline.py` | `_register_script_test_bindings()`, `_register_session_test_bindings()` |
+| Workload 导出 | `miletalk/evaluation/pipeline/orchestrator.py` | `_export_workload()` |
+| Workload 回放 | `miletalk/evaluation/pipeline/orchestrator.py` | `run(workload_path=...)` |
 | 脚本调度创建 | `miletalk/evaluation/scheduler.py` | `ScriptScheduleFactory.create_schedule()` |
 | 脚本生成 | `miletalk/evaluation/agents/screenwriter.py` | `ScreenwriterAgent.run()` |
 | 话题随机选择 | `miletalk/evaluation/agents/screenwriter.py` | `random_select_topics()` |
 | 时间调度 | `miletalk/evaluation/agents/time_scheduler.py` | `TimeSchedulerAgent.schedule_time()` |
-| 单会话生成 | `miletalk/evaluation/pipeline.py` | `EvaluationPipeline.generate_session()` |
 | 阶段判断 | `miletalk/evaluation/agents/director.py` | `DirectorAgent.judge_next_stage()` |
 | 场景验证 | `miletalk/evaluation/agents/scenario_validator.py` | `ScenarioValidatorAgent.validate()` |
 | 会话质量检测 | `miletalk/evaluation/session_checker.py` | `should_terminate_session()` |
-| 位置规划 | `miletalk/evaluation/agents/location_planner.py` | `LocationPlanner.plan_locations()` |
+| 位置规划 | `miletalk/evaluation/agents/location_planner.py` | `LocationPlanner.plan_locations()` → `resolved_destination` |
 
 ### 助手适配层
 
@@ -261,19 +276,22 @@ agent_memory_evaluation/
 |-----|------|---------|
 | 话题模型（Update/Verify 变体） | `miletalk/core/models.py` | `Preference{Update,Verify}Topic`, `Procedural{Update,Verify}Topic`, `TopicType.*_UPDATE/*_VERIFY` |
 | 答案 & Truth 解析 | `miletalk/core/answer_store.py` | `MemoryUpdateAnswer`, `resolve_effective_truth()`, `resolve_truth_versions()` |
-| 生命周期状态 | `miletalk/core/preference_manager.py` | `get_updatable_topics()`, `mark_recalled()`, `mark_updated()`, `build_topic_for_stage()` |
-| Pipeline 集成 | `miletalk/evaluation/pipeline.py` | `_capture_user_answer()`, `_apply_topic_manager_lifecycle()`, Producer lookahead 限制 |
+| 生命周期状态 | `miletalk/evaluation/testchain/topic_lifecycle.py` | `get_updatable_topics()`, `mark_recalled()`, `mark_updated()`, `build_topic_for_stage()` |
+| Pipeline 集成 | `miletalk/evaluation/pipeline/session_runner.py`, `answer_capture.py` | `_capture_user_answer()`, `_apply_topic_manager_lifecycle()`, Producer lookahead 限制 |
 | Reviewer 集成 | `miletalk/evaluation/agents/reviewer.py` | `_extract_trigger_turns()`, `_resolve_ground_truth()` |
 
 ### 显式测试链 (TestCase Chain)
 
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
-| 测试链数据模型 | `miletalk/core/models.py` | `TestCaseDefinition`, `SessionTestBinding`, `TestSessionRole` |
-| 调度阶段 test 绑定 | `miletalk/evaluation/scheduler.py` | `_register_test_case()`, `_attach_test_bindings()`, `_plan_recall_overlay()`, `_plan_update_overlay()`, `_validate_schedule_test_bindings()` |
+| 测试链数据模型 | `miletalk/evaluation/testchain/models.py` | `TestCaseDefinition`, `SessionTestBinding`, `TestSessionRole`, `TestCaseType` |
+| 话题查找 & binding 解析 | `miletalk/evaluation/testchain/resolver.py` | `build_preference_lookup()`, `get_primary_test_binding()`, `is_trigger_stage()`, `resolve_ground_truth_for_user()` |
+| 运行时 test 注册 | `miletalk/evaluation/testchain/registry.py` | `TestCaseRegistry.register_script()`, `.register_session()`, `.restore_from_dicts()` |
+| 话题生命周期管理 | `miletalk/evaluation/testchain/topic_lifecycle.py` | `PreferenceTopicManager`, `ProceduralTopicManager` |
+| 调度阶段 test 绑定 | `miletalk/evaluation/scheduler.py` | `_register_test_case()`, `_attach_test_bindings()`, `_plan_recall_overlay()`, `_plan_update_overlay()` |
 | payload 解析 | `miletalk/evaluation/agents/screenwriter.py` | `_resolve_forced_package_topics()`（仅从 `test_bindings` 解析 payload） |
-| 运行时 test 注册 | `miletalk/evaluation/pipeline.py` | `_register_script_test_bindings()`, `_register_session_test_bindings()` |
 | 正式评分对象 | `miletalk/evaluation/scoring.py` | `ScoreableCase`, `CaseScore`, `build_scoreable_case()` |
+| expected_action 传播 | `miletalk/evaluation/scoring.py` | `_resolve_expected_action()`, `populate_case_metadata()` |
 | Workload / Checkpoint 持久化 | `miletalk/evaluation/workload.py`, `miletalk/utils/checkpoint.py` | `WorkloadBundle.test_cases`, `PipelineState.test_cases` |
 
 ### 导航与路况
@@ -285,8 +303,8 @@ agent_memory_evaluation/
 | 导航回忆调度 | `miletalk/evaluation/scheduler.py` | `create_navigation_schedule()` |
 | 导航脚本生成 | `miletalk/evaluation/agents/screenwriter.py` | `run_navigation_schedule()` |
 | 实时路况查询（道路/区域） | `miletalk/core/amap_client.py` | `AMapClient.query_traffic_road()`, `query_traffic_circle()` |
-| 路况查询工具 | `miletalk/core/tools.py` | `query_traffic()` |
-| 导航启动（含途经点） | `miletalk/core/tools.py` | `start_navigation(waypoints=...)` |
+| 路况查询工具 | `miletalk/core/tools_navigation.py` | `query_traffic()` |
+| 导航启动（含途经点） | `miletalk/core/tools_navigation.py` | `start_navigation(waypoints=...)` |
 | 驾车路径规划（含途经点） | `miletalk/core/amap_client.py` | `AMapClient.plan_driving_route(waypoints=...)` |
 
 ### 答案预存评估
@@ -295,11 +313,11 @@ agent_memory_evaluation/
 |-----|------|---------|
 | 答案存储管理器 | `miletalk/core/answer_store.py` | `AnswerStore` |
 | 答案数据模型 | `miletalk/core/answer_store.py` | `ScheduleAnswer`, `PreferenceAnswer`, `AvoidanceAnswer`, `PreferenceReasoningAnswer`, `MemoryUpdateAnswer`, `ResolvedTruthVersions`, `SourcedText` |
-| 偏好话题查找 | `miletalk/core/answer_store.py` | `build_preference_lookup()`, `get_preference_recall_setup_id()` |
-| 程序性话题查找 | `miletalk/core/answer_store.py` | `build_procedural_lookup()`, `get_procedural_recall_setup_id()` |
-| 答案捕获(日程) | `miletalk/evaluation/pipeline.py` | `_save_schedule_answer()` |
-| 答案捕获(偏好/程序性) | `miletalk/evaluation/pipeline.py` | `_save_preference_answer()` |
-| 生命周期初始化 | `miletalk/evaluation/pipeline.py` | `_init_answer_capture_state()`, `_apply_topic_manager_lifecycle()` |
+| 偏好话题查找 | `miletalk/evaluation/testchain/resolver.py` | `build_preference_lookup()`, `get_preference_recall_setup_id()` |
+| 程序性话题查找 | `miletalk/evaluation/testchain/resolver.py` | `build_procedural_lookup()`, `get_procedural_recall_setup_id()` |
+| 答案捕获(日程) | `miletalk/evaluation/pipeline/answer_capture.py` | `_save_schedule_answer()` |
+| 答案捕获(偏好/程序性) | `miletalk/evaluation/pipeline/answer_capture.py` | `_save_preference_answer()` |
+| 生命周期初始化 | `miletalk/evaluation/pipeline/session_runner.py`, `orchestrator.py` | `_init_answer_capture_state()`, `_apply_topic_manager_lifecycle()` |
 | ground_truth 解析 | `miletalk/evaluation/agents/reviewer.py` | `_resolve_ground_truth()`, `_resolve_ground_truth_from_primary_binding()` |
 | trigger_turns 提取 | `miletalk/evaluation/agents/reviewer.py` | `_extract_trigger_turns()`（binding 驱动） |
 
@@ -309,8 +327,8 @@ agent_memory_evaluation/
 |-----|------|---------|
 | 回避调度 | `miletalk/evaluation/scheduler.py` | `create_avoidance_schedule()` |
 | 偏好推理调度 | `miletalk/evaluation/scheduler.py` | `create_preference_reasoning_group()` |
-| 偏好管理器 | `miletalk/core/preference_manager.py` | `PreferenceTopicManager` |
-| 程序性管理器 | `miletalk/core/preference_manager.py` | `ProceduralTopicManager` |
+| 偏好管理器 | `miletalk/evaluation/testchain/topic_lifecycle.py` | `PreferenceTopicManager` |
+| 程序性管理器 | `miletalk/evaluation/testchain/topic_lifecycle.py` | `ProceduralTopicManager` |
 
 ### 质量审核与评审指标
 
@@ -334,7 +352,7 @@ agent_memory_evaluation/
 | 交互控制 & 回溯引擎 | `miletalk/utils/pipeline_controller.py`, `rewind.py` | `KeyboardController`, `RewindEngine.rewind_to()` |
 | 记忆快照 | `miletalk/utils/memory_tracker.py` | `MemoryTracker.check_and_snapshot()` |
 | 助手记忆导入导出 | `miletalk/assistants/interface.py` + 各 server | `export_memories()`, `import_memories()`, `/memories/export`, `/memories/import` |
-| Pipeline 集成 | `miletalk/evaluation/pipeline.py` | turn 边界检查 + `RewindRequest` 捕获 + `test_cases` 运行态恢复 |
+| Pipeline 集成 | `miletalk/evaluation/pipeline/orchestrator.py`, `session_runner.py` | turn 边界检查 + `RewindRequest` 捕获 + `TestCaseRegistry` 运行态恢复 |
 | CLI 入口 | `scripts/run_eval.py` | `replay --checkpoint <path> --session <S> --turn <T>` |
 | Workload 回放 CLI | `scripts/run_eval.py` | `eval --workload <path>` |
 
@@ -343,7 +361,7 @@ agent_memory_evaluation/
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | HTML 报告生成 | `miletalk/presentation/html_report.py` | `generate_html_report()`, `save_html_report()` |
-| Workload 报告 | `miletalk/presentation/workload_report.py` | `cli_summary()`, `save_workload_html()`（`build-workload` 完成后自动调用） |
+| Workload 报告 | `miletalk/presentation/workload_report.py` | `cli_summary()`, `save_workload_html()`（含 Test Chain 链路视图） |
 
 ### 国际化 (i18n)
 
@@ -392,12 +410,12 @@ agent_memory_evaluation/
 ### 新增记忆类型规范
 
 1. 在 `data/` 下定义场景或话题 YAML
-2. 在 `models.py` 中定义 Schedule/Topic 类型，并补齐 `TestCaseDefinition` / `SessionTestBinding` 所需 payload
+2. 在 `core/models.py` 中定义 Schedule/Topic 类型；在 `testchain/models.py` 中补齐 `TestCaseDefinition` / `SessionTestBinding` 所需 payload
 3. 在 `scheduler.py` 中为新类型注册 testcase，并明确它是 schedule-level 还是 topic-level
 4. 在 `screenwriter.py` 中从 binding payload 解析脚本输入，禁止新增 `forced_*` / `package_id` 旁路
-5. 在 `answer_store.py` 中定义 Answer 类型 + truth 解析工具
-6. 在 `pipeline.py` 中添加捕获逻辑，并确保生命周期状态来自 binding 而不是 topic suffix
-7. 在 `reviewer.py` / `scoring.py` 中补齐 primary binding 的 truth 解析与评分分类
+5. 在 `core/answer_store.py` 中定义 Answer 类型；在 `testchain/resolver.py` 中补齐 truth 解析工具
+6. 在 `pipeline/answer_capture.py` 中添加捕获逻辑，在 `pipeline/session_runner.py` 中确保生命周期状态来自 binding
+7. 在 `reviewer.py` / `scoring.py` 中补齐 primary binding 的 truth 解析与评分分类（如有 `expected_action` 需在 `scoring.py` 的 `_resolve_expected_action()` 补齐）
 
 ### 提示词规范
 
@@ -447,7 +465,7 @@ agent_memory_evaluation/
 - [ ] 是否新增了提示词文件？→ 在 `prompts/zh/` 和 `prompts/en/` 下同时创建
 - [ ] 是否新增了外部助手类型？→ 考虑实现 `/memories/export` 和 `/memories/import` 端点以支持 Bad Case 重放
 - [ ] 是否修改了评审维度或指标？→ 同步更新 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)、Reviewer 提示词、`output_manager.py` 聚合逻辑和 `console.py`/`html_report.py` 展示逻辑
-- [ ] 是否修改了 test-level 绑定 / `primary_case_type` / `test_cases` 结构？→ 同步检查 `scheduler.py`、`screenwriter.py`、`pipeline.py`、`reviewer.py`、`scoring.py`、`workload.py`、`checkpoint.py`、`workload_report.py`
+- [ ] 是否修改了 test-level 绑定 / `primary_case_type` / `test_cases` 结构？→ 同步检查 `scheduler.py`、`screenwriter.py`、`testchain/`（models/resolver/registry）、`pipeline/orchestrator.py`、`reviewer.py`、`scoring.py`、`workload.py`、`checkpoint.py`、`workload_report.py`
 - [ ] 是否修改了 scheduler / screenwriter / time_scheduler / location_planner 的产物结构？→ 同步检查 `workload.py` 序列化/反序列化是否仍兼容
 - [ ] 是否修改了 workload 产物结构？→ 检查 workload.py 序列化兼容
 
@@ -504,7 +522,7 @@ ls output/workloads/<timestamp>/workload.json workload.html
 
 - 导航固定地点排除、reason 字段双引号预处理
 - 已修复：唤醒词硬编码（→ `i18n.t("wake_word")`）、NavigationSchedule 死锁、sourced_texts 改名遗漏、Reviewer list 返回处理
-- **搬家场景住址硬编码更新**：`pipeline.py` `_post_session_processing` 中，当 `scenario.id == "scene_move_house_shuttle"` 时，从 script stages 的 destination location 提取新地址写入 `user_profile.home_address`，并同步保存到 output 目录。后续若有更多场景需要类似档案更新（如换工作→work_address），应考虑抽成通用机制
+- **搬家场景住址硬编码更新**：`pipeline/orchestrator.py` `_post_session_processing` 中，当 `scenario.id == "scene_move_house_shuttle"` 时，从 script stages 的 destination location 提取新地址写入 `user_profile.home_address`，并同步保存到 output 目录。后续若有更多场景需要类似档案更新（如换工作→work_address），应考虑抽成通用机制
 
 ---
 

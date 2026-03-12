@@ -57,6 +57,40 @@ def _build_old_value_summary(answer_store, category: str, topic_id: str) -> str:
     return "；".join(st.text for st in truth.sourced_texts[:2])
 
 
+def _resolve_avoidance_payload(schedule: ScriptSchedule) -> Optional[dict]:
+    """从 schedule.test_bindings 中解析 avoidance case_payload。"""
+    for binding in getattr(schedule, "test_bindings", []) or []:
+        if getattr(binding, "payload_kind", None) == "avoidance":
+            payload = getattr(binding, "case_payload", None)
+            if payload:
+                return payload
+    # 兼容旧的 AvoidanceSchedule 结构
+    from miletalk.core.models import AvoidanceSchedule
+    if isinstance(schedule, AvoidanceSchedule):
+        return {
+            "false_memory_description": schedule.false_memory_description,
+            "false_memory_category": schedule.false_memory_category,
+        }
+    return None
+
+
+def _resolve_reasoning_payload(schedule: ScriptSchedule) -> Optional[dict]:
+    """从 schedule.test_bindings 中解析 reasoning case_payload（trigger session）。"""
+    for binding in getattr(schedule, "test_bindings", []) or []:
+        if getattr(binding, "payload_kind", None) == "reasoning" and getattr(binding, "is_primary", False):
+            payload = getattr(binding, "case_payload", None)
+            if payload:
+                return payload
+    # 兼容旧的 PreferenceReasoningSchedule 结构
+    from miletalk.core.models import PreferenceReasoningSchedule
+    if isinstance(schedule, PreferenceReasoningSchedule):
+        return {
+            "selected_topic_ids": list(schedule.sub_preference_ids),
+            "expected_super_category": schedule.expected_super_category,
+        }
+    return None
+
+
 def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) -> dict:
     """仅从 test-bindings 解析 topic-level testcase 话题。"""
     from miletalk.evaluation.testchain.topic_lifecycle import (
@@ -217,23 +251,74 @@ def _log(message: str, tone: str = "detail") -> None:
             fp.write(f"{raw_line}\n")
 
 
-class NavigationSyncState:
+class HistorySyncState:
     """
-    导航同步状态 - 用于生产者（Screenwriter）和消费者（Pipeline）之间的同步
-    
-    当 Screenwriter 遇到 NavigationSchedule 时，需要等待足够的会话完成后才能获取导航记录。
+    历史脚本就绪同步状态 - 用于生产者（Screenwriter）和消费者（Pipeline）之间的同步
+
+    将"脚本已物化（history_scripts_ready）"和"session 已执行（sessions_completed）"
+    解耦，让 navigation recall 只依赖"历史脚本是否就绪"而不是"session 是否跑完"。
+    这样 build-workload 即可在不执行任何 session 的情况下正确生成导航场景脚本。
     """
-    
+
     def __init__(self, navigation_tools: Optional["NavigationTools"] = None):
-        self.sessions_completed = 0
+        self.history_scripts_ready = 0   # 已完成脚本物化（含 location_planner + case_metadata）
+        self.sessions_completed = 0      # 真实执行完成的 session 数（仅用于 backpressure）
+        self._canonical_records: dict = {}  # canonical nav facts: id -> NavigationRecord
         self.condition = threading.Condition()
-        self.navigation_tools = navigation_tools
-    
+        self.navigation_tools = navigation_tools  # live 模式 runtime 记录，仅作调试观测
+
+    def notify_script_ready(self, canonical_record=None):
+        """脚本物化完成后调用，可选地附带一条 canonical nav record。"""
+        with self.condition:
+            self.history_scripts_ready += 1
+            if canonical_record is not None:
+                self._canonical_records[canonical_record.id] = canonical_record
+            self.condition.notify_all()
+
     def notify_session_complete(self):
-        """通知一个会话已完成"""
+        """session 真实执行完成后调用（维持 producer backpressure 语义）。"""
         with self.condition:
             self.sessions_completed += 1
             self.condition.notify_all()
+
+    # ---------- 查询接口（仅限 canonical records）----------
+
+    def query_by_date(self, target_date) -> list:
+        """按日期查询 canonical records。"""
+        start = target_date.replace(hour=0, minute=0, second=0, microsecond=0)
+        end = target_date.replace(hour=23, minute=59, second=59, microsecond=999999)
+        results = [r for r in self._canonical_records.values()
+                   if start <= r.timestamp <= end]
+        results.sort(key=lambda r: r.timestamp)
+        return results
+
+    def query_around_date(self, center_date, days_before: int = 7, days_after: int = 7) -> list:
+        """查询某日期前后指定天数内的 canonical records。"""
+        from datetime import timedelta
+        start = (center_date - timedelta(days=days_before)).replace(
+            hour=0, minute=0, second=0, microsecond=0)
+        end = (center_date + timedelta(days=days_after)).replace(
+            hour=23, minute=59, second=59, microsecond=999999)
+        results = [r for r in self._canonical_records.values()
+                   if start <= r.timestamp <= end]
+        results.sort(key=lambda r: r.timestamp)
+        return results
+
+    def get_canonical_facts_as_dicts(self) -> list:
+        """将 canonical records 导出为可序列化 dict 列表（格式同 WorkloadBundle.navigation_facts）。"""
+        result = []
+        for rec in self._canonical_records.values():
+            ts = rec.timestamp.replace(tzinfo=None) if rec.timestamp.tzinfo else rec.timestamp
+            result.append({
+                "destination": rec.destination,
+                "timestamp": ts.isoformat(),
+                "metadata": rec.metadata,
+            })
+        return result
+
+
+# 向后兼容别名，允许旧代码继续使用 NavigationSyncState
+NavigationSyncState = HistorySyncState
 
 
 class ScreenwriterAgent:
@@ -303,6 +388,7 @@ class ScreenwriterAgent:
                     ensure_ascii=False,
                     indent=2
                 ) if x.get("memory_topics") else "[]",
+                "memory_topic_time": lambda x: x.get("memory_topic_time") or "未提供",
             }
             | prompt
             | self.llm
@@ -487,113 +573,106 @@ class ScreenwriterAgent:
         _log(f"[编剧] 🧭 等待条件: sessions_completed >= {wait_for_session} (当前: {current_completed})", "info")
         
         # ========== 阻塞等待 ==========
+        # 等待条件改为"历史脚本已物化数"而不是"session 已执行数"，
+        # 这样 build-workload（workload_only）也能正常生成导航场景，不再死锁。
         with navigation_sync_state.condition:
-            while navigation_sync_state.sessions_completed < wait_for_session:
+            while navigation_sync_state.history_scripts_ready < wait_for_session:
                 from miletalk.config import NAVIGATION_WAIT_TIMEOUT
                 navigation_sync_state.condition.wait(timeout=NAVIGATION_WAIT_TIMEOUT)
+
+        _log(f"[编剧] 🧭 等待结束，已就绪脚本 {navigation_sync_state.history_scripts_ready} 个", "success")
         
-        _log(f"[编剧] 🧭 等待结束，已完成 {navigation_sync_state.sessions_completed} 个会话", "success")
-        
-        # ========== 从导航记录获取导航信息 ==========
+        # ========== 从 canonical navigation facts 获取导航信息 ==========
         # 核心逻辑：用户不会记错地点，只会记错时间
         # - correct=True: 用户说的时间和地点都正确
         # - correct=False: 用户说的地点正确，但时间记错了
-        
-        nav_tools = navigation_sync_state.navigation_tools
-        if nav_tools is None:
-            _log(f"[编剧] ⚠️  NavigationTools 未初始化，使用占位符", "warning")
-            schedule.destination = "某地点"
-            schedule.actual_time_expression = schedule.user_time_expression
-            schedule.is_ready = True
-        else:
-            import random
-            
-            # 固定地点（用户不会记错这些地方的时间）
-            from miletalk.config import FIXED_DESTINATIONS
-            
-            # 获取参考时间（pre_time后一天的日期）
+        #
+        # 查询来源改为 HistorySyncState.canonical_navigation_facts，
+        # 而不是 runtime navigation_tools._records，
+        # 确保 build-workload（无真实 session 执行）也能正确生成导航场景。
+
+        import random
+        from miletalk.config import FIXED_DESTINATIONS
+
+        # 获取参考时间（pre_time 后一天的日期）
+        if self.pre_time is not None:
             reference_time = self.pre_time + timedelta(days=1)
-            if reference_time is None:
-                all_records = list(nav_tools._records.values())
-                if all_records:
-                    all_records.sort(key=lambda r: r.timestamp, reverse=True)
-                    reference_time = all_records[0].timestamp + timedelta(days=1)
-                else:
-                    reference_time = datetime.now()
-            
-            # 用户说的日期
-            user_date = reference_time - timedelta(days=schedule.pre_link_number)
-            _log(f"[编剧] 🧭 参考时间: {reference_time.strftime('%Y-%m-%d')}, 用户说的日期: {user_date.strftime('%Y-%m-%d')}", "info")
-            
-            # 查询用户说的日期的导航记录
-            user_date_records = nav_tools.query_by_date(user_date)
-            valid_records = [r for r in user_date_records if r.destination not in FIXED_DESTINATIONS]
-            
-            if valid_records:
-                # 选择一个目的地
-                target_record = random.choice(valid_records)
-                destination = target_record.destination
-                
-                if schedule.correct:
-                    # correct=True: 用户说的时间正确
-                    schedule.destination = destination
-                    schedule.actual_time_expression = schedule.user_time_expression
-                    schedule.actual_date = target_record.timestamp
-                    _log(f"[编剧] 🧭 [正确] 地点: {destination}, 时间: {schedule.user_time_expression}", "success")
-                else:
-                    # correct=False: 用户记错了时间
-                    # 需要找到这个地点在其他时间的记录
-                    schedule.destination = destination
-                    
-                    # 查找该地点的所有记录
-                    all_records = list(nav_tools._records.values())
-                    same_dest_records = [
-                        r for r in all_records 
-                        if r.destination == destination and r.timestamp.date() != user_date.date()
-                    ]
-                    
-                    if same_dest_records:
-                        # 找到距离用户说的时间最近的记录
-                        same_dest_records.sort(key=lambda r: abs((r.timestamp - user_date).total_seconds()))
-                        actual_record = same_dest_records[0]
-                        schedule.actual_date = actual_record.timestamp
-                        
-                        # 计算实际时间表达
-                        days_diff = (reference_time.date() - actual_record.timestamp.date()).days
-                        schedule.actual_time_expression = self._days_to_expression(days_diff)
-                        
-                        _log(f"[编剧] 🧭 [错误] 地点: {destination}", "warning")
-                        _log(f"[编剧] 🧭 [错误] 用户说: {schedule.user_time_expression}, 实际: {schedule.actual_time_expression}", "warning")
-                    else:
-                        # 没有其他时间的记录，强制 correct=True
-                        schedule.correct = True
-                        schedule.actual_time_expression = schedule.user_time_expression
-                        schedule.actual_date = target_record.timestamp
-                        _log(f"[编剧] 🧭 该地点只有一条记录，强制 correct=True", "warning")
+        else:
+            all_canonical = list(navigation_sync_state._canonical_records.values())
+            if all_canonical:
+                all_canonical.sort(key=lambda r: r.timestamp, reverse=True)
+                reference_time = all_canonical[0].timestamp + timedelta(days=1)
             else:
-                # 用户说的日期没有有效记录，尝试邻近日期
-                _log(f"[编剧] ⚠️  {user_date.strftime('%Y-%m-%d')} 没有有效记录，尝试邻近日期", "warning")
-                
-                nearby_records = nav_tools.query_around_date(user_date, days_before=3, days_after=3)
-                valid_nearby = [r for r in nearby_records if r.destination not in FIXED_DESTINATIONS]
-                
-                if valid_nearby:
-                    target_record = random.choice(valid_nearby)
-                    schedule.destination = target_record.destination
-                    schedule.actual_date = target_record.timestamp
-                    
-                    # 计算实际时间表达
-                    days_diff = (reference_time.date() - target_record.timestamp.date()).days
+                reference_time = datetime.now()
+
+        # 用户说的日期
+        user_date = reference_time - timedelta(days=schedule.pre_link_number)
+        _log(f"[编剧] 🧭 参考时间: {reference_time.strftime('%Y-%m-%d')}, 用户说的日期: {user_date.strftime('%Y-%m-%d')}", "info")
+
+        # 查询用户说的日期的 canonical 记录
+        user_date_records = navigation_sync_state.query_by_date(user_date)
+        valid_records = [r for r in user_date_records if r.destination not in FIXED_DESTINATIONS]
+
+        if valid_records:
+            # 选择一个目的地
+            target_record = random.choice(valid_records)
+            destination = target_record.destination
+
+            if schedule.correct:
+                # correct=True: 用户说的时间正确
+                schedule.destination = destination
+                schedule.actual_time_expression = schedule.user_time_expression
+                schedule.actual_date = target_record.timestamp
+                _log(f"[编剧] 🧭 [正确] 地点: {destination}, 时间: {schedule.user_time_expression}", "success")
+            else:
+                # correct=False: 用户记错了时间，需要找该地点在其他时间的记录
+                schedule.destination = destination
+
+                all_canonical = list(navigation_sync_state._canonical_records.values())
+                same_dest_records = [
+                    r for r in all_canonical
+                    if r.destination == destination and r.timestamp.date() != user_date.date()
+                ]
+
+                if same_dest_records:
+                    same_dest_records.sort(key=lambda r: abs((r.timestamp - user_date).total_seconds()))
+                    actual_record = same_dest_records[0]
+                    schedule.actual_date = actual_record.timestamp
+
+                    days_diff = (reference_time.date() - actual_record.timestamp.date()).days
                     schedule.actual_time_expression = self._days_to_expression(days_diff)
-                    
-                    # 因为用户说的日期不对，强制 correct=False
-                    schedule.correct = False
-                    _log(f"[编剧] 🧭 使用邻近记录: {schedule.destination}, 实际: {schedule.actual_time_expression}", "success")
+
+                    _log(f"[编剧] 🧭 [错误] 地点: {destination}", "warning")
+                    _log(f"[编剧] 🧭 [错误] 用户说: {schedule.user_time_expression}, 实际: {schedule.actual_time_expression}", "warning")
                 else:
-                    _log(f"[编剧] ⚠️  没有可用的导航记录，使用占位符", "warning")
-                    schedule.destination = "某地点"
-                    schedule.actual_time_expression = schedule.user_time_expression
+                    # 该地点只有一条记录，强制 correct=True
                     schedule.correct = True
+                    schedule.actual_time_expression = schedule.user_time_expression
+                    schedule.actual_date = target_record.timestamp
+                    _log(f"[编剧] 🧭 该地点只有一条记录，强制 correct=True", "warning")
+        else:
+            # 用户说的日期没有有效记录，尝试邻近日期
+            _log(f"[编剧] ⚠️  {user_date.strftime('%Y-%m-%d')} 没有有效 canonical 记录，尝试邻近日期", "warning")
+
+            nearby_records = navigation_sync_state.query_around_date(user_date, days_before=3, days_after=3)
+            valid_nearby = [r for r in nearby_records if r.destination not in FIXED_DESTINATIONS]
+
+            if valid_nearby:
+                target_record = random.choice(valid_nearby)
+                schedule.destination = target_record.destination
+                schedule.actual_date = target_record.timestamp
+
+                days_diff = (reference_time.date() - target_record.timestamp.date()).days
+                schedule.actual_time_expression = self._days_to_expression(days_diff)
+
+                # 因为用户说的日期不对，强制 correct=False
+                schedule.correct = False
+                _log(f"[编剧] 🧭 使用邻近记录: {schedule.destination}, 实际: {schedule.actual_time_expression}", "success")
+            else:
+                _log(f"[编剧] ⚠️  没有可用的 canonical 导航记录，使用占位符", "warning")
+                schedule.destination = "某地点"
+                schedule.actual_time_expression = schedule.user_time_expression
+                schedule.correct = True
         
         schedule.is_ready = True
         
@@ -686,7 +765,7 @@ class ScreenwriterAgent:
             elif isinstance(schedule, MemorySchedule):
                 schedule_type = "memory"
             else:
-                # AvoidanceSchedule / PreferenceReasoningSchedule 等使用 standard 提示词
+                # avoidance/reasoning payload 通过 bindings 传递，使用 standard 提示词
                 schedule_type = "standard"
 
             scenario_name = getattr(schedule.scenario, "name", "未知场景")
@@ -770,11 +849,36 @@ class ScreenwriterAgent:
             _log(f"[编剧] 已选话题: {len(selected_topics_desc)} 个", "detail")
             topics = selected.raw_topic_ids
 
-            # ========== 第二步：调用 LLM 生成 stages ==========
+            # ========== 第二步：先调用 TimeScheduler 获取时间（含 memory_topic_time）==========
+            # 必须在 Screenwriter 之前执行，以便将 memory_topic_time 传给编剧 LLM，
+            # 确保 stage 描述中的日期引用与实际时间一致。
+            time_scheduler_callbacks = [callback_factory.create("time_scheduler", script_id=script_id)] if callback_factory and callback_factory.enabled else None
+            time_schedule_type = "standard" if schedule_type == "navigation" else schedule_type
+            time_result = time_scheduler.schedule_time(
+                scenario=schedule.scenario,
+                schedule_type=time_schedule_type,
+                pre_time=self.pre_time,
+                insert_number=insert_number,
+                memory_topic_time=self.memory_topic_time if schedule_type == "memory" else None,
+                callbacks=time_scheduler_callbacks,
+            )
+
+            start_time = time_result["start_time"]
+            end_time = time_result["end_time"]
+            result_memory_topic_time = time_result.get("memory_topic_time")
+
+            # 将 memory_topic_time 格式化为人类可读字符串，传给编剧 LLM
+            memory_topic_time_for_llm: str = "未提供"
+            effective_mtt = result_memory_topic_time or (self.memory_topic_time if schedule_type == "memory" else None)
+            if effective_mtt:
+                memory_topic_time_for_llm = effective_mtt.strftime("%Y年%m月%d日 %H:%M")
+
+            # ========== 第三步：调用 Screenwriter LLM 生成 stages ==========
             payload = {
                 "scenario": scenario_for_llm,
                 "selected_topics": selected_topics_desc,
                 "memory_topics": memory_topics,
+                "memory_topic_time": memory_topic_time_for_llm,
             }
             
             _log("提示词输入预览(部分):", "detail")
@@ -782,6 +886,7 @@ class ScreenwriterAgent:
                 "scenario": scenario_for_llm.model_dump(mode="json"),
                 "selected_topics_count": len(selected_topics_desc),
                 "memory_topics": [topic.model_dump(mode="json") for topic in memory_topics],
+                "memory_topic_time": memory_topic_time_for_llm,
             }, ensure_ascii=False, indent=2), "detail")
 
             # 构建 config，为 screenwriter 创建独立回调
@@ -819,25 +924,7 @@ class ScreenwriterAgent:
             # NOTE: 话题解锁已移至 pipeline._post_session_processing，
             # 确保只有实际执行的 session 才解锁话题。
 
-            # ========== 第三步：调用 TimeScheduler 填充时间 ==========
-            # 为 time_scheduler 创建独立回调
-            time_scheduler_callbacks = [callback_factory.create("time_scheduler", script_id=script_id)] if callback_factory and callback_factory.enabled else None
-            time_schedule_type = "standard" if schedule_type == "navigation" else schedule_type
-            time_result = time_scheduler.schedule_time(
-                scenario=schedule.scenario,
-                schedule_type=time_schedule_type,
-                pre_time=self.pre_time,
-                stages_count=len(stages),
-                insert_number=insert_number,
-                memory_topic_time=self.memory_topic_time if schedule_type == "memory" else None,
-                callbacks=time_scheduler_callbacks,
-            )
-            
-            start_time = time_result["start_time"]
-            end_time = time_result["end_time"]
-            result_memory_topic_time = time_result.get("memory_topic_time")
-
-            # ========== 第五步：更新状态 ==========
+            # ========== 第四步：更新状态 ==========
             schedule.start_time = start_time
             schedule.end_time = end_time
             self.pre_time = end_time
@@ -850,7 +937,7 @@ class ScreenwriterAgent:
                 schedule.memory_topic_time = self.memory_topic_time
                 self.memory_topic_time = None
 
-            # ========== 第六步：创建 Script 对象并入队 ==========
+            # ========== 第五步：创建 Script 对象并入队 ==========
             # origin_type 由 LocationPlanner 在 Pipeline 中填充
             script = Script(
                 schedule=schedule,
