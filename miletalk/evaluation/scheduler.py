@@ -181,6 +181,7 @@ class ScriptScheduleFactory:
         self.navigation_sync_state = navigation_sync_state  # 导航同步状态
         self.answer_store = None
         self.test_cases: Dict[str, TestCaseDefinition] = {}
+        self._pending_overlays: List[List[Dict[str, Any]]] = []
         
         # 调度计数器：按实际产出的 session 数递增
         # - memory_group 产出 2+ session（pre + inserts + memory），+N
@@ -350,6 +351,7 @@ class ScriptScheduleFactory:
         topic_id: Optional[str] = None,
         payload_kind: Optional[str] = None,
         lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify"]] = None,
+        trigger_mode: Optional[Literal["explicit", "implicit"]] = None,
     ) -> SessionTestBinding:
         return SessionTestBinding(
             test_id=test_id,
@@ -358,6 +360,7 @@ class ScriptScheduleFactory:
             topic_id=topic_id,
             payload_kind=payload_kind,
             lifecycle_stage=lifecycle_stage,
+            trigger_mode=trigger_mode,
         )
 
     @staticmethod
@@ -557,8 +560,7 @@ class ScriptScheduleFactory:
 
         if reservation.type_name == "avoidance":
             avoid_schedule = self.create_avoidance_schedule()
-            self.schedule_queue.put(avoid_schedule)
-            self.registry[avoid_schedule.id] = avoid_schedule
+            self._enqueue_schedule(avoid_schedule)
             self._type_counts["avoidance"] += 1
             self.schedule_count += 1
             return
@@ -571,8 +573,7 @@ class ScriptScheduleFactory:
 
         if reservation.type_name == "navigation":
             nav_schedule = self.create_navigation_schedule()
-            self.schedule_queue.put(nav_schedule)
-            self.registry[nav_schedule.id] = nav_schedule
+            self._enqueue_schedule(nav_schedule)
             self._type_counts["navigation"] += 1
             self.schedule_count += 1
             return
@@ -623,16 +624,14 @@ class ScriptScheduleFactory:
 
         if chosen == "navigation":
             nav_schedule = self.create_navigation_schedule()
-            self.schedule_queue.put(nav_schedule)
-            self.registry[nav_schedule.id] = nav_schedule
+            self._enqueue_schedule(nav_schedule)
             self._type_counts["navigation"] += 1
             self.schedule_count += 1
             return True
 
         if chosen == "avoidance":
             avoid_schedule = self.create_avoidance_schedule()
-            self.schedule_queue.put(avoid_schedule)
-            self.registry[avoid_schedule.id] = avoid_schedule
+            self._enqueue_schedule(avoid_schedule)
             self._type_counts["avoidance"] += 1
             self.schedule_count += 1
             return True
@@ -655,8 +654,7 @@ class ScriptScheduleFactory:
                 return True
 
         standard_schedule = self.create_standard_schedule()
-        self.schedule_queue.put(standard_schedule)
-        self.registry[standard_schedule.id] = standard_schedule
+        self._enqueue_schedule(standard_schedule)
         self.schedule_count += 1
         return True
     
@@ -681,8 +679,7 @@ class ScriptScheduleFactory:
                 start_time=None,
                 end_time=None,
             )
-            self.schedule_queue.put(schedule)
-            self.registry[schedule.id] = schedule
+            self._enqueue_schedule(schedule)
             self.schedule_count += 1
             if get_verbose_scheduler():
                 print(f"🚗 [首次对话] 强制使用场景: {self.first_session_scenario.name}")
@@ -694,17 +691,26 @@ class ScriptScheduleFactory:
             self._execute_reserved_reservation(reservation)
             return
 
+        self._maybe_plan_topic_overlay()
+
         next_reserved_start = self._next_reserved_start(current_slot)
         max_cost = None if next_reserved_start is None else next_reserved_start - current_slot
         if get_verbose_scheduler():
             print(f"🎲 [调度决策] current_slot={current_slot}, next_reserved_start={next_reserved_start}, max_cost={max_cost}")
-        if self._maybe_create_topic_package(max_cost=max_cost):
-            return
         self._create_optional_schedule(max_cost=max_cost)
 
     def _enqueue_schedule(self, schedule: ScheduleUnion) -> None:
+        self._apply_pending_overlay(schedule)
         self.schedule_queue.put(schedule)
         self.registry[schedule.id] = schedule
+
+    def _apply_pending_overlay(self, schedule: ScheduleUnion) -> None:
+        """从 pending overlay 队列弹出一组 binding specs 并附加到 schedule 上。"""
+        if not self._pending_overlays:
+            return
+        binding_specs = self._pending_overlays.pop(0)
+        bindings = [self._make_test_binding(**spec) for spec in binding_specs]
+        self._attach_test_bindings(schedule, bindings)
 
     def _select_standard_scenario(self, scenario_ids: Optional[List[str]] = None) -> Scenario:
         """选择一个标准场景；给定 scenario_ids 时优先从其中选择。"""
@@ -826,11 +832,8 @@ class ScriptScheduleFactory:
             ],
         )
 
-        # 填入pre_schedule到队列和注册表
-        self.schedule_queue.put(pre_schedule)
-        self.registry[pre_schedule.id] = pre_schedule
+        self._enqueue_schedule(pre_schedule)
 
-        # 创建insert_schedules        
         for i in range(insert_number):
             new_insert_number = insert_number - i - 1
             insert_schedule = self.create_standard_schedule(insert_number=new_insert_number)
@@ -845,14 +848,9 @@ class ScriptScheduleFactory:
                     )
                 ],
             )
-            # 填入insert_schedule到队列和注册表
-            self.schedule_queue.put(insert_schedule)
-            self.registry[insert_schedule.id] = insert_schedule
+            self._enqueue_schedule(insert_schedule)
 
-        
-        # 最后再放入memory_schedule，确保执行顺序
-        self.schedule_queue.put(memory_schedule)
-        self.registry[memory_schedule.id] = memory_schedule
+        self._enqueue_schedule(memory_schedule)
         
         # 返回实际产出的 session 数：pre + inserts + memory
         return 1 + insert_number + 1
@@ -1255,68 +1253,175 @@ class ScriptScheduleFactory:
             candidates.append(topic.id)
         return random.choice(candidates) if candidates else None
 
-    def _maybe_create_topic_package(self, max_cost: Optional[int]) -> bool:
+    def _maybe_plan_topic_overlay(self) -> None:
+        """规划 package overlay——不创建 schedule、不消耗 slot，
+        仅将 binding 描述压入 _pending_overlays 队列。
+        后续每次 _enqueue_schedule() 会自动弹出并附加。
+        """
+        if self._pending_overlays:
+            return
         if self.total_groups <= 0:
-            return False
+            return
 
-        remaining_budget = max_cost if max_cost is not None else self.total_groups - self.schedule_count
+        remaining = self.total_groups - self.schedule_count
 
         if (
             self._package_counts["procedural_recall"] < self._package_targets["procedural_recall"]
-            and remaining_budget >= 3
+            and remaining >= 3
         ):
             topic_id = self._pick_procedural_topic_id()
             if topic_id:
-                sessions_produced = self.create_procedural_recall_package(
-                    topic_id=topic_id,
-                    gap_count=1,
+                self._plan_recall_overlay(
+                    topic_id=topic_id, category="procedural",
                     trigger_mode=random.choice(["explicit", "implicit"]),
+                    gap_count=1,
                 )
-                self.schedule_count += sessions_produced
-                return True
+                return
 
         if (
             self._package_counts["preference_recall"] < self._package_targets["preference_recall"]
-            and remaining_budget >= 3
+            and remaining >= 3
         ):
             topic_id = self._pick_preference_recall_topic_id()
             if topic_id:
-                sessions_produced = self.create_preference_recall_package(
-                    topic_id=topic_id,
-                    gap_count=1,
+                self._plan_recall_overlay(
+                    topic_id=topic_id, category="preference", gap_count=1,
                 )
-                self.schedule_count += sessions_produced
-                return True
+                return
 
         if (
             self._package_counts["preference_update"] < self._package_targets["preference_update"]
-            and remaining_budget >= 7
+            and remaining >= 7
         ):
             pref_topic_id = self._pick_preference_update_topic_id()
             if pref_topic_id:
-                sessions_produced = self.create_update_package(
-                    topic_id=pref_topic_id,
-                    category="preference",
-                    gap_count=1,
+                self._plan_update_overlay(
+                    topic_id=pref_topic_id, category="preference", gap_count=1,
                 )
-                self.schedule_count += sessions_produced
-                return True
+                return
 
         if (
             self._package_counts["procedural_update"] < self._package_targets["procedural_update"]
-            and remaining_budget >= 7
+            and remaining >= 7
         ):
             proc_topic_id = self._pick_procedural_topic_id(require_update_metadata=True)
             if proc_topic_id:
-                sessions_produced = self.create_update_package(
-                    topic_id=proc_topic_id,
-                    category="procedural",
-                    gap_count=1,
+                self._plan_update_overlay(
+                    topic_id=proc_topic_id, category="procedural", gap_count=1,
                 )
-                self.schedule_count += sessions_produced
-                return True
+                return
 
-        return False
+    # ------------------------------------------------------------------
+    # overlay 规划器：只产出 _pending_overlays，不创建 schedule
+    # ------------------------------------------------------------------
+
+    def _plan_recall_overlay(
+        self,
+        topic_id: str,
+        category: Literal["preference", "procedural"],
+        gap_count: int = 1,
+        trigger_mode: Optional[Literal["explicit", "implicit"]] = None,
+    ) -> None:
+        import uuid
+
+        package_id = f"{category[:4]}-recall-{uuid.uuid4()}"
+        test_id = package_id
+        self._reserved_package_topics[category].add(topic_id)
+        case_type = (
+            TestCaseType.PREFERENCE_RECALL.value
+            if category == "preference"
+            else TestCaseType.PROCEDURAL_RECALL.value
+        )
+        self._register_test_case(
+            test_id=test_id, primary_case_type=case_type, topic_refs=[topic_id],
+        )
+
+        self._pending_overlays.append([{
+            "test_id": test_id, "role": TestSessionRole.SETUP,
+            "topic_id": topic_id, "payload_kind": category,
+            "lifecycle_stage": "setup",
+        }])
+        for _ in range(gap_count):
+            self._pending_overlays.append([{
+                "test_id": test_id, "role": TestSessionRole.GAP,
+                "topic_id": topic_id, "payload_kind": category,
+            }])
+        self._pending_overlays.append([{
+            "test_id": test_id, "role": TestSessionRole.TRIGGER,
+            "is_primary": True, "topic_id": topic_id,
+            "payload_kind": category, "lifecycle_stage": "recall",
+            "trigger_mode": trigger_mode,
+        }])
+        self._package_counts[f"{category}_recall"] += 1
+
+    def _plan_update_overlay(
+        self,
+        topic_id: str,
+        category: Literal["preference", "procedural"],
+        gap_count: int = 1,
+    ) -> None:
+        import uuid
+
+        package_id = f"update-{uuid.uuid4()}"
+        update_test_id = f"{package_id}:update"
+        verify_test_id = f"{package_id}:verify"
+        self._reserved_package_topics[category].add(topic_id)
+        primary_case_type = (
+            TestCaseType.PREFERENCE_UPDATE.value
+            if category == "preference"
+            else TestCaseType.PROCEDURAL_UPDATE.value
+        )
+        self._register_test_case(
+            test_id=update_test_id, primary_case_type=primary_case_type,
+            topic_refs=[topic_id],
+        )
+        self._register_test_case(
+            test_id=verify_test_id, primary_case_type=primary_case_type,
+            topic_refs=[topic_id], verify_mode="u1",
+        )
+
+        def _both(step: str, update_role, verify_role,
+                   update_primary=False, verify_primary=False):
+            specs = [{
+                "test_id": update_test_id, "role": update_role,
+                "is_primary": update_primary, "topic_id": topic_id,
+                "payload_kind": category, "lifecycle_stage": step,
+            }, {
+                "test_id": verify_test_id, "role": verify_role,
+                "is_primary": verify_primary, "topic_id": topic_id,
+                "payload_kind": category, "lifecycle_stage": step,
+            }]
+            self._pending_overlays.append(specs)
+
+        def _gap_both():
+            """GAP 绑定不携带 lifecycle_stage，防止 screenwriter 生成强制话题。"""
+            self._pending_overlays.append([{
+                "test_id": update_test_id, "role": TestSessionRole.GAP,
+                "topic_id": topic_id, "payload_kind": category,
+            }, {
+                "test_id": verify_test_id, "role": TestSessionRole.GAP,
+                "topic_id": topic_id, "payload_kind": category,
+            }])
+
+        _both("setup", TestSessionRole.SETUP, TestSessionRole.SETUP)
+        for _ in range(gap_count):
+            _gap_both()
+        _both("recall", TestSessionRole.SUPPORTING, TestSessionRole.SUPPORTING)
+        for _ in range(gap_count):
+            _gap_both()
+        _both("update", TestSessionRole.TRIGGER, TestSessionRole.SUPPORTING,
+              update_primary=True)
+        for _ in range(gap_count):
+            self._pending_overlays.append([{
+                "test_id": verify_test_id, "role": TestSessionRole.GAP,
+                "topic_id": topic_id, "payload_kind": category,
+            }])
+        self._pending_overlays.append([{
+            "test_id": verify_test_id, "role": TestSessionRole.TRIGGER,
+            "is_primary": True, "topic_id": topic_id,
+            "payload_kind": category, "lifecycle_stage": "verify",
+        }])
+        self._package_counts[f"{category}_update"] += 1
 
     def _can_use_preference_reasoning(self) -> bool:
         """检查是否可以使用偏好推理场景"""
@@ -1379,11 +1484,9 @@ class ScriptScheduleFactory:
                 forced_preference_topic_id=topic.id,
                 forced_preference_stage="setup",
             )
-            self.schedule_queue.put(standard_schedule)
-            self.registry[standard_schedule.id] = standard_schedule
+            self._enqueue_schedule(standard_schedule)
             sub_schedule_ids.append(standard_schedule.id)
         
-        # 创建 PreferenceReasoningSchedule 作为触发
         reasoning_schedule = PreferenceReasoningSchedule(
             scenario=self.preference_reasoning_scenario,
             sub_preference_ids=[t.id for t in selected_topics],
@@ -1392,8 +1495,7 @@ class ScriptScheduleFactory:
             start_time=None,
             end_time=None,
         )
-        self.schedule_queue.put(reasoning_schedule)
-        self.registry[reasoning_schedule.id] = reasoning_schedule
+        self._enqueue_schedule(reasoning_schedule)
         
         print(f"🧠 [偏好推理] 创建: group={group_id}, 子偏好={[t.name for t in selected_topics]}, 超类别={super_category}")
         

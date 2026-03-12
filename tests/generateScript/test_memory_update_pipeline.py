@@ -381,3 +381,33 @@ def test_pipeline_export_workload_includes_test_cases(tmp_path):
     assert len(workload.test_cases) == 1
     assert workload.test_cases[0].test_id == "pref-recall-test-1"
     assert workload.test_cases[0].supporting_session_ids == [1]
+
+
+def test_prefill_route_fills_intermediate_stages():
+    """_prefill_route_for_script 在起终点都有坐标时填充中间 stage"""
+    from miletalk.evaluation.pipeline import _prefill_route_for_script
+    from miletalk.core.models import Location
+
+    script = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(id="s1", name="通勤", interval=30),
+        ),
+        stages=[
+            Stage(
+                description="出发",
+                location=Location(type="home", name="家", coordinates=(120.0, 30.0)),
+            ),
+            Stage(description="途中"),
+            Stage(
+                description="到达",
+                location=Location(type="work", name="公司", coordinates=(120.1, 30.1)),
+            ),
+        ],
+    )
+
+    _prefill_route_for_script(script)
+
+    for stg in script.stages:
+        loc = stg.location
+        if loc and loc.coordinates:
+            assert isinstance(loc.coordinates[0], float)

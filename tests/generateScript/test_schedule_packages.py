@@ -253,7 +253,7 @@ def test_screenwriter_resolves_verify_payload_topics_from_binding_with_late_boun
     assert forced["preference_topics"][0].old_value_summary == "以后叫我阿周"
 
 
-def test_create_schedule_can_emit_preference_recall_package_when_target_requested():
+def test_create_schedule_plans_preference_recall_overlay_when_target_requested():
     factory = _factory_with_package_targets(
         {
             "preference_recall": 1,
@@ -264,15 +264,21 @@ def test_create_schedule_can_emit_preference_recall_package_when_target_requeste
     )
     factory.schedule_count = 1
 
-    factory.create_schedule()
+    for _ in range(3):
+        factory.create_schedule()
     queued = list(factory.schedule_queue.queue)
 
     assert len(queued) == 3
-    assert queued[0].forced_preference_stage == "setup"
-    assert queued[-1].forced_preference_stage == "recall"
+    setup_binding = queued[0].test_bindings[-1]
+    assert setup_binding.payload_kind == "preference"
+    assert setup_binding.lifecycle_stage == "setup"
+    trigger_binding = queued[2].test_bindings[-1]
+    assert trigger_binding.payload_kind == "preference"
+    assert trigger_binding.lifecycle_stage == "recall"
+    assert trigger_binding.is_primary is True
 
 
-def test_create_schedule_can_emit_multiple_procedural_recall_packages_until_target_met():
+def test_create_schedule_plans_multiple_procedural_recall_overlays_until_target_met():
     factory = _factory_with_package_targets(
         {
             "preference_recall": 0,
@@ -283,21 +289,18 @@ def test_create_schedule_can_emit_multiple_procedural_recall_packages_until_targ
     )
     factory.schedule_count = 1
 
-    factory.create_schedule()
-    first_package = list(factory.schedule_queue.queue)
-    first_topic_id = first_package[0].forced_procedural_topic_id
-
-    factory.create_schedule()
+    for _ in range(6):
+        factory.create_schedule()
     queued = list(factory.schedule_queue.queue)
-    setup_ids = [
-        schedule.forced_procedural_topic_id
-        for schedule in queued
-        if getattr(schedule, "forced_procedural_stage", None) == "setup"
-    ]
 
-    assert len(setup_ids) == 2
-    assert setup_ids[0] == first_topic_id
-    assert setup_ids[1] != first_topic_id
+    setup_topics = [
+        b.topic_id
+        for s in queued
+        for b in s.test_bindings
+        if b.payload_kind == "procedural" and b.lifecycle_stage == "setup"
+    ]
+    assert len(setup_topics) == 2
+    assert setup_topics[0] != setup_topics[1]
 
 
 def test_screenwriter_resolves_forced_update_topics_with_late_bound_truth(tmp_path):
@@ -344,32 +347,85 @@ def test_preference_reasoning_group_uses_forced_preference_topics():
     ]
 
 
-def test_create_schedule_prefers_procedural_recall_package_before_random_standard():
+def test_create_schedule_overlays_procedural_recall_onto_standard():
     factory = _factory()
     factory.schedule_count = 1
 
-    factory.create_schedule()
+    for _ in range(3):
+        factory.create_schedule()
     queued = list(factory.schedule_queue.queue)
 
     assert len(queued) == 3
-    assert queued[0].forced_procedural_stage == "setup"
-    assert queued[1].forced_procedural_topic_id is None
-    assert queued[-1].forced_procedural_stage == "recall"
+    setup_binding = queued[0].test_bindings[-1]
+    assert setup_binding.payload_kind == "procedural"
+    assert setup_binding.lifecycle_stage == "setup"
+    gap_binding = queued[1].test_bindings[-1]
+    assert gap_binding.role == TestSessionRole.GAP
+    trigger_binding = queued[2].test_bindings[-1]
+    assert trigger_binding.payload_kind == "procedural"
+    assert trigger_binding.lifecycle_stage == "recall"
+    assert trigger_binding.is_primary is True
 
 
-def test_create_schedule_then_prefers_update_package_once_procedural_package_exists():
+def test_create_schedule_overlays_update_package_across_sessions():
     factory = _factory()
     factory.schedule_count = 1
     factory._package_counts["procedural_recall"] = 1
 
-    factory.create_schedule()
+    for _ in range(7):
+        factory.create_schedule()
     queued = list(factory.schedule_queue.queue)
 
     assert len(queued) == 7
-    assert queued[0].forced_preference_stage == "setup"
-    assert queued[1].forced_preference_topic_id is None
-    assert queued[2].forced_preference_stage == "recall"
-    assert queued[3].forced_preference_topic_id is None
-    assert queued[4].forced_preference_stage == "update"
-    assert queued[5].forced_preference_topic_id is None
-    assert queued[-1].forced_preference_stage == "verify"
+    setup_bindings = queued[0].test_bindings
+    assert any(b.lifecycle_stage == "setup" for b in setup_bindings)
+    trigger_bindings = queued[4].test_bindings
+    assert any(b.role == TestSessionRole.TRIGGER and b.is_primary for b in trigger_bindings)
+    verify_bindings = queued[6].test_bindings
+    assert any(b.role == TestSessionRole.TRIGGER and b.is_primary for b in verify_bindings)
+
+
+def test_overlay_distributes_across_memory_group():
+    """package overlay 能叠加到 memory group 内的各个 schedule 上"""
+    from miletalk.core.models import MemorySchedule, PreSchedule
+
+    factory = _factory_with_package_targets(
+        {"preference_recall": 1, "procedural_recall": 0, "preference_update": 0, "procedural_update": 0}
+    )
+    factory.memory_ratio = 1.0
+    factory.schedule_count = 1
+
+    factory.create_schedule()
+    queued = list(factory.schedule_queue.queue)
+
+    assert len(queued) >= 3
+
+    overlay_bindings = [
+        b
+        for s in queued
+        for b in s.test_bindings
+        if b.payload_kind == "preference"
+    ]
+    assert len(overlay_bindings) == 3
+    roles = [b.role for b in overlay_bindings]
+    assert TestSessionRole.SETUP in roles
+    assert TestSessionRole.GAP in roles or TestSessionRole.TRIGGER in roles
+
+    sched_types = {type(s).__name__ for s in queued}
+    assert sched_types != {"StandardSchedule"}, (
+        "memory group 的 schedule 不应全是 StandardSchedule"
+    )
+
+
+def test_overlay_trigger_mode_propagates_to_binding():
+    """procedural implicit trigger_mode 能通过 overlay binding 传递"""
+    factory = _factory()
+    factory.schedule_count = 1
+
+    for _ in range(3):
+        factory.create_schedule()
+    queued = list(factory.schedule_queue.queue)
+
+    trigger_binding = queued[-1].test_bindings[-1]
+    assert trigger_binding.lifecycle_stage == "recall"
+    assert trigger_binding.trigger_mode in ("explicit", "implicit")

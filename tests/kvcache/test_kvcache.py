@@ -39,6 +39,13 @@ load_dotenv(PROJECT_ROOT / ".env")
 from openai import OpenAI
 
 
+def get_output_file_path() -> Path:
+    """将 KV cache 测试结果写到运行产物目录，避免污染 tracked 文件。"""
+    output_dir = PROJECT_ROOT / "output" / "kvcache"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    return output_dir / "kvcache_test_result.json"
+
+
 def create_long_system_prompt() -> str:
     """创建一个较长的 system prompt 用于测试"""
     base_rules = """
@@ -254,7 +261,7 @@ def test_kvcache():
         print("   可能需要检查 API 是否支持此功能")
     
     # 保存详细结果
-    output_file = Path(__file__).parent / "kvcache_test_result.json"
+    output_file = get_output_file_path()
     with open(output_file, 'w', encoding='utf-8') as f:
         json.dump(results, f, ensure_ascii=False, indent=2)
     print(f"\n📁 详细结果已保存至: {output_file}")

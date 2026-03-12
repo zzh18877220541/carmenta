@@ -130,16 +130,13 @@ Reviewer 收到 `<known_preferences>` 标签，包含用户在之前会话中已
 
 ---
 
-## 6. 乐观解锁与回退
+## 6. 运行态推进与 Producer Lookahead
 
-偏好 / 程序性话题的 setup → recall 依赖解锁状态。Pipeline 采用**乐观解锁**策略提高调度效率：
+偏好 / 程序性话题的 setup → recall → update → verify 现在由 scheduler package 统一编排；Pipeline 负责在 session 完成后推进运行态：
 
-1. **乐观解锁**（`on_script_generated`）：脚本中的 setup 话题在脚本入队时立即标记为已解锁，使后续脚本的 `random_select_topics()` 可以选到对应的 recall 话题。
-2. **回退检查**（`_post_session_processing`）：session 提前终止时，检查对应的偏好答案是否已被捕获。若未捕获（setup 阶段未完成），调用 `revert_unlock()` 回退解锁状态。
-
-| 方法 | 类 |
-|------|-----|
-| `revert_unlock(topic_id)` | `PreferenceTopicManager`, `ProceduralTopicManager` |
+1. **完成后解锁**（`_apply_topic_manager_lifecycle`）：setup topic 对应的 session 正常完成后，才将该 topic 标记为已解锁。
+2. **完成后推进 recall/update**（`_apply_topic_manager_lifecycle`）：脚本中出现 `*_recall` / `*_update` 时，在 session 正常完成后分别推进 `recalled` / `updated` 状态。
+3. **Producer lookahead 限制**（`EvaluationPipeline._can_produce_next_script()`）：限制 producer 最多领先多少个未完成脚本，减少 update / verify 脚本生成时 truth 还未落盘的风险。
 
 ---
 
@@ -166,8 +163,8 @@ Reviewer 收到 `<known_preferences>` 标签，包含用户在之前会话中已
 | 评分报告 | `miletalk/presentation/output_manager.py` | `save_scoring_report()` |
 | 控制台展示 | `miletalk/presentation/formatters/console.py` | 工具准确率 + 分类型记忆成功率 |
 | HTML 展示 | `miletalk/presentation/html_report.py` | 工具准确率 + 分类型记忆成功率 |
-| 乐观解锁 | `miletalk/evaluation/pipeline.py` | `on_script_generated()` |
-| 回退解锁 | `miletalk/core/preference_manager.py` | `*.revert_unlock()` |
+| 运行态推进 | `miletalk/evaluation/pipeline.py` | `_apply_topic_manager_lifecycle()` |
+| Producer lookahead | `miletalk/evaluation/pipeline.py` | `_can_produce_next_script()` |
 | Reviewer 提示词 | `prompts/zh/Reviewer/reviewer.md` | 6 维度评估 + 分类输出格式 |
 
 ---

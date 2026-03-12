@@ -154,6 +154,51 @@ class SessionContext:
 # = 辅助函数
 # =================================================
 
+def _prefill_route_for_script(script) -> None:
+    """在 workload 阶段为脚本预填充驾驶路线途径点。
+
+    需要起点和终点都有坐标才能规划路线。
+    """
+    if not script.stages or len(script.stages) < 2:
+        return
+    origin_loc = script.stages[0].location
+    dest_loc = script.stages[-1].location
+    if not origin_loc or not getattr(origin_loc, "coordinates", None):
+        return
+    if not dest_loc or not getattr(dest_loc, "coordinates", None):
+        return
+
+    if not is_amap_available():
+        return
+
+    try:
+        from miletalk.core.amap_client import get_amap_client
+        client = get_amap_client()
+        origin_str = f"{origin_loc.coordinates[0]},{origin_loc.coordinates[1]}"
+        dest_str = f"{dest_loc.coordinates[0]},{dest_loc.coordinates[1]}"
+
+        route = client.plan_driving_route(origin=origin_str, destination=dest_str)
+        if not route:
+            return
+
+        route.destination_name = dest_loc.name
+        route.destination_address = dest_loc.address
+
+        locations = build_stage_locations_from_route(
+            origin_location=origin_loc.coordinates,
+            origin_name=origin_loc.name or "起点",
+            origin_type=origin_loc.type or "home",
+            route=route,
+            stage_count=len(script.stages),
+        )
+
+        for i, location in enumerate(locations):
+            if i < len(script.stages):
+                script.stages[i].location = location
+    except Exception as e:
+        logger.warning(f"workload 途径点预填充失败: {e}")
+
+
 def _pipeline_log(message: str, level: str = "info", enable_console: bool = True):
     """统一的日志输出"""
     if not enable_console:
@@ -2223,6 +2268,7 @@ class EvaluationPipeline:
                     script=script,
                     user_profile=user_profile,
                 )
+                _prefill_route_for_script(script)
                 from miletalk.evaluation.scoring import populate_case_metadata
                 populate_case_metadata(script, session_id)
                 self._register_script_test_bindings(script, session_id)
@@ -2276,6 +2322,27 @@ class EvaluationPipeline:
                         print(f"  📖 阶段 ({len(stages_info)}):")
                         for i, desc in enumerate(stages_info, 1):
                             print(f"     {i}. {desc}")
+
+                    loc_lines = []
+                    for idx, stg in enumerate(script.stages):
+                        loc = getattr(stg, "location", None)
+                        if loc and getattr(loc, "coordinates", None):
+                            coord = f"({loc.coordinates[0]:.4f},{loc.coordinates[1]:.4f})"
+                            label = loc.name or loc.type or "?"
+                            loc_lines.append(f"     [{idx}] {label} {coord}")
+                    if loc_lines:
+                        print(f"  📍 位置 ({len(loc_lines)}):")
+                        for ll in loc_lines:
+                            print(ll)
+
+                    binding_tags = []
+                    for b in getattr(script, "test_bindings", []) or []:
+                        tag = f"{b.payload_kind}:{b.lifecycle_stage}" if b.lifecycle_stage else b.payload_kind
+                        if tag and tag not in binding_tags:
+                            binding_tags.append(tag)
+                    if binding_tags:
+                        print(f"  🔗 测试绑定: {', '.join(binding_tags)}")
+
                     print(divider)
 
             producer_thread.join(timeout=5.0)

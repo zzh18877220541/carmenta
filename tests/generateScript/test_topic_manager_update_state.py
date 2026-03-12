@@ -9,8 +9,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from miletalk.core.models import (
+    GeneralTopic,
     PreferenceRecallTopic,
     PreferenceTopic,
+    ToolCallTopic,
     ProceduralRecallTopic,
     ProceduralTopic,
 )
@@ -141,62 +143,40 @@ def test_topic_manager_can_dump_and_restore_runtime_state(
     assert [candidate.id for candidate in restored.get_updatable_topics()] == [topic.id]
 
 
-def test_preference_update_and_verify_are_filtered_by_topic_level_scenarios():
-    topic = _build_preference_topic("pref_setup_update_filter")
-    manager = PreferenceTopicManager([topic])
-    manager.unlock(topic.id)
-    manager.mark_recalled(topic.id)
-
-    assert screenwriter_module._pref_topic_available(topic, manager, "scene_commute_evening") is True
-    assert screenwriter_module._pref_topic_available(topic, manager, "scene_child_school_pickup") is False
-
-    manager.mark_updated(topic.id)
-    assert screenwriter_module._pref_topic_available(topic, manager, "scene_search_nearby_food") is True
-    assert screenwriter_module._pref_topic_available(topic, manager, "scene_commute_evening") is False
-
-
-def test_procedural_update_and_verify_are_filtered_by_topic_level_scenarios():
-    topic = _build_procedural_topic("proc_setup_update_filter")
-    manager = ProceduralTopicManager([topic])
-    manager.unlock(topic.id)
-    manager.mark_recalled(topic.id)
-
-    assert screenwriter_module._proc_topic_available(topic, manager, "scene_commute_evening") is True
-    assert screenwriter_module._proc_topic_available(topic, manager, "scene_child_school_pickup") is False
-
-    manager.mark_updated(topic.id)
-    assert screenwriter_module._proc_topic_available(topic, manager, "scene_search_nearby_food") is True
-    assert screenwriter_module._proc_topic_available(topic, manager, "scene_commute_evening") is False
-
-
-def test_priority_branch_marks_preference_topic_assigned(monkeypatch):
-    topic = _build_preference_topic("pref_setup_priority_assign")
-    manager = PreferenceTopicManager([topic])
-    manager.unlock(topic.id)
+def test_random_select_topics_only_returns_general_and_tool_topics(monkeypatch):
+    pref_topic = _build_preference_topic("pref_setup_priority_assign")
+    proc_topic = _build_procedural_topic("proc_setup_priority_assign")
+    pref_manager = PreferenceTopicManager([pref_topic])
+    proc_manager = ProceduralTopicManager([proc_topic])
 
     monkeypatch.setattr(
         "miletalk.core.preference_manager.get_preference_topic_manager",
-        lambda: manager,
+        lambda: pref_manager,
     )
     monkeypatch.setattr(
         "miletalk.core.preference_manager.get_procedural_topic_manager",
-        lambda: ProceduralTopicManager([]),
+        lambda: proc_manager,
     )
-    monkeypatch.setattr(screenwriter_module.random, "random", lambda: 0.0)
-    monkeypatch.setattr(screenwriter_module.random, "choice", lambda seq: seq[0])
     monkeypatch.setattr(screenwriter_module.random, "sample", lambda seq, k: list(seq)[:k])
 
     selected = screenwriter_module.random_select_topics(
-        general_topics=[],
-        tool_topics=[],
-        preference_topics=[topic],
-        procedural_topics=[],
-        general_count=0,
-        tool_count=0,
+        general_topics=[
+            GeneralTopic(id="general_weather", name="天气", description="聊聊天气"),
+        ],
+        tool_topics=[
+            ToolCallTopic(id="tool_map", name="导航", description="调用地图工具"),
+        ],
+        preference_topics=[pref_topic],
+        procedural_topics=[proc_topic],
+        general_count=1,
+        tool_count=1,
         preference_count=1,
-        procedural_count=0,
+        procedural_count=1,
         current_scenario_id="scene_commute_evening",
     )
 
-    assert selected.raw_topic_ids == [f"{topic.id}_recall"]
-    assert manager.is_assigned(topic.id) is True
+    assert selected.raw_topic_ids == ["general_weather", "tool_map"]
+    assert [topic.id for topic in selected.general_topics] == ["general_weather"]
+    assert [topic.id for topic in selected.tool_topics] == ["tool_map"]
+    assert selected.preference_topics == []
+    assert selected.procedural_topics == []

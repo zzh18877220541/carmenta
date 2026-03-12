@@ -402,7 +402,7 @@ MileTalk **不强制**要求特定的工具调用格式。以下是常见格式�
 | 助手 | 格式示例 |
 |------|----------|
 | **MileTalk 标准** | `{"name": "car_control", "arguments": {...}}` |
-| **SuperMate** | `{"type": "CarControl", "domain": "...", "action": "..."}` |
+| **自定义协议助手** | `{"type": "CarControl", "domain": "...", "action": "..."}` |
 | **OpenAI 风格** | `{"function": {"name": "...", "arguments": "..."}}` |
 | **其他** | 任意格式，通过 Mapper 适配 |
 
@@ -655,13 +655,7 @@ adapter = GenericAPIAdapter(
 #### 方式 3：使用预设格式
 
 ```python
-from miletalk.assistants.generic import GenericAPIAdapter, ResponseMapper
-
-# SuperMate 风格
-adapter = GenericAPIAdapter(
-    api_endpoint="http://supermate:8080",
-    response_mapper=ResponseMapper.supermate_style(),
-)
+from miletalk.assistants.generic.adapter import GenericAPIAdapter, ResponseMapper
 
 # OpenAI Function Calling 风格
 adapter = GenericAPIAdapter(
@@ -694,14 +688,12 @@ class MyAssistantAdapter(GenericAPIAdapter):
 ### 7.3 配置文件方式
 
 ```python
-# miletalk/config.py
+# miletalk/configs/assistant.py
+# 或通过环境变量 MILETALK_ASSISTANT_TYPE=generic_api 覆盖
 ASSISTANT_TYPE = "generic_api"
-GENERIC_API_CONFIG = {
-    "api_endpoint": "http://your-assistant:8080",
-    "user_id": "miletalk_eval",
-    "timeout": 60.0,
-    "assistant_name": "MyAssistant",
-}
+GENERIC_API_ENDPOINT = "http://your-assistant:8080"
+GENERIC_API_USER_ID = "eval_user"
+GENERIC_API_TIMEOUT = 60.0
 ```
 
 ---
@@ -829,7 +821,7 @@ curl http://your-assistant:8080/capabilities
 ### 9.3 相关文档
 
 - [MileTalk 开发者指南](../AGENT.md)
-- [SuperMate 集成架构](../miletalk/assistants/supermate/ARCHITECTURE.md)
+- [GenericAPI 适配层实现](../miletalk/assistants/generic/adapter.py)
 - [数据模型定义](../miletalk/core/models.py)
 
 ---

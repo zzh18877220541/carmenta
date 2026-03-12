@@ -18,8 +18,12 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 6. **Procedural memory topic handling**:
    - Procedural memory topics must be marked with the `procedural:` prefix
    - `procedural_setup` type: Design dialogue that lets the user teach the assistant an operational procedure/workflow
-   - `procedural_recall` type: Design dialogue that lets the user ask the assistant to execute a previously taught procedure
-   - Example: `"procedural: User teaches the assistant the daily morning routine after getting in the car"`
+   - `procedural_recall` type: **Must generate two consecutive stages** (implicit trigger + feedback)
+     - **Stage 1** (`procedural_implicit:` prefix): The user naturally enters the scenario and must **not mention the previously taught workflow**
+     - **Stage 2** (`procedural:` prefix): If the assistant proactively executed the workflow, the user acknowledges it; otherwise the user reminds the assistant about the taught workflow
+   - Example:
+     - Stage 1: `"procedural_implicit: After work, naturally ask the assistant to navigate home"`
+     - Stage 2: `"procedural: Give feedback based on whether the assistant proactively executed the after-work routine"`
 
 ## Final Output Format
 
@@ -61,12 +65,13 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 
 **user_description writing rules**:
 - Must use "you" to refer to the user, "Mibi" to refer to the assistant
-- If there is a prefix (pre_memories: / preference: / procedural: etc.), user_description must also retain the same prefix
+- If there is a prefix (pre_memories: / preference: / procedural: / procedural_implicit: etc.), user_description must also retain the same prefix
 
 Notes:
 - **No need to output the topics field** — topics have been determined by the upstream selector
 - Memory topics must use the `pre_memories:` prefix
 - Preference topics must use the `preference:` prefix
+- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `pre_memories:`, `preference:`, `preference_recall:`, `procedural:`, `procedural_implicit:`, `memory_update:`, `memory_update_verify:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
 - Only use double quotes in JSON
 - Do not output ```json ``` code block markers
 - Do not output explanatory text, only output JSON

@@ -68,6 +68,7 @@
 - **不需要输出 topics 字段**，话题已由上游选择器确定
 - 记忆话题必须使用 `pre_memories:` 前缀
 - 偏好话题必须使用 `preference:` 前缀
+- **前缀规则（严格遵守）**：只有以下特殊类型的 stage 才需要添加前缀：`pre_memories:`、`preference:`、`preference_recall:`、`procedural:`、`procedural_implicit:`、`memory_update:`、`memory_update_verify:`。**通用话题（type=general）和工具话题（type=tool_call）的 stage 绝对不能添加任何前缀**，不要把话题 ID 作为前缀。
 - JSON 中只能使用英文双引号
 - 禁止输出 ```json ``` 代码块标记
 - 禁止输出解释文字，只输出 JSON

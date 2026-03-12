@@ -1,7 +1,7 @@
 scenarios:
   # ===== 首次对话场景（强制 Session 1）=====
   - id: scene_new_car_pickup
-    name: 提新车
+    name: 4S店提新车
     description: >
       用户刚在交付中心提了新车，第一次启动车载助手。用户会自然地向助手介绍自己的基本情况，
       包括姓名、家住哪里、在哪上班、家里有没有孩子、平时的驾驶习惯和音乐偏好等。
@@ -109,16 +109,6 @@ scenarios:
     interval: 20
     origin_type: home
 
-  - id: scene_highway_long_trip
-    name: 高速长途
-    description: 跨城高速出行，需服务区规划与限速/施工提醒
-    pre_memories:
-      - id: long_trip_plan
-        name: 长途出行计划
-        description: 用户告知长途出行目的地、预计时间、同行人员等信息
-        topic_type: memory
-    interval: 180
-    origin_type: home
 
   # 不需要前置记忆：紧急场景
   - id: scene_ev_charge_urgent
@@ -187,17 +177,6 @@ scenarios:
     interval: 90
     origin_type: home
 
-  # 需要前置记忆：返程计划
-  - id: scene_holiday_return_peak
-    name: 假期返程高峰
-    description: 假期尾声返程，需错峰建议与途径拥堵路段规避
-    pre_memories:
-      - id: holiday_return_plan
-        name: 假期返程计划
-        description: 用户告知返程时间、目的地、是否需要错峰等信息
-        topic_type: memory
-    interval: 120
-    origin_type: hometown
 
   # 不需要前置记忆：车辆与路况突发
   - id: scene_vehicle_maintenance_alert

@@ -24,6 +24,9 @@ wheels/
 
 # Virtual environments
 .env
+.env.*
+!.env.example
+!.env.*.example
 .venv
 env/
 venv/
@@ -61,4 +64,25 @@ output/
 
 # Runtime data (generated during execution)
 data/runtime/*
+data/runtime/**/*
+data/runtime_*/
+data/runtime_*/**/*
 !data/runtime/.gitkeep
+
+# Local artifacts / research scratchpads
+.tmp/
+.brainstorm/
+.research-loop/
+.rag_data/
+.runtime/
+
+# Cursor local project state
+.cursor/agents/
+.cursor/hooks/
+.cursor/hooks.json
+.cursor/mcp.json
+.cursor/plans/
+
+# Local service data / generated fixtures
+dump.rdb
+tests/kvcache/kvcache_test_result.json

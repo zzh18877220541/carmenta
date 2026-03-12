@@ -74,21 +74,18 @@ class RewindEngine:
             answer_store: AnswerStore 实例
         """
         from miletalk.core.models import (
-            UserProfile, Conversation, Memory, Script,
+            Script,
             ScheduleType, StandardSchedule, MemorySchedule, PreSchedule,
             NavigationSchedule, AvoidanceSchedule, PreferenceReasoningSchedule,
         )
-        from miletalk.utils.checkpoint import PipelineState
+        from miletalk.utils.checkpoint import restore_pipeline_from_state
 
-        # 1. 恢复 user_profile
-        user_profile = None
-        if state.user_profile:
-            user_profile = UserProfile.model_validate(state.user_profile)
-
-        # 2. 恢复 conversation 并截断
-        conversation = Conversation(id=1, sessions=[])
-        if state.conversation:
-            conversation = Conversation.model_validate(state.conversation)
+        user_profile, conversation, _, _ = restore_pipeline_from_state(
+            state,
+            answer_store=answer_store,
+            memory_tools=memory_tools,
+            navigation_tools=navigation_tools,
+        )
 
         conversation, truncated_session = self._truncate_conversation(
             conversation, target_session, target_turn
@@ -97,15 +94,6 @@ class RewindEngine:
         # 3. 恢复内部记忆状态
         if memory_tools is not None:
             self._restore_internal_memories(state, memory_tools, memory_tracker, target_session, target_turn)
-
-        # 4. 恢复导航状态
-        if navigation_tools is not None:
-            self._restore_navigation(state, navigation_tools)
-
-        # 5. 恢复答案预存
-        if answer_store is not None and state.answers:
-            answer_store.clear_all()
-            answer_store.restore_from_dict(state.answers)
 
         # 6. 恢复外部助手记忆快照
         if assistant is not None and memory_tracker is not None:

@@ -376,7 +376,7 @@ class GenericAPIAdapter(AssistantInterface):
             
             # 从 capabilities 构建 ResponseMapper（如果没有手动指定）
             if self._response_mapper is None:
-                self._response_mapper = self._build_mapper_from_capabilities(self._capabilities)
+                self._response_mapper = ResponseMapper.from_capabilities(self._capabilities)
                 if self._response_mapper:
                     print(f"   🔄 已从 capabilities 配置响应格式映射")
         
@@ -384,26 +384,6 @@ class GenericAPIAdapter(AssistantInterface):
         if self._response_mapper is None:
             self._response_mapper = ResponseMapper.standard()
             print(f"   🔄 使用标准响应格式")
-    
-    def _build_mapper_from_capabilities(self, capabilities: Dict) -> Optional[ResponseMapper]:
-        """从 capabilities 声明构建 ResponseMapper"""
-        response_format = capabilities.get("response_format")
-        if not response_format:
-            return None
-        
-        text_field = response_format.get("text_field", "response")
-        
-        tool_calls_config = response_format.get("tool_calls", {})
-        tool_calls_field = tool_calls_config.get("field", "tool_calls") if tool_calls_config.get("enabled", True) else None
-        
-        memory_ops_config = response_format.get("memory_operations", {})
-        memory_ops_field = memory_ops_config.get("field", "memory_operations") if memory_ops_config.get("enabled", False) else None
-        
-        return ResponseMapper(
-            text_field=text_field,
-            tool_calls_field=tool_calls_field or "tool_calls",
-            memory_operations_field=memory_ops_field,
-        )
     
     def cleanup(self) -> None:
         """清理资源"""

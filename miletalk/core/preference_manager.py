@@ -90,13 +90,6 @@ class PreferenceTopicManager:
             return True
         return False
     
-    def revert_unlock(self, topic_id: str) -> bool:
-        """回退解锁（用于 session 提前终止时，偏好实际未建立的情况）"""
-        if topic_id in self._unlocked and self._unlocked[topic_id]:
-            self._unlocked[topic_id] = False
-            return True
-        return False
-    
     def reset(self) -> None:
         """重置所有话题为初始状态"""
         for topic_id, topic in self._topics.items():
@@ -104,23 +97,6 @@ class PreferenceTopicManager:
         self._assigned.clear()
         self._recalled.clear()
         self._updated.clear()
-    
-    def get_unlocked_setup_ids(self) -> List[str]:
-        """获取所有已解锁且有 linked_recall_topic 的 setup 话题 ID
-        
-        用于偏好 recall 保底：优先选取这些话题以确保 recall 能被触发。
-        排除 reasoning_group 话题（它们不走 recall 路径）。
-        
-        Returns:
-            已解锁 setup 话题的 ID 列表
-        """
-        result = []
-        for topic_id, is_unlocked in self._unlocked.items():
-            if is_unlocked:
-                topic = self._topics.get(topic_id)
-                if topic and topic.linked_recall_topic and not getattr(topic, 'reasoning_group', None):
-                    result.append(topic_id)
-        return result
 
     def get_updatable_topics(self) -> List[PreferenceTopic]:
         """获取已经 recall 但尚未 update 的 setup 话题"""
@@ -134,18 +110,6 @@ class PreferenceTopicManager:
             if getattr(topic, "is_updatable", True):
                 result.append(topic)
         return result
-
-    def get_lifecycle_stage(self, topic_id: str) -> Literal["setup", "recall", "update", "verify"]:
-        """返回 setup topic 当前应路由到的生命周期阶段。"""
-        topic = self._topics.get(topic_id)
-        if topic is None or not self._unlocked.get(topic_id, False):
-            return "setup"
-        if getattr(topic, "is_updatable", True):
-            if topic_id in self._updated:
-                return "verify"
-            if topic_id in self._recalled:
-                return "update"
-        return "recall"
 
     def build_topic_for_stage(
         self,
@@ -162,18 +126,24 @@ class PreferenceTopicManager:
         if stage == "recall":
             return topic.linked_recall_topic[0] if topic.linked_recall_topic else topic
         if stage == "update" and getattr(topic, "is_updatable", True):
+            desc = f"【偏好更新】用户告诉助手自己对「{topic.name}」的偏好发生了变化，需要更新。"
+            if old_value_summary:
+                desc += f"旧偏好是：{old_value_summary}。用户需要明确告知新偏好与旧偏好不同。"
             return PreferenceUpdateTopic(
                 id=f"{topic_id}_update",
                 name=f"{topic.name}（更新）",
-                description=f"用户自然表达对「{topic.name}」的新偏好，替代旧值",
+                description=desc,
                 dependency_id=topic_id,
                 old_value_summary=old_value_summary,
             )
         if stage == "verify" and getattr(topic, "is_updatable", True):
+            desc = f"【更新验证】检验助手是否已使用「{topic.name}」更新后的新值，而非旧值。"
+            if old_value_summary:
+                desc += f"旧值是：{old_value_summary}，助手不应再使用此旧值。"
             return PreferenceVerifyTopic(
                 id=f"{topic_id}_verify",
                 name=f"{topic.name}（更新验证）",
-                description=f"验证「{topic.name}」更新后的新值是否已被助手正确使用",
+                description=desc,
                 dependency_id=topic_id,
                 old_value_summary=old_value_summary,
             )
@@ -200,23 +170,6 @@ class PreferenceTopicManager:
         self._assigned = {topic_id for topic_id in state.get("assigned", []) if topic_id in self._topics}
         self._recalled = {topic_id for topic_id in state.get("recalled", []) if topic_id in self._topics}
         self._updated = {topic_id for topic_id in state.get("updated", []) if topic_id in self._topics}
-    
-    def process_selected_topic(
-        self, topic_id: str, *, old_value_summary: str = "",
-    ) -> Optional[PreferenceTopic | PreferenceRecallTopic | PreferenceUpdateTopic | PreferenceVerifyTopic]:
-        """处理选中的偏好话题，根据生命周期阶段路由到对应变体。
-
-        阶段路由：
-        - 未解锁 → preference_setup（原话题）
-        - 已解锁 + 未 recalled → preference_recall
-        - 已 recalled + 未 updated + is_updatable → preference_update
-        - 已 updated → preference_verify
-        """
-        return self.build_topic_for_stage(
-            topic_id,
-            self.get_lifecycle_stage(topic_id),
-            old_value_summary=old_value_summary,
-        )
     
     def process_script_topics(self, topic_ids: List[str]) -> None:
         """
@@ -319,33 +272,12 @@ class ProceduralTopicManager:
             return True
         return False
     
-    def revert_unlock(self, topic_id: str) -> bool:
-        """回退解锁（用于 session 提前终止时，程序性记忆实际未建立的情况）"""
-        if topic_id in self._unlocked and self._unlocked[topic_id]:
-            self._unlocked[topic_id] = False
-            return True
-        return False
-    
     def reset(self) -> None:
         for topic_id, topic in self._topics.items():
             self._unlocked[topic_id] = topic.is_unlocked
         self._assigned.clear()
         self._recalled.clear()
         self._updated.clear()
-    
-    def get_unlocked_setup_ids(self) -> List[str]:
-        """获取所有已解锁且有 linked_recall_topic 的 setup 话题 ID
-        
-        Returns:
-            已解锁 setup 话题的 ID 列表
-        """
-        result = []
-        for topic_id, is_unlocked in self._unlocked.items():
-            if is_unlocked:
-                topic = self._topics.get(topic_id)
-                if topic and topic.linked_recall_topic:
-                    result.append(topic_id)
-        return result
 
     def get_updatable_topics(self) -> List[ProceduralTopic]:
         """获取已经 recall 但尚未 update 的 setup 话题"""
@@ -359,18 +291,6 @@ class ProceduralTopicManager:
             if getattr(topic, "is_updatable", True):
                 result.append(topic)
         return result
-
-    def get_lifecycle_stage(self, topic_id: str) -> Literal["setup", "recall", "update", "verify"]:
-        """返回 setup topic 当前应路由到的生命周期阶段。"""
-        topic = self._topics.get(topic_id)
-        if topic is None or not self._unlocked.get(topic_id, False):
-            return "setup"
-        if getattr(topic, "is_updatable", True):
-            if topic_id in self._updated:
-                return "verify"
-            if topic_id in self._recalled:
-                return "update"
-        return "recall"
 
     def build_topic_for_stage(
         self,
@@ -387,18 +307,24 @@ class ProceduralTopicManager:
         if stage == "recall":
             return topic.linked_recall_topic[0] if topic.linked_recall_topic else topic
         if stage == "update" and getattr(topic, "is_updatable", True):
+            desc = f"【流程更新】用户告诉助手「{topic.name}」的操作流程发生了变更，需要更新。"
+            if old_value_summary:
+                desc += f"旧流程是：{old_value_summary}。用户需要明确告知新流程与旧流程不同。"
             return ProceduralUpdateTopic(
                 id=f"{topic_id}_update",
                 name=f"{topic.name}（更新）",
-                description=f"用户自然表达对「{topic.name}」的流程变更",
+                description=desc,
                 dependency_id=topic_id,
                 old_value_summary=old_value_summary,
             )
         if stage == "verify" and getattr(topic, "is_updatable", True):
+            desc = f"【更新验证】检验助手是否已执行「{topic.name}」更新后的新流程，而非旧流程。"
+            if old_value_summary:
+                desc += f"旧流程是：{old_value_summary}，助手不应再执行此旧流程。"
             return ProceduralVerifyTopic(
                 id=f"{topic_id}_verify",
                 name=f"{topic.name}（更新验证）",
-                description=f"验证「{topic.name}」更新后的流程是否被助手正确执行",
+                description=desc,
                 dependency_id=topic_id,
                 old_value_summary=old_value_summary,
             )
@@ -425,16 +351,6 @@ class ProceduralTopicManager:
         self._assigned = {topic_id for topic_id in state.get("assigned", []) if topic_id in self._topics}
         self._recalled = {topic_id for topic_id in state.get("recalled", []) if topic_id in self._topics}
         self._updated = {topic_id for topic_id in state.get("updated", []) if topic_id in self._topics}
-    
-    def process_selected_topic(
-        self, topic_id: str, *, old_value_summary: str = "",
-    ) -> Optional[ProceduralTopic | ProceduralRecallTopic | ProceduralUpdateTopic | ProceduralVerifyTopic]:
-        """处理选中的程序性话题，根据生命周期阶段路由。"""
-        return self.build_topic_for_stage(
-            topic_id,
-            self.get_lifecycle_stage(topic_id),
-            old_value_summary=old_value_summary,
-        )
     
     def process_script_topics(self, topic_ids: List[str]) -> None:
         for topic_id in topic_ids:

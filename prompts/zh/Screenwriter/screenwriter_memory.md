@@ -21,10 +21,11 @@
      - **Stage 1**（`procedural_implicit:` 前缀）：用户自然进入场景，**绝对不能提及之前教过的流程**
      - **Stage 2**（`procedural:` 前缀）：紧跟 Stage 1 之后，根据助手表现给出反馈或提醒
 8. **记忆更新话题处理**：
-   - `preference_update` / `procedural_update` 类型：使用 `memory_update:` 前缀
-     - 示例：`"memory_update: 用户提到现在改喝美式了，不再默认拿铁"`
-   - `preference_verify` / `procedural_verify` 类型：使用 `memory_update_verify:` 前缀
-     - 示例：`"memory_update_verify: 推荐咖啡时应使用更新后的偏好"`
+   - `preference_update` / `procedural_update` 类型：使用 `memory_update:` 前缀，用户需**明确告知**助手偏好或流程发生了变化
+     - 话题的 `old_value` 字段包含旧值，必须在 stage 描述中体现"以前是什么，现在改成什么"
+     - 示例：`"memory_update: 用户告诉面壁同学，之前说的默认拿铁要改了，现在更喜欢冰美式"`
+   - `preference_verify` / `procedural_verify` 类型：使用 `memory_update_verify:` 前缀，验证助手是否已使用更新后的新值
+     - 示例：`"memory_update_verify: 注意助手推荐咖啡时是否用了更新后的偏好（冰美式），而不是旧偏好（拿铁）"`
 6. **时间冲突场景特殊处理**：如果 `scenario.description` 中包含"冲突"字样（通常场景名称中也包含"冲突"），说明这是一个日程冲突检测场景。在这种场景中：
    - **不要**使用 `memory_topic:` 前缀作为起始阶段
    - 第一个阶段应该是**用户直接提出一个新的日程安排**（该日程与 `scenario.pre_memories` 中描述的已有日程时间冲突）
@@ -88,6 +89,7 @@
 - **不需要输出 topics 字段**，话题已由上游选择器确定
 - 记忆触发话题必须使用 `memory_topic:` 前缀
 - 偏好话题必须使用 `preference:` 前缀
+- **前缀规则（严格遵守）**：只有以下特殊类型的 stage 才需要添加前缀：`memory_topic:`、`preference:`、`preference_recall:`、`procedural:`、`procedural_implicit:`、`memory_update:`、`memory_update_verify:`。**通用话题（type=general）和工具话题（type=tool_call）的 stage 绝对不能添加任何前缀**，不要把话题 ID 作为前缀。
 - JSON 中只能使用英文双引号
 - 禁止输出 ```json ``` 代码块标记
 - 禁止输出解释文字，只输出 JSON

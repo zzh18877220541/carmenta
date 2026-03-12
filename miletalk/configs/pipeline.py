@@ -69,7 +69,7 @@ WORKLOAD_PROFILES = {
 
     # ── 正式测试：完整覆盖所有记忆类型 ──
     "production": {
-        "NUMBER_OF_GROUPS": 40,
+        "NUMBER_OF_GROUPS": 100,
         "MEMORY_RATIO": 0.4,
         "NAVIGATION_RATIO": 0.1,
         "AVOIDANCE_RATIO": 0.1,

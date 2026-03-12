@@ -8,22 +8,43 @@
 3. Mem0 / RAG / Letta / FullContext: 各类记忆系统基线
 """
 
-from enum import Enum
-from typing import Union, Optional, List, TYPE_CHECKING
+from pathlib import Path
+from typing import Union, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from miletalk.core.memorytools import MemoryTools
     from miletalk.core.navigationtools import NavigationTools
 
+from miletalk.assistants.registry import AssistantType, get_assistant_spec
+from miletalk.assistants.server_launcher import ensure_server_running
 
-class AssistantType(Enum):
-    """助手类型枚举"""
-    CARMENTA = "carmenta"           # 自研白盒助手
-    GENERIC_API = "generic_api"     # 通用 HTTP API（符合 ASSISTANT_PROTOCOL）
-    MEM0 = "mem0"                   # Mem0 记忆助手（mem0 + LLM + Function Calling）
-    RAG = "rag"                     # RAG 助手（向量检索增强生成）
-    LETTA = "letta"                 # Letta (MemGPT) 有状态记忆助手
-    FULL_CONTEXT = "fullcontext"    # 长上下文基线（全量历史加载到单个大模型）
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _create_protocol_assistant(assistant_type: AssistantType, **kwargs):
+    spec = get_assistant_spec(assistant_type)
+    merged_kwargs = {
+        **spec.build_default_config(),
+        **kwargs,
+    }
+    api_endpoint = merged_kwargs.get("api_endpoint", spec.default_endpoint)
+
+    if spec.env_file_name:
+        server_script = _PROJECT_ROOT / "miletalk" / "assistants" / spec.type_name / "server.py"
+        env_file = _PROJECT_ROOT / spec.env_file_name
+        if not ensure_server_running(
+            name=spec.assistant_name,
+            server_script=server_script,
+            endpoint=api_endpoint,
+            env_file=env_file,
+        ):
+            raise RuntimeError(
+                f"{spec.display_name} 服务器无法启动或连接 ({api_endpoint})。"
+                f"请检查 {spec.env_file_name} 配置或手动运行: {spec.startup_command}"
+            )
+
+    from miletalk.assistants.generic.adapter import GenericAPIAdapter
+    return GenericAPIAdapter(**merged_kwargs)
 
 
 def create_assistant(
@@ -80,60 +101,16 @@ def create_assistant(
     
     if assistant_type == AssistantType.CARMENTA:
         from miletalk.assistants.carmenta import CarmentaAssistant
-        return CarmentaAssistant(**kwargs)
+        return CarmentaAssistant(**{"enable_skills": False, **kwargs})
     
-    elif assistant_type == AssistantType.GENERIC_API:
-        from miletalk.assistants.generic.adapter import GenericAPIAdapter
-        return GenericAPIAdapter(**kwargs)
-    
-    elif assistant_type == AssistantType.MEM0:
-        # Mem0 使用 GenericAPIAdapter，因为 mem0 服务器符合 ASSISTANT_PROTOCOL
-        # 自动启动：如果服务器未运行，自动在后台拉起
-        from miletalk.assistants.mem0.launcher import ensure_server_running
-        api_endpoint = kwargs.get("api_endpoint", "http://localhost:8001")
-        if not ensure_server_running(endpoint=api_endpoint):
-            raise RuntimeError(
-                f"Mem0 服务器无法启动或连接 ({api_endpoint})。"
-                f"请检查 .env.mem0 配置或手动运行: python miletalk/assistants/mem0/server.py"
-            )
-        from miletalk.assistants.generic.adapter import GenericAPIAdapter
-        return GenericAPIAdapter(**kwargs)
-    
-    elif assistant_type == AssistantType.RAG:
-        # RAG 使用 GenericAPIAdapter，自动启动服务器
-        from miletalk.assistants.rag.launcher import ensure_server_running
-        api_endpoint = kwargs.get("api_endpoint", "http://localhost:8002")
-        if not ensure_server_running(endpoint=api_endpoint):
-            raise RuntimeError(
-                f"RAG 服务器无法启动或连接 ({api_endpoint})。"
-                f"请检查 .env.rag 配置或手动运行: python miletalk/assistants/rag/server.py"
-            )
-        from miletalk.assistants.generic.adapter import GenericAPIAdapter
-        return GenericAPIAdapter(**kwargs)
-    
-    elif assistant_type == AssistantType.LETTA:
-        # Letta 使用 GenericAPIAdapter，自动启动服务器
-        from miletalk.assistants.letta.launcher import ensure_server_running
-        api_endpoint = kwargs.get("api_endpoint", "http://localhost:8003")
-        if not ensure_server_running(endpoint=api_endpoint):
-            raise RuntimeError(
-                f"Letta 服务器无法启动或连接 ({api_endpoint})。"
-                f"请检查 .env.letta 配置或手动运行: python miletalk/assistants/letta/server.py"
-            )
-        from miletalk.assistants.generic.adapter import GenericAPIAdapter
-        return GenericAPIAdapter(**kwargs)
-    
-    elif assistant_type == AssistantType.FULL_CONTEXT:
-        # Full Context 使用 GenericAPIAdapter，自动启动服务器
-        from miletalk.assistants.fullcontext.launcher import ensure_server_running
-        api_endpoint = kwargs.get("api_endpoint", "http://localhost:8004")
-        if not ensure_server_running(endpoint=api_endpoint):
-            raise RuntimeError(
-                f"Full Context 服务器无法启动或连接 ({api_endpoint})。"
-                f"请检查 .env.fullcontext 配置或手动运行: python miletalk/assistants/fullcontext/server.py"
-            )
-        from miletalk.assistants.generic.adapter import GenericAPIAdapter
-        return GenericAPIAdapter(**kwargs)
+    elif assistant_type in {
+        AssistantType.GENERIC_API,
+        AssistantType.MEM0,
+        AssistantType.RAG,
+        AssistantType.LETTA,
+        AssistantType.FULL_CONTEXT,
+    }:
+        return _create_protocol_assistant(assistant_type, **kwargs)
     
     else:
         raise ValueError(f"Unknown assistant type: {assistant_type}")

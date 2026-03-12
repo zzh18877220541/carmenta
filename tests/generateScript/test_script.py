@@ -1,11 +1,10 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable, List
+from typing import TYPE_CHECKING, Iterable, List
 
-from miletalk.agents.director import director
-from miletalk.core.models import Script
-from miletalk.workflows.pipeline import generate_scripts
+if TYPE_CHECKING:
+    from miletalk.core.models import Script
 
 RESET = "\033[0m"
 COLORS = {
@@ -60,7 +59,7 @@ def preview_topics(topics: List[str]) -> str:
     return preview
 
 
-def describe_scripts(scripts: Iterable[Script]) -> None:
+def describe_scripts(scripts: Iterable["Script"]) -> None:
     scripts = list(scripts)
     total = len(scripts)
 
@@ -92,28 +91,39 @@ def describe_scripts(scripts: Iterable[Script]) -> None:
 
     log_print(f"共生成 {total} 条脚本，全部写入本地文件。", "success")
 
-BASE_DIR = Path(__file__).resolve().parents[0]
+def main() -> None:
+    from miletalk.core.models import Script
+    from miletalk.evaluation.agents.director import director
+    from miletalk.evaluation.pipeline import generate_pipeline
 
-SAMPLE_COUNT = 10
+    base_dir = Path(__file__).resolve().parents[0]
+    sample_count = 10
 
-banner("Script Generation Runner")
-log_print(f"准备生成 {SAMPLE_COUNT} 条脚本...", "info")
+    banner("Script Generation Runner")
+    log_print(f"准备生成 {sample_count} 条脚本...", "info")
 
-generate_scripts(SAMPLE_COUNT)
+    conversation, _ = generate_pipeline(
+        number_of_groups=sample_count,
+        enable_console=False,
+    )
 
-scripts = list(director.script_queue.queue)
-output_dir = BASE_DIR / "output_script"
-output_dir.mkdir(exist_ok=True)
-run_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-run_dir = output_dir / run_timestamp
-run_dir.mkdir(parents=True, exist_ok=True)
-log_print(f"脚本输出目录: {run_dir}", "info")
+    scripts: List[Script] = [session.script for session in conversation.sessions if session.script]
+    output_dir = base_dir / "output_script"
+    output_dir.mkdir(exist_ok=True)
+    run_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_dir = output_dir / run_timestamp
+    run_dir.mkdir(parents=True, exist_ok=True)
+    log_print(f"脚本输出目录: {run_dir}", "info")
 
-for idx, script in enumerate(scripts):
-    script_file = run_dir / f"script_{idx+1}.json"
-    with script_file.open("w", encoding="utf-8") as f:
-        json.dump(script.model_dump(mode="json"), f, ensure_ascii=False, indent=2)
-    log_print(f"写入文件: {script_file.name}", "success")
+    for idx, script in enumerate(scripts):
+        script_file = run_dir / f"script_{idx+1}.json"
+        with script_file.open("w", encoding="utf-8") as f:
+            json.dump(script.model_dump(mode="json"), f, ensure_ascii=False, indent=2)
+        log_print(f"写入文件: {script_file.name}", "success")
 
-log_print("")
-describe_scripts(scripts)
+    log_print("")
+    describe_scripts(scripts)
+
+
+if __name__ == "__main__":
+    main()

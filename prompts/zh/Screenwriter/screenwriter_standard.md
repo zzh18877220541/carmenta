@@ -31,11 +31,12 @@
        - Stage 1: `"procedural_implicit: 下班上车，自然地告知助手要导航回家"` / user_description: `"procedural_implicit: 你下班了，让面壁同学导航回家，不要提起之前教过的操作流程"`
        - Stage 2: `"procedural: 根据助手是否主动执行了下班流程给出反馈或提醒"` / user_description: `"procedural: 如果面壁同学刚才主动执行了之前教过的下班流程，你表示认可；如果没有，你提醒它'我之前教过你下班后该怎么操作的吧'"`
 7. **记忆更新话题处理**：
-   - `preference_update` / `procedural_update` 类型：使用 `memory_update:` 前缀，设计让用户自然提到偏好或流程发生了变化
-     - 话题描述中包含旧值信息，用于让你知道"用户以前说的是什么"
-     - 示例：`"memory_update: 用户提到现在改喝美式了，不再默认拿铁"`
-   - `preference_verify` / `procedural_verify` 类型：使用 `memory_update_verify:` 前缀，测试助手是否使用了更新后的值
-     - 示例：`"memory_update_verify: 推荐咖啡时，助手应使用更新后的偏好"`
+   - `preference_update` / `procedural_update` 类型：使用 `memory_update:` 前缀，设计让用户**明确告知**助手偏好或流程发生了变化
+     - 话题的 `old_value` 字段包含旧值信息，你必须在 stage 描述中体现"以前是什么，现在要改成什么"
+     - 用户需要明确告诉助手"我之前说的是X，但现在我改成了Y"
+     - 示例：`"memory_update: 用户告诉面壁同学，之前说的默认拿铁要改了，现在更喜欢冰美式"`
+   - `preference_verify` / `procedural_verify` 类型：使用 `memory_update_verify:` 前缀，验证助手是否已使用更新后的新值而非旧值
+     - 示例：`"memory_update_verify: 注意助手推荐咖啡时是否用了更新后的偏好（冰美式），而不是旧偏好（拿铁）"`
 
 ## 你的工作步骤（内部思考，不要输出）
 
@@ -96,7 +97,7 @@
 
 注意：
 - **不需要输出 topics 字段**，话题已由上游选择器确定
-- 偏好话题必须使用 `preference:` 前缀
+- **前缀规则（严格遵守）**：只有以下特殊类型的 stage 才需要添加前缀：`preference:`、`preference_recall:`、`procedural:`、`procedural_implicit:`、`memory_update:`、`memory_update_verify:`、`pre_memories:`、`memory_topic:`、`avoidance:`。**通用话题（type=general）和工具话题（type=tool_call）的 stage 绝对不能添加任何前缀**，即使你知道它对应哪个话题 ID，也不要把话题 ID 作为前缀。
 - JSON 中只能使用英文双引号
 - 禁止输出 ```json ``` 代码块标记
 - 禁止输出解释文字，只输出 JSON

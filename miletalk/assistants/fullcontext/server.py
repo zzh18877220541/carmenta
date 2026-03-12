@@ -19,7 +19,16 @@ from datetime import datetime
 from typing import Dict, Any, Optional, List
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from miletalk.assistants.protocol_server import (
+    ChatRequest,
+    ResetRequest,
+    SessionRequest,
+    build_capabilities_payload,
+    execute_miletalk_tool,
+    get_openai_tools,
+    register_common_protocol_routes,
+    sync_runtime_context,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -56,85 +65,6 @@ def get_llm_client():
 
 
 # ============================================================
-# 工具定义（从 miletalk.core.tools 动态生成）
-# ============================================================
-
-_tools_cache = None
-
-
-def get_openai_tools():
-    """从 miletalk.core.tools 获取工具并转换为 OpenAI Function Calling 格式"""
-    global _tools_cache
-    if _tools_cache is not None:
-        return _tools_cache
-
-    try:
-        from langchain_core.utils.function_calling import convert_to_openai_function
-        from miletalk.core.tools import get_all_tools
-
-        tools = get_all_tools()
-        openai_tools = []
-        for tool in tools:
-            try:
-                openai_func = convert_to_openai_function(tool)
-                openai_tools.append({"type": "function", "function": openai_func})
-            except Exception as e:
-                logger.warning(f"工具 {tool.name} 转换失败: {e}")
-
-        logger.info(f"加载了 {len(openai_tools)} 个工具")
-        _tools_cache = openai_tools
-        return openai_tools
-    except ImportError as e:
-        logger.warning(f"无法加载 miletalk 工具: {e}")
-        return []
-
-
-def execute_tool(name: str, arguments: Dict[str, Any], current_time: datetime = None) -> str:
-    """执行工具调用"""
-    try:
-        from miletalk.core.tools import get_tool_by_name, set_current_time
-
-        if current_time:
-            set_current_time(current_time)
-
-        tool = get_tool_by_name(name)
-        if tool is None:
-            return json.dumps({"error": f"{_t('unknown_tool')}: {name}"}, ensure_ascii=False)
-
-        result = tool.invoke(arguments)
-        return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
-    except Exception as e:
-        logger.error(f"工具执行失败: {name} - {e}")
-        return json.dumps({"error": f"{_t('tool_exec_failed')}: {str(e)}"}, ensure_ascii=False)
-
-
-# ============================================================
-# 请求/响应模型
-# ============================================================
-
-class ChatRequest(BaseModel):
-    message: str = Field(..., description="用户消息文本")
-    user_id: str = Field(..., description="用户唯一标识")
-    session_id: Optional[str] = Field(None, description="会话标识")
-    current_time: str = Field(..., description="ISO 8601 格式的模拟时间")
-    current_location: Optional[Dict[str, Any]] = Field(None, description="当前位置 {name, coordinates: [lng, lat]}")
-    user_city: Optional[str] = Field(None, description="用户所在城市")
-    scenario_description: Optional[str] = Field(None, description="当前驾驶场景描述")
-    recent_conversation: Optional[str] = Field(None, description="最近 2 轮对话历史（格式化文本）")
-
-
-class ResetRequest(BaseModel):
-    user_id: str = Field(..., description="用户 ID")
-    target: str = Field("all", description="重置目标: all, memory, conversation")
-
-
-class SessionRequest(BaseModel):
-    user_id: str = Field(..., description="用户 ID")
-    session_id: str = Field(..., description="会话 ID")
-    current_time: Optional[str] = Field(None, description="ISO 8601 格式的模拟时间")
-
-
-# ============================================================
 # FastAPI 应用
 # ============================================================
 
@@ -150,8 +80,7 @@ _user_history: Dict[str, List[Dict]] = {}
 _sessions: Dict[str, Dict] = {}
 
 
-@app.get("/health")
-async def health():
+def _health():
     """健康检查端点"""
     return {
         "status": "ok",
@@ -160,8 +89,7 @@ async def health():
     }
 
 
-@app.post("/reset")
-async def reset(request: ResetRequest):
+def _reset(request: ResetRequest):
     """重置用户数据"""
     user_id = request.user_id
 
@@ -192,34 +120,16 @@ async def chat(request: ChatRequest):
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid current_time format")
 
-    # ===== 同步跨进程状态（pipeline 进程 → server 子进程） =====
-    try:
-        from miletalk.core.tools import set_current_time, set_world_context, set_recent_conversation, set_navigation_tools, get_navigation_tools
-
-        set_current_time(current_time)
-        set_world_context(
-            user_city=request.user_city or _t("unknown"),
-            scenario_description=request.scenario_description or "",
-        )
-        set_recent_conversation(request.recent_conversation or "")
-
-        if request.current_location:
-            from miletalk.core.amap_client import set_stage_locations, is_navigation_initialized
-            from miletalk.core.models import Location
-            coords = request.current_location.get("coordinates")
-            name = request.current_location.get("name", _t("current_location"))
-            if coords and len(coords) >= 2:
-                loc = Location(type="origin", name=name, coordinates=tuple(coords[:2]))
-                if not is_navigation_initialized():
-                    set_stage_locations([loc])
-
-        from miletalk.core.navigationtools import NavigationTools
-        if get_navigation_tools() is None:
-            set_navigation_tools(NavigationTools())
-        else:
-            get_navigation_tools().load_records()
-    except Exception as e:
-        logger.warning(f"同步跨进程状态失败: {e}")
+    sync_runtime_context(
+        current_time=current_time,
+        user_city=request.user_city,
+        scenario_description=request.scenario_description,
+        recent_conversation=request.recent_conversation,
+        current_location=request.current_location,
+        logger=logger,
+        unknown_city_label=_t("unknown"),
+        current_location_label=_t("current_location"),
+    )
 
     user_id = request.user_id
 
@@ -277,7 +187,14 @@ async def chat(request: ChatRequest):
             except json.JSONDecodeError:
                 tool_args = {}
 
-            tool_result_str = execute_tool(tool_name, tool_args, current_time)
+            tool_result_str = execute_miletalk_tool(
+                tool_name,
+                tool_args,
+                current_time,
+                logger=logger,
+                unknown_tool_message=f"{_t('unknown_tool')}: {tool_name}",
+                tool_exec_failed_message=f"{_t('tool_exec_failed')}: ",
+            )
 
             try:
                 tool_result = json.loads(tool_result_str)
@@ -315,8 +232,7 @@ async def chat(request: ChatRequest):
     }
 
 
-@app.post("/session/start")
-async def session_start(request: SessionRequest):
+def _session_start(request: SessionRequest):
     """会话开始 - 在全量历史中插入会话分隔标记"""
     session_key = f"{request.user_id}:{request.session_id}"
     _sessions[session_key] = {
@@ -339,8 +255,7 @@ async def session_start(request: SessionRequest):
     return {"success": True, "session_id": request.session_id}
 
 
-@app.post("/session/end")
-async def session_end(request: SessionRequest):
+def _session_end(request: SessionRequest):
     """会话结束"""
     session_key = f"{request.user_id}:{request.session_id}"
     session_info = _sessions.pop(session_key, {})
@@ -353,34 +268,28 @@ async def session_end(request: SessionRequest):
     }
 
 
-@app.get("/capabilities")
-async def capabilities():
+def _capabilities():
     """能力声明端点"""
-    return {
-        "protocol_version": "1.1",
-        "assistant_name": "FullContextAssistant",
-        "assistant_version": "1.0.0",
-        "response_format": {
-            "text_field": "response",
-            "tool_calls": {
-                "enabled": True,
-                "field": "tool_calls",
-                "structure": {
-                    "name_field": "name",
-                    "args_fields": ["arguments"],
-                    "result_field": "result"
-                }
-            },
-            "memory_operations": {
-                "enabled": False
-            }
-        },
-        "features": {
+    return build_capabilities_payload(
+        assistant_name="FullContextAssistant",
+        assistant_version="1.0.0",
+        features={
             "time_injection": True,
             "session_management": True,
             "full_context": True,
-        }
-    }
+        },
+        memory_operations_enabled=False,
+    )
+
+
+register_common_protocol_routes(
+    app,
+    health_handler=_health,
+    reset_handler=_reset,
+    session_start_handler=_session_start,
+    session_end_handler=_session_end,
+    capabilities_handler=_capabilities,
+)
 
 
 # ============================================================

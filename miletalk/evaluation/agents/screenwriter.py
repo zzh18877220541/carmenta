@@ -149,6 +149,17 @@ def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) 
                 binding.lifecycle_stage,
                 old_value_summary=old_value_summary,
             )
+            if (
+                topic is not None
+                and getattr(binding, "trigger_mode", None) == "implicit"
+                and isinstance(topic, ProceduralRecallTopic)
+            ):
+                topic = topic.model_copy(update={
+                    "description": (
+                        f"{topic.description}（隐式触发：用户不会直接提起之前教过的流程，"
+                        f"只会自然进入场景。）"
+                    )
+                })
             _append_procedural(topic)
 
     return {
@@ -774,20 +785,28 @@ class ScreenwriterAgent:
                 })
             for topic in selected.preference_topics:
                 topic_type = topic.topic_type.value if hasattr(topic.topic_type, 'value') else str(topic.topic_type)
-                selected_topics_desc.append({
+                entry = {
                     "id": topic.id,
                     "name": topic.name,
                     "description": topic.description,
-                    "type": topic_type
-                })
+                    "type": topic_type,
+                }
+                old_val = getattr(topic, "old_value_summary", None)
+                if old_val:
+                    entry["old_value"] = old_val
+                selected_topics_desc.append(entry)
             for topic in selected.procedural_topics:
                 topic_type = topic.topic_type.value if hasattr(topic.topic_type, 'value') else str(topic.topic_type)
-                selected_topics_desc.append({
+                entry = {
                     "id": topic.id,
                     "name": topic.name,
                     "description": topic.description,
-                    "type": topic_type
-                })
+                    "type": topic_type,
+                }
+                old_val = getattr(topic, "old_value_summary", None)
+                if old_val:
+                    entry["old_value"] = old_val
+                selected_topics_desc.append(entry)
             
             _log(f"[编剧] 已选话题: {len(selected_topics_desc)} 个", "detail")
             topics = selected.raw_topic_ids

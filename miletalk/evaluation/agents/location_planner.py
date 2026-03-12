@@ -112,84 +112,74 @@ class LocationPlannerAgent:
         user_profile: UserProfile,
         callbacks: list = None,
     ) -> Script:
-        """
-        根据场景和用户档案，使用 LLM 智能判断起点和终点，填充到 Script 中
-        
-        Args:
-            scenario: 场景对象
-            script: 脚本对象
-            user_profile: 用户档案
-            callbacks: LangChain 回调列表（可选）
-            
-        Returns:
-            更新后的 Script，其中包含起点和终点位置信息
-        """
-        # 如果场景指定了固定 origin_type，直接使用，跳过 LLM 判断
+        """根据场景和用户档案，使用 LLM 判断起点和终点，填充到 Script 中。"""
         scenario_origin_type = getattr(scenario, 'origin_type', None)
-        if scenario_origin_type:
-            origin_type = scenario_origin_type
-            destination_type = None
+
+        start_time = script.schedule.start_time if script.schedule else None
+        stages_desc = [s.description for s in script.stages] if script.stages else []
+
+        payload = {
+            "scenario": {
+                "name": scenario.name,
+                "description": scenario.description or "",
+            },
+            "start_time": start_time,
+            "user_profile": user_profile,
+            "stages": stages_desc,
+        }
+
+        config = {}
+        if callbacks:
+            config["callbacks"] = callbacks
+
+        destination_type = None
+        destination_query = None
+
+        try:
+            result = self.chain.invoke(payload, config=config if config else None)
+
+            origin_type = scenario_origin_type or result.get("origin_type", "home")
+            destination_type = result.get("destination_type")
+            destination_query = result.get("destination_query")
+            reasoning = result.get("reasoning", "")
+
             timestamp = datetime.now().strftime("%H:%M:%S")
-            logger.info(f"[{timestamp}] 位置规划: 场景指定 origin={origin_type}（跳过 LLM）")
-        else:
-            # 准备 LLM 输入
-            start_time = script.schedule.start_time if script.schedule else None
-            stages_desc = [s.description for s in script.stages] if script.stages else []
-            
-            payload = {
-                "scenario": {
-                    "name": scenario.name,
-                    "description": scenario.description or "",
-                },
-                "start_time": start_time,
-                "user_profile": user_profile,
-                "stages": stages_desc,
-            }
-            
-            # 构建 config
-            config = {}
-            if callbacks:
-                config["callbacks"] = callbacks
-            
-            try:
-                # 调用 LLM 判断起终点类型
-                result = self.chain.invoke(payload, config=config if config else None)
-                
-                origin_type = result.get("origin_type", "home")
-                destination_type = result.get("destination_type")
-                reasoning = result.get("reasoning", "")
-                
-                timestamp = datetime.now().strftime("%H:%M:%S")
-                logger.info(f"[{timestamp}] 位置规划: origin={origin_type}, destination={destination_type}")
-                if reasoning:
-                    logger.debug(f"[{timestamp}] 理由: {reasoning}")
-                
-            except Exception as e:
-                logger.warning(f"LLM 位置规划失败，使用默认值: {e}")
-                origin_type = "home"
-                destination_type = None
-        
-        # 设置 origin_type
+            logger.info(
+                f"[{timestamp}] 位置规划: origin={origin_type}, "
+                f"dest_type={destination_type}, dest_query={destination_query}"
+            )
+            if reasoning:
+                logger.debug(f"[{timestamp}] 理由: {reasoning}")
+
+        except Exception as e:
+            logger.warning(f"LLM 位置规划失败，使用默认值: {e}")
+            origin_type = scenario_origin_type or "home"
+
         script.origin_type = origin_type
-        
-        # 获取起点位置信息
+
         origin_location = self._get_origin_location(origin_type, user_profile)
-        
-        # 获取终点位置信息
-        destination_location = self._get_destination_location(destination_type, user_profile)
-        
-        # 更新 Script 的 stages
+
+        destination_location = self._get_destination_location(
+            destination_type, user_profile,
+        )
+        if destination_location is None and destination_query:
+            destination_location = self._search_poi_destination(
+                destination_query, user_profile,
+            )
+
         if script.stages and len(script.stages) > 0:
-            # 第一个 stage 设置起点信息
             script.stages[0].origin_type = origin_type
             if origin_location:
                 script.stages[0].location = origin_location
-            
-            # 最后一个 stage 设置终点信息（如果有明确终点）
+
             if destination_location and len(script.stages) > 1:
                 script.stages[-1].location = destination_location
-        
-        logger.info(f"位置规划完成: 起点类型={origin_type}, 终点类型={destination_type}, 场景={scenario.name}")
+
+        logger.info(
+            f"位置规划完成: origin={origin_type}, "
+            f"dest_type={destination_type}, dest_query={destination_query}, "
+            f"场景={scenario.name}"
+        )
         return script
     
     def _get_origin_location(
@@ -388,15 +378,7 @@ class LocationPlannerAgent:
         return None
     
     def _get_random_location(self, city: str) -> Optional[Location]:
-        """
-        获取随机位置
-        
-        Args:
-            city: 城市名称
-            
-        Returns:
-            Location 对象
-        """
+        """获取随机位置"""
         try:
             from miletalk.core.amap_client import get_amap_client, is_amap_available
             
@@ -405,11 +387,9 @@ class LocationPlannerAgent:
             
             client = get_amap_client()
             
-            # 随机选择一个 POI 类型
             poi_types = ["mall", "cafe", "restaurant", "park", "cinema", "supermarket"]
             poi_type = random.choice(poi_types)
             
-            # 搜索该类型的 POI
             pois = client.search_poi_by_type(city=city, poi_type=poi_type, limit=10)
             
             if pois:
@@ -424,6 +404,55 @@ class LocationPlannerAgent:
         except Exception as e:
             logger.warning(f"获取随机位置失败: {e}")
         
+        return None
+
+    def _search_poi_destination(
+        self,
+        query: str,
+        user_profile: UserProfile,
+    ) -> Optional[Location]:
+        """通过高德 POI 搜索定位任意终点（药店、商场、餐厅等）。"""
+        try:
+            from miletalk.core.amap_client import get_amap_client, is_amap_available
+
+            if not is_amap_available():
+                return None
+
+            client = get_amap_client()
+            city = user_profile.city or "杭州"
+
+            if user_profile.home_address:
+                home_coords = self._geocode_address(user_profile.home_address, city)
+                if home_coords:
+                    location_str = f"{home_coords[0]},{home_coords[1]}"
+                    pois = client.search_poi_around(
+                        location=location_str,
+                        radius=15000,
+                        keywords=query,
+                        page_size=10,
+                    )
+                    if pois:
+                        poi = random.choice(pois[:5])
+                        return Location(
+                            type="destination",
+                            name=poi.name,
+                            address=poi.address,
+                            coordinates=poi.location,
+                        )
+
+            pois = client.search_poi(keywords=query, city=city, offset=10)
+            if pois:
+                poi = random.choice(pois[:5])
+                return Location(
+                    type="destination",
+                    name=poi.name,
+                    address=poi.address,
+                    coordinates=poi.location,
+                )
+
+        except Exception as e:
+            logger.warning(f"POI 搜索终点失败 ({query}): {e}")
+
         return None
 
 

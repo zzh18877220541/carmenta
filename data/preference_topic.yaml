@@ -52,7 +52,7 @@
   topic_type: preference_setup
   update_mode: replace
   linked_update_scenario_ids: [scene_traffic_jam_detour, scene_commute_evening]
-  linked_verify_scenario_ids: [scene_commute_evening, scene_highway_long_trip]
+  linked_verify_scenario_ids: [scene_commute_evening, scene_traffic_jam_detour]
   linked_recall_topic: 
     - id: pref_recall_route_avoid
       name: 导航偏好-应用避让习惯
@@ -195,8 +195,8 @@
   description: 用户对音量大小的偏好（如：导航声音太吵要轻点，或者音乐喜欢大声）。
   topic_type: preference_setup
   update_mode: replace
-  linked_update_scenario_ids: [scene_highway_long_trip, scene_commute_evening]
-  linked_verify_scenario_ids: [scene_highway_long_trip, scene_search_nearby_food]
+  linked_update_scenario_ids: [scene_commute_morning, scene_commute_evening]
+  linked_verify_scenario_ids: [scene_commute_evening, scene_search_nearby_food]
   linked_recall_topic: 
     - id: pref_recall_volume_level
       name: 娱乐偏好-应用音量习惯

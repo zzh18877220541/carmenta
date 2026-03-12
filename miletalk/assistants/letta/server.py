@@ -23,6 +23,15 @@ from typing import Dict, Any, Optional, List
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from miletalk.assistants.protocol_server import (
+    ChatRequest,
+    ResetRequest,
+    SessionRequest,
+    build_capabilities_payload,
+    execute_miletalk_tool,
+    register_common_protocol_routes,
+    sync_runtime_context,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -199,32 +208,6 @@ def execute_tool(name: str, arguments: Dict[str, Any], current_time: datetime = 
 
 
 # ============================================================
-# 请求/响应模型 (ASSISTANT_PROTOCOL v1.1)
-# ============================================================
-
-class ChatRequest(BaseModel):
-    message: str = Field(..., description="用户消息文本")
-    user_id: str = Field(..., description="用户唯一标识")
-    session_id: Optional[str] = Field(None, description="会话标识")
-    current_time: str = Field(..., description="ISO 8601 格式的模拟时间")
-    current_location: Optional[Dict[str, Any]] = Field(None, description="当前位置 {name, coordinates: [lng, lat]}")
-    user_city: Optional[str] = Field(None, description="用户所在城市")
-    scenario_description: Optional[str] = Field(None, description="当前驾驶场景描述")
-    recent_conversation: Optional[str] = Field(None, description="最近 2 轮对话历史（格式化文本）")
-
-
-class ResetRequest(BaseModel):
-    user_id: str = Field(..., description="用户 ID")
-    target: str = Field("all", description="重置目标: all, memory, conversation")
-
-
-class SessionRequest(BaseModel):
-    user_id: str = Field(..., description="用户 ID")
-    session_id: str = Field(..., description="会话 ID")
-    current_time: str = Field(..., description="ISO 8601 格式的模拟时间")
-
-
-# ============================================================
 # FastAPI 应用
 # ============================================================
 
@@ -235,14 +218,12 @@ app = FastAPI(
 )
 
 
-@app.get("/health")
-async def health():
+def _health():
     """健康检查端点"""
     return {"status": "ok", "version": "1.0.0"}
 
 
-@app.post("/reset")
-async def reset(request: ResetRequest):
+def _reset(request: ResetRequest):
     """重置用户数据 - 删除用户的 Letta Agent"""
     client = get_letta_client()
 
@@ -266,34 +247,16 @@ async def chat(request: ChatRequest):
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid current_time format")
 
-    # ===== 同步跨进程状态（pipeline 进程 → server 子进程） =====
-    try:
-        from miletalk.core.tools import set_current_time, set_world_context, set_recent_conversation, set_navigation_tools, get_navigation_tools
-        
-        set_current_time(current_time)
-        set_world_context(
-            user_city=request.user_city or _t("unknown"),
-            scenario_description=request.scenario_description or "",
-        )
-        set_recent_conversation(request.recent_conversation or "")
-        
-        if request.current_location:
-            from miletalk.core.amap_client import set_stage_locations, is_navigation_initialized
-            from miletalk.core.models import Location
-            coords = request.current_location.get("coordinates")
-            name = request.current_location.get("name", _t("current_location"))
-            if coords and len(coords) >= 2:
-                loc = Location(type="origin", name=name, coordinates=tuple(coords[:2]))
-                if not is_navigation_initialized():
-                    set_stage_locations([loc])
-        
-        from miletalk.core.navigationtools import NavigationTools
-        if get_navigation_tools() is None:
-            set_navigation_tools(NavigationTools())
-        else:
-            get_navigation_tools().load_records()
-    except Exception as e:
-        logger.warning(f"同步跨进程状态失败: {e}")
+    sync_runtime_context(
+        current_time=current_time,
+        user_city=request.user_city,
+        scenario_description=request.scenario_description,
+        recent_conversation=request.recent_conversation,
+        current_location=request.current_location,
+        logger=logger,
+        unknown_city_label=_t("unknown"),
+        current_location_label=_t("current_location"),
+    )
 
     client = get_letta_client()
     if client is None:
@@ -363,7 +326,14 @@ async def chat(request: ChatRequest):
             except (json.JSONDecodeError, TypeError):
                 tool_args = {}
 
-            tool_result_str = execute_tool(tool_name, tool_args, current_time)
+            tool_result_str = execute_miletalk_tool(
+                tool_name,
+                tool_args,
+                current_time,
+                logger=logger,
+                unknown_tool_message=f"{_t('unknown_tool')}: {tool_name}",
+                tool_exec_failed_message=f"{_t('tool_exec_failed')}: ",
+            )
             logger.info(f"🔧 [letta] 工具调用: {tool_name}({json.dumps(tool_args, ensure_ascii=False)[:200]}) -> {tool_result_str[:200]}")
 
             try:
@@ -412,47 +382,39 @@ async def chat(request: ChatRequest):
     }
 
 
-@app.post("/session/start")
-async def session_start(request: SessionRequest):
+def _session_start(request: SessionRequest):
     """会话开始"""
     logger.info(f"会话开始: {request.user_id}:{request.session_id}")
     return {"success": True, "session_id": request.session_id}
 
 
-@app.post("/session/end")
-async def session_end(request: SessionRequest):
+def _session_end(request: SessionRequest):
     """会话结束"""
     logger.info(f"会话结束: {request.user_id}:{request.session_id}")
     return {"success": True, "session_summary": _t("letta_session_end")}
 
 
-@app.get("/capabilities")
-async def capabilities():
+def _capabilities():
     """能力声明端点"""
-    return {
-        "protocol_version": "1.1",
-        "assistant_name": "LettaAssistant",
-        "assistant_version": "1.0.0",
-        "response_format": {
-            "text_field": "response",
-            "tool_calls": {
-                "enabled": True,
-                "field": "tool_calls",
-                "structure": {
-                    "name_field": "name",
-                    "args_fields": ["arguments"],
-                    "result_field": "result",
-                },
-            },
-            "memory_operations": {
-                "enabled": False,  # Letta 内部管理记忆
-            },
-        },
-        "features": {
+    return build_capabilities_payload(
+        assistant_name="LettaAssistant",
+        assistant_version="1.0.0",
+        features={
             "time_injection": True,
             "session_management": True,
         },
-    }
+        memory_operations_enabled=False,
+    )
+
+
+register_common_protocol_routes(
+    app,
+    health_handler=_health,
+    reset_handler=_reset,
+    session_start_handler=_session_start,
+    session_end_handler=_session_end,
+    capabilities_handler=_capabilities,
+)
 
 
 # ============================================================

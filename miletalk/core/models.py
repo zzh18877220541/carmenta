@@ -305,6 +305,10 @@ class SessionTestBinding(BaseModel):
         default=None,
         description="若该绑定代表 topic lifecycle payload，则记录当前 session 对应的阶段",
     )
+    trigger_mode: Optional[Literal["explicit", "implicit"]] = Field(
+        default=None,
+        description="程序性 recall 触发模式（仅 procedural recall 有效）",
+    )
     model_config = ConfigDict(extra="forbid")
 
 
