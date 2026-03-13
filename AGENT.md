@@ -32,7 +32,14 @@ agent_memory_evaluation/
 │   │   │   ├── models.py            # TestCaseType, TestSessionRole, SessionTestBinding, TestCaseDefinition
 │   │   │   ├── resolver.py          # 话题查找、binding 解析、trigger 检测、ground_truth 解析
 │   │   │   ├── registry.py          # TestCaseRegistry 运行时注册与恢复
-│   │   │   └── topic_lifecycle.py   # PreferenceTopicManager / ProceduralTopicManager 状态管理
+│   │   │   ├── topic_lifecycle.py   # PreferenceTopicManager / ProceduralTopicManager 状态管理
+│   │   │   └── session_topics.py    # binding→topic 投影：build_session_topics_from_bindings()
+│   │   ├── benchmark/               # [Benchmark] 冻结 profile + answer bank + 审计
+│   │   │   ├── __init__.py          # 统一导出
+│   │   │   ├── profiles.py          # ProfileRegistry：加载冻结 benchmark profile
+│   │   │   ├── answer_bank.py       # BenchmarkAnswerBank：topic_id+profile_id→canonical answer
+│   │   │   ├── auditor.py           # BenchmarkAuditor：一致性校验 + coverage 统计
+│   │   │   └── schema.py            # Pydantic 模型（BenchmarkProfile, AuditReport 等）
 │   │   ├── workload.py              # [Workload] 冻结的 workload bundle
 │   │   ├── scheduler.py             # [调度器] ScriptScheduleFactory
 │   │   ├── session_checker.py       # [会话质量] 重复检测（纯算法）
@@ -146,7 +153,14 @@ agent_memory_evaluation/
 │   ├── topics.yaml                  # 通用话题
 │   ├── preference_topic.yaml        # 偏好话题（含推理子偏好组）
 │   ├── procedural_topic.yaml        # 程序性记忆话题
+│   ├── schedule_answer_pool.yaml    # 日程答案候选池（支持 {city} 占位符 + car_brand 过滤）
 │   ├── schedules.json               # 用户日程记录（测试数据）
+│   ├── benchmark/                   # [Benchmark 冻结数据]
+│   │   ├── profiles.yaml            # 冻结 benchmark profiles（由 LLM 生成）
+│   │   ├── preference_answers.yaml  # profile×topic 偏好 canonical answers
+│   │   ├── procedural_answers.yaml  # profile×topic 程序性 canonical answers
+│   │   ├── schedule_answer_overrides.yaml  # 按 profile 覆盖日程候选
+│   │   └── coverage_targets.yaml    # 审计覆盖率目标
 │   └── runtime/
 │       ├── memories.json            # 运行时记忆
 │       ├── navigation.json          # 导航记录
@@ -204,8 +218,12 @@ agent_memory_evaluation/
 - **Workload 回放模式**：`run_eval.py eval --workload <path>` 会跳过 scheduler / screenwriter / time_scheduler / location_planner 的 workload 生成，直接回放 bundle 内冻结脚本，对不同助手做同 workload 对比
 - **Workload Profile**：`--profile` 控制 workload 生成规模，有 `smoke`（5 组，快速验证）、`test`（15 组，功能测试）、`production`（40 组，完整覆盖）三档。Profile 只影响 `build-workload` 和 `live-eval`，不影响 `eval --workload` 的执行阶段
 - **显式 TestCase 链**：正式测试粒度不再隐式等同于单个 session；`session` 只是 `setup / gap / trigger / verify` 的载体，调度阶段生成 `TestCaseDefinition + SessionTestBinding`，后续由 pipeline / reviewer / scoring / workload / checkpoint 通过 `test_id`、`primary_case_type`、`supporting_session_ids` 串起整条测试链。`memory / navigation / avoidance / reasoning` 是 schedule-level testcase；`preference / procedural recall/update` 是 topic-level testcase，只通过 binding 表达。所有 test-chain 相关模型/解析/注册集中在 `miletalk/evaluation/testchain/` 包
+- **Session-first Topic Allocation**：scheduler 用 `PlannedTopicCase` 替代旧的 `_pending_binding_batches` 队列。session 的 schedule 确定后，才决定是推进已有 topic case plan 的下一步，还是启动新的 topic case。scheduler 在 `_enqueue_schedule()` 时自动调用 `_assign_topic_cases_to_schedule()` 并预写 `schedule.session_topics`（screenwriter 直接消费的序列化 topic 列表）。这确保 topic case 的生命周期步骤与实际 session 的场景兼容性（如 `linked_scenario_ids`）匹配
+- **多 Case/Session 支持**：一个 session 可承载多个 primary binding（多个 test-case 的 trigger 阶段落在同一 session）。Reviewer 通过 `_get_primary_test_bindings()`（复数）逐 case 调用 LLM 审核，返回 `case_reviews` 列表；Scoring 通过 `score_session_cases()` 逐 case 评分。`Script` 新增 `case_metadata_items` 字段持有 per-case 元数据
+- **Benchmark 数据层**：`miletalk/evaluation/benchmark/` 包提供冻结 profile 加载（`ProfileRegistry`）、canonical answer 查找（`BenchmarkAnswerBank`：topic_id + profile_id → 标准答案）和一致性审计（`BenchmarkAuditor`）。`BenchmarkAnswerCompiler` 编译 `CompiledAnswerSpec` 时优先查 answer bank，回退到 topic 候选值。`data/benchmark/` 下存放冻结的 profiles / preference_answers / procedural_answers / schedule_answer_overrides / coverage_targets
+- **Benchmark CLI 工作流**：`benchmark-generate-profiles`（LLM 批量生成冻结 profile）→ `benchmark-build`（指定 profile 构建可复现 workload）→ `benchmark-replay`（回放 workload 对比不同助手）→ `benchmark-audit`（运行审计）
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
-- **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 `_pending_binding_batches` 和 topic testcase planner 规划 binding 批次，`create_schedule()` 是唯一生产构造入口；`PreferenceTopicManager` / `ProceduralTopicManager`（位于 `testchain/topic_lifecycle.py`）保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，不再在 `screenwriter` 中充当随机生命周期 owner
+- **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 `PlannedTopicCase` 和 topic testcase planner 规划步骤序列，`_enqueue_schedule()` 时 session-first 分配 binding 到 schedule 上；`PreferenceTopicManager` / `ProceduralTopicManager`（位于 `testchain/topic_lifecycle.py`）保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，`session_topics.py` 负责 binding→topic 投影
 - **完成后解锁**：setup topic 在 session 正常完成后才解锁；producer 通过 lookahead 窗口限制，减少 update / verify 脚本生成时 truth 还未落盘的问题
 - **答案预存系统**：AnswerStore 在 setup 阶段按 binding 生命周期逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth（含 `expected_action` 契约）做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。truth 解析逻辑集中在 `testchain/resolver.py`，优先走 primary binding，不再依赖 topic suffix 或 legacy schedule 字段。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
 - **评审指标体系**：多维度分类指标替代旧版 1-5 分制。正式评分对象优先读取显式 `test_id / primary_case_type`，session 级展示保留但不再作为唯一主语义来源。按记忆类型统计 `memory_success_rates`（correct/partial/incorrect），按工具调用分类统计 `tool_statistics`（5种 classification）。Reviewer 注入 `<known_preferences>` 防止已建立偏好被误判为幻觉。详见 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
@@ -216,7 +234,7 @@ agent_memory_evaluation/
 - **实时路况**：接入高德交通态势 v3 API（道路/圆形区域查询），`query_traffic` 工具供助手在回复前获取真实路况
 - **导航途经点**：`start_navigation` 支持 `waypoints` 参数（地点名称自动解析为坐标），用于绕行/途经场景
 - **Bad Case 重放**：支持在任意 turn 暂停（按 `p`）、交互式回溯到指定 session/turn、从 checkpoint 直接回溯启动。记忆快照按需保存（hash 变化检测），回溯时自动恢复内部记忆（Carmenta）或外部助手记忆（Mem0 通过 `delete_all` + `add(infer=False)` 去重导入，Letta 通过删除/重建 Agent + 写入 blocks/passages）。CLI: `python scripts/run_eval.py replay --checkpoint <path> --session <S> --turn <T>`
-- **统一 CLI 子命令**：所有运行模式通过 `scripts/run_eval.py` 的子命令调用：`build-workload`（出题，自动输出 CLI 摘要 + HTML 报告）、`eval`（考试）、`live-eval`（边出题边考）、`resume`（续跑）、`replay`（回放 bad case）、`batch-eval`（同一 workload 跑多个助手）、`compare`（对比结果）
+- **统一 CLI 子命令**：所有运行模式通过 `scripts/run_eval.py` 的子命令调用：`build-workload`（出题，自动输出 CLI 摘要 + HTML 报告）、`eval`（考试）、`live-eval`（边出题边考）、`resume`（续跑）、`replay`（回放 bad case）、`batch-eval`（同一 workload 跑多个助手）、`compare`（对比结果）、`benchmark-generate-profiles`（LLM 批量生成冻结 profile）、`benchmark-build`（指定 profile 构建 workload）、`benchmark-replay`（回放 workload）、`benchmark-audit`（审计 workload）
 
 ---
 
@@ -285,12 +303,16 @@ agent_memory_evaluation/
 | 功能 | 文件 | 类/函数 |
 |-----|------|---------|
 | 测试链数据模型 | `miletalk/evaluation/testchain/models.py` | `TestCaseDefinition`, `SessionTestBinding`, `TestSessionRole`, `TestCaseType` |
-| 话题查找 & binding 解析 | `miletalk/evaluation/testchain/resolver.py` | `build_preference_lookup()`, `get_primary_test_binding()`, `is_trigger_stage()`, `resolve_ground_truth_for_user()` |
+| 话题查找 & binding 解析 | `miletalk/evaluation/testchain/resolver.py` | `build_preference_lookup()`, `get_primary_test_binding()`, `get_primary_test_bindings()`, `is_trigger_stage()`, `resolve_ground_truth_for_user()`, `find_compiled_spec_for_binding()` |
+| binding→topic 投影 | `miletalk/evaluation/testchain/session_topics.py` | `build_session_topics_from_bindings()`, `build_runtime_topics_from_bindings()` |
 | 运行时 test 注册 | `miletalk/evaluation/testchain/registry.py` | `TestCaseRegistry.register_script()`, `.register_session()`, `.restore_from_dicts()` |
 | 话题生命周期管理 | `miletalk/evaluation/testchain/topic_lifecycle.py` | `PreferenceTopicManager`, `ProceduralTopicManager` |
-| 调度阶段 test 绑定 | `miletalk/evaluation/scheduler.py` | `_register_test_case()`, `_attach_test_bindings()`, `_plan_recall_overlay()`, `_plan_update_overlay()` |
-| payload 解析 | `miletalk/evaluation/agents/screenwriter.py` | `_resolve_forced_package_topics()`（仅从 `test_bindings` 解析 payload） |
-| 正式评分对象 | `miletalk/evaluation/scoring.py` | `ScoreableCase`, `CaseScore`, `build_scoreable_case()` |
+| 调度阶段 test 绑定 | `miletalk/evaluation/scheduler.py` | `_register_test_case()`, `_attach_test_bindings()`, `_plan_recall_overlay()`, `_plan_update_overlay()`, `PlannedTopicCase`, `_assign_topic_cases_to_schedule()` |
+| payload 解析 | `miletalk/evaluation/agents/screenwriter.py` | `_resolve_session_topics()`（优先 schedule.session_topics，回退 bindings 投影） |
+| Benchmark profile 加载 | `miletalk/evaluation/benchmark/profiles.py` | `ProfileRegistry`, `get_benchmark_profile()` |
+| Benchmark answer bank | `miletalk/evaluation/benchmark/answer_bank.py` | `BenchmarkAnswerBank`, `get_answer_bank()` |
+| Benchmark 审计 | `miletalk/evaluation/benchmark/auditor.py` | `BenchmarkAuditor.audit()`, `BenchmarkAuditor.audit_and_save()` |
+| 正式评分对象 | `miletalk/evaluation/scoring.py` | `ScoreableCase`, `CaseScore`, `build_scoreable_case()`, `score_session_cases()` |
 | expected_action 传播 | `miletalk/evaluation/scoring.py` | `_resolve_expected_action()`, `populate_case_metadata()` |
 | Workload / Checkpoint 持久化 | `miletalk/evaluation/workload.py`, `miletalk/utils/checkpoint.py` | `WorkloadBundle.test_cases`, `PipelineState.test_cases` |
 
@@ -484,6 +506,10 @@ agent_memory_evaluation/
 | `replay` | Bad case 回放到指定位置 | `python scripts/run_eval.py replay --checkpoint output/runs/<id>/checkpoint.json --session 5 --turn 3` |
 | `batch-eval` | 同一 workload 跑多个助手 | `python scripts/run_eval.py batch-eval --workload <path> --assistants carmenta,mem0,letta` |
 | `compare` | 对比多个 run 结果 | `python scripts/run_eval.py compare output/runs/run_a output/runs/run_b` |
+| `benchmark-generate-profiles` | LLM 批量生成冻结 benchmark profiles | `python scripts/run_eval.py benchmark-generate-profiles --count 10` |
+| `benchmark-build` | 指定固定 profile 构建可复现 workload | `python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile smoke --audit` |
+| `benchmark-replay` | 基于冻结 workload 回放 | `python scripts/run_eval.py benchmark-replay --workload <path> --assistant-type mem0` |
+| `benchmark-audit` | 对已有 workload 运行审计 | `python scripts/run_eval.py benchmark-audit --workload <path>` |
 
 其他测试脚本：
 
@@ -534,4 +560,4 @@ Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:`
 
 ---
 
-*最后更新：2026-03-12* | [完整更新记录](docs/CHANGELOG.md)
+*最后更新：2026-03-13* | [完整更新记录](docs/CHANGELOG.md)
