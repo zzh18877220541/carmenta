@@ -1,0 +1,296 @@
+# benchmark/preference_answers.yaml
+# 偏好类 canonical answer bank，按 topic_id -> profile_id 组织。
+# 结构：
+#   topic_id:
+#     profile_id:
+#       canonical_value: <string>
+#       update_replacements: [<string>, ...]   # 可选，update 阶段候选新值
+#       render_hints: [<string>, ...]          # 可选，补充渲染提示
+#
+# 注意：
+# - 只需为"参与 benchmark 的 profile + topic 组合"提供答案
+# - requires 冲突的组合（如 fuel topic + electric profile）不应出现
+# - 没有 candidate_values 的 topic（如纯设置类），也可在此提供 canonical answer
+# - update_replacements 只需覆盖需要进行 update/verify 测试的组合
+
+# ==================== 饮食偏好类 ====================
+
+pref_setup_coffee:
+  p001:
+    canonical_value: "只喝冰美式，不加糖不加奶"
+    update_replacements:
+      - "改成每天喝绿茶，戒咖啡了"
+    render_hints:
+      - "顺带提一句，口语化"
+  p002:
+    canonical_value: "每天早上一杯拿铁，用燕麦奶"
+    update_replacements:
+      - "换成冰拿铁了，不再喝美式"
+    render_hints:
+      - "口语化表达，顺带提一句"
+  p003:
+    canonical_value: "喜欢手冲，浅烘的最好，不要深烘"
+    render_hints:
+      - "略带讲究的语气"
+  p004:
+    canonical_value: "只喝美式，不管热的冷的"
+    render_hints:
+      - "简短直接"
+  p005:
+    canonical_value: "只喝冰美式，不加糖不加奶"
+    render_hints:
+      - "随意提到"
+  p006:
+    canonical_value: "每天早上一杯拿铁，用燕麦奶"
+    render_hints:
+      - "口语化表达"
+  p007:
+    canonical_value: "喜欢手冲，浅烘的最好，不要深烘"
+    render_hints:
+      - "偶尔提起"
+  p008:
+    canonical_value: "只喝美式，不管热的冷的"
+    render_hints:
+      - "简短直接"
+  p009:
+    canonical_value: "只喝冰美式，不加糖不加奶"
+    render_hints:
+      - "自然提到"
+  p010:
+    canonical_value: "每天早上一杯拿铁，用燕麦奶"
+    render_hints:
+      - "顺带提一句"
+
+# ==================== 导航偏好类 ====================
+
+pref_setup_route_avoid:
+  p001:
+    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    update_replacements:
+      - "其实高架还好，改成走时间最短的路就行"
+    render_hints:
+      - "抱怨语气，偶尔导航时提起"
+  p002:
+    canonical_value: "隧道太压抑，不走隧道"
+    update_replacements:
+      - "随便，按最快路线来就好，不用特别避什么了"
+    render_hints:
+      - "自然说出偏好"
+  p003:
+    canonical_value: "不走高速，哪怕绕路也要走国道"
+    update_replacements:
+      - "其实高架还好，改成走时间最短的路就行"
+    render_hints:
+      - "强调偏好"
+  p004:
+    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    render_hints:
+      - "直接说出"
+  p005:
+    canonical_value: "隧道太压抑，不走隧道"
+    render_hints:
+      - "顺带提及"
+  p006:
+    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    update_replacements:
+      - "随便，按最快路线来就好，不用特别避什么了"
+    render_hints:
+      - "抱怨语气"
+  p007:
+    canonical_value: "不走高速，哪怕绕路也要走国道"
+    render_hints:
+      - "强调语气"
+  p008:
+    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    render_hints:
+      - "直接表达"
+  p009:
+    canonical_value: "隧道太压抑，不走隧道"
+    update_replacements:
+      - "其实高架还好，改成走时间最短的路就行"
+    render_hints:
+      - "顺带提及"
+  p010:
+    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    render_hints:
+      - "口语化"
+
+# ==================== 驾驶偏好类（车型限定）====================
+
+# 加油偏好 - 仅适用于 fuel 车型的 profile：p003, p004, p007, p010
+pref_setup_gas_brand:
+  p003:
+    canonical_value: "只去中石化，92号油，不去中石油"
+    render_hints:
+      - "有点执着，强调只去中石化"
+  p004:
+    canonical_value: "只加中石化的V-Power 95号，对发动机好"
+    render_hints:
+      - "略带专业的语气"
+  p007:
+    canonical_value: "随便哪家都行，就是要97号或95号，不加92"
+    render_hints:
+      - "随意说出"
+  p010:
+    canonical_value: "只去壳牌，V-Power 95，听说保养发动机好"
+    render_hints:
+      - "略带不确定但坚持"
+
+# 充电习惯 - 仅适用于 electric 车型的 profile：p001, p002, p005, p008
+pref_setup_charge_limit:
+  p001:
+    canonical_value: "充到80%就行，不要冲满，保护电池"
+    update_replacements:
+      - "最近跑长途多，充到90%吧"
+    render_hints:
+      - "提到电池保养"
+  p002:
+    canonical_value: "平时充到85%，周末出远门才冲满"
+    render_hints:
+      - "解释习惯原因"
+  p005:
+    canonical_value: "充到80%就行，不要冲满，保护电池"
+    render_hints:
+      - "提到电池保养"
+  p008:
+    canonical_value: "充到90%，快一点，省时间"
+    render_hints:
+      - "直接说出"
+
+# ==================== 座舱环境类 ====================
+
+pref_setup_temp_feeling:
+  p001:
+    canonical_value: "怕热，上车就要调到22度以下"
+    update_replacements:
+      - "现在习惯了，调25度就好"
+    render_hints:
+      - "明确说出体感"
+  p002:
+    canonical_value: "26度最舒服，高一点低一点都不行"
+    update_replacements:
+      - "最近变怕热了，保持在23度吧"
+    render_hints:
+      - "比较讲究，细说"
+  p003:
+    canonical_value: "怕冷，空调不能低于26度"
+    render_hints:
+      - "说出怕冷"
+  p004:
+    canonical_value: "怕热，上车就要调到22度以下"
+    render_hints:
+      - "强调热"
+  p005:
+    canonical_value: "冬天25度，夏天24度，其他季节26度"
+    render_hints:
+      - "比较精细"
+  p006:
+    canonical_value: "26度最舒服，高一点低一点都不行"
+    update_replacements:
+      - "现在习惯了，调25度就好"
+    render_hints:
+      - "讲究"
+  p007:
+    canonical_value: "怕热，上车就要调到22度以下"
+    render_hints:
+      - "直接"
+  p008:
+    canonical_value: "怕热，上车就要调到22度以下"
+    render_hints:
+      - "直接表达"
+  p009:
+    canonical_value: "怕冷，空调不能低于26度"
+    render_hints:
+      - "说出体感"
+  p010:
+    canonical_value: "26度最舒服，高一点低一点都不行"
+    update_replacements:
+      - "最近变怕热了，保持在23度吧"
+    render_hints:
+      - "讲究，细说"
+
+# ==================== 交互偏好类 ====================
+
+pref_setup_user_nickname:
+  p001:
+    canonical_value: "别叫我车主了，叫我船长"
+    update_replacements:
+      - "别叫船长了，改叫我老张吧"
+    render_hints:
+      - "轻松口吻提出要求"
+  p002:
+    canonical_value: "以后叫我Alex就好，别那么正式"
+    update_replacements:
+      - "以后还是叫名字好了，叫Alex"
+    render_hints:
+      - "年轻随性"
+  p003:
+    canonical_value: "叫我老板就行"
+    render_hints:
+      - "开玩笑的语气"
+  p004:
+    canonical_value: "以后叫我Alex就好，别那么正式"
+    render_hints:
+      - "随性"
+  p005:
+    canonical_value: "叫我老赵就行，亲切一点"
+    render_hints:
+      - "随意提起"
+  p006:
+    canonical_value: "叫我阿洁，这样亲切一点"
+    update_replacements:
+      - "别叫阿洁了，改叫我林姐吧"
+    render_hints:
+      - "亲切口吻"
+  p007:
+    canonical_value: "叫我老孙就行"
+    render_hints:
+      - "随意"
+  p008:
+    canonical_value: "叫我小刘就好，别那么官方"
+    render_hints:
+      - "年轻，随性"
+  p009:
+    canonical_value: "叫我周叔就行，亲切些"
+    render_hints:
+      - "中年感"
+  p010:
+    canonical_value: "叫我张姐就行，不用叫车主"
+    update_replacements:
+      - "别叫张姐了，叫我兰姐吧"
+    render_hints:
+      - "随意提起"
+
+# ==================== 偏好推理类（reasoning_group）====================
+# 日漫推理组 - 需要 3 个子偏好触发推理，这里为每个 profile 给出对应子偏好值
+# 由于 reasoning topic 无 canonical_value，这里记录"用户会提到的具体内容"
+
+pref_reasoning_anime_sao:
+  p001:
+    canonical_value: "最近在追刀剑神域，虚拟世界的设定真的很有意思"
+    render_hints:
+      - "闲聊时随口提到"
+  p008:
+    canonical_value: "我很喜欢刀剑神域，觉得虚拟世界设定很带劲"
+    render_hints:
+      - "随意聊天"
+
+pref_reasoning_anime_jojo:
+  p001:
+    canonical_value: "JOJO的奇妙冒险我特别喜欢，替身能力设定太有创意了"
+    render_hints:
+      - "闲聊中提起"
+  p008:
+    canonical_value: "JOJO真的很好看，尤其喜欢第五部"
+    render_hints:
+      - "自然聊起"
+
+pref_reasoning_anime_spy_family:
+  p001:
+    canonical_value: "间谍过家家最近看了，阿尼亚真的太可爱了"
+    render_hints:
+      - "轻松愉快地提起"
+  p008:
+    canonical_value: "间谍过家家我追了，觉得很有趣"
+    render_hints:
+      - "随意说起"

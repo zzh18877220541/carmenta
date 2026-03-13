@@ -260,33 +260,47 @@ class ProfileGeneratorAgent:
         return None
     
     def generate_profile(
-        self, 
+        self,
         callbacks: list = None,
         formatter: Optional["OutputFormatter"] = None,
+        diversity_hint: Optional[str] = None,
     ) -> UserProfile:
         """
         生成用户档案
-        
+
         生成流程：
         1. 调用 LLM 生成基本信息（包含一个参考城市）
         2. 从 LLM 输出中提取城市
         3. 使用 AddressProvider 获取该城市的真实地址
         4. 合并生成最终的 UserProfile
-        
+
         Args:
             callbacks: LangChain 回调列表（可选）
             formatter: 输出格式化器（可选），用于输出地址选取过程
-        
+            diversity_hint: 多样性约束提示（可选），用于批量生成时控制分布。
+                例如 "请生成一个 男性、北京、无孩子、燃油车 用户"。
+
         返回:
             UserProfile: 生成的用户档案对象
         """
-        # 构建 config，支持回调
+        from langchain_core.messages import HumanMessage
+
         config = {}
         if callbacks:
             config["callbacks"] = callbacks
-        
+
         # 第一阶段：调用 LLM 生成基本信息
-        profile_data = self.chain.invoke({}, config=config if config else None)
+        # 如果有多样性约束，在原 prompt messages 后追加一条 HumanMessage 注入约束，
+        # 避免修改 prompt 模板本身（保持 KVCache 友好）。
+        if diversity_hint:
+            from langchain_core.messages import HumanMessage
+            base_messages = self.prompt.format_messages()
+            base_messages.append(HumanMessage(content=diversity_hint))
+            raw = self.llm.invoke(base_messages, **(config or {}))
+            from miletalk.core.output_patches import fix_json_output
+            profile_data = self.output_parser.invoke(fix_json_output(raw))
+        else:
+            profile_data = self.chain.invoke({}, config=config if config else None)
         
         # 第二阶段：使用真实地址替换 LLM 生成的地址
         if self.use_real_addresses:

@@ -1,0 +1,305 @@
+# benchmark/profiles.yaml
+# 此文件由 benchmark-generate-profiles 命令自动生成，请勿手动编辑。
+# 生成命令：
+#   python scripts/run_eval.py benchmark-generate-profiles --count 10 --output /Users/zhouzihao/dev/agent_memory_evaluation/data/benchmark/profiles.yaml
+#
+# tag 规范（由生成器从 user_profile 字段自动推断）：
+#   employed        - 有正式工作
+#   not_employed    - 无正式工作（全职父母/自由职业等）
+#   parent          - 有未成年孩子
+#   no_parent       - 无孩子
+#   electric        - 纯电动车
+#   fuel            - 燃油车
+#   phev            - 增程/混动车
+#   has_hometown    - 有老家城市
+
+- id: p001
+  user_profile:
+    name: 张宇航
+    gender: 男
+    age: 27
+    city: 北京
+    home_address: 中关村生命科学园（生命园路16号）
+    work_address: 华普国际大厦（朝阳门外大街19号）
+    hometown_city: 大连
+    hometown_address: 悦泰街里公寓（同兴街31-2号(中山广场地铁站B1口步行340米)）
+    child_name: null
+    child_age: null
+    child_school_type: null
+    child_school_address: null
+    music_preference: 摇滚乐与嘻哈音乐
+    driving_style: 激进，追求动力响应
+    car_model: 宝马3系
+    plate_number: 京N·B2931
+    metadata:
+      occupation: 后端开发工程师
+      family_status: 单身
+      hobbies:
+      - 健身
+      - 滑雪
+      - 数码评测
+  tags:
+  - employed
+  - no_parent
+  - fuel
+  - has_hometown
+  notes: 'auto-generated profile #1'
+- id: p002
+  user_profile:
+    name: 林婉清
+    gender: 女
+    age: 32
+    city: 上海
+    home_address: 鹤沙航城（航韵路550弄）
+    work_address: 国际金融中心（世纪大道8号(陆家嘴地铁站7号口旁)）
+    hometown_city: 杭州
+    hometown_address: 中大银泰城6号楼（东新路822号）
+    child_name: null
+    child_age: null
+    child_school_type: null
+    child_school_address: null
+    music_preference: 爵士乐和中文流行
+    driving_style: 稳健，注重行车舒适性
+    car_model: 别克君越
+    plate_number: 沪AF3928
+    metadata:
+      occupation: 外企人力资源主管
+      family_status: 已婚，无孩子
+      hobbies:
+      - 瑜伽
+      - 探店
+      - 普拉提
+  tags:
+  - employed
+  - no_parent
+  - fuel
+  - has_hometown
+  notes: 'auto-generated profile #2'
+- id: p003
+  user_profile:
+    name: 陈志强
+    gender: 男
+    age: 38
+    city: 广州
+    home_address: 百脑汇科技大厦（天河路598号(岗顶地铁站C口步行50米)）
+    work_address: 至泰广场（开创大道2399号(萝岗地铁站A口步行420米)）
+    hometown_city: 汕头
+    hometown_address: 长平海湾一城（珠城路38号）
+    child_name: 陈梓睿
+    child_age: 4
+    child_school_type: 幼儿园
+    child_school_address: 广州市天河区吉山幼儿园（东圃吉山珠吉路58号）
+    music_preference: 粤语经典流行、儿童故事音频
+    driving_style: 稳健，习惯开启强动能回收模式
+    car_model: 小鹏P7
+    plate_number: 粤AD82931
+    metadata:
+      occupation: 跨境电商运营总监
+      family_status: 已婚，育有一子（幼儿园在读）
+      daily_routine: 早晨负责送孩子去幼儿园，晚上下班后习惯在车内静坐10分钟再上楼
+  tags:
+  - employed
+  - parent
+  - electric
+  - has_hometown
+  notes: 'auto-generated profile #3'
+- id: p004
+  user_profile:
+    name: 周雅琴
+    gender: 女
+    age: 45
+    city: 深圳
+    home_address: 海天综合大厦（中心区彩田路2038号(岗厦地铁站E口步行110米)）
+    work_address: 水贝金座（贝丽北路89号(水贝地铁站B口步行420米)）
+    hometown_city: 杭州
+    hometown_address: 阿里巴巴西溪园区C区（文一西路960-1号(海创园地铁站A口步行250米)）
+    child_name: 徐梓睿
+    child_age: 10
+    child_school_type: 小学
+    child_school_address: 马田小学（马田街道薯田埔社区福前路128号）
+    music_preference: 经典粤语流行、电台广播、舒缓轻音乐
+    driving_style: 稳健，习惯开启辅助驾驶系统
+    car_model: 理想L8 Max
+    plate_number: 粤B8D529
+    metadata:
+      occupation: 三甲医院科室副主任医师
+      family_status: 已婚，育有一子（小学四年级）
+      daily_routine: 接送孩子上下学，周末带家人近郊露营
+  tags:
+  - employed
+  - parent
+  - phev
+  - has_hometown
+  notes: 'auto-generated profile #4'
+- id: p005
+  user_profile:
+    name: 赵瑞霖
+    gender: 男
+    age: 27
+    city: 成都
+    home_address: 水木光华（青羊大道16号(东坡路地铁站C口步行230米)）
+    work_address: 三利广场（天府新区天府大道南段辅路(海昌路地铁站B口步行90米)）
+    hometown_city: 西安
+    hometown_address: 叁伍壹壹TFEP文创园（漳浒寨街道三五一一社区民洁路2号）
+    child_name: null
+    child_age: null
+    child_school_type: null
+    child_school_address: null
+    music_preference: 摇滚乐和说唱音乐
+    driving_style: 激进，追求操控感
+    car_model: 宝马3系
+    plate_number: 川A·R6S88
+    metadata:
+      occupation: 游戏架构师
+      family_status: 单身
+  tags:
+  - employed
+  - no_parent
+  - fuel
+  - has_hometown
+  notes: 'auto-generated profile #5'
+- id: p006
+  user_profile:
+    name: 孙晓曼
+    gender: 女
+    age: 32
+    city: 上海
+    home_address: 万科·天空之城（徐盈路989-1号）
+    work_address: 北外滩来福士（东大名路999号(提篮桥地铁站3号口旁)）
+    hometown_city: 宜昌
+    hometown_address: 华鹏·梧桐邑（东山大道延长线和东站路交汇处）
+    child_name: null
+    child_age: null
+    child_school_type: null
+    child_school_address: null
+    music_preference: 爵士乐和华语流行歌
+    driving_style: 稳健，习惯开启自动驻车
+    car_model: 丰田凯美瑞
+    plate_number: 鄂A·M8Q27
+    metadata:
+      occupation: 三甲医院科室主治医师
+      family_status: 已婚，丁克家庭
+      hobbies:
+      - 瑜伽
+      - 烘焙
+      - 自驾周边游
+  tags:
+  - employed
+  - no_parent
+  - fuel
+  - has_hometown
+  notes: 'auto-generated profile #6'
+- id: p007
+  user_profile:
+    name: 郭德峰
+    gender: 男
+    age: 38
+    city: 广州
+    home_address: 星寰国际商业中心（侨光西路11号(海珠广场地铁站D口步行80米)）
+    work_address: 广州国际金融中心（珠江新城珠江西路5号(珠江新城地铁站C口步行80米)）
+    hometown_city: 洛阳
+    hometown_address: 华源凯旋广场（凯旋路）
+    child_name: 郭小宇
+    child_age: 4
+    child_school_type: 幼儿园
+    child_school_address: 广州荔湾爱莎国际学校（海龙路238号）
+    music_preference: 摇滚乐和有声书
+    driving_style: 稳健，习惯动能回收强模式
+    car_model: 比亚迪海豹650km四驱性能版
+    plate_number: 陕AD12688
+    metadata:
+      occupation: 软件架构师
+      family_status: 已婚，育有一子（幼儿园中班）
+  tags:
+  - employed
+  - parent
+  - fuel
+  - has_hometown
+  notes: 'auto-generated profile #7'
+- id: p008
+  user_profile:
+    name: 许慧娟
+    gender: 女
+    age: 46
+    city: 广州
+    home_address: 星寰国际商业中心（侨光西路11号(海珠广场地铁站D口步行80米)）
+    work_address: 信达金茂广场（广州大道北980号(梅花园地铁站D口步行470米)）
+    hometown_city: 扬州
+    hometown_address: 富川瑞园（扬子江南路471-7号）
+    child_name: 陆子涵
+    child_age: 10
+    child_school_type: 小学
+    child_school_address: 茅岗小学（茅岗路460号）
+    music_preference: 电台广播和怀旧经典金曲
+    driving_style: 稳健，注重平顺性，严格遵守限速
+    car_model: 理想L8
+    plate_number: 苏A8D612
+    metadata:
+      occupation: 三甲医院主任医师
+      family_status: 已婚，育有一子，目前读小学四年级
+      daily_scenario: 工作日通勤及接送孩子课外班，周末常带家人郊游
+  tags:
+  - employed
+  - parent
+  - phev
+  - has_hometown
+  notes: 'auto-generated profile #8'
+- id: p009
+  user_profile:
+    name: 陆子豪
+    gender: 男
+    age: 27
+    city: 杭州
+    home_address: 中沙金座（银沙路563号）
+    work_address: 富亿·花园中心（东锦巷与和兴路交叉口西120米）
+    hometown_city: 南京
+    hometown_address: 南京证大喜玛拉雅中心（南京南站南广场东南角）
+    child_name: null
+    child_age: null
+    child_school_type: null
+    child_school_address: null
+    music_preference: 说唱与摇滚乐
+    driving_style: 激进，追求动力反馈
+    car_model: 宝马3系
+    plate_number: 浙A7M9J2
+    metadata:
+      occupation: 资深前端开发工程师
+      family_status: 单身
+      hobbies:
+      - 健身
+      - 剧本杀
+      - 自驾游
+  tags:
+  - employed
+  - no_parent
+  - fuel
+  - has_hometown
+  notes: 'auto-generated profile #9'
+- id: p010
+  user_profile:
+    name: 吴梦瑶
+    gender: 女
+    age: 32
+    city: 成都
+    home_address: 果壳里的城（北泉路1188号）
+    work_address: 上普·财富中心（锦兴路68号附1号）
+    hometown_city: 宜宾
+    hometown_address: 白沙翡翠城（护国路）
+    child_name: null
+    child_age: null
+    child_school_type: null
+    child_school_address: null
+    music_preference: 爵士乐和华语流行
+    driving_style: 稳健，对复杂山城路况应对自如
+    car_model: 马自达CX-5
+    plate_number: 渝A6C821
+    metadata:
+      occupation: 室内设计师
+      family_status: 已婚，丁克家庭
+      hobby: 探店、摄影、自驾游
+  tags:
+  - employed
+  - no_parent
+  - fuel
+  - has_hometown
+  notes: 'auto-generated profile #10'

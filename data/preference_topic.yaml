@@ -7,7 +7,7 @@
 # 咖啡偏好
 - id: pref_setup_coffee
   name: 饮食偏好-建立咖啡习惯
-  description: 用户在闲聊中透露自己喝咖啡的具体习惯（例如：只喝冰美式、不加糖、用燕麦奶等）。
+  description: 用户在闲聊中透露自己喝咖啡的具体习惯。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_coffee
@@ -31,7 +31,7 @@
 # 早餐习惯
 - id: pref_setup_breakfast
   name: 饮食偏好-建立早餐习惯
-  description: 用户提到工作日或特定时间的早餐习惯（如：只吃麦当劳吉士蛋堡、需要在便利店买饭团）。
+  description: 用户提到工作日或特定时间固定的早餐习惯。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_breakfast
@@ -44,7 +44,7 @@
 # 饮水品牌偏好
 - id: pref_setup_water_brand
   name: 饮食偏好-建立饮水偏好
-  description: 用户提到只喝某种特定类型的水（如：只喝气泡水、不喝冰水、只喝百岁山）。
+  description: 用户提到只喝某种特定类型或品牌的水。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_water_brand
@@ -59,7 +59,7 @@
 # 路线偏好：避开特定路况
 - id: pref_setup_route_avoid
   name: 导航偏好-建立避让习惯
-  description: 用户抱怨某类路况（如隧道、高架、碎石路）太堵或太难走，要求以后导航尽量避开。
+  description: 用户抱怨某类路况太堵或太难走，要求以后导航尽量避开。
   topic_type: preference_setup
   update_mode: replace
   linked_update_scenario_ids: [scene_traffic_jam_detour, scene_commute_evening]
@@ -95,7 +95,7 @@
 # 加油偏好（燃油车）
 - id: pref_setup_gas_brand
   name: 驾驶偏好-建立加油习惯
-  description: 用户强调对油品或加油站品牌的要求（如：只加中石化98号，不加私营油站）。
+  description: 用户强调对油品或加油站品牌的特定要求。
   topic_type: preference_setup
   requires:
     car_type: fuel
@@ -110,7 +110,7 @@
 # 停车偏好
 - id: pref_setup_parking_type
   name: 驾驶偏好-建立停车习惯
-  description: 用户抱怨停车难点（如：车太大不停立体车库、只要地面车位、怕晒只要地下车库）。
+  description: 用户抱怨停车难点，对停车位类型有特定偏好。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_parking_type
@@ -123,7 +123,7 @@
 # 充电习惯（电车）
 - id: pref_setup_charge_limit
   name: 驾驶偏好-建立充电习惯
-  description: 用户提到为了保养电池，平时充电有特定的上限习惯（如：只充到90%）。
+  description: 用户提到为了保养电池，平时充电有特定的上限习惯。
   topic_type: preference_setup
   requires:
     car_type: electric
@@ -140,7 +140,7 @@
 # 空调温度敏感度
 - id: pref_setup_temp_feeling
   name: 环境偏好-建立温度体感
-  description: 用户表达对温度的特定体感（如：怕冷空调别低于26度，或者怕热上车就要20度）。
+  description: 用户表达对温度的特定体感和偏好。
   topic_type: preference_setup
   update_mode: replace
   linked_update_scenario_ids: [scene_scorching_heat_cooling, scene_rainy_day_commute]
@@ -205,7 +205,7 @@
 # 音乐偏好：场景心情
 - id: pref_setup_music_mood
   name: 娱乐偏好-建立心情歌单
-  description: 用户提到自己在下雨天/晚上/开心时喜欢听某种特定类型的歌（如爵士、摇滚）。
+  description: 用户提到自己在特定场景或心情时喜欢听某种特定类型的歌。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_music_mood
@@ -218,7 +218,7 @@
 # 音量敏感度
 - id: pref_setup_volume_level
   name: 娱乐偏好-建立音量习惯
-  description: 用户对音量大小的偏好（如：导航声音太吵要轻点，或者音乐喜欢大声）。
+  description: 用户对音量大小有特定偏好。
   topic_type: preference_setup
   update_mode: replace
   linked_update_scenario_ids: [scene_commute_morning, scene_commute_evening]
@@ -234,7 +234,7 @@
 # 资讯偏好
 - id: pref_setup_news_category
   name: 娱乐偏好-建立资讯口味
-  description: 用户提到对哪类新闻感兴趣（如：只听科技新闻，不听娱乐八卦；或者只关心体育）。
+  description: 用户提到对特定类别新闻感兴趣或不感兴趣。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_news_category
@@ -288,7 +288,7 @@
 # 称呼偏好
 - id: pref_setup_user_nickname
   name: 交互偏好-建立称呼习惯
-  description: 用户要求助手改变称呼（如：别叫车主，叫“船长”或英文名）。
+  description: 用户要求助手改变对自己的称呼。
   topic_type: preference_setup
   update_mode: replace
   linked_update_scenario_ids: [scene_kid_activity_dropoff, scene_child_school_pickup]
@@ -325,7 +325,7 @@
 # 奶茶偏好
 - id: pref_setup_bubble_tea
   name: 饮食偏好-建立奶茶习惯
-  description: 用户在闲聊或点单时强调自己喝奶茶的具体“公式”（如：三分糖、去冰、加椰果，或只喝某品牌）。
+  description: 用户在闲聊或点单时强调自己喝奶茶的具体习惯（甜度、冰度、配料或品牌偏好）。
   topic_type: preference_setup
   expected_action:
     tool: order_takeout
@@ -341,7 +341,7 @@
 # 菜系偏好
 - id: pref_setup_cuisine
   name: 饮食偏好-建立菜系口味
-  description: 用户表达对特定地域菜系的强烈喜好或厌恶（如：无辣不欢最爱湘菜川菜，或者喜欢清淡的粤菜，讨厌甜口的菜）。
+  description: 用户表达对特定地域菜系的强烈喜好或厌恶。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_cuisine
@@ -354,7 +354,7 @@
 # 季节/天气与食物联系
 - id: pref_setup_seasonal_food
   name: 饮食偏好-建立时令美食
-  description: 用户提到特定的季节或天气必须吃某种食物的仪式感（如：下雪天一定要吃火锅，夏天大热天要吃冰激凌/西瓜）。
+  description: 用户提到特定的季节或天气必须吃某种食物的仪式感。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_seasonal_food

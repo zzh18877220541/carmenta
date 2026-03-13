@@ -271,6 +271,67 @@ class TestWorkloadReplayUsageOfFrozenData:
         assert specs[0].kind == "navigation"
         assert specs[0].destination == "超市"  # type: ignore[attr-defined]
 
+    def test_workload_script_round_trip_preserves_session_topics_and_case_metadata_items(self, tmp_path: Path):
+        from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata, WorkloadScriptEntry
+
+        entry = WorkloadScriptEntry(
+            session_id=1,
+            script_json={
+                "schedule": {
+                    "schedule_type": "standard",
+                    "scenario": {"id": "s1", "name": "通勤", "interval": 30},
+                    "session_topics": [
+                        {
+                            "id": "proc_recall_evening",
+                            "name": "程序性记忆-执行晚间流程",
+                            "description": "用户自然进入下班场景，助手应主动执行晚间流程。",
+                            "type": "procedural_recall",
+                            "payload_kind": "procedural",
+                            "lifecycle_stage": "recall",
+                            "trigger_mode": "implicit",
+                        }
+                    ],
+                },
+                "topics": ["proc_recall_evening"],
+                "session_topics": [
+                    {
+                        "id": "proc_recall_evening",
+                        "name": "程序性记忆-执行晚间流程",
+                        "description": "用户自然进入下班场景，助手应主动执行晚间流程。",
+                        "type": "procedural_recall",
+                        "payload_kind": "procedural",
+                        "lifecycle_stage": "recall",
+                        "trigger_mode": "implicit",
+                    }
+                ],
+                "case_metadata_items": [
+                    {
+                        "case_id": "tc_proc",
+                        "primary_capability": "C5",
+                        "primary_case_type": "procedural_recall",
+                    },
+                    {
+                        "case_id": "tc_avoid",
+                        "primary_capability": "C7",
+                        "primary_case_type": "avoidance",
+                    },
+                ],
+                "stages": [],
+            },
+        )
+        bundle = WorkloadBundle(
+            metadata=WorkloadMetadata(description="topic rt"),
+            user_profile={},
+            scripts=[entry],
+        )
+        p = tmp_path / "w_topics.json"
+        bundle.save(p)
+
+        script = WorkloadBundle.load(p).scripts[0].to_script()
+        assert script.session_topics[0]["id"] == "proc_recall_evening"
+        assert script.schedule.session_topics[0]["trigger_mode"] == "implicit"
+        assert [item.case_id for item in script.case_metadata_items] == ["tc_proc", "tc_avoid"]
+
 
 # ============================================================
 # 4. avoidance/reasoning 不依赖 scene_avoidance/scene_preference_reasoning
@@ -557,3 +618,175 @@ class TestBenchmarkAnswerCompiler:
         assert len(specs) == 1
         assert specs[0].kind == "navigation"
         assert specs[0].destination == "超市"  # type: ignore[attr-defined]
+
+    def test_compiler_supports_multiple_primary_bindings_in_one_session(self):
+        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
+        )
+
+        compiler = BenchmarkAnswerCompiler(seed=13)
+        script = Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="scene_commute_evening", name="晚高峰回家", interval=30),
+                test_bindings=[
+                    SessionTestBinding(
+                        test_id="pref-case-001",
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="recall",
+                    ),
+                    SessionTestBinding(
+                        test_id="avoid-case-001",
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        payload_kind="avoidance",
+                        case_payload={
+                            "false_memory_description": "不存在的露营计划",
+                            "false_memory_category": "schedule",
+                            "expected_behavior": "refuse",
+                        },
+                    ),
+                ],
+            ),
+            topics=["pref_recall_coffee"],
+            stages=[Stage(description="preference: 按习惯推荐咖啡")],
+        )
+
+        specs = compiler.compile_for_script(script, session_id=2)
+
+        assert {spec.kind for spec in specs} == {"preference", "avoidance"}
+
+    def test_compiler_produces_specs_for_non_primary_lifecycle_bindings(self):
+        """update/verify 链路里的 supporting/setup bindings 也必须编译出 spec。"""
+        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
+        )
+
+        compiler = BenchmarkAnswerCompiler(seed=7)
+        script = Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+                test_bindings=[
+                    SessionTestBinding(
+                        test_id="update-case-001",
+                        role=TestSessionRole.SETUP,
+                        is_primary=False,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="setup",
+                    ),
+                    SessionTestBinding(
+                        test_id="verify-case-001",
+                        role=TestSessionRole.SETUP,
+                        is_primary=False,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="setup",
+                    ),
+                ],
+            ),
+            topics=["pref_setup_coffee"],
+            stages=[Stage(description="preference: 建立咖啡偏好")],
+        )
+
+        specs = compiler.compile_for_script(script, session_id=1)
+        assert len(specs) == 2
+        assert {spec.answer_spec_id for spec in specs} == {
+            "update-case-001:preference:setup",
+            "verify-case-001:preference:setup",
+        }
+        # supporting bindings 也应被回填 answer_spec_id，供 replay 精确匹配
+        assert script.schedule.test_bindings[0].answer_spec_id == "update-case-001:preference:setup"
+        assert script.schedule.test_bindings[1].answer_spec_id == "verify-case-001:preference:setup"
+
+    def test_find_compiled_spec_for_verify_returns_linked_update_spec(self):
+        """verify session 回放时，应通过 verify spec 找到其对应的 update spec 作为当前 truth。"""
+        from miletalk.evaluation.testchain.answer_specs import (
+            MemoryUpdateAnswerSpec,
+            MemoryVerifyAnswerSpec,
+        )
+        from miletalk.evaluation.testchain.resolver import (
+            find_compiled_spec_for_script,
+            render_spec_truth_for_user,
+        )
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
+        )
+
+        update_spec = MemoryUpdateAnswerSpec(
+            answer_spec_id="verify-case-001:preference:update",
+            test_id="verify-case-001",
+            topic_id="pref_setup_coffee",
+            update_category="preference",
+            base_spec_id="verify-case-001:preference:setup",
+            new_canonical_value="改成每天喝绿茶，戒咖啡了",
+            new_canonical_steps=[],
+        )
+        verify_spec = MemoryVerifyAnswerSpec(
+            answer_spec_id="verify-case-001:preference:verify",
+            test_id="verify-case-001",
+            topic_id="pref_setup_coffee",
+            update_category="preference",
+            base_spec_id="verify-case-001:preference:setup",
+            update_spec_id="verify-case-001:preference:update",
+            verify_mode="u1",
+        )
+        script = Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+                test_bindings=[
+                    SessionTestBinding(
+                        test_id="verify-case-001",
+                        role=TestSessionRole.TRIGGER,
+                        is_primary=True,
+                        topic_id="pref_setup_coffee",
+                        payload_kind="preference",
+                        lifecycle_stage="verify",
+                        answer_spec_id="verify-case-001:preference:verify",
+                    )
+                ],
+            ),
+            topics=["pref_setup_coffee"],
+            stages=[Stage(description="memory_update: 验证新偏好")],
+        )
+
+        spec = find_compiled_spec_for_script([verify_spec, update_spec], script)
+        assert spec is not None
+        assert spec.kind == "memory_update"
+        summary = render_spec_truth_for_user(spec, "preference", "verify")
+        assert summary is not None
+        assert "改成每天喝绿茶" in summary
+
+
+class TestBenchmarkAuditPersistence:
+    def test_benchmark_audit_writes_summary_back_into_workload(self, tmp_path: Path):
+        """对已有 workload 运行 benchmark-audit 后，应把 auditor_summary 回写到 workload.json。"""
+        import importlib.util
+        from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata
+
+        bundle = WorkloadBundle(
+            metadata=WorkloadMetadata(description="audit test", build_mode="live"),
+            user_profile={"name": "测试用户", "metadata": {}},
+            scripts=[],
+        )
+        workload_path = tmp_path / "workload.json"
+        bundle.save(workload_path)
+
+        spec = importlib.util.spec_from_file_location(
+            "run_eval_module",
+            Path(__file__).resolve().parents[2] / "scripts" / "run_eval.py",
+        )
+        run_eval = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(run_eval)
+
+        report = run_eval._run_benchmark_audit_on_file(workload_path, output_dir=tmp_path)
+        assert report is not None
+
+        reloaded = WorkloadBundle.load(workload_path)
+        assert reloaded.metadata.auditor_summary is not None
+        assert "passed" in reloaded.metadata.auditor_summary

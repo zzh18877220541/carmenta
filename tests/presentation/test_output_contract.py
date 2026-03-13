@@ -52,6 +52,21 @@ class TestRunManifest:
         assert data.get("workload_path") is None
         assert data.get("checkpoint_parent") is None
 
+    def test_manifest_with_benchmark_fields(self, tmp_path: Path):
+        om = OutputManager(base_dir=str(tmp_path), mode="run")
+        manifest_path = om.save_run_manifest(
+            run_mode="benchmark-build",
+            assistant_type="carmenta",
+            workload_path="/some/workload.json",
+            config_snapshot={"number_of_groups": 5},
+            benchmark_profile_id="p001",
+            answer_bank_version="test-bank-v1",
+        )
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        assert data["mode"] == "benchmark-build"
+        assert data["benchmark_profile_id"] == "p001"
+        assert data["answer_bank_version"] == "test-bank-v1"
+
 
 class TestWorkloadFile:
     def test_workload_file_property(self, tmp_path: Path):

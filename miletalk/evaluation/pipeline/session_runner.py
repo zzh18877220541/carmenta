@@ -40,8 +40,13 @@ from miletalk.core.amap_client import (
 from miletalk.evaluation.testchain import (
     get_test_bindings,
     get_primary_test_binding,
+    get_primary_test_bindings,
     is_trigger_stage,
     resolve_ground_truth_for_user,
+    render_spec_truth_for_user,
+    render_spec_setup_hint_for_user,
+    find_compiled_spec_for_script,
+    find_compiled_spec_for_binding,
     determine_trigger_type,
 )
 from miletalk.evaluation.pipeline.helpers import _pipeline_log, SessionContext
@@ -138,7 +143,8 @@ class SessionRunnerMixin:
         from miletalk.evaluation.testchain.resolver import get_procedural_setup_topic_id
         ctx.procedural_setup_topic_id = get_procedural_setup_topic_id(ctx.script.topics)
 
-        primary_binding = get_primary_test_binding(ctx.script)
+        primary_bindings = get_primary_test_bindings(ctx.script)
+        primary_binding = primary_bindings[0] if primary_bindings else None
         if (
             primary_binding is not None
             and getattr(primary_binding, "payload_kind", None) in {"preference", "procedural"}
@@ -148,13 +154,17 @@ class SessionRunnerMixin:
             ctx.update_setup_id = primary_binding.topic_id
             ctx.update_category = primary_binding.payload_kind
 
-        if (
-            primary_binding is not None
-            and getattr(primary_binding, "payload_kind", None) == "procedural"
-            and getattr(primary_binding, "lifecycle_stage", None) == "recall"
-            and getattr(primary_binding, "topic_id", None)
-        ):
-            proc_truth = self.answer_store.resolve_effective_truth("procedural", primary_binding.topic_id)
+        procedural_recall_binding = next(
+            (
+                binding for binding in primary_bindings
+                if getattr(binding, "payload_kind", None) == "procedural"
+                and getattr(binding, "lifecycle_stage", None) == "recall"
+                and getattr(binding, "topic_id", None)
+            ),
+            None,
+        )
+        if procedural_recall_binding is not None:
+            proc_truth = self.answer_store.resolve_effective_truth("procedural", procedural_recall_binding.topic_id)
             if proc_truth:
                 procedure_text = "\n".join([st.text for st in proc_truth.sourced_texts])
                 ctx.scenario_info["description"] += (
@@ -322,36 +332,67 @@ class SessionRunnerMixin:
         return assistant_turn, response
     
     def _detect_trigger_and_accumulate(self, ctx: SessionContext, _current_stage_str, assistant_turn: Turn) -> None:
-        """用户记忆反馈：检测 trigger_turn 并累积正确记忆"""
-        if not self.answer_store or not _current_stage_str:
+        """用户记忆反馈：检测 trigger_turn 并累积正确记忆。
+
+        在 workload replay 模式下，answer_store 已从 workload bundle 恢复，
+        同时也可以通过 compiled spec 提供回退（answer_store 无对应记录时）。
+        """
+        has_answer_store = bool(self.answer_store)
+        has_compiled_specs = bool(getattr(self, "_compiled_answer_specs", None))
+        if not has_answer_store and not has_compiled_specs:
             return
-        if is_trigger_stage(
-            stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
-            script_topics=ctx.script.topics,
-            schedule_type=ctx.schedule.schedule_type,
-            primary_binding=get_primary_test_binding(ctx.script),
-        ):
-            if _current_stage_str.strip().startswith(PROCEDURAL_IMPLICIT_PREFIX):
+        if not _current_stage_str:
+            return
+        for primary_binding in get_primary_test_bindings(ctx.script):
+            if not is_trigger_stage(
+                stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
+                script_topics=ctx.script.topics,
+                schedule_type=ctx.schedule.schedule_type,
+                primary_binding=primary_binding,
+            ):
+                continue
+            if (
+                _current_stage_str.strip().startswith(PROCEDURAL_IMPLICIT_PREFIX)
+                and getattr(primary_binding, "trigger_mode", None) == "implicit"
+            ):
                 _pipeline_log(
                     f"procedural_implicit 阶段 (turn={ctx.turn_id})：跳过 confirmed_memories（防止信息泄露）",
                     "detail",
                 )
-                return
-            
-            ground_truth_summary = resolve_ground_truth_for_user(
-                answer_store=self.answer_store, script=ctx.script,
-            )
+                continue
+
+            ground_truth_summary = None
+            if has_answer_store:
+                ground_truth_summary = resolve_ground_truth_for_user(
+                    answer_store=self.answer_store,
+                    script=ctx.script,
+                    binding=primary_binding,
+                )
+            if not ground_truth_summary and has_compiled_specs:
+                payload_kind = getattr(primary_binding, "payload_kind", None)
+                lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
+                spec = find_compiled_spec_for_binding(self._compiled_answer_specs, primary_binding)
+                ground_truth_summary = render_spec_truth_for_user(spec, payload_kind, lifecycle_stage)
+                if ground_truth_summary:
+                    _pipeline_log(
+                        f"trigger stage (turn={ctx.turn_id})：answer_store 无记录，回退至 compiled spec 提供 ground_truth",
+                        "detail",
+                    )
+
             if ground_truth_summary:
                 trigger_type = determine_trigger_type(
                     _current_stage_str, ctx.scenario_id_for_trigger, ctx.schedule.schedule_type,
                 )
                 ctx.confirmed_memories.append({
-                    "trigger_type": trigger_type, "stage_description": _current_stage_str,
+                    "trigger_type": trigger_type,
+                    "test_id": getattr(primary_binding, "test_id", None),
+                    "stage_description": _current_stage_str,
                     "ground_truth_summary": ground_truth_summary,
-                    "assistant_response": assistant_turn.text or "", "turn_id": ctx.turn_id,
+                    "assistant_response": assistant_turn.text or "",
+                    "turn_id": ctx.turn_id,
                 })
                 _pipeline_log(
-                    f"用户记忆反馈：检测到 trigger_turn (turn={ctx.turn_id}, type={trigger_type})，"
+                    f"用户记忆反馈：检测到 trigger_turn (turn={ctx.turn_id}, type={trigger_type}, test_id={getattr(primary_binding, 'test_id', None)})，"
                     f"已累积 {len(ctx.confirmed_memories)} 条正确记忆", "detail",
                 )
     
@@ -440,6 +481,67 @@ class SessionRunnerMixin:
                 formatter=self.formatter, callbacks=manager_callbacks,
             )
     
+    def _inject_setup_spec_hint(self, ctx: SessionContext, current_stage: str) -> None:
+        """workload replay 模式下，在 setup/pre_memories 阶段起点注入 canonical 提示到 confirmed_memories。
+
+        触发条件：
+        1. 处于 workload replay 模式（self._workload_path 不为空）
+        2. 当前 turn 是该阶段的第一轮（stage_start_turn_index == 当前 turns 数量）
+        3. 当前 stage 属于 setup 类型（preference:/procedural:/pre_memories:）
+        4. 存在对应的 CompiledAnswerSpec
+        5. 该 spec 对应的 setup hint 尚未注入（避免同一 stage 重复注入）
+
+        注入后 hint 会保留在 confirmed_memories 中，供当前及后续 turn 的用户 agent 参考。
+        """
+        if not getattr(self, "_workload_path", None):
+            return
+
+        has_compiled_specs = bool(getattr(self, "_compiled_answer_specs", None))
+        if not has_compiled_specs:
+            return
+
+        # 只在阶段起点注入（避免每 turn 重复添加）
+        if ctx.stage_start_turn_index != len(ctx.session.turns):
+            return
+
+        s = current_stage.strip()
+        is_setup_stage = (
+            s.startswith(PRE_MEMORIES_PREFIX)
+            or s.startswith(PREFERENCE_PREFIX)
+            or s.startswith(PROCEDURAL_PREFIX)
+        )
+        if not is_setup_stage:
+            return
+
+        spec = find_compiled_spec_for_script(self._compiled_answer_specs, ctx.script)
+        if spec is None:
+            return
+
+        hint = render_spec_setup_hint_for_user(spec)
+        if not hint:
+            return
+
+        # 防止重复注入同一 spec
+        already_injected = any(
+            entry.get("trigger_type") == "setup_spec_hint"
+            and entry.get("stage_description") == current_stage
+            for entry in ctx.confirmed_memories
+        )
+        if already_injected:
+            return
+
+        ctx.confirmed_memories.append({
+            "trigger_type": "setup_spec_hint",
+            "stage_description": current_stage,
+            "ground_truth_summary": hint,
+            "assistant_response": "",
+            "turn_id": ctx.turn_id,
+        })
+        _pipeline_log(
+            f"setup_spec_hint 注入 (turn={ctx.turn_id}, stage={current_stage[:40]}): {hint[:80]}",
+            "detail",
+        )
+
     def _flush_answers(self, ctx: SessionContext) -> None:
         """Session 结束时 flush 未保存的答案"""
         if not self.answer_store:
@@ -479,7 +581,11 @@ class SessionRunnerMixin:
             user_stage = current_stage
             if stage_obj and stage_obj.user_description:
                 user_stage = stage_obj.user_description
-            
+
+            # workload replay 模式：在 setup 阶段起点注入 canonical 答案提示到 confirmed_memories，
+            # 确保用户 agent 说出与 CompiledAnswerSpec 一致的内容。
+            self._inject_setup_spec_hint(ctx, current_stage)
+
             _cb = lambda name: [self.callback_factory.create(name, session_id=session_id, turn_id=ctx.turn_id)] if self.callback_factory and self.callback_factory.enabled else None
             user_callbacks = _cb("user")
             assistant_callbacks = _cb("assistant")

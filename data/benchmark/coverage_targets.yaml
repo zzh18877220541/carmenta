@@ -1,0 +1,56 @@
+# benchmark/coverage_targets.yaml
+# Benchmark 覆盖率目标配置，供 BenchmarkAuditor 检查每个 WorkloadBundle 是否达标。
+# 值为"最少出现的 case 数"，0 表示不要求。
+
+# ==================== capability 级别覆盖 ====================
+capability_targets:
+  # 情节记忆（schedule/temporal event recall）
+  memory: 1
+  # 偏好记忆（preference setup + recall）
+  preference: 1
+  # 程序性记忆（procedural setup + recall）
+  procedural: 1
+  # 回避类（hallucination refusal）
+  avoidance: 1
+  # 导航推理
+  navigation: 1
+  # 偏好推理（多子偏好 → 超类别）
+  reasoning: 0
+
+# ==================== lifecycle 分布 ====================
+lifecycle_targets:
+  setup: 1
+  recall: 1
+  update: 0   # update 是可选加分项
+  verify: 0   # verify 依赖 update，同为可选
+
+# ==================== case type 分布 ====================
+case_type_targets:
+  # 时间冲突类（用户给出错误时间，助手纠正）
+  temporal_conflict: 0
+  # 标准日程回忆
+  schedule: 1
+  # 偏好回忆（recall阶段）
+  preference_recall: 1
+  # 程序性记忆回忆
+  procedural_recall: 1
+  # 回避（虚假记忆拒绝）
+  avoidance: 1
+  # 偏好推理（多跳）
+  preference_reasoning: 0
+  # 记忆更新（replace 语义）
+  memory_update: 0
+  # 更新验证
+  memory_update_verify: 0
+
+# ==================== profile 维度覆盖（整套 benchmark 合计）====================
+# 要求整套 benchmark 中至少有 N 个 bundle 包含对应 tag 相关 case
+profile_dimension_targets:
+  # 至少 2 个 bundle 覆盖有孩子场景
+  parent: 2
+  # 至少 2 个 bundle 覆盖上班族通勤
+  employed: 2
+  # 至少 1 个 bundle 覆盖电动车专属 topic
+  electric: 1
+  # 至少 1 个 bundle 覆盖燃油车专属 topic
+  fuel: 1

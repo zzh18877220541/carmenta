@@ -1,0 +1,158 @@
+"""
+tests/evaluation/test_benchmark_auditor.py
+BenchmarkAuditor 单元测试 — hard validation 与 coverage report。
+"""
+from __future__ import annotations
+
+import pytest
+
+from miletalk.evaluation.benchmark.auditor import BenchmarkAuditor
+from miletalk.evaluation.benchmark.schema import AuditorReport, CoverageTargets
+
+
+class _MinimalBundle:
+    """最小 mock bundle，供无 WorkloadBundle 依赖的单元测试使用。"""
+
+    class Meta:
+        build_mode: str = "benchmark_build"
+        benchmark_profile_id: str = "p001"
+
+    def __init__(self, *, profile_id="p001", build_mode="benchmark_build",
+                 answer_specs=None, test_cases=None, scripts=None):
+        self.metadata = type("Meta", (), {
+            "build_mode": build_mode,
+            "benchmark_profile_id": profile_id,
+        })()
+        self.answer_specs = answer_specs or []
+        self.test_cases = test_cases or []
+        self.scripts = scripts or []
+
+
+class TestBenchmarkAuditorInstantiation:
+    def test_instantiate_with_default_targets(self):
+        auditor = BenchmarkAuditor()
+        assert auditor._targets is not None
+        assert "preference" in auditor._targets.capability_targets
+
+    def test_instantiate_with_custom_targets(self):
+        targets = CoverageTargets(capability_targets={"preference": 2})
+        auditor = BenchmarkAuditor(coverage_targets=targets)
+        assert auditor._targets.capability_targets["preference"] == 2
+
+
+class TestBenchmarkAuditorAudit:
+    def test_empty_bundle_with_no_errors_on_live_mode(self):
+        """live mode bundle 无 benchmark_profile_id 不报 profile 错误"""
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id=None, build_mode="live")
+        report = auditor.audit(bundle)
+        assert isinstance(report, AuditorReport)
+        # live mode 下不检查 benchmark_profile_id
+        profile_errors = [e for e in report.validation_errors if "profile" in e.rule.lower()]
+        assert len(profile_errors) == 0
+
+    def test_benchmark_build_missing_profile_id(self):
+        """benchmark_build mode 但没有 profile_id，应报 profile_id_missing 错误"""
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id=None, build_mode="benchmark_build")
+        report = auditor.audit(bundle)
+        rules = [e.rule for e in report.validation_errors]
+        assert "benchmark_profile_id_missing" in rules
+
+    def test_benchmark_build_nonexistent_profile(self):
+        """指定了不存在的 profile_id，应报 not_found 错误"""
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id="p999", build_mode="benchmark_build")
+        report = auditor.audit(bundle)
+        rules = [e.rule for e in report.validation_errors]
+        assert "benchmark_profile_not_found" in rules
+
+    def test_valid_profile_no_profile_errors(self, tmp_path):
+        """合法 profile_id + build_mode，无 profile 相关 errors。用临时 profile 文件。"""
+        import yaml
+        from miletalk.evaluation.benchmark.profiles import ProfileRegistry, infer_tags_from_profile
+        # 写入一个最小 profiles.yaml
+        p = tmp_path / "profiles.yaml"
+        entry = {
+            "id": "p001",
+            "user_profile": {
+                "name": "测试", "gender": "男", "home_address": "某地",
+                "car_model": "宝马", "metadata": {},
+            },
+            "tags": ["fuel", "no_parent", "employed"],
+        }
+        p.write_text(yaml.dump([entry], allow_unicode=True), encoding="utf-8")
+
+        # Monkeypatch get_benchmark_profile 使用临时文件
+        import miletalk.evaluation.benchmark.profiles as _profiles_mod
+        import miletalk.evaluation.benchmark.auditor as _auditor_mod
+        reg = ProfileRegistry(path=p)
+        original_fn = _profiles_mod.get_benchmark_profile
+        _profiles_mod.get_benchmark_profile = reg.get
+        _auditor_mod.get_benchmark_profile = reg.get
+        try:
+            auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+            bundle = _MinimalBundle(profile_id="p001", build_mode="benchmark_build")
+            report = auditor.audit(bundle)
+            profile_errors = [e for e in report.validation_errors
+                              if e.rule in ("benchmark_profile_id_missing", "benchmark_profile_not_found")]
+            assert len(profile_errors) == 0
+        finally:
+            _profiles_mod.get_benchmark_profile = original_fn
+            _auditor_mod.get_benchmark_profile = original_fn
+
+    def test_coverage_report_empty_specs(self):
+        """无 answer_specs 时 coverage report 全零"""
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id="p001", build_mode="benchmark_build")
+        report = auditor.audit(bundle)
+        assert report.coverage.total_cases == 0
+        assert report.coverage.capability_counts == {}
+
+    def test_passed_true_when_no_errors(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id="p001", build_mode="live", answer_specs=[])
+        report = auditor.audit(bundle)
+        assert report.passed is True
+
+    def test_passed_false_when_errors(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id=None, build_mode="benchmark_build")
+        report = auditor.audit(bundle)
+        assert report.passed is False
+
+
+class TestBenchmarkAuditorCoverage:
+    def test_coverage_targets_gaps_detected(self):
+        """capability_targets 设了 preference=5，但 bundle 为空，应有 gap"""
+        targets = CoverageTargets(capability_targets={"preference": 5})
+        auditor = BenchmarkAuditor(coverage_targets=targets)
+        bundle = _MinimalBundle(profile_id="p001", build_mode="live")
+        report = auditor.audit(bundle)
+        assert "capability:preference" in report.coverage.target_gaps
+
+    def test_no_gaps_when_target_zero(self):
+        """target=0 的项不应产生 gap"""
+        targets = CoverageTargets(capability_targets={"preference": 0})
+        auditor = BenchmarkAuditor(coverage_targets=targets)
+        bundle = _MinimalBundle(profile_id="p001", build_mode="live")
+        report = auditor.audit(bundle)
+        assert "capability:preference" not in report.coverage.target_gaps
+
+
+class TestBenchmarkAuditorMarkdown:
+    def test_render_markdown_has_required_sections(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id="p001", build_mode="live")
+        report = auditor.audit(bundle)
+        md = auditor._render_markdown(report)
+        assert "# BenchmarkAuditor Report" in md
+        assert "Coverage Report" in md
+        assert "Capability Distribution" in md
+
+    def test_render_markdown_passed_indicator(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id="p001", build_mode="live")
+        report = auditor.audit(bundle)
+        md = auditor._render_markdown(report)
+        assert "✅" in md or "❌" in md

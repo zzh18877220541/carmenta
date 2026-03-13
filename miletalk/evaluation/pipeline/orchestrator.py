@@ -106,6 +106,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         self.memory_tracker = None
         self._checkpoint_config: Dict[str, Any] = {}
         self._workload_path: Optional[str] = None
+        self._benchmark_profile_id: Optional[str] = None
         self._navigation_waypoints_filled: bool = False
         self._test_registry = TestCaseRegistry()
         self._history_sync_state: Optional[HistorySyncState] = None  # set in run()
@@ -176,6 +177,9 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         effective_config = self._checkpoint_config if config is None else config
 
         _hist = self._history_sync_state
+        # 序列化 compiled_answer_specs -> List[Dict]
+        from miletalk.evaluation.testchain.answer_specs import serialize_answer_specs as _ser_specs
+        compiled_specs_raw = list(_ser_specs(self._compiled_answer_specs))
         return snapshot_pipeline_state(
             user_profile=user_profile,
             conversation=conversation,
@@ -196,6 +200,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
             current_session_id=current_session_id,
             current_turn_id=current_turn_id,
             current_script=current_script,
+            answer_specs=compiled_specs_raw,
         )
 
     @staticmethod
@@ -221,13 +226,29 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
     # Benchmark Answer Compiler 辅助
     # ------------------------------------------------------------------
 
-    def _compile_and_store_answer_specs(self, script, session_id: int) -> None:
+    def _compile_and_store_answer_specs(self, script, session_id: int, user_profile=None) -> None:
         """为已物化的 script 编译 CompiledAnswerSpec 并追加到 _compiled_answer_specs。"""
         try:
             from miletalk.evaluation.testchain.answer_compiler import get_benchmark_compiler
             compiler = get_benchmark_compiler()
-            new_specs = compiler.compile_for_script(script, session_id)
+            new_specs = compiler.compile_for_script(script, session_id, user_profile=user_profile)
             self._compiled_answer_specs.extend(new_specs)
+
+            if new_specs:
+                for binding in get_test_bindings(script):
+                    test_id = getattr(binding, "test_id", None)
+                    answer_spec_id = getattr(binding, "answer_spec_id", None)
+                    if not test_id or not answer_spec_id:
+                        continue
+                    test_case = self._test_registry.cases.get(test_id)
+                    if test_case is not None and answer_spec_id not in test_case.answer_spec_ids:
+                        test_case.answer_spec_ids.append(answer_spec_id)
+
+                # compile_for_script 可能回填 binding.answer_spec_id；同步刷新 scripts archive。
+                self._scripts_archive[str(session_id)] = script.model_dump(
+                    mode="json", serialize_as_any=True
+                )
+
             if new_specs and self.enable_console:
                 kinds = [s.kind for s in new_specs]
                 _pipeline_log(f"[AnswerCompiler] Session {session_id}: 编译 {len(new_specs)} specs {kinds}", "detail")
@@ -326,6 +347,14 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
             scheduler_cases = getattr(script_schedule_factory, "test_cases", {})
             test_cases_snapshot = list(scheduler_cases.values())
 
+        answer_bank_version = None
+        if self._benchmark_profile_id:
+            try:
+                from miletalk.evaluation.benchmark.answer_bank import get_answer_bank_version
+                answer_bank_version = get_answer_bank_version()
+            except Exception:
+                answer_bank_version = None
+
         bundle = WorkloadBundle.from_pipeline(
             user_profile=user_profile,
             scripts_by_session=scripts_by_session,
@@ -336,6 +365,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
             test_cases=test_cases_snapshot,
             answer_specs=list(self._compiled_answer_specs),
             description=f"Auto-generated workload with {number_of_groups} sessions",
+            answer_bank_version=answer_bank_version,
         )
 
         workload_file = self.output_manager.save_workload(bundle)
@@ -408,6 +438,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         enable_checkpoint,
         checkpoint_interval,
         skip_profile_generation=False,
+        benchmark_profile_id: Optional[str] = None,
     ):
         """初始化或从 checkpoint 恢复用户档案和对话"""
         user_profile = None
@@ -452,6 +483,16 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                         metadata=fact_dict.get("metadata", {}),
                     )
                     self._history_sync_state._canonical_records[rec.id] = rec
+            # 恢复 compiled answer specs（字段名 answer_specs）
+            compiled_specs_raw = getattr(state, "answer_specs", None) or []
+            if compiled_specs_raw:
+                try:
+                    from miletalk.evaluation.testchain.answer_specs import deserialize_answer_specs
+                    self._compiled_answer_specs = list(deserialize_answer_specs(compiled_specs_raw))
+                    if self.enable_console:
+                        print(f"📂 [Checkpoint] 已恢复 {len(self._compiled_answer_specs)} 条 compiled answer specs")
+                except Exception as e:
+                    _pipeline_log(f"[Checkpoint] compiled answer specs 恢复失败（跳过）: {e}", "warning")
             if self.enable_console:
                 print(f"📂 [Checkpoint] 已恢复 {sessions_completed} 个会话")
                 print(f"📂 [Checkpoint] 从会话 {start_session_id} 继续")
@@ -471,21 +512,43 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                     if self.enable_console:
                         print(f"⚠️  [评估准备] 清理失败（可忽略）: {e}")
             if not skip_profile_generation:
-                profile_callbacks = (
-                    [self.callback_factory.create("profile_generator", session_id=0)]
-                    if self.callback_factory and self.callback_factory.enabled
-                    else None
-                )
-                user_profile = profile_generator.generate_profile(
-                    callbacks=profile_callbacks, formatter=self.formatter,
-                )
-                if self.formatter:
+                # 优先级：benchmark_profile_id > online profile generation
+                if benchmark_profile_id:
+                    user_profile = self._load_benchmark_profile(benchmark_profile_id)
+                else:
+                    profile_callbacks = (
+                        [self.callback_factory.create("profile_generator", session_id=0)]
+                        if self.callback_factory and self.callback_factory.enabled
+                        else None
+                    )
+                    user_profile = profile_generator.generate_profile(
+                        callbacks=profile_callbacks, formatter=self.formatter,
+                    )
+                if self.formatter and user_profile:
                     self.formatter.user_profile_display(user_profile)
 
         if self.output_manager and user_profile:
             self.output_manager.save_user_profile(user_profile)
 
         return user_profile, conversation, sessions_completed, start_session_id
+
+    def _load_benchmark_profile(self, benchmark_profile_id: str) -> "UserProfile":
+        """从 benchmark profile registry 加载冻结 profile，并注入 benchmark_profile_id。"""
+        from miletalk.evaluation.benchmark.profiles import get_benchmark_profile
+        bp = get_benchmark_profile(benchmark_profile_id)
+        if bp is None:
+            raise ValueError(
+                f"[BenchmarkProfile] 找不到 profile_id='{benchmark_profile_id}'。"
+                f"请检查 data/benchmark/profiles.yaml。"
+            )
+        profile_dict = bp.to_user_profile_dict(inject_profile_id=True)
+        user_profile = UserProfile.model_validate(profile_dict)
+        if self.enable_console:
+            print(
+                f"🗂️  [Benchmark] 加载固定 profile: {benchmark_profile_id} "
+                f"({user_profile.name} / {user_profile.city})"
+            )
+        return user_profile
 
     # ------------------------------------------------------------------
     # Session 后处理
@@ -529,6 +592,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                     formatter=self.formatter,
                     reasoning_max_length=review_reasoning_max_length,
                     answer_store=self.answer_store,
+                    compiled_specs=self._compiled_answer_specs or None,
                 )
                 scenario_name = "未知场景"
                 if session.script and session.script.schedule:
@@ -578,23 +642,28 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         if session.script and review_results.get(session_id):
             review_data = review_results[session_id]
             if "error" not in review_data:
-                case_score = self.scorer.score_session(
+                case_scores = self.scorer.score_session_cases(
                     session_id=session_id,
                     script=session.script,
                     review_result=review_data,
                 )
-                if case_score is not None:
+                if case_scores:
+                    review_data["case_scores"] = [
+                        score.model_dump(mode="json") for score in case_scores
+                    ]
+                    case_score = case_scores[0]
                     review_data["primary_capability"] = case_score.primary_capability
                     review_data["primary_case_type"] = case_score.primary_case_type
                     review_data["case_id"] = case_score.case_id
-                if case_score and self.enable_console:
-                    cap = case_score.primary_capability
-                    score_str = (
-                        f"{case_score.per_case_score:.2f}"
-                        if case_score.per_case_score is not None
-                        else "N/A"
-                    )
-                    _pipeline_log(f"Case Score: {case_score.case_id} [{cap}] = {score_str}", "detail")
+                if case_scores and self.enable_console:
+                    for case_score in case_scores:
+                        cap = case_score.primary_capability
+                        score_str = (
+                            f"{case_score.per_case_score:.2f}"
+                            if case_score.per_case_score is not None
+                            else "N/A"
+                        )
+                        _pipeline_log(f"Case Score: {case_score.case_id} [{cap}] = {score_str}", "detail")
 
         if self.formatter:
             _user_chars = _assistant_chars = 0
@@ -668,9 +737,11 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         rewind_target: Optional[Tuple[int, int]] = None,
         workload_path: Optional[str] = None,
         workload_only: bool = False,
+        benchmark_profile_id: Optional[str] = None,
     ) -> PipelineResult:
         """运行评估流水线"""
         self._workload_path = workload_path
+        self._benchmark_profile_id = benchmark_profile_id
 
         if workload_only:
             enable_checkpoint = False
@@ -724,6 +795,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
             enable_checkpoint,
             checkpoint_interval,
             skip_profile_generation=bool(workload_path),
+            benchmark_profile_id=benchmark_profile_id,
         )
 
         if checkpoint_manager and enable_checkpoint:
@@ -742,6 +814,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                 "topic_counts": topic_counts,
                 "assistant_type": self.assistant.assistant_type,
                 "workload_path": workload_path,
+                "benchmark_profile_id": benchmark_profile_id,
             }
             self._checkpoint_config = config
             snapshot = self._build_pipeline_state_snapshot(
@@ -1119,8 +1192,8 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                 canonical_record = _extract_canonical_nav_fact(script, session_id)
                 history_sync_state.notify_script_ready(canonical_record)
 
-                # 编译 benchmark answer specs
-                self._compile_and_store_answer_specs(script, session_id)
+                # 编译 benchmark answer specs（传入 user_profile 以支持 profile-aware 候选过滤）
+                self._compile_and_store_answer_specs(script, session_id, user_profile=user_profile)
 
                 collected_count += 1
 
@@ -1194,17 +1267,21 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                         for ll in loc_lines:
                             print(ll)
 
-                    binding_tags = []
-                    for b in getattr(script, "test_bindings", []) or []:
-                        tag = (
-                            f"{b.payload_kind}:{b.lifecycle_stage}"
-                            if b.lifecycle_stage
-                            else b.payload_kind
-                        )
-                        if tag and tag not in binding_tags:
-                            binding_tags.append(tag)
-                    if binding_tags:
-                        print(f"  🔗 测试绑定: {', '.join(binding_tags)}")
+                    bindings_list = getattr(script, "test_bindings", None) or []
+                    if bindings_list:
+                        print(f"  🔗 测试绑定 ({len(bindings_list)} 条):")
+                        for b in bindings_list:
+                            role = getattr(b, "role", "") or ""
+                            pk = getattr(b, "payload_kind", "") or ""
+                            stage = getattr(b, "lifecycle_stage", "") or ""
+                            is_primary = getattr(b, "is_primary", False)
+                            tid = getattr(b, "test_id", "") or ""
+                            trigger_mode = getattr(b, "trigger_mode", "") or ""
+                            stage_str = f":{stage}" if stage else ""
+                            primary_str = " [主]" if is_primary else ""
+                            trigger_str = f" trigger_mode={trigger_mode}" if trigger_mode else ""
+                            tid_short = f"…{tid[-24:]}" if len(tid) > 26 else tid
+                            print(f"     [{role}] {pk}{stage_str}{primary_str}{trigger_str}  {tid_short}")
 
                     print(divider)
 
@@ -1276,7 +1353,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                         history_sync_state.notify_script_ready(canonical_record)
 
                         # 编译 benchmark answer specs（live 与 workload_only 共用同一路径）
-                        self._compile_and_store_answer_specs(script, session_id)
+                        self._compile_and_store_answer_specs(script, session_id, user_profile=user_profile)
 
                     session = self.generate_session(
                         script=script,
@@ -1458,6 +1535,7 @@ def generate_pipeline(
     rewind_target: Optional[Tuple[int, int]] = None,
     workload_path: Optional[str] = None,
     workload_only: bool = False,
+    benchmark_profile_id: Optional[str] = None,
 ) -> Tuple[Conversation, UserProfile]:
     """并行流水线主入口（向后兼容）"""
     is_carmenta = assistant_type == AssistantType.CARMENTA
@@ -1504,6 +1582,7 @@ def generate_pipeline(
         rewind_target=rewind_target,
         workload_path=workload_path,
         workload_only=workload_only,
+        benchmark_profile_id=benchmark_profile_id,
     )
 
     return result.conversation, result.user_profile

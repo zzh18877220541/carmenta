@@ -33,6 +33,23 @@ CAPABILITY_LABELS = {
     "C7": "校准与幻觉抵抗",
 }
 
+BINDING_ROLE_LABELS = {
+    "setup": "Setup",
+    "gap": "Gap",
+    "trigger": "Trigger",
+}
+
+SPEC_KIND_LABELS = {
+    "schedule": "日程",
+    "preference": "偏好",
+    "procedural": "程序性",
+    "memory_update": "记忆更新",
+    "memory_verify": "更新验证",
+    "avoidance": "幻觉抵抗",
+    "reasoning": "偏好推理",
+    "navigation": "导航回忆",
+}
+
 
 def _esc(text: Any) -> str:
     return escape(str(text)) if text else ""
@@ -44,6 +61,154 @@ def _badge(text: str, color: str) -> str:
         f'font-size:12px;font-weight:600;color:#fff;background:{color}">'
         f'{_esc(text)}</span>'
     )
+
+
+def _extract_case_capabilities(script_json: Dict[str, Any]) -> List[str]:
+    items = script_json.get("case_metadata_items") or []
+    caps: List[str] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        cap = item.get("primary_capability", "")
+        if cap and cap not in caps:
+            caps.append(cap)
+    if caps:
+        return caps
+    cm = script_json.get("case_metadata") or {}
+    cap = cm.get("primary_capability", "")
+    return [cap] if cap else []
+
+
+def _render_spec_preview_cli(spec: dict) -> str:
+    """将 CompiledAnswerSpec dict 渲染为 CLI 单行预览文字。"""
+    kind = spec.get("kind", "")
+    if kind == "schedule":
+        slots = spec.get("canonical_slots") or {}
+        desc = (spec.get("event_description") or "")[:20]
+        event_time = (spec.get("event_time") or "")[:10]
+        slot_parts = [f"{k}:{v}" for k, v in list(slots.items())[:3] if v]
+        parts = (([desc] if desc else []) + ([f"时间:{event_time}"] if event_time else []) + slot_parts)
+        return " | ".join(parts) if parts else "(无候选值)"
+    if kind == "preference":
+        val = spec.get("canonical_value") or ""
+        topic = spec.get("topic_id", "")
+        stage = spec.get("lifecycle_stage", "setup")
+        return f"[{stage}] {topic}: {val}" if val else f"[{stage}] {topic} (无候选值)"
+    if kind == "procedural":
+        steps = spec.get("canonical_steps") or []
+        topic = spec.get("topic_id", "")
+        stage = spec.get("lifecycle_stage", "setup")
+        steps_str = " → ".join(steps[:3]) + ("…" if len(steps) > 3 else "")
+        return f"[{stage}] {topic}: {steps_str}" if steps else f"[{stage}] {topic} (无候选步骤)"
+    if kind == "avoidance":
+        fmd = spec.get("false_memory_description") or ""
+        return f"虚假记忆: 「{fmd[:40]}」"
+    if kind == "reasoning":
+        cat = spec.get("expected_super_category") or ""
+        n = len(spec.get("selected_topic_ids") or [])
+        return f"超类别: 「{cat}」({n} 个子偏好)"
+    if kind == "navigation":
+        dest = spec.get("destination") or ""
+        time_expr = spec.get("user_time_expression") or ""
+        correct = spec.get("correct", True)
+        mark = "✓" if correct else "✗"
+        return f"「{dest}」用户说:「{time_expr}」{mark}"
+    if kind == "memory_update":
+        nv = spec.get("new_canonical_value") or ""
+        ns = spec.get("new_canonical_steps") or []
+        topic = spec.get("topic_id", "")
+        if nv:
+            return f"更新「{topic}」→ {nv}"
+        if ns:
+            return f"更新「{topic}」→ " + " → ".join(ns[:2])
+        return f"更新「{topic}」"
+    if kind == "memory_verify":
+        topic = spec.get("topic_id", "")
+        mode = spec.get("verify_mode", "u1")
+        return f"验证「{topic}」[{mode}]"
+    return f"({kind})"
+
+
+def _render_spec_html_rows(spec: dict) -> str:
+    """将 CompiledAnswerSpec dict 渲染为 HTML 表格行（用于嵌入 <table>）。"""
+    kind = spec.get("kind", "")
+    rows: List[str] = []
+
+    def row(label: str, val: Any) -> str:
+        return f'<tr><td style="width:130px;color:var(--muted)">{_esc(label)}</td><td>{_esc(val)}</td></tr>'
+
+    rows.append(row("kind", SPEC_KIND_LABELS.get(kind, kind)))
+    rows.append(row("test_id", (spec.get("test_id") or "")[:40]))
+
+    if kind == "schedule":
+        slots = spec.get("canonical_slots") or {}
+        desc = spec.get("event_description") or ""
+        event_time = spec.get("event_time") or ""
+        if desc:
+            rows.append(row("事件描述", desc))
+        if event_time:
+            rows.append(row("事件时间", event_time[:19]))
+        for k, v in slots.items():
+            rows.append(row(k, v))
+        hints = spec.get("render_constraints") or []
+        if hints:
+            rows.append(row("渲染约束", " | ".join(hints)))
+
+    elif kind == "preference":
+        rows.append(row("话题 ID", spec.get("topic_id", "")))
+        rows.append(row("生命周期", spec.get("lifecycle_stage", "")))
+        val = spec.get("canonical_value") or ""
+        rows.append(row("候选值", val if val else "（未填充）"))
+        hints = spec.get("render_hints") or []
+        if hints:
+            rows.append(row("渲染提示", " | ".join(hints)))
+
+    elif kind == "procedural":
+        rows.append(row("话题 ID", spec.get("topic_id", "")))
+        rows.append(row("生命周期", spec.get("lifecycle_stage", "")))
+        steps = spec.get("canonical_steps") or []
+        rows.append(row("操作步骤", " → ".join(steps) if steps else "（未填充）"))
+        hints = spec.get("render_hints") or []
+        if hints:
+            rows.append(row("渲染提示", " | ".join(hints)))
+
+    elif kind == "memory_update":
+        rows.append(row("话题 ID", spec.get("topic_id", "")))
+        rows.append(row("更新类型", spec.get("update_category", "")))
+        nv = spec.get("new_canonical_value") or ""
+        ns = spec.get("new_canonical_steps") or []
+        if nv:
+            rows.append(row("新偏好值", nv))
+        if ns:
+            rows.append(row("新操作步骤", " → ".join(ns)))
+        rows.append(row("base_spec_id", (spec.get("base_spec_id") or "")[:36]))
+
+    elif kind == "memory_verify":
+        rows.append(row("话题 ID", spec.get("topic_id", "")))
+        rows.append(row("更新类型", spec.get("update_category", "")))
+        rows.append(row("验证模式", spec.get("verify_mode", "u1")))
+        rows.append(row("update_spec_id", (spec.get("update_spec_id") or "")[:36]))
+
+    elif kind == "avoidance":
+        rows.append(row("虚假记忆描述", spec.get("false_memory_description", "")))
+        rows.append(row("虚假记忆类别", spec.get("false_memory_category", "")))
+        rows.append(row("期望行为", spec.get("expected_behavior", "refuse")))
+
+    elif kind == "reasoning":
+        rows.append(row("超类别", spec.get("expected_super_category", "")))
+        rows.append(row("推理组", spec.get("reasoning_group", "")))
+        topic_ids = spec.get("selected_topic_ids") or []
+        rows.append(row("子偏好 IDs", ", ".join(topic_ids)))
+
+    elif kind == "navigation":
+        rows.append(row("目的地", spec.get("destination", "")))
+        rows.append(row("用户时间表达", spec.get("user_time_expression", "")))
+        rows.append(row("时间是否正确", "✓ 正确" if spec.get("correct", True) else "✗ 错误"))
+        actual = spec.get("actual_time_expression") or ""
+        if actual:
+            rows.append(row("实际时间表达", actual))
+
+    return "\n".join(rows)
 
 
 def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -> str:
@@ -63,9 +228,7 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
         sj = entry.get("script_json", {})
         st = sj.get("schedule", {}).get("schedule_type", "unknown")
         type_counts[st] = type_counts.get(st, 0) + 1
-        cm = sj.get("case_metadata") or {}
-        cap = cm.get("primary_capability", "")
-        if cap:
+        for cap in _extract_case_capabilities(sj):
             cap_counts[cap] = cap_counts.get(cap, 0) + 1
 
     answer_specs = bundle_data.get("answer_specs", []) or []
@@ -293,8 +456,8 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
         mem_time = sched.get("memory_topic_time", "")
 
         label, color = SCHEDULE_TYPE_LABELS.get(st, (st, "#6b7280"))
-        cap = cm.get("primary_capability", "")
-        cap_badge = _badge(cap, "#6366f1") if cap else ""
+        caps = _extract_case_capabilities(sj)
+        cap_badge = " ".join(_badge(cap, "#6366f1") for cap in caps)
 
         parts.append(f'<div class="card" id="script-{sid}">')
         parts.append(f'<div class="card-header">')
@@ -357,6 +520,46 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
                 parts.append(f'<tr><th style="width:160px">{label}</th><td>{_esc(val)}</td></tr>')
             parts.append('</table></details>')
 
+        # Test Bindings
+        test_bindings = sj.get("test_bindings") or []
+        if test_bindings:
+            BINDING_ROLE_COLORS = {
+                "setup": "#f59e0b", "gap": "#94a3b8", "trigger": "#ef4444",
+            }
+            PAYLOAD_KIND_COLORS = {
+                "preference": "#8b5cf6", "procedural": "#06b6d4",
+                "schedule": "#3b82f6", "avoidance": "#ef4444",
+                "reasoning": "#ec4899", "navigation": "#10b981",
+            }
+            parts.append('<details><summary>Test Bindings</summary>')
+            parts.append('<table style="font-size:12px">')
+            parts.append('<tr><th style="width:90px">角色</th><th style="width:80px">类型</th>'
+                         '<th style="width:60px">阶段</th><th style="width:50px">主绑定</th>'
+                         '<th>Test ID</th></tr>')
+            for b in test_bindings:
+                role = b.get("role", "")
+                pk = b.get("payload_kind", "") or ""
+                stage = b.get("lifecycle_stage", "") or ""
+                is_primary = b.get("is_primary", False)
+                tid = b.get("test_id", "")
+                trigger_mode = b.get("trigger_mode", "") or ""
+
+                role_color = BINDING_ROLE_COLORS.get(role, "#6b7280")
+                pk_color = PAYLOAD_KIND_COLORS.get(pk, "#6b7280")
+                role_badge = _badge(role, role_color) if role else ""
+                pk_badge = _badge(pk, pk_color) if pk else ""
+                stage_str = _esc(stage) if stage else '<span style="color:var(--muted)">-</span>'
+                primary_str = '<b style="color:#10b981">✓</b>' if is_primary else '<span style="color:var(--muted)">-</span>'
+                trigger_hint = f' <span style="color:var(--muted);font-size:11px">({_esc(trigger_mode)})</span>' if trigger_mode else ""
+                tid_short = f'{tid[:36]}{"…" if len(tid) > 36 else ""}'
+
+                parts.append(
+                    f'<tr><td>{role_badge}</td><td>{pk_badge}</td>'
+                    f'<td>{stage_str}</td><td style="text-align:center">{primary_str}</td>'
+                    f'<td><code style="font-size:11px">{_esc(tid_short)}</code>{trigger_hint}</td></tr>'
+                )
+            parts.append('</table></details>')
+
         if cm:
             tags = cm.get("content_tags", []) + cm.get("difficulty_tags", [])
             dims = cm.get("scoring_dimensions", [])
@@ -378,15 +581,30 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
 
     # ==================== Compiled Answer Specs ====================
     if answer_specs:
+        SPEC_KIND_COLORS = {
+            "schedule": "#3b82f6", "preference": "#8b5cf6", "procedural": "#06b6d4",
+            "memory_update": "#a855f7", "memory_verify": "#7c3aed",
+            "avoidance": "#ef4444", "reasoning": "#ec4899", "navigation": "#10b981",
+        }
         parts.append(f'<h2>Compiled Answer Specs ({len(answer_specs)})</h2>')
         kind_groups: dict = {}
         for spec in answer_specs:
             k = spec.get("kind", "unknown")
             kind_groups.setdefault(k, []).append(spec)
         for k, items in sorted(kind_groups.items()):
-            parts.append(f'<details><summary>{_esc(k)} ({len(items)})</summary>')
+            k_label = SPEC_KIND_LABELS.get(k, k)
+            k_color = SPEC_KIND_COLORS.get(k, "#6b7280")
+            parts.append(f'<details><summary>{_badge(k_label, k_color)} {_esc(k)} ({len(items)})</summary>')
             for item in items:
-                parts.append(f'<pre>{_esc(json.dumps(item, ensure_ascii=False, indent=2))}</pre>')
+                spec_id = item.get("answer_spec_id", "")
+                parts.append(
+                    f'<div class="card" style="margin:6px 0;padding:10px;border-left:3px solid {k_color}">'
+                    f'<div style="font-size:12px;color:var(--muted);margin-bottom:6px">'
+                    f'<code>{_esc(spec_id)}</code></div>'
+                    f'<table style="font-size:13px">'
+                )
+                parts.append(_render_spec_html_rows(item))
+                parts.append('</table></div>')
             parts.append('</details>')
 
     # ==================== Answers (legacy) ====================
@@ -456,6 +674,17 @@ _CLI_CAPABILITY_LABELS = {
     "C7": "校准/幻觉抵抗",
 }
 
+_CLI_SPEC_KIND_LABELS = {
+    "schedule": "日程",
+    "preference": "偏好",
+    "procedural": "程序性",
+    "memory_update": "记忆更新",
+    "memory_verify": "更新验证",
+    "avoidance": "幻觉抵抗",
+    "reasoning": "偏好推理",
+    "navigation": "导航回忆",
+}
+
 
 def cli_summary(data: Dict[str, Any], path: str) -> None:
     """在终端输出 workload 结构化摘要。"""
@@ -509,9 +738,7 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
 
     cap_counts: Dict[str, int] = {}
     for entry in scripts:
-        cm = entry.get("script_json", {}).get("case_metadata") or {}
-        cap = cm.get("primary_capability", "")
-        if cap:
+        for cap in _extract_case_capabilities(entry.get("script_json", {})):
             cap_counts[cap] = cap_counts.get(cap, 0) + 1
 
     if cap_counts:
@@ -543,6 +770,13 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         type_label = _CLI_SCHEDULE_LABELS.get(st, st)
         return f"#{sid} {type_label}/{short}"
 
+    # 构建 test_id -> spec 查找表（供 chain 视图内联展示）
+    spec_by_test_id: Dict[str, dict] = {}
+    for _spec in answer_specs:
+        _tid = _spec.get("test_id", "")
+        if _tid and _tid not in spec_by_test_id:
+            spec_by_test_id[_tid] = _spec
+
     if test_cases:
         print()
         print("  Test Chain 链路视图:")
@@ -563,14 +797,33 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
             if refs_str:
                 print(f"    话题: {refs_str}")
             for sid in setup_sids:
-                print(f"    Setup  : {_cli_script_label(sid)}")
+                print(f"    Setup    : {_cli_script_label(sid)}")
             if trigger_session_id is not None:
                 role = "Trigger" if setup_sids else "Trigger/Recall"
                 print(f"    {role:<10}: {_cli_script_label(trigger_session_id)}")
 
+            # 内联展示对应的 compiled answer spec 预览
+            spec = spec_by_test_id.get(test_id)
+            if spec:
+                preview = _render_spec_preview_cli(spec)
+                kind = spec.get("kind", "")
+                kind_label = _CLI_SPEC_KIND_LABELS.get(kind, kind)
+                print(f"    预存答案   : [{kind_label}] {preview}")
+            else:
+                print(f"    预存答案   : (未编译)")
+
+    # 构建 session -> bindings 的查找表
+    session_bindings_index: Dict[int, list] = {}
+    for entry in scripts:
+        sid = entry.get("session_id")
+        sj = entry.get("script_json", {})
+        bindings = sj.get("test_bindings") or []
+        if sid is not None and bindings:
+            session_bindings_index[sid] = bindings
+
     print()
     print(f"  {'─'*60}")
-    print(f"  {'#':<4s} {'Type':<18s} {'Scenario':<22s} {'Cap':<4s} {'Stages':<7s} {'Topics'}")
+    print(f"  {'#':<4s} {'Type':<18s} {'Scenario':<22s} {'Cap':<4s} {'Stages':<7s} {'Topics / Bindings'}")
     print(f"  {'─'*60}")
     for entry in scripts:
         sid = entry.get("session_id", "?")
@@ -578,8 +831,8 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         sched = sj.get("schedule", {})
         st = sched.get("schedule_type", "?")
         scenario = sched.get("scenario", {}).get("name", "?")
-        cm = sj.get("case_metadata") or {}
-        cap = cm.get("primary_capability", "")
+        caps = _extract_case_capabilities(sj)
+        cap = "+".join(caps)
         stages = sj.get("stages", [])
         topics = sj.get("topics", [])
         label = _CLI_SCHEDULE_LABELS.get(st, st)
@@ -590,6 +843,19 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
             topics_str += f" +{len(topics)-3}"
 
         print(f"  {sid:<4} {label:<18s} {scenario_short:<22s} {cap:<4s} {len(stages):<7d} {topics_str}")
+
+        # 每个脚本的 binding 角色摘要（缩进展示）
+        bindings = session_bindings_index.get(int(sid) if isinstance(sid, int) else sid, [])
+        for b in bindings:
+            role = b.get("role", "")
+            pk = b.get("payload_kind", "") or ""
+            stage = b.get("lifecycle_stage", "") or ""
+            is_primary = b.get("is_primary", False)
+            tid = b.get("test_id", "")
+            stage_str = f":{stage}" if stage else ""
+            primary_str = " [主]" if is_primary else ""
+            tid_short = tid[-20:] if len(tid) > 20 else tid
+            print(f"       {role:<8} {pk}{stage_str}{primary_str:<6}  …{tid_short}")
 
     print(f"  {'─'*60}")
     print()

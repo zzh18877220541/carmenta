@@ -9,6 +9,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from miletalk.presentation.html_report import _render_session
 from miletalk.presentation.output_manager import OutputManager
 from miletalk.evaluation.scoring import CaseScore, ScoringReport
+from miletalk.presentation.workload_report import cli_summary
 
 
 def test_html_session_header_uses_total_session_count_not_tool_scene_count():
@@ -166,3 +167,40 @@ def test_output_manager_case_annotations_include_test_level_fields(tmp_path):
 
     assert annotations[0]["primary_case_type"] == "preference_recall"
     assert annotations[0]["supporting_session_ids"] == [1]
+
+
+def test_workload_cli_summary_counts_multiple_case_capabilities(capsys):
+    data = {
+        "metadata": {"format_version": "1.0", "created_at": "2026-03-13T18:00:00", "description": "test"},
+        "user_profile": {"name": "测试用户", "gender": "男", "age": 27, "city": "北京", "car_model": "宝马3系"},
+        "scripts": [
+            {
+                "session_id": 1,
+                "script_json": {
+                    "schedule": {
+                        "schedule_type": "memory",
+                        "scenario": {"name": "医院就诊"},
+                    },
+                    "case_metadata": {"primary_capability": "C1"},
+                    "case_metadata_items": [
+                        {"case_id": "tc_schedule", "primary_capability": "C1"},
+                        {"case_id": "tc_proc", "primary_capability": "C5"},
+                    ],
+                    "topics": [],
+                    "stages": [],
+                    "test_bindings": [],
+                },
+            }
+        ],
+        "test_cases": [],
+        "navigation_facts": [],
+        "world_fixtures": [],
+        "answers": {},
+        "answer_specs": [],
+    }
+
+    cli_summary(data, "dummy.json")
+    out = capsys.readouterr().out
+
+    assert "C1 精准检索" in out
+    assert "C5 程序性学习" in out

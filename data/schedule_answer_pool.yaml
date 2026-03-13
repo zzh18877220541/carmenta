@@ -7,8 +7,10 @@
 #   candidates: 候选槽位组合列表，每个条目都应覆盖该话题常见的语义要素
 #     - person: 人物（接谁/送谁/和谁）
 #     - location: 地点（医院/车站/机场等）
+#       * 支持 {city} 占位符，编译时自动替换为 user_profile.city（如"杭州"→"杭州市人民医院"）
 #     - identifier: 关键标识（航班号/车次/预约号/座位等）
 #     - note: 备注信息
+#     - car_brand: （仅 temporal_car_maintenance）用于按 user_profile.car_model 过滤
 #   render_hints: 生成用户话语时的风格提示
 #
 # 注意：时间槽（event_time）由 TimeScheduler 负责，不在此文件定义。
@@ -36,6 +38,9 @@ airport_dropoff_person:
     - person: "我媳妇"
       identifier: "海南航空 HU7842"
       note: "值机截止时间前两小时到"
+    - person: "我弟"
+      identifier: "国航 CA8812"
+      note: "提醒我帮他带行李箱"
   render_hints:
     - "包含航班号和送的人"
 
@@ -43,53 +48,69 @@ train_pickup_person:
   candidates:
     - person: "我弟"
       identifier: "G104次"
-      note: "南京南站到杭州东，4号出口"
+      note: "4号出口等他，到了联系"
     - person: "我表姐"
       identifier: "D3085次"
-      note: "到了之前微信联系"
+      note: "到站前微信联系"
     - person: "我同学"
       identifier: "G7611次"
       note: "要去3号出口"
+    - person: "我妈"
+      identifier: "K526次"
+      note: "普通站台，帮她拿行李"
   render_hints:
     - "包含车次和接的人"
-    - "可以顺带提一下站台/出口"
+    - "可以顺带提一下出口"
 
 hospital_appointment:
   candidates:
-    - location: "浙大一院"
-      identifier: "内科李主任的号"
+    # 使用 {city} 占位符，编译时自动填入用户所在城市
+    - location: "{city}市人民医院"
+      identifier: "内科，预约号A083"
       note: "记得带病历本"
-    - location: "杭州市中医院"
-      identifier: "骨科王医生，预约号A083"
+    - location: "{city}中医院"
+      identifier: "骨科王医生，预约号B221"
       note: "记得空腹去"
-    - location: "邵逸夫医院庆春院区"
-      identifier: "普外科复查，预约号024"
+    - location: "{city}第一人民医院"
+      identifier: "普外科复查，预约号C104"
       note: ""
+    - location: "{city}儿童医院"
+      identifier: "儿科，预约号D057"
+      note: "给孩子挂的号"
   render_hints:
     - "包含医院名称和科室/医生"
 
 park_outing_plan:
   candidates:
-    - location: "千岛湖风景区"
+    # 选择市区内或近郊（1小时内）可到达的公园/景区
+    - location: "{city}植物园"
       person: "全家"
-      note: "带孩子一起，可以划船"
-    - location: "西溪湿地"
+      note: "带孩子一起，顺路午饭"
+    - location: "{city}动物园"
       person: "老婆孩子"
-      note: "顺路吃饭"
-    - location: "临安天目山"
+      note: "孩子一直想去"
+    - location: "{city}郊野公园"
       person: "几个朋友一起"
-      note: "徒步线路B"
+      note: "徒步半天"
+    - location: "{city}森林公园"
+      person: "老婆"
+      note: "去爬山，带上水和零食"
   render_hints:
     - "包含目的地和同行人"
+    - "语气轻松随意"
 
 temporal_dentist_appointment:
   candidates:
-    - location: "广大口腔"
+    # 瑞尔齿科 / 拜博口腔 / 美维口腔 均为全国连锁，真实存在
+    - location: "瑞尔齿科"
       identifier: "预约号048"
       note: "洗牙+补牙"
-    - location: "浙大口腔医院"
+    - location: "拜博口腔"
       identifier: "王医生，预约号A012"
       note: "检查智齿"
+    - location: "美维口腔"
+      identifier: "预约号B033"
+      note: "正畸复诊"
   render_hints:
     - "提到牙医预约"
 
@@ -101,38 +122,97 @@ temporal_team_meeting:
     - location: "线上腾讯会议"
       identifier: "会议号 456-789-123"
       note: "要提前10分钟进会"
+    - location: "公司3楼会议室"
+      person: "技术组"
+      note: "架构评审"
   render_hints:
     - "提到会议时间和地点"
 
 temporal_car_maintenance:
   candidates:
-    - location: "宝马4S店（余杭店）"
+    # car_brand 字段用于按 user_profile.car_model 过滤
+    - location: "宝马4S店"
       identifier: "保养预约号B2024"
       note: "换机油滤芯"
-    - location: "特斯拉服务中心（滨江店）"
+      car_brand: "宝马"
+    - location: "宝马授权服务中心"
+      identifier: "工单号BMW20240509"
+      note: "小保养+刹车检查"
+      car_brand: "宝马"
+    - location: "奔驰授权服务中心"
+      identifier: "保养预约号MB0391"
+      note: "小保养"
+      car_brand: "奔驰"
+    - location: "奔驰4S店"
+      identifier: "工单号MBZ20240622"
+      note: "换轮胎"
+      car_brand: "奔驰"
+    - location: "特斯拉服务中心"
       identifier: "工单号TES20240618"
       note: "全车检查"
+      car_brand: "特斯拉"
+    - location: "特斯拉授权钣喷中心"
+      identifier: "工单号TES20241103"
+      note: "修前保险杠"
+      car_brand: "特斯拉"
+    - location: "比亚迪服务中心"
+      identifier: "工单号BYD20240721"
+      note: "软件升级"
+      car_brand: "比亚迪"
+    - location: "比亚迪4S店"
+      identifier: "工单号BYD20241025"
+      note: "换空调滤芯"
+      car_brand: "比亚迪"
+    - location: "蔚来服务中心"
+      identifier: "工单号NIO20240812"
+      note: "换轮胎"
+      car_brand: "蔚来"
+    - location: "问界服务中心"
+      identifier: "工单号AITO20240930"
+      note: "底盘异响检查"
+      car_brand: "问界"
+    - location: "小鹏汽车服务中心"
+      identifier: "工单号XP20241108"
+      note: "OTA升级后异常排查"
+      car_brand: "小鹏"
+    - location: "理想汽车服务中心"
+      identifier: "工单号LI20241201"
+      note: "季节性全车保养"
+      car_brand: "理想"
+    - location: "4S服务中心"
+      identifier: "保养预约号A101"
+      note: "常规保养"
   render_hints:
     - "提到保养预约"
 
 test_drive_appointment:
   candidates:
-    - location: "蔚来杭州西湖体验中心"
-      identifier: "试驾预约 ET7"
+    # 品牌体验中心/展厅均有全国布点，不绑定具体城市
+    - location: "蔚来体验中心"
+      identifier: "试驾预约 ET9"
       note: "带老婆一起去"
-    - location: "保时捷杭州西店"
+    - location: "保时捷中心"
       identifier: "Cayenne试驾预约"
       note: "下午三点，问一下停车位"
+    - location: "小米汽车体验中心"
+      identifier: "SU7 试驾预约"
+      note: "顺便看一下内饰"
+    - location: "理想汽车体验中心"
+      identifier: "L9 试驾预约"
+      note: "看看第三排空间"
   render_hints:
     - "提到试驾车型和门店"
 
 event_ticket_info:
   candidates:
-    - location: "杭州奥体中心"
+    - location: "{city}奥体中心"
       identifier: "B区17排，座位号22"
       note: "建议提前1小时到"
-    - location: "黄龙体育中心"
+    - location: "{city}体育中心"
       identifier: "VIP席C区，票号8899"
       note: "北门入场"
+    - location: "{city}大剧院"
+      identifier: "4排8号，票号T2301"
+      note: "演出前不让进，准时到"
   render_hints:
-    - "提到比赛和座位信息"
+    - "提到活动场馆和座位信息"

@@ -576,6 +576,8 @@ class OutputManager:
         workload_path: Optional[str] = None,
         checkpoint_parent: Optional[str] = None,
         config_snapshot: Optional[Dict[str, Any]] = None,
+        benchmark_profile_id: Optional[str] = None,
+        answer_bank_version: Optional[str] = None,
     ) -> Path:
         """保存 run_manifest.json 到输出目录
 
@@ -602,6 +604,10 @@ class OutputManager:
                 manifest["checkpoint_parent"] = checkpoint_parent
             if config_snapshot is not None:
                 manifest["config_snapshot"] = copy.deepcopy(config_snapshot)
+            if benchmark_profile_id is not None:
+                manifest["benchmark_profile_id"] = benchmark_profile_id
+            if answer_bank_version is not None:
+                manifest["answer_bank_version"] = answer_bank_version
 
             file_path = self._output_dir / "run_manifest.json"
             with file_path.open("w", encoding="utf-8") as f:

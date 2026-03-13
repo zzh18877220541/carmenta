@@ -146,6 +146,23 @@ class WorkloadMetadata(BaseModel):
     generator_version: str = ""
     description: str = ""
     config: WorkloadConfig = Field(default_factory=WorkloadConfig)
+    # benchmark provenance 字段（build mode 时写入）
+    benchmark_profile_id: Optional[str] = Field(
+        default=None,
+        description="使用的 benchmark profile ID（如 p001），live mode 下为 None",
+    )
+    answer_bank_version: Optional[str] = Field(
+        default=None,
+        description="benchmark answer bank 的版本标识（如 git commit hash 或日期戳）",
+    )
+    build_mode: str = Field(
+        default="live",
+        description="生成模式：'live' | 'benchmark_build' | 'benchmark_replay'",
+    )
+    auditor_summary: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="BenchmarkAuditor 概要（build mode 审计通过后写入）",
+    )
     model_config = ConfigDict(extra="forbid")
 
 
@@ -213,6 +230,8 @@ class WorkloadBundle(BaseModel):
         answer_specs: Optional[List["CompiledAnswerSpec"]] = None,
         seed: Optional[int] = None,
         description: str = "",
+        answer_bank_version: Optional[str] = None,
+        auditor_summary: Optional[Dict[str, Any]] = None,
     ) -> "WorkloadBundle":
         """
         从 pipeline 运行态构建 bundle。
@@ -226,12 +245,19 @@ class WorkloadBundle(BaseModel):
             answers: AnswerStore.get_all_answers() 的快照
             seed: 随机种子
             description: 可读描述
+            answer_bank_version: benchmark answer bank 版本标识
+            auditor_summary: BenchmarkAuditor 概要
         """
         profile_dict = (
             user_profile.model_dump(mode="json")
             if hasattr(user_profile, "model_dump")
             else dict(user_profile)
         )
+
+        # 从 user_profile.metadata 提取 benchmark_profile_id
+        profile_metadata = profile_dict.get("metadata", {})
+        benchmark_profile_id = profile_metadata.get("benchmark_profile_id")
+        build_mode = "benchmark_build" if benchmark_profile_id else "live"
 
         entries: List[WorkloadScriptEntry] = []
         for sid in sorted(scripts_by_session.keys()):
@@ -252,6 +278,10 @@ class WorkloadBundle(BaseModel):
             seed=seed,
             description=description,
             config=bench_config,
+            benchmark_profile_id=benchmark_profile_id,
+            answer_bank_version=answer_bank_version,
+            build_mode=build_mode,
+            auditor_summary=auditor_summary,
         )
 
         # 序列化 answer_specs（CompiledAnswerSpec 对象列表 → dict 列表）

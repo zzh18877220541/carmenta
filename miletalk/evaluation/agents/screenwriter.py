@@ -32,6 +32,10 @@ from miletalk.core.models import (
     ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic, UserProfile,
 )
 from miletalk.core.output_patches import fix_json_output
+from miletalk.evaluation.testchain.session_topics import (
+    build_runtime_topics_from_bindings,
+    build_session_topics_from_bindings,
+)
 
 
 # ============================================================
@@ -46,15 +50,6 @@ class SelectedTopics:
     preference_topics: List[Union[PreferenceTopic, PreferenceRecallTopic, PreferenceUpdateTopic, PreferenceVerifyTopic]]
     procedural_topics: List[Union[ProceduralTopic, ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic]]
     raw_topic_ids: List[str]
-
-
-def _build_old_value_summary(answer_store, category: str, topic_id: str) -> str:
-    if not answer_store:
-        return ""
-    truth = answer_store.resolve_effective_truth(category, topic_id)
-    if not truth or not truth.sourced_texts:
-        return ""
-    return "；".join(st.text for st in truth.sourced_texts[:2])
 
 
 def _resolve_avoidance_payload(schedule: ScriptSchedule) -> Optional[dict]:
@@ -93,68 +88,12 @@ def _resolve_reasoning_payload(schedule: ScriptSchedule) -> Optional[dict]:
 
 def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) -> dict:
     """仅从 test-bindings 解析 topic-level testcase 话题。"""
-    from miletalk.evaluation.testchain.topic_lifecycle import (
-        get_preference_topic_manager,
-        get_procedural_topic_manager,
+    runtime_topics = build_runtime_topics_from_bindings(
+        schedule,
+        answer_store=answer_store or scheduler.script_schedule_factory.answer_store,
     )
-
-    pref_manager = get_preference_topic_manager()
-    proc_manager = get_procedural_topic_manager()
-    forced_preference_topics = []
-    forced_procedural_topics = []
-
-    def _append_preference(topic):
-        if topic is not None and all(existing.id != topic.id for existing in forced_preference_topics):
-            forced_preference_topics.append(topic)
-
-    def _append_procedural(topic):
-        if topic is not None and all(existing.id != topic.id for existing in forced_procedural_topics):
-            forced_procedural_topics.append(topic)
-
-    for binding in getattr(schedule, "test_bindings", []) or []:
-        if not binding.topic_id or not binding.payload_kind or not binding.lifecycle_stage:
-            continue
-        if binding.payload_kind == "preference":
-            old_value_summary = ""
-            if binding.lifecycle_stage in ("update", "verify"):
-                old_value_summary = _build_old_value_summary(
-                    answer_store or scheduler.script_schedule_factory.answer_store,
-                    "preference",
-                    binding.topic_id,
-                )
-            _append_preference(
-                pref_manager.build_topic_for_stage(
-                    binding.topic_id,
-                    binding.lifecycle_stage,
-                    old_value_summary=old_value_summary,
-                )
-            )
-        elif binding.payload_kind == "procedural":
-            old_value_summary = ""
-            if binding.lifecycle_stage in ("update", "verify"):
-                old_value_summary = _build_old_value_summary(
-                    answer_store or scheduler.script_schedule_factory.answer_store,
-                    "procedural",
-                    binding.topic_id,
-                )
-            topic = proc_manager.build_topic_for_stage(
-                binding.topic_id,
-                binding.lifecycle_stage,
-                old_value_summary=old_value_summary,
-            )
-            if (
-                topic is not None
-                and getattr(binding, "trigger_mode", None) == "implicit"
-                and isinstance(topic, ProceduralRecallTopic)
-            ):
-                topic = topic.model_copy(update={
-                    "description": (
-                        f"{topic.description}（隐式触发：用户不会直接提起之前教过的流程，"
-                        f"只会自然进入场景。）"
-                    )
-                })
-            _append_procedural(topic)
-
+    forced_preference_topics = runtime_topics["preference_topics"]
+    forced_procedural_topics = runtime_topics["procedural_topics"]
     return {
         "preference_topics": forced_preference_topics,
         "procedural_topics": forced_procedural_topics,
@@ -163,6 +102,17 @@ def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) 
             + [topic.id for topic in forced_procedural_topics]
         ),
     }
+
+
+def _resolve_session_topics(schedule: ScriptSchedule, answer_store=None) -> List[dict]:
+    """优先使用 scheduler 预先分配的 session_topics，缺失时回退到 bindings 投影。"""
+    session_topics = list(getattr(schedule, "session_topics", None) or [])
+    if session_topics:
+        return session_topics
+    return build_session_topics_from_bindings(
+        schedule,
+        answer_store=answer_store or scheduler.script_schedule_factory.answer_store,
+    )
 
 
 def random_select_topics(
@@ -789,22 +739,18 @@ class ScreenwriterAgent:
                 current_scenario_id=getattr(schedule.scenario, "id", None),
             )
 
-            forced_topics = _resolve_forced_package_topics(
+            session_topics = _resolve_session_topics(
                 schedule,
                 answer_store=scheduler.script_schedule_factory.answer_store,
             )
-            if forced_topics["preference_topics"] or forced_topics["procedural_topics"]:
+            if session_topics:
                 existing_ids = set(selected.raw_topic_ids)
-                for topic in forced_topics["preference_topics"]:
-                    if topic.id not in existing_ids:
-                        selected.preference_topics.append(topic)
-                        selected.raw_topic_ids.append(topic.id)
-                        existing_ids.add(topic.id)
-                for topic in forced_topics["procedural_topics"]:
-                    if topic.id not in existing_ids:
-                        selected.procedural_topics.append(topic)
-                        selected.raw_topic_ids.append(topic.id)
-                        existing_ids.add(topic.id)
+                for topic_entry in session_topics:
+                    topic_id = topic_entry.get("id")
+                    if not topic_id or topic_id in existing_ids:
+                        continue
+                    selected.raw_topic_ids.append(topic_id)
+                    existing_ids.add(topic_id)
             
             selected_topics_desc = []
             for topic in selected.general_topics:
@@ -821,30 +767,7 @@ class ScreenwriterAgent:
                     "description": topic.description,
                     "type": "tool_call"
                 })
-            for topic in selected.preference_topics:
-                topic_type = topic.topic_type.value if hasattr(topic.topic_type, 'value') else str(topic.topic_type)
-                entry = {
-                    "id": topic.id,
-                    "name": topic.name,
-                    "description": topic.description,
-                    "type": topic_type,
-                }
-                old_val = getattr(topic, "old_value_summary", None)
-                if old_val:
-                    entry["old_value"] = old_val
-                selected_topics_desc.append(entry)
-            for topic in selected.procedural_topics:
-                topic_type = topic.topic_type.value if hasattr(topic.topic_type, 'value') else str(topic.topic_type)
-                entry = {
-                    "id": topic.id,
-                    "name": topic.name,
-                    "description": topic.description,
-                    "type": topic_type,
-                }
-                old_val = getattr(topic, "old_value_summary", None)
-                if old_val:
-                    entry["old_value"] = old_val
-                selected_topics_desc.append(entry)
+            selected_topics_desc.extend(session_topics)
             
             _log(f"[编剧] 已选话题: {len(selected_topics_desc)} 个", "detail")
             topics = selected.raw_topic_ids
@@ -942,6 +865,7 @@ class ScreenwriterAgent:
             script = Script(
                 schedule=schedule,
                 topics=topics,
+                session_topics=session_topics,
                 stages=stages,
                 test_bindings=list(getattr(schedule, "test_bindings", []) or []),
             )

@@ -16,7 +16,7 @@ AGENT_MODELS = {
     "time_scheduler": "DEEPSEEK",
     "manager": "GEMINI",
     "recaller": "GEMINI",
-    "profile": "DEEPSEEK",
+    "profile": "GEMINI",
     "navigator": "DEEPSEEK",
     "scenario_validator": "DEEPSEEK",
     "reviewer": "GEMINI",  # 需要支持 response_format: json_object

@@ -3,6 +3,9 @@ CLI 契约测试 — 验证 run_eval.py 的子命令解析和参数互斥。
 
 不会真正启动 pipeline，只测 argparse 层。
 """
+import argparse
+import importlib
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +14,14 @@ import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 RUN_EVAL = str(PROJECT_ROOT / "scripts" / "run_eval.py")
+
+
+def _load_run_eval_module():
+    spec = importlib.util.spec_from_file_location("run_eval_module", RUN_EVAL)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
 
 
 def _run(args: list[str], expect_ok: bool = True) -> subprocess.CompletedProcess:
@@ -34,6 +45,10 @@ class TestHelpOutput:
         assert "replay" in r.stdout
         assert "batch-eval" in r.stdout
         assert "compare" in r.stdout
+        assert "benchmark-generate-profiles" in r.stdout
+        assert "benchmark-build" in r.stdout
+        assert "benchmark-replay" in r.stdout
+        assert "benchmark-audit" in r.stdout
 
     def test_build_workload_help(self):
         r = _run(["build-workload", "--help"])
@@ -54,6 +69,11 @@ class TestHelpOutput:
         r = _run(["batch-eval", "--help"])
         assert "--workload" in r.stdout
         assert "--assistants" in r.stdout
+
+    def test_benchmark_generate_profiles_help(self):
+        r = _run(["benchmark-generate-profiles", "--help"])
+        assert "--count" in r.stdout
+        assert "--append" in r.stdout
 
 
 class TestRequiredArgs:
@@ -79,3 +99,86 @@ class TestNoLegacyFlags:
     def test_no_benchmark_flag(self):
         r = _run(["eval", "--benchmark", "/tmp/fake.json"], expect_ok=False)
         assert r.returncode != 0
+
+
+class TestBenchmarkGenerateProfilesCommand:
+    def test_append_uses_next_available_profile_id(self, tmp_path, monkeypatch):
+        run_eval = _load_run_eval_module()
+
+        output_path = tmp_path / "profiles.yaml"
+        output_path.write_text(
+            "# header\n\n- id: p001\n  user_profile:\n    name: 已有\n    gender: 男\n    home_address: 某地\n    metadata: {}\n  tags: [fuel]\n",
+            encoding="utf-8",
+        )
+
+        from miletalk.core.models import UserProfile
+        profile_generator_mod = importlib.import_module("miletalk.evaluation.agents.profile_generator")
+
+        dummy_profile = UserProfile(
+            name="新用户",
+            gender="女",
+            home_address="西溪花园",
+            work_address="阿里巴巴园区",
+            car_model="特斯拉 Model Y",
+            metadata={"occupation": "工程师"},
+        )
+
+        monkeypatch.setattr(
+            profile_generator_mod.profile_generator,
+            "generate_profile",
+            lambda *args, **kwargs: dummy_profile,
+        )
+
+        args = argparse.Namespace(count=1, output=str(output_path), append=True)
+        run_eval.cmd_benchmark_generate_profiles(args)
+
+        content = output_path.read_text(encoding="utf-8")
+        assert "- id: p001" in content
+        assert "- id: p002" in content
+        assert content.count("- id: p001") == 1
+
+    def test_diversity_hint_is_passed_to_generate_profile(self, tmp_path, monkeypatch):
+        """每次调用 generate_profile 时应传入非空的 diversity_hint。"""
+        run_eval = _load_run_eval_module()
+
+        output_path = tmp_path / "profiles.yaml"
+        from miletalk.core.models import UserProfile
+        profile_generator_mod = importlib.import_module("miletalk.evaluation.agents.profile_generator")
+
+        dummy_profile = UserProfile(
+            name="王大明",
+            gender="男",
+            home_address="北京朝阳区",
+            car_model="奔驰E级",
+            metadata={"occupation": "工程师"},
+        )
+
+        hints_captured: list[str] = []
+
+        def fake_generate(*args, diversity_hint=None, **kwargs):
+            if diversity_hint:
+                hints_captured.append(diversity_hint)
+            return dummy_profile
+
+        monkeypatch.setattr(
+            profile_generator_mod.profile_generator,
+            "generate_profile",
+            fake_generate,
+        )
+
+        args = argparse.Namespace(count=3, output=str(output_path), append=False)
+        run_eval.cmd_benchmark_generate_profiles(args)
+
+        assert len(hints_captured) == 3
+        genders = []
+        cities = []
+        for h in hints_captured:
+            for gender in ["男", "女"]:
+                if f"性别：{gender}" in h:
+                    genders.append(gender)
+            for city in ["北京", "上海", "广州", "深圳", "成都", "武汉", "西安", "南京", "杭州", "重庆"]:
+                if f"所在城市：{city}" in h:
+                    cities.append(city)
+        assert genders, "diversity_hint 里应包含性别约束"
+        assert cities, "diversity_hint 里应包含城市约束"
+        assert len(set(cities)) > 1, "3 个 profile 的城市约束应该不同"

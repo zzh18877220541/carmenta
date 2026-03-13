@@ -325,6 +325,10 @@ class ScriptSchedule(BaseModel):
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     test_bindings: List[SessionTestBinding] = Field(default_factory=list, description="当前 schedule 参与的 test 链绑定")
+    session_topics: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="当前 schedule 上已分配的 topic 列表（screenwriter 直接消费）",
+    )
     model_config = ConfigDict(extra="forbid")
 
 class StandardSchedule(ScriptSchedule):
@@ -489,10 +493,18 @@ class Script(BaseModel):
     """
     schedule: ScriptSchedule
     topics: List[str] = Field(default_factory=list)
+    session_topics: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="当前 session/script 上显式分配的 topic 列表",
+    )
     stages: List[Stage] = Field(default_factory=list)
     origin_type: Optional[str] = Field(default=None, description="起点类型: home | work | hometown | random | nearby_4s")
     resolved_destination: Optional[Location] = Field(default=None, description="LocationPlanner 规划的显式终点")
     case_metadata: Optional[CaseMetadata] = Field(default=None, description="评分元数据")
+    case_metadata_items: List[CaseMetadata] = Field(
+        default_factory=list,
+        description="按 test-case 拆分的评分元数据列表，case_metadata 为兼容聚合字段",
+    )
     test_bindings: List[SessionTestBinding] = Field(default_factory=list, description="当前 script 参与的 test 链绑定")
     model_config = ConfigDict(extra="forbid")
 
