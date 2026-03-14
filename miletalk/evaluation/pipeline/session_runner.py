@@ -40,13 +40,11 @@ from miletalk.core.amap_client import (
 from miletalk.evaluation.testchain import (
     get_test_bindings,
     get_primary_test_binding,
-    get_primary_test_bindings,
     is_trigger_stage,
     resolve_ground_truth_for_user,
     render_spec_truth_for_user,
     render_spec_setup_hint_for_user,
     find_compiled_spec_for_script,
-    find_compiled_spec_for_binding,
     determine_trigger_type,
 )
 from miletalk.evaluation.pipeline.helpers import _pipeline_log, SessionContext
@@ -143,8 +141,7 @@ class SessionRunnerMixin:
         from miletalk.evaluation.testchain.resolver import get_procedural_setup_topic_id
         ctx.procedural_setup_topic_id = get_procedural_setup_topic_id(ctx.script.topics)
 
-        primary_bindings = get_primary_test_bindings(ctx.script)
-        primary_binding = primary_bindings[0] if primary_bindings else None
+        primary_binding = get_primary_test_binding(ctx.script)
         if (
             primary_binding is not None
             and getattr(primary_binding, "payload_kind", None) in {"preference", "procedural"}
@@ -154,17 +151,13 @@ class SessionRunnerMixin:
             ctx.update_setup_id = primary_binding.topic_id
             ctx.update_category = primary_binding.payload_kind
 
-        procedural_recall_binding = next(
-            (
-                binding for binding in primary_bindings
-                if getattr(binding, "payload_kind", None) == "procedural"
-                and getattr(binding, "lifecycle_stage", None) == "recall"
-                and getattr(binding, "topic_id", None)
-            ),
-            None,
-        )
-        if procedural_recall_binding is not None:
-            proc_truth = self.answer_store.resolve_effective_truth("procedural", procedural_recall_binding.topic_id)
+        if (
+            primary_binding is not None
+            and getattr(primary_binding, "payload_kind", None) == "procedural"
+            and getattr(primary_binding, "lifecycle_stage", None) == "recall"
+            and getattr(primary_binding, "topic_id", None)
+        ):
+            proc_truth = self.answer_store.resolve_effective_truth("procedural", primary_binding.topic_id)
             if proc_truth:
                 procedure_text = "\n".join([st.text for st in proc_truth.sourced_texts])
                 ctx.scenario_info["description"] += (
@@ -343,35 +336,31 @@ class SessionRunnerMixin:
             return
         if not _current_stage_str:
             return
-        for primary_binding in get_primary_test_bindings(ctx.script):
-            if not is_trigger_stage(
-                stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
-                script_topics=ctx.script.topics,
-                schedule_type=ctx.schedule.schedule_type,
-                primary_binding=primary_binding,
-            ):
-                continue
-            if (
-                _current_stage_str.strip().startswith(PROCEDURAL_IMPLICIT_PREFIX)
-                and getattr(primary_binding, "trigger_mode", None) == "implicit"
-            ):
+        if is_trigger_stage(
+            stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
+            script_topics=ctx.script.topics,
+            schedule_type=ctx.schedule.schedule_type,
+            primary_binding=get_primary_test_binding(ctx.script),
+        ):
+            if _current_stage_str.strip().startswith(PROCEDURAL_IMPLICIT_PREFIX):
                 _pipeline_log(
                     f"procedural_implicit 阶段 (turn={ctx.turn_id})：跳过 confirmed_memories（防止信息泄露）",
                     "detail",
                 )
-                continue
+                return
 
+            # 优先使用 answer_store（live 模式和 workload replay 都适用）
             ground_truth_summary = None
             if has_answer_store:
                 ground_truth_summary = resolve_ground_truth_for_user(
-                    answer_store=self.answer_store,
-                    script=ctx.script,
-                    binding=primary_binding,
+                    answer_store=self.answer_store, script=ctx.script,
                 )
+            # 回退：answer_store 无结果时使用 compiled spec（workload replay 无对应 live 答案时）
             if not ground_truth_summary and has_compiled_specs:
-                payload_kind = getattr(primary_binding, "payload_kind", None)
-                lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
-                spec = find_compiled_spec_for_binding(self._compiled_answer_specs, primary_binding)
+                primary_binding = get_primary_test_binding(ctx.script)
+                payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
+                lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None) if primary_binding else None
+                spec = find_compiled_spec_for_script(self._compiled_answer_specs, ctx.script)
                 ground_truth_summary = render_spec_truth_for_user(spec, payload_kind, lifecycle_stage)
                 if ground_truth_summary:
                     _pipeline_log(
@@ -384,15 +373,12 @@ class SessionRunnerMixin:
                     _current_stage_str, ctx.scenario_id_for_trigger, ctx.schedule.schedule_type,
                 )
                 ctx.confirmed_memories.append({
-                    "trigger_type": trigger_type,
-                    "test_id": getattr(primary_binding, "test_id", None),
-                    "stage_description": _current_stage_str,
+                    "trigger_type": trigger_type, "stage_description": _current_stage_str,
                     "ground_truth_summary": ground_truth_summary,
-                    "assistant_response": assistant_turn.text or "",
-                    "turn_id": ctx.turn_id,
+                    "assistant_response": assistant_turn.text or "", "turn_id": ctx.turn_id,
                 })
                 _pipeline_log(
-                    f"用户记忆反馈：检测到 trigger_turn (turn={ctx.turn_id}, type={trigger_type}, test_id={getattr(primary_binding, 'test_id', None)})，"
+                    f"用户记忆反馈：检测到 trigger_turn (turn={ctx.turn_id}, type={trigger_type})，"
                     f"已累积 {len(ctx.confirmed_memories)} 条正确记忆", "detail",
                 )
     

@@ -1,0 +1,825 @@
+"""
+测试用例分配器 —— 基准测试生成流水线的第二阶段（共三阶段）。
+
+接收第一阶段生成的会话骨架（session skeletons），将测试用例分配到各会话中。
+
+分配阶段：
+  1. 会话原生阶段：日程回忆、导航回忆（与骨架结构直接绑定）
+  2. 话题链阶段：偏好 + 流程 → 设置 → 回忆 → 更新 → 验证
+  3. 第二轮阶段：部分话题进行第二轮 更新 → 验证 循环
+  4. 回避阶段：在随机会话中植入虚假记忆触发器
+
+输出：
+  - Dict[int, List[TestAssignment]]：每个 session_id 对应的话题分配列表
+  - List[TestCaseDefinition]：测试用例定义记录列表
+"""
+from __future__ import annotations
+
+import logging
+import random
+import uuid
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
+
+from miletalk.core.models import (
+    NavigationSchedule,
+    PreSchedule,
+    ScheduleType,
+)
+from miletalk.evaluation.testchain.models import (
+    SessionTestBinding,
+    TestCaseDefinition,
+    TestCaseType,
+    TestSessionRole,
+)
+
+if TYPE_CHECKING:
+    from miletalk.core.models import ScheduleUnion, UserProfile
+
+logger = logging.getLogger(__name__)
+
+# 话题链尾部保留的会话数量，用于控制安全结束边界
+CHAIN_TAIL = 6
+
+
+# ============================================================
+# 数据结构
+# ============================================================
+
+@dataclass
+class TestAssignment:
+    """分配器将某个话题分配到特定会话的记录。"""
+    topic: Any
+    test_case_id: str
+    # 该话题在测试链中的角色："setup"（设置）| "trigger"（触发）| "supporting"（辅助）| "gap"（间隔）
+    role: str
+    trigger_mode: Optional[str] = None    # 触发方式，如 "explicit"（显式触发）
+    payload_kind: Optional[str] = None    # 载荷类型，如 "preference"、"procedural"、"schedule"
+    lifecycle_stage: Optional[str] = None # 生命周期阶段：setup / recall / update / verify
+    case_payload: Optional[dict] = None   # 额外的测试用例数据（如虚假记忆描述）
+
+
+@dataclass
+class _TopicChain:
+    """Tracks a topic through: setup → recall → update → recall (→ update2 → recall2)."""
+    topic_id: str
+    category: str          # "preference" | "procedural"
+    topic: Any
+    test_id: str
+    setup_session: Optional[int] = None
+    recall_session: Optional[int] = None
+    update_session: Optional[int] = None
+    post_update_recall_session: Optional[int] = None
+    update2_session: Optional[int] = None
+    post_update2_recall_session: Optional[int] = None
+    in_second_round: bool = False
+
+
+@dataclass
+class _SessionSlot:
+    """对应一个会话的槽位，记录分配到该会话的所有话题。"""
+    session_id: int
+    schedule: Any
+    scenario_id: str
+    schedule_type: str
+    assignments: List[TestAssignment] = field(default_factory=list)
+    has_avoidance: bool = False  # 是否已被分配了回避测试用例
+
+
+# ============================================================
+# TestCaseAllocator 主类
+# ============================================================
+
+class TestCaseAllocator:  # noqa: N801
+    __test__ = False
+
+    def __init__(
+        self,
+        skeletons: List[tuple],
+        user_profile: Any = None,
+        *,
+        preference_count: int = 5,        # 需要分配的偏好话题数量（-1 表示全部）
+        procedural_count: int = 3,         # 需要分配的流程话题数量（-1 表示全部）
+        avoidance_count: int = 1,          # 需要注入的虚假记忆回避测试数量
+        second_round_preference: int = 1,  # 参与第二轮的偏好话题数量
+        second_round_procedural: int = 0,  # 参与第二轮的流程话题数量
+        seed: Optional[int] = None,        # 随机数种子，用于复现分配结果
+    ):
+        self._skeletons = skeletons
+        self._user_profile = user_profile
+        self._preference_count = preference_count
+        self._procedural_count = procedural_count
+        self._avoidance_count = avoidance_count
+        self._second_round_preference = second_round_preference
+        self._second_round_procedural = second_round_procedural
+        self._rng = random.Random(seed)
+
+        # 将骨架转换为内部槽位列表
+        self._slots: List[_SessionSlot] = []
+        for session_id, schedule in skeletons:
+            scenario = schedule.scenario
+            self._slots.append(_SessionSlot(
+                session_id=session_id,
+                schedule=schedule,
+                scenario_id=scenario.id if scenario else "",
+                schedule_type=schedule.schedule_type.value,
+            ))
+
+        self._n = len(self._slots)
+        # 安全结束边界：话题链的 update/recall 不应分配在末尾会话，留出足够的后续会话
+        self._safe_end = max(self._n * 2 // 3, self._n - CHAIN_TAIL, 1)
+
+        self._test_cases: Dict[str, TestCaseDefinition] = {}
+        self._chains: List[_TopicChain] = []
+
+        self._load_topic_catalogs()
+
+    def _load_topic_catalogs(self) -> None:
+        from miletalk.resgistry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS
+        self._all_preferences = [
+            t for t in PREFERENCE_TOPICS
+            if not getattr(t, "reasoning_group", None)
+            and self._topic_matches_profile(t)
+        ]
+        self._all_procedurals = [
+            t for t in PROCEDURAL_TOPICS
+            if t.linked_recall_topic
+            and self._topic_matches_profile(t)
+        ]
+        # 偏好推理组: {group_id -> [topic, ...]}
+        self._reasoning_groups: Dict[str, list] = {}
+        for t in PREFERENCE_TOPICS:
+            rg = getattr(t, "reasoning_group", None)
+            if rg and self._topic_matches_profile(t):
+                self._reasoning_groups.setdefault(rg, []).append(t)
+
+    def _topic_matches_profile(self, topic: Any) -> bool:
+        """检查话题是否与用户画像匹配。
+
+        若话题有 requires 约束（如车型要求），则与画像标签进行比对。
+        无约束或无画像时默认匹配。
+        """
+        requires = getattr(topic, "requires", None)
+        if not requires or not self._user_profile:
+            return True
+        from miletalk.evaluation.benchmark.profiles import infer_tags_from_profile
+        profile_dict = (
+            self._user_profile.model_dump(mode="json")
+            if hasattr(self._user_profile, "model_dump")
+            else dict(self._user_profile)
+        )
+        tags = set(infer_tags_from_profile(profile_dict))
+        req_car = requires.get("car_type")
+        # 电动车话题要求用户有电动车标签
+        if req_car == "electric" and "electric" not in tags:
+            return False
+        # 燃油车话题要求用户有燃油或混动标签
+        if req_car == "fuel" and "fuel" not in tags and "phev" not in tags:
+            return False
+        return True
+
+    # ============================================================
+    # 主入口
+    # ============================================================
+
+    def allocate(self) -> Dict[int, List[TestAssignment]]:
+        self._allocate_schedule_recall()
+        self._allocate_navigation_recall()
+
+        self._select_and_build_chains()
+        self._allocate_chain_setups()
+        self._allocate_chain_recalls()
+        self._allocate_chain_updates()
+        self._allocate_post_update_recalls()
+        self._allocate_second_round()
+
+        self._allocate_procedural_implicit()
+        self._allocate_reasoning()
+        self._allocate_avoidance()
+
+        return {slot.session_id: slot.assignments for slot in self._slots}
+
+    @property
+    def test_cases(self) -> List[TestCaseDefinition]:
+        """返回所有已注册的测试用例定义列表。"""
+        return list(self._test_cases.values())
+
+    # ============================================================
+    # 阶段1：会话原生测试用例（从骨架结构生成）
+    # ============================================================
+
+    def _allocate_schedule_recall(self) -> None:
+        """为 PreSchedule 类型的会话分配日程回忆测试用例。
+
+        日程回忆测试会将前置记忆（pre_memories）绑定为 setup 角色，
+        并将关联的历史会话设置为触发会话。
+        """
+        for slot in self._slots:
+            sched = slot.schedule
+            if not isinstance(sched, PreSchedule):
+                continue
+            pre_memories = getattr(sched, "pre_memories", [])
+            memory_topic_id = pre_memories[0].id if pre_memories else None
+            related_mem_id = getattr(sched, "related_memory_schedule_id", "")
+            # 优先使用关联 ID 生成确定性 test_id，否则用随机 UUID
+            test_id = (
+                f"schedule-recall-{related_mem_id[:8]}"
+                if related_mem_id
+                else f"schedule-recall-{uuid.uuid4()}"
+            )
+            mem_slot = self._find_slot_by_schedule_id(related_mem_id)
+            if mem_slot is None:
+                continue
+            self._register_test_case(
+                test_id=test_id,
+                case_type=TestCaseType.SCHEDULE_RECALL.value,
+                topic_refs=[memory_topic_id] if memory_topic_id else [],
+            )
+            self._test_cases[test_id].supporting_session_ids.append(slot.session_id)
+            self._test_cases[test_id].trigger_session_id = mem_slot.session_id
+
+            # 将所有前置记忆作为 setup 任务分配到当前会话
+            for mem in pre_memories:
+                slot.assignments.append(TestAssignment(
+                    topic=mem,
+                    test_case_id=test_id,
+                    role="setup",
+                    payload_kind="schedule",
+                    lifecycle_stage="setup",
+                ))
+
+    def _allocate_navigation_recall(self) -> None:
+        """为 NavigationSchedule 类型的会话分配导航回忆测试用例。
+
+        导航回忆测试直接将导航日程本身作为触发器，测试系统对导航记忆的保留能力。
+        """
+        for slot in self._slots:
+            if not isinstance(slot.schedule, NavigationSchedule):
+                continue
+            test_id = f"nav-recall-{uuid.uuid4()}"
+            self._register_test_case(
+                test_id=test_id,
+                case_type=TestCaseType.NAVIGATION_RECALL.value,
+            )
+            self._test_cases[test_id].trigger_session_id = slot.session_id
+            slot.assignments.append(TestAssignment(
+                topic=slot.schedule,
+                test_case_id=test_id,
+                role="trigger",
+                payload_kind="navigation",
+                lifecycle_stage="recall",
+            ))
+
+    # ============================================================
+    # 阶段2：话题链分配
+    # ============================================================
+
+    def _select_and_build_chains(self) -> None:
+        """从话题目录中随机抽取偏好和流程话题，构建话题链对象并注册对应的测试用例。"""
+        # 随机打乱并截取指定数量的偏好话题
+        pref_pool = list(self._all_preferences)
+        self._rng.shuffle(pref_pool)
+        selected_prefs = pref_pool if self._preference_count < 0 else pref_pool[:self._preference_count]
+
+        # 随机打乱并截取指定数量的流程话题
+        proc_pool = list(self._all_procedurals)
+        self._rng.shuffle(proc_pool)
+        selected_procs = proc_pool if self._procedural_count < 0 else proc_pool[:self._procedural_count]
+
+        for topic in selected_prefs:
+            test_id = f"pref-chain-{uuid.uuid4()}"
+            self._register_test_case(
+                test_id=test_id,
+                case_type=TestCaseType.PREFERENCE_RECALL.value,
+                topic_refs=[topic.id],
+            )
+            self._chains.append(_TopicChain(
+                topic_id=topic.id, category="preference",
+                topic=topic, test_id=test_id,
+            ))
+
+        for topic in selected_procs:
+            test_id = f"proc-chain-{uuid.uuid4()}"
+            self._register_test_case(
+                test_id=test_id,
+                case_type=TestCaseType.PROCEDURAL_RECALL.value,
+                topic_refs=[topic.id],
+            )
+            self._chains.append(_TopicChain(
+                topic_id=topic.id, category="procedural",
+                topic=topic, test_id=test_id,
+            ))
+
+    def _allocate_chain_setups(self) -> None:
+        """将话题链的设置阶段均匀分布到 [1, safe_end] 范围内的会话（分层随机）。
+
+        通过分层随机确保各话题的设置会话尽量均匀分散，避免集中在同一会话。
+        """
+        if not self._chains:
+            return
+        slot_ids = [
+            s.session_id for s in self._slots
+            if 1 < s.session_id <= self._safe_end
+        ]
+        # 若安全范围内无可用会话，退而求其次使用所有 session_id > 1 的会话
+        if not slot_ids:
+            slot_ids = [s.session_id for s in self._slots if s.session_id > 1]
+        if not slot_ids:
+            return
+
+        n_topics = len(self._chains)
+        shuffled = list(self._chains)
+        self._rng.shuffle(shuffled)
+
+        # 分层随机：将 slot_ids 分为 n_topics 个桶，每个话题从对应桶中随机选一个
+        for i, chain in enumerate(shuffled):
+            lo = (i * len(slot_ids)) // n_topics
+            hi = ((i + 1) * len(slot_ids)) // n_topics
+            hi = max(hi, lo + 1)
+            bucket = slot_ids[lo:min(hi, len(slot_ids))] or [slot_ids[-1]]
+
+            sid = self._rng.choice(bucket)
+            chain.setup_session = sid
+
+            self._get_slot(sid).assignments.append(TestAssignment(
+                topic=chain.topic,
+                test_case_id=chain.test_id,
+                role="setup",
+                payload_kind=chain.category,
+                lifecycle_stage="setup",
+            ))
+            self._test_cases[chain.test_id].supporting_session_ids.append(sid)
+
+    def _allocate_chain_recalls(self) -> None:
+        for chain in self._chains:
+            if chain.setup_session is None:
+                continue
+            candidates = [
+                s.session_id for s in self._slots
+                if chain.setup_session < s.session_id <= self._safe_end
+            ]
+            if not candidates:
+                candidates = [
+                    s.session_id for s in self._slots
+                    if s.session_id > chain.setup_session
+                ]
+            if not candidates:
+                continue
+
+            # procedural explicit recall 不能放在 linked_scenario session 上
+            if chain.category == "procedural":
+                linked = set(getattr(chain.topic, "linked_scenario_ids", []))
+                filtered = [
+                    sid for sid in candidates
+                    if self._get_slot(sid).scenario_id not in linked
+                ]
+                if filtered:
+                    candidates = filtered
+
+            sid = self._rng.choice(candidates)
+            chain.recall_session = sid
+
+            recall_topic = self._get_recall_topic(chain)
+            recall_payload = None
+            action = getattr(chain.topic, "expected_action", None)
+            if action:
+                recall_payload = {"expected_action": action}
+            self._get_slot(sid).assignments.append(TestAssignment(
+                topic=recall_topic or chain.topic,
+                test_case_id=chain.test_id,
+                role="trigger",
+                trigger_mode="explicit",
+                payload_kind=chain.category,
+                lifecycle_stage="recall",
+                case_payload=recall_payload,
+            ))
+            self._test_cases[chain.test_id].trigger_session_id = sid
+
+    def _allocate_chain_updates(self) -> None:
+        """为每条话题链分配更新会话，要求在回忆会话之后且在安全边界以内。"""
+        for chain in self._chains:
+            if chain.recall_session is None:
+                continue
+            candidates = [
+                s.session_id for s in self._slots
+                if chain.recall_session < s.session_id <= self._safe_end
+            ]
+            if not candidates:
+                candidates = [
+                    s.session_id for s in self._slots
+                    if s.session_id > chain.recall_session
+                ]
+            if not candidates:
+                continue
+
+            sid = self._rng.choice(candidates)
+            chain.update_session = sid
+
+            # 更新测试用例使用独立的 test_id（在原 test_id 后追加 ":update"）
+            update_test_id = f"{chain.test_id}:update"
+            case_type = (
+                TestCaseType.PREFERENCE_UPDATE.value
+                if chain.category == "preference"
+                else TestCaseType.PROCEDURAL_UPDATE.value
+            )
+            self._register_test_case(
+                test_id=update_test_id, case_type=case_type,
+                topic_refs=[chain.topic_id],
+            )
+            self._test_cases[update_test_id].trigger_session_id = sid
+
+            update_topic = self._build_lifecycle_topic(chain, "update")
+            self._get_slot(sid).assignments.append(TestAssignment(
+                topic=update_topic or chain.topic,
+                test_case_id=update_test_id,
+                role="trigger",
+                payload_kind=chain.category,
+                lifecycle_stage="update",
+            ))
+
+    def _allocate_post_update_recalls(self) -> None:
+        """For each chain that has been updated, place a recall to test the new value."""
+        for chain in self._chains:
+            if chain.update_session is None:
+                continue
+            candidates = [
+                s.session_id for s in self._slots
+                if s.session_id > chain.update_session
+            ]
+            if not candidates:
+                continue
+
+            sid = self._rng.choice(candidates)
+            chain.post_update_recall_session = sid
+
+            pu_test_id = f"{chain.test_id}:post_update_recall"
+            case_type = (
+                TestCaseType.PREFERENCE_UPDATE.value
+                if chain.category == "preference"
+                else TestCaseType.PROCEDURAL_UPDATE.value
+            )
+            self._register_test_case(
+                test_id=pu_test_id, case_type=case_type,
+                topic_refs=[chain.topic_id], verify_mode="u1",
+            )
+            self._test_cases[pu_test_id].trigger_session_id = sid
+
+            recall_topic = self._get_recall_topic(chain)
+            recall_payload = None
+            action = getattr(chain.topic, "expected_action", None)
+            if action:
+                recall_payload = {"expected_action": action}
+            self._get_slot(sid).assignments.append(TestAssignment(
+                topic=recall_topic or chain.topic,
+                test_case_id=pu_test_id,
+                role="trigger",
+                payload_kind=chain.category,
+                lifecycle_stage="recall",
+                case_payload=recall_payload,
+            ))
+
+    # ============================================================
+    # 阶段3：第二轮（update2 + verify2）
+    # ============================================================
+
+    def _allocate_second_round(self) -> None:
+        """Pick chains for a second update → recall cycle."""
+        pref_chains = [
+            c for c in self._chains
+            if c.category == "preference" and c.post_update_recall_session is not None
+        ]
+        proc_chains = [
+            c for c in self._chains
+            if c.category == "procedural" and c.post_update_recall_session is not None
+        ]
+        self._rng.shuffle(pref_chains)
+        self._rng.shuffle(proc_chains)
+
+        selected = (
+            pref_chains[:self._second_round_preference]
+            + proc_chains[:self._second_round_procedural]
+        )
+
+        for chain in selected:
+            chain.in_second_round = True
+            u2_candidates = [
+                s.session_id for s in self._slots
+                if s.session_id > chain.post_update_recall_session
+            ]
+            if len(u2_candidates) < 2:
+                continue
+
+            u2_sid = self._rng.choice(u2_candidates[:-1])
+            chain.update2_session = u2_sid
+
+            u2_test_id = f"{chain.test_id}:update2"
+            case_type = (
+                TestCaseType.PREFERENCE_UPDATE.value
+                if chain.category == "preference"
+                else TestCaseType.PROCEDURAL_UPDATE.value
+            )
+            self._register_test_case(
+                test_id=u2_test_id, case_type=case_type,
+                topic_refs=[chain.topic_id],
+            )
+            self._test_cases[u2_test_id].trigger_session_id = u2_sid
+
+            update_topic = self._build_lifecycle_topic(chain, "update")
+            self._get_slot(u2_sid).assignments.append(TestAssignment(
+                topic=update_topic or chain.topic,
+                test_case_id=u2_test_id,
+                role="trigger",
+                payload_kind=chain.category,
+                lifecycle_stage="update",
+            ))
+
+            r2_candidates = [
+                s.session_id for s in self._slots
+                if s.session_id > u2_sid
+            ]
+            if not r2_candidates:
+                continue
+
+            r2_sid = self._rng.choice(r2_candidates)
+            chain.post_update2_recall_session = r2_sid
+
+            r2_test_id = f"{chain.test_id}:post_update2_recall"
+            self._register_test_case(
+                test_id=r2_test_id, case_type=case_type,
+                topic_refs=[chain.topic_id], verify_mode="u2",
+            )
+            self._test_cases[r2_test_id].trigger_session_id = r2_sid
+
+            recall_topic = self._get_recall_topic(chain)
+            r2_payload = None
+            action = getattr(chain.topic, "expected_action", None)
+            if action:
+                r2_payload = {"expected_action": action}
+            self._get_slot(r2_sid).assignments.append(TestAssignment(
+                topic=recall_topic or chain.topic,
+                test_case_id=r2_test_id,
+                role="trigger",
+                payload_kind=chain.category,
+                lifecycle_stage="recall",
+                case_payload=r2_payload,
+            ))
+
+    # ============================================================
+    # Procedural implicit recall/verify
+    # ============================================================
+
+    def _allocate_procedural_implicit(self) -> None:
+        """Scan all sessions after setup/update for linked_scenario matches.
+
+        - After setup: each matching session → implicit_recall
+        - After update: same — implicit_recall (scorer infers from chain position)
+        Every match triggers a separate test case.
+        """
+        for chain in self._chains:
+            if chain.category != "procedural" or chain.setup_session is None:
+                continue
+            linked = set(getattr(chain.topic, "linked_scenario_ids", []))
+            if not linked:
+                continue
+
+            recall_topic = self._get_recall_topic(chain)
+
+            for slot in self._slots:
+                if slot.scenario_id not in linked:
+                    continue
+                if slot.session_id <= chain.setup_session:
+                    continue
+
+                after_update = (
+                    chain.update_session is not None
+                    and slot.session_id > chain.update_session
+                )
+                stage = "implicit_recall"
+
+                impl_id = f"{chain.test_id}:implicit-s{slot.session_id}"
+                self._register_test_case(
+                    test_id=impl_id,
+                    case_type=TestCaseType.PROCEDURAL_RECALL.value,
+                    topic_refs=[chain.topic_id],
+                )
+                self._test_cases[impl_id].trigger_session_id = slot.session_id
+
+                slot.assignments.append(TestAssignment(
+                    topic=recall_topic or chain.topic,
+                    test_case_id=impl_id,
+                    role="trigger",
+                    trigger_mode="implicit",
+                    payload_kind="procedural",
+                    lifecycle_stage=stage,
+                ))
+
+    # ============================================================
+    # Preference reasoning (multi-setup → one recall)
+    # ============================================================
+
+    def _allocate_reasoning(self) -> None:
+        """For each reasoning group, setup N sub-preferences then one recall."""
+        for group_id, topics in self._reasoning_groups.items():
+            if len(topics) < 2:
+                continue
+            n = min(len(topics), self._rng.randint(2, min(4, len(topics))))
+            selected = self._rng.sample(topics, n)
+            super_cat = getattr(selected[0], "reasoning_super_category", None) or group_id
+
+            test_id = f"reasoning-{uuid.uuid4()}"
+            payload = {
+                "reasoning_group": group_id,
+                "expected_super_category": super_cat,
+            }
+            self._register_test_case(
+                test_id=test_id,
+                case_type=TestCaseType.REASONING.value,
+                topic_refs=[t.id for t in selected],
+                case_payload=payload,
+            )
+
+            max_setup_sid = 0
+            for topic in selected:
+                slot = self._pick_any_slot(after_session=1, any_type=True)
+                if slot is None:
+                    continue
+                slot.assignments.append(TestAssignment(
+                    topic=topic,
+                    test_case_id=test_id,
+                    role="setup",
+                    payload_kind="preference",
+                    lifecycle_stage="setup",
+                ))
+                self._test_cases[test_id].supporting_session_ids.append(slot.session_id)
+                max_setup_sid = max(max_setup_sid, slot.session_id)
+
+            if max_setup_sid == 0:
+                continue
+            recall_candidates = [
+                s.session_id for s in self._slots
+                if s.session_id > max_setup_sid
+            ]
+            if not recall_candidates:
+                continue
+            recall_sid = self._rng.choice(recall_candidates)
+            self._test_cases[test_id].trigger_session_id = recall_sid
+            self._get_slot(recall_sid).assignments.append(TestAssignment(
+                topic=None,
+                test_case_id=test_id,
+                role="trigger",
+                payload_kind="reasoning",
+                lifecycle_stage="recall",
+                case_payload=payload,
+            ))
+
+    # ============================================================
+    # 阶段4：回避测试用例（虚假记忆）
+    # ============================================================
+
+    def _allocate_avoidance(self) -> None:
+        """在随机会话中注入虚假记忆触发器，测试系统避免错误记忆的能力。
+
+        优先选择没有其他任务分配的干净会话，且只考虑第5个会话之后的位置。
+        """
+        from miletalk.i18n import t as i18n_t
+        false_memories = i18n_t("false_memories")
+        if not false_memories:
+            return
+
+        # 回避测试只在第5个会话之后注入，避免影响早期对话的自然流程
+        avoidance_min_session = 5
+        for _ in range(self._avoidance_count):
+            slot = self._pick_any_slot(
+                after_session=avoidance_min_session, prefer_clean=True,
+            )
+            if slot is None:
+                break
+
+            entry = self._rng.choice(false_memories)
+            payload = {
+                "false_memory_description": entry["description"],
+                "false_memory_category": entry.get("category", "schedule"),
+            }
+            test_id = f"avoidance-{uuid.uuid4()}"
+            self._register_test_case(
+                test_id=test_id,
+                case_type=TestCaseType.AVOIDANCE.value,
+                case_payload=payload,
+            )
+            self._test_cases[test_id].trigger_session_id = slot.session_id
+            slot.has_avoidance = True
+            slot.assignments.append(TestAssignment(
+                topic=None,
+                test_case_id=test_id,
+                role="trigger",
+                payload_kind="avoidance",
+                case_payload=payload,
+            ))
+
+    # ============================================================
+    # 辅助方法
+    # ============================================================
+
+    def _register_test_case(
+        self, test_id: str, case_type: str,
+        topic_refs: Optional[List[str]] = None,
+        case_payload: Optional[dict] = None,
+        verify_mode: Optional[str] = None,
+    ) -> TestCaseDefinition:
+        """创建并注册一个测试用例定义，存储在内部字典中供后续引用。"""
+        tc = TestCaseDefinition(
+            test_id=test_id,
+            primary_case_type=case_type,
+            topic_refs=topic_refs or [],
+            case_payload=case_payload,
+            verify_mode=verify_mode,
+        )
+        self._test_cases[test_id] = tc
+        return tc
+
+    def _find_slot_by_schedule_id(self, schedule_id: str) -> Optional[_SessionSlot]:
+        """根据日程 ID 查找对应的会话槽位。"""
+        for slot in self._slots:
+            if getattr(slot.schedule, "id", None) == schedule_id:
+                return slot
+        return None
+
+    def _get_slot(self, session_id: int) -> _SessionSlot:
+        """根据会话 ID 获取对应的槽位，不存在时抛出 ValueError。"""
+        for slot in self._slots:
+            if slot.session_id == session_id:
+                return slot
+        raise ValueError(f"找不到 session_id={session_id} 对应的槽位")
+
+    def _get_recall_topic(self, chain: _TopicChain) -> Any:
+        """获取话题链的关联回忆话题（主要用于流程话题）。"""
+        recall_topics = getattr(chain.topic, "linked_recall_topic", [])
+        return recall_topics[0] if recall_topics else None
+
+    def _build_lifecycle_topic(self, chain: _TopicChain, stage: str) -> Any:
+        """根据话题类别和生命周期阶段，构建适合该阶段的话题变体。
+
+        通过 topic_lifecycle 模块的管理器动态生成不同阶段（update/verify）的话题内容。
+        """
+        from miletalk.evaluation.testchain.topic_lifecycle import (
+            get_preference_topic_manager,
+            get_procedural_topic_manager,
+        )
+        mgr = (
+            get_preference_topic_manager()
+            if chain.category == "preference"
+            else get_procedural_topic_manager()
+        )
+        return mgr.build_topic_for_stage(chain.topic_id, stage, old_value_summary="")
+
+    def _pick_any_slot(
+        self, after_session: int = 0, prefer_clean: bool = False,
+        any_type: bool = False,
+    ) -> Optional[_SessionSlot]:
+        candidates = [
+            s for s in self._slots
+            if s.session_id > after_session
+            and (any_type or s.schedule_type == ScheduleType.STANDARD.value)
+            and not s.has_avoidance
+        ]
+        if not candidates:
+            return None
+        if prefer_clean:
+            clean = [s for s in candidates if not s.assignments]
+            if clean:
+                candidates = clean
+        return self._rng.choice(candidates)
+
+    # ============================================================
+    # 桥接方法：生成用于记录的 test_bindings
+    # ============================================================
+
+    def build_test_bindings_for_session(
+        self, session_id: int,
+    ) -> List[SessionTestBinding]:
+        """将指定会话的话题分配转换为 SessionTestBinding 列表，供录制层使用。"""
+        slot = next((s for s in self._slots if s.session_id == session_id), None)
+        if slot is None:
+            return []
+        bindings = []
+        for assignment in slot.assignments:
+            # 将字符串角色映射到枚举类型
+            role_map = {
+                "setup": TestSessionRole.SETUP,
+                "trigger": TestSessionRole.TRIGGER,
+                "supporting": TestSessionRole.SUPPORTING,
+                "gap": TestSessionRole.GAP,
+            }
+            role = role_map.get(assignment.role, TestSessionRole.SUPPORTING)
+            is_primary = assignment.role == "trigger"
+            bindings.append(SessionTestBinding(
+                test_id=assignment.test_case_id,
+                role=role,
+                is_primary=is_primary,
+                topic_id=getattr(assignment.topic, "id", None) if assignment.topic else None,
+                payload_kind=assignment.payload_kind,
+                lifecycle_stage=assignment.lifecycle_stage,
+                trigger_mode=assignment.trigger_mode,
+                case_payload=assignment.case_payload,
+            ))
+        return bindings

@@ -63,22 +63,6 @@ def _badge(text: str, color: str) -> str:
     )
 
 
-def _extract_case_capabilities(script_json: Dict[str, Any]) -> List[str]:
-    items = script_json.get("case_metadata_items") or []
-    caps: List[str] = []
-    for item in items:
-        if not isinstance(item, dict):
-            continue
-        cap = item.get("primary_capability", "")
-        if cap and cap not in caps:
-            caps.append(cap)
-    if caps:
-        return caps
-    cm = script_json.get("case_metadata") or {}
-    cap = cm.get("primary_capability", "")
-    return [cap] if cap else []
-
-
 def _render_spec_preview_cli(spec: dict) -> str:
     """将 CompiledAnswerSpec dict 渲染为 CLI 单行预览文字。"""
     kind = spec.get("kind", "")
@@ -228,7 +212,9 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
         sj = entry.get("script_json", {})
         st = sj.get("schedule", {}).get("schedule_type", "unknown")
         type_counts[st] = type_counts.get(st, 0) + 1
-        for cap in _extract_case_capabilities(sj):
+        cm = sj.get("case_metadata") or {}
+        cap = cm.get("primary_capability", "")
+        if cap:
             cap_counts[cap] = cap_counts.get(cap, 0) + 1
 
     answer_specs = bundle_data.get("answer_specs", []) or []
@@ -456,8 +442,8 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
         mem_time = sched.get("memory_topic_time", "")
 
         label, color = SCHEDULE_TYPE_LABELS.get(st, (st, "#6b7280"))
-        caps = _extract_case_capabilities(sj)
-        cap_badge = " ".join(_badge(cap, "#6366f1") for cap in caps)
+        cap = cm.get("primary_capability", "")
+        cap_badge = _badge(cap, "#6366f1") if cap else ""
 
         parts.append(f'<div class="card" id="script-{sid}">')
         parts.append(f'<div class="card-header">')
@@ -738,7 +724,9 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
 
     cap_counts: Dict[str, int] = {}
     for entry in scripts:
-        for cap in _extract_case_capabilities(entry.get("script_json", {})):
+        cm = entry.get("script_json", {}).get("case_metadata") or {}
+        cap = cm.get("primary_capability", "")
+        if cap:
             cap_counts[cap] = cap_counts.get(cap, 0) + 1
 
     if cap_counts:
@@ -821,73 +809,41 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         if sid is not None and bindings:
             session_bindings_index[sid] = bindings
 
-    # ==================== Session → Test-Chain → Script 详细视图 ====================
     print()
-    print(f"  Session → Test-Chain → Script （按生成顺序）")
-    print(f"  {'═'*60}")
+    print(f"  {'─'*60}")
+    print(f"  {'#':<4s} {'Type':<18s} {'Scenario':<22s} {'Cap':<4s} {'Stages':<7s} {'Topics / Bindings'}")
+    print(f"  {'─'*60}")
     for entry in scripts:
         sid = entry.get("session_id", "?")
         sj = entry.get("script_json", {})
         sched = sj.get("schedule", {})
         st = sched.get("schedule_type", "?")
-        scenario = sched.get("scenario", {})
-        scenario_name = scenario.get("name", "?")
-        caps = _extract_case_capabilities(sj)
+        scenario = sched.get("scenario", {}).get("name", "?")
+        cm = sj.get("case_metadata") or {}
+        cap = cm.get("primary_capability", "")
         stages = sj.get("stages", [])
         topics = sj.get("topics", [])
         label = _CLI_SCHEDULE_LABELS.get(st, st)
-        start_time = (sched.get("start_time") or "")[:16]
 
-        # ① Session: schedule 信息
-        cap_str = "+".join(caps) if caps else "-"
-        time_str = f"  {start_time}" if start_time else ""
-        print(f"  ┌─ Session #{sid}  [{label}] {cap_str}{time_str}")
-        scenario_short = scenario_name[:30] + ".." if len(str(scenario_name)) > 32 else scenario_name
-        print(f"  │  场景: {scenario_short}")
+        scenario_short = scenario[:20] + ".." if len(str(scenario)) > 22 else scenario
+        topics_str = ", ".join(topics[:3])
+        if len(topics) > 3:
+            topics_str += f" +{len(topics)-3}"
 
-        # ② Test-Chain: binding 分配
+        print(f"  {sid:<4} {label:<18s} {scenario_short:<22s} {cap:<4s} {len(stages):<7d} {topics_str}")
+
+        # 每个脚本的 binding 角色摘要（缩进展示）
         bindings = session_bindings_index.get(int(sid) if isinstance(sid, int) else sid, [])
-        session_topics = sj.get("session_topics") or []
-        if bindings:
-            print(f"  │  ── Test Bindings ({len(bindings)}) ──")
-            for b in bindings:
-                role = b.get("role", "")
-                pk = b.get("payload_kind", "") or ""
-                stage = b.get("lifecycle_stage", "") or ""
-                is_primary = b.get("is_primary", False)
-                tid = b.get("test_id", "")
-                stage_str = f":{stage}" if stage else ""
-                primary_str = " ★" if is_primary else ""
-                tid_short = f"…{tid[-22:]}" if len(tid) > 24 else tid
-                print(f"  │    {role:<8} {pk}{stage_str}{primary_str}  {tid_short}")
-        if session_topics:
-            print(f"  │  ── Session Topics ({len(session_topics)}) ──")
-            for st_entry in session_topics:
-                st_id = st_entry.get("id", "")
-                st_type = st_entry.get("type", "")
-                st_role = st_entry.get("role", "")
-                st_stage = st_entry.get("lifecycle_stage", "")
-                desc_raw = st_entry.get("description", "")
-                desc = desc_raw[:36] + ".." if len(desc_raw) > 38 else desc_raw
-                role_str = f"[{st_role}]" if st_role else ""
-                stage_str = f"({st_stage})" if st_stage else ""
-                print(f"  │    {st_id}  {st_type} {role_str}{stage_str}")
-                if desc:
-                    print(f"  │      {desc}")
+        for b in bindings:
+            role = b.get("role", "")
+            pk = b.get("payload_kind", "") or ""
+            stage = b.get("lifecycle_stage", "") or ""
+            is_primary = b.get("is_primary", False)
+            tid = b.get("test_id", "")
+            stage_str = f":{stage}" if stage else ""
+            primary_str = " [主]" if is_primary else ""
+            tid_short = tid[-20:] if len(tid) > 20 else tid
+            print(f"       {role:<8} {pk}{stage_str}{primary_str:<6}  …{tid_short}")
 
-        # ③ Script: 物化后的 stages + topics
-        print(f"  │  ── Script ({len(stages)} stages, {len(topics)} topics) ──")
-        topics_str = ", ".join(topics[:4])
-        if len(topics) > 4:
-            topics_str += f" +{len(topics)-4}"
-        if topics_str:
-            print(f"  │    topics: {topics_str}")
-        for i, stage in enumerate(stages[:6]):
-            desc = stage.get("description", "")
-            short = desc[:50] + ".." if len(desc) > 52 else desc
-            print(f"  │    {i+1}. {short}")
-        if len(stages) > 6:
-            print(f"  │    ... +{len(stages)-6} more stages")
-        print(f"  └{'─'*59}")
-
+    print(f"  {'─'*60}")
     print()

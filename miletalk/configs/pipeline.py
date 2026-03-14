@@ -1,9 +1,9 @@
 """
 流水线配置
 
-支持两种 workload profile：
-- smoke: 冒烟测试，最小规模快速验证流水线是否跑通
-- production: 正式测试，完整规模覆盖所有记忆类型
+三阶段 workload 构建支持两种 profile：
+- test: 功能测试，小规模快速验证
+- production: 正式测试，完整规模
 
 切换方式：修改下方 WORKLOAD_PROFILE 的值。
 """
@@ -14,82 +14,37 @@ from .paths import OUTPUT_DIR
 # 当前 Profile（修改这里切换）
 # ============================================================
 
-WORKLOAD_PROFILE = "production"  # "smoke" | "production"
+WORKLOAD_PROFILE = "production"  # "test" | "production"
 
 
 # ============================================================
-# Profile 定义
+# Profile 定义（三阶段 workload 构建专用）
 # ============================================================
 
 WORKLOAD_PROFILES = {
-    # ── 功能测试：小规模但覆盖所有记忆类型 + 保底 ──
     "test": {
-        "NUMBER_OF_GROUPS": 15,
-        "MEMORY_RATIO": 0.3,
-        "NAVIGATION_RATIO": 0.1,
-        "AVOIDANCE_RATIO": 0.1,
-        "PREFERENCE_REASONING_RATIO": 0.1,
-        "INSERT_RANGE": (1, 1),
-        "ENABLE_GUARANTEE": True,
-        "GUARANTEE_CONFIG": {
-            "memory": {"min_count": 2, "deadline_ratio": 0.4},
-            "avoidance": {"min_count": 1, "deadline_ratio": 0.6},
-            "preference_reasoning": {"min_count": 1, "deadline_ratio": 0.7},
-            "navigation": {"min_count": 1, "deadline_ratio": 0.9},
-        },
-        "ENABLE_CHECKPOINT": False,
-        "CHECKPOINT_INTERVAL": 999,
-        "PACKAGE_TARGETS": {
-            "preference_recall": 1,
-            "procedural_recall": 0,
-            "preference_update": 0,
-            "procedural_update": 0,
-        },
+        # Stage 1: 调度
+        "MEMORY_COUNT": 2,
+        "NAVIGATION_COUNT": 2,
+        "GAP_RANGE": (0, 5),
+        # Stage 2: 测试分配
+        "PREFERENCE_COUNT": 5,
+        "PROCEDURAL_COUNT": 3,
+        "AVOIDANCE_COUNT": 1,
+        "SECOND_ROUND_PREFERENCE": 1,
+        "SECOND_ROUND_PROCEDURAL": 0,
     },
-
-    # ── 冒烟测试：快速验证流水线能否跑通 ──
-    "smoke": {
-        "NUMBER_OF_GROUPS": 5,
-        "MEMORY_RATIO": 0.5,
-        "NAVIGATION_RATIO": 0.0,        # 关闭导航（减少等待）
-        "AVOIDANCE_RATIO": 0.0,          # 关闭回避
-        "PREFERENCE_REASONING_RATIO": 0.0,  # 关闭推理
-        "INSERT_RANGE": (0, 0),
-        "ENABLE_GUARANTEE": False,       # 不需要保底
-        "GUARANTEE_CONFIG": {},
-        "ENABLE_CHECKPOINT": False,      # 冒烟不需要断点
-        "CHECKPOINT_INTERVAL": 999,
-        "PACKAGE_TARGETS": {
-            "preference_recall": 0,
-            "procedural_recall": 1,
-            "preference_update": 0,
-            "procedural_update": 0,
-        },
-    },
-
-    # ── 正式测试：完整覆盖所有记忆类型 ──
     "production": {
-        "NUMBER_OF_GROUPS": 100,
-        "MEMORY_RATIO": 0.4,
-        "NAVIGATION_RATIO": 0.1,
-        "AVOIDANCE_RATIO": 0.1,
-        "PREFERENCE_REASONING_RATIO": 0.1,
-        "INSERT_RANGE": (1, 2),
-        "ENABLE_GUARANTEE": True,
-        "GUARANTEE_CONFIG": {
-            "memory": {"min_count": 5, "deadline_ratio": 0.5},
-            "avoidance": {"min_count": 1, "deadline_ratio": 0.7},
-            "preference_reasoning": {"min_count": 1, "deadline_ratio": 0.7},
-            "navigation": {"min_count": 1, "deadline_ratio": 0.8},
-        },
-        "ENABLE_CHECKPOINT": True,
-        "CHECKPOINT_INTERVAL": 1,
-        "PACKAGE_TARGETS": {
-            "preference_recall": 1,
-            "procedural_recall": 1,
-            "preference_update": 1,
-            "procedural_update": 1,
-        },
+        # Stage 1: 调度
+        "MEMORY_COUNT": 20,
+        "NAVIGATION_COUNT": 20,
+        "GAP_RANGE": (0, 50),
+        # Stage 2: 测试分配（-1 = 全选）
+        "PREFERENCE_COUNT": -1,
+        "PROCEDURAL_COUNT": -1,
+        "AVOIDANCE_COUNT": 10,
+        "SECOND_ROUND_PREFERENCE": 10,
+        "SECOND_ROUND_PROCEDURAL": 5,
     },
 }
 
@@ -107,20 +62,45 @@ if _profile is None:
 
 
 # ============================================================
-# 从 Profile 加载的配置（可被覆盖）
+# 三阶段 workload 构建配置（从 Profile 加载）
 # ============================================================
 
-NUMBER_OF_GROUPS = _profile["NUMBER_OF_GROUPS"]
-MEMORY_RATIO = _profile["MEMORY_RATIO"]
-NAVIGATION_RATIO = _profile["NAVIGATION_RATIO"]
-AVOIDANCE_RATIO = _profile["AVOIDANCE_RATIO"]
-PREFERENCE_REASONING_RATIO = _profile["PREFERENCE_REASONING_RATIO"]
-INSERT_RANGE = _profile["INSERT_RANGE"]
-ENABLE_GUARANTEE = _profile["ENABLE_GUARANTEE"]
-GUARANTEE_CONFIG = _profile["GUARANTEE_CONFIG"]
-ENABLE_CHECKPOINT = _profile["ENABLE_CHECKPOINT"]
-CHECKPOINT_INTERVAL = _profile["CHECKPOINT_INTERVAL"]
-PACKAGE_TARGETS = _profile["PACKAGE_TARGETS"]
+MEMORY_COUNT = _profile["MEMORY_COUNT"]
+NAVIGATION_COUNT = _profile["NAVIGATION_COUNT"]
+GAP_RANGE = _profile["GAP_RANGE"]
+
+PREFERENCE_COUNT = _profile["PREFERENCE_COUNT"]
+PROCEDURAL_COUNT = _profile["PROCEDURAL_COUNT"]
+AVOIDANCE_COUNT = _profile["AVOIDANCE_COUNT"]
+SECOND_ROUND_PREFERENCE = _profile["SECOND_ROUND_PREFERENCE"]
+SECOND_ROUND_PROCEDURAL = _profile["SECOND_ROUND_PROCEDURAL"]
+
+
+# ============================================================
+# Live-eval 配置（不受 Profile 影响，保持向后兼容）
+# ============================================================
+
+NUMBER_OF_GROUPS = 100
+MEMORY_RATIO = 0.4
+NAVIGATION_RATIO = 0.1
+AVOIDANCE_RATIO = 0.1
+PREFERENCE_REASONING_RATIO = 0.1
+INSERT_RANGE = (1, 2)
+ENABLE_GUARANTEE = True
+GUARANTEE_CONFIG = {
+    "memory": {"min_count": 5, "deadline_ratio": 0.5},
+    "avoidance": {"min_count": 1, "deadline_ratio": 0.7},
+    "preference_reasoning": {"min_count": 1, "deadline_ratio": 0.7},
+    "navigation": {"min_count": 1, "deadline_ratio": 0.8},
+}
+PACKAGE_TARGETS = {
+    "preference_recall": 1,
+    "procedural_recall": 1,
+    "preference_update": 1,
+    "procedural_update": 1,
+}
+ENABLE_CHECKPOINT = True
+CHECKPOINT_INTERVAL = 1
 
 
 # ============================================================

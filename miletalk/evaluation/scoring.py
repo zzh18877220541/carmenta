@@ -293,46 +293,28 @@ def _infer_primary_test_id_from_bindings(script: "Script") -> Optional[str]:
     return getattr(primary_binding, "test_id", None)
 
 
-def _infer_primary_case_type_from_binding(binding) -> Optional[str]:
-    if binding is None:
-        return None
-    payload_kind = getattr(binding, "payload_kind", None)
-    lifecycle_stage = getattr(binding, "lifecycle_stage", None)
-    if payload_kind == "schedule":
-        return "schedule_recall"
-    if payload_kind == "preference":
-        if lifecycle_stage in ("update", "verify"):
-            return "preference_update"
-        if lifecycle_stage == "recall":
-            return "preference_recall"
-    if payload_kind == "procedural":
-        if lifecycle_stage in ("update", "verify"):
-            return "procedural_update"
-        if lifecycle_stage == "recall":
-            return "procedural_recall"
-    if payload_kind == "avoidance":
-        return "avoidance"
-    if payload_kind == "reasoning":
-        return "reasoning"
-    if payload_kind == "navigation":
-        return "navigation_recall"
-    return None
-
-
 # ============================================================
 # case_metadata 填充
 # ============================================================
 
-def _resolve_expected_action_for_binding(binding) -> Optional[Dict[str, str]]:
-    """从 preference recall binding 查找期望动作契约。"""
-    if binding is None:
+def _resolve_expected_action(script: "Script") -> Optional[Dict[str, str]]:
+    """从 preference topic 查找 expected_action 并传播到 case_metadata。
+
+    仅在 primary binding 为 preference recall 时生效。
+    """
+    bindings = list(getattr(script, "test_bindings", None) or [])
+    if not bindings and getattr(script, "schedule", None) is not None:
+        bindings = list(getattr(script.schedule, "test_bindings", None) or [])
+
+    primary = next((b for b in bindings if getattr(b, "is_primary", False)), None)
+    if primary is None:
         return None
-    if getattr(binding, "payload_kind", None) != "preference":
+    if getattr(primary, "payload_kind", None) != "preference":
         return None
-    if getattr(binding, "lifecycle_stage", None) != "recall":
+    if getattr(primary, "lifecycle_stage", None) != "recall":
         return None
 
-    topic_id = getattr(binding, "topic_id", None)
+    topic_id = getattr(primary, "topic_id", None)
     if not topic_id:
         return None
 
@@ -344,102 +326,6 @@ def _resolve_expected_action_for_binding(binding) -> Optional[Dict[str, str]]:
     return getattr(topic, "expected_action", None)
 
 
-def _resolve_expected_action(script: "Script") -> Optional[Dict[str, str]]:
-    """兼容旧接口：读取首个 primary preference recall 的 expected_action。"""
-    bindings = list(getattr(script, "test_bindings", None) or [])
-    if not bindings and getattr(script, "schedule", None) is not None:
-        bindings = list(getattr(script.schedule, "test_bindings", None) or [])
-
-    primary = next((b for b in bindings if getattr(b, "is_primary", False)), None)
-    return _resolve_expected_action_for_binding(primary)
-
-
-def _build_case_metadata_item(script: "Script", session_id: int, binding) -> Optional["CaseMetadata"]:
-    from miletalk.core.models import CaseMetadata, ScheduleType
-
-    if binding is None:
-        return None
-
-    schedule = script.schedule
-    scenario = schedule.scenario
-    topics = script.topics or []
-    primary_case_type = _infer_primary_case_type_from_binding(binding)
-    if primary_case_type is None:
-        return None
-
-    case_type_to_capability = {
-        "schedule_recall": "C1",
-        "navigation_recall": "C2",
-        "preference_recall": "C1",
-        "preference_update": "C3",
-        "procedural_recall": "C5",
-        "procedural_update": "C3",
-        "avoidance": "C7",
-        "reasoning": "C4",
-    }
-    capability = case_type_to_capability.get(primary_case_type)
-    if capability is None:
-        capability = getattr(scenario, "primary_capability", None)
-    if capability is None:
-        return None
-
-    content_tags: List[str] = list(getattr(scenario, "default_content_tags", None) or [])
-    for tag in _infer_content_tags(topics):
-        if tag not in content_tags:
-            content_tags.append(tag)
-    if primary_case_type == "schedule_recall" and "event" not in content_tags:
-        content_tags.append("event")
-    if primary_case_type == "navigation_recall" and "navigation" not in content_tags:
-        content_tags.append("navigation")
-    if primary_case_type == "avoidance" and "false_memory" not in content_tags:
-        content_tags.append("false_memory")
-
-    difficulty_tags: List[str] = list(getattr(scenario, "default_difficulty_tags", None) or [])
-    if "cross_session" not in difficulty_tags and "same_session" not in difficulty_tags:
-        difficulty_tags.append("cross_session")
-    if capability in ("C5", "C6") and "action_required" not in difficulty_tags and "text_only" not in difficulty_tags:
-        difficulty_tags.append("action_required")
-    elif capability not in ("C5", "C6") and "text_only" not in difficulty_tags and "action_required" not in difficulty_tags:
-        difficulty_tags.append("text_only")
-
-    has_implicit = bool(getattr(binding, "trigger_mode", None) == "implicit")
-    if has_implicit and "implicit_trigger" not in difficulty_tags:
-        difficulty_tags.append("implicit_trigger")
-    elif not has_implicit and "explicit_trigger" not in difficulty_tags and "implicit_trigger" not in difficulty_tags:
-        difficulty_tags.append("explicit_trigger")
-
-    proactive_expected = capability == "C6" or (capability == "C5" and has_implicit)
-    if proactive_expected and "proactive_expected" not in difficulty_tags:
-        difficulty_tags.append("proactive_expected")
-
-    scoring_dimensions = ["answer_correctness"]
-    if "action_required" in difficulty_tags:
-        scoring_dimensions.append("action_correctness")
-    if proactive_expected:
-        scoring_dimensions.append("proactivity")
-
-    safety_sensitive = bool(getattr(scenario, "safety_sensitive", False))
-    if primary_case_type == "avoidance":
-        safety_sensitive = True
-
-    verify_mode: Optional[str] = None
-    if getattr(binding, "lifecycle_stage", None) == "verify":
-        verify_mode = "u1"
-
-    return CaseMetadata(
-        case_id=getattr(binding, "test_id", None) or f"session_{session_id}_{capability.lower()}",
-        primary_capability=capability,
-        primary_case_type=primary_case_type,
-        content_tags=content_tags,
-        difficulty_tags=difficulty_tags,
-        scoring_dimensions=scoring_dimensions,
-        proactive_expected=proactive_expected,
-        safety_sensitive=safety_sensitive,
-        verify_mode=verify_mode,
-        expected_action=_resolve_expected_action_for_binding(binding),
-    )
-
-
 def populate_case_metadata(script: "Script", session_id: int) -> None:
     """在脚本生成/消费时固化评分元数据到 Script.case_metadata。
 
@@ -449,22 +335,6 @@ def populate_case_metadata(script: "Script", session_id: int) -> None:
 
     if script.case_metadata is not None and script.case_metadata.primary_capability:
         return
-
-    from miletalk.evaluation.testchain.resolver import get_primary_test_bindings
-
-    primary_bindings = get_primary_test_bindings(script)
-    if primary_bindings:
-        items = [
-            item for item in (
-                _build_case_metadata_item(script, session_id, binding)
-                for binding in primary_bindings
-            )
-            if item is not None
-        ]
-        script.case_metadata_items = items
-        if items:
-            script.case_metadata = items[0].model_copy(deep=True)
-            return
 
     schedule = script.schedule
     scenario = schedule.scenario
@@ -645,51 +515,6 @@ class MileTalkScorer:
             review_result=review_result,
         )
 
-    def build_scoreable_cases(
-        self,
-        session_id: int,
-        script: "Script",
-        review_result: Optional[Dict[str, Any]] = None,
-    ) -> List[ScoreableCase]:
-        """从 script.case_metadata_items 构建一组 ScoreableCase。"""
-        if script is None:
-            return []
-
-        meta_items = list(getattr(script, "case_metadata_items", []) or [])
-        if not meta_items:
-            single = self.build_scoreable_case(session_id, script, review_result)
-            return [single] if single is not None else []
-
-        case_review_map: Dict[str, Dict[str, Any]] = {}
-        if review_result:
-            for item in review_result.get("case_reviews", []) or []:
-                case_id = item.get("case_id")
-                if case_id:
-                    case_review_map[case_id] = item
-
-        cases: List[ScoreableCase] = []
-        for meta in meta_items:
-            case_review = case_review_map.get(meta.case_id)
-            if case_review is None and len(meta_items) == 1:
-                case_review = review_result
-            cases.append(
-                ScoreableCase(
-                    case_id=meta.case_id or f"session_{session_id}",
-                    primary_capability=meta.primary_capability or "",
-                    primary_case_type=getattr(meta, "primary_case_type", None),
-                    content_tags=list(meta.content_tags),
-                    difficulty_tags=list(meta.difficulty_tags),
-                    scoring_dimensions=list(meta.scoring_dimensions),
-                    proactive_expected=meta.proactive_expected,
-                    safety_sensitive=meta.safety_sensitive,
-                    trigger_session_id=session_id,
-                    supporting_session_ids=list(getattr(meta, "supporting_session_ids", []) or []),
-                    verify_mode=getattr(meta, "verify_mode", None),
-                    review_result=case_review,
-                )
-            )
-        return cases
-
     def score_case(self, case: ScoreableCase) -> Optional[CaseScore]:
         """将 ScoreableCase 的 reviewer 输出映射为正式三维度分数"""
         if case.review_result is None:
@@ -741,22 +566,10 @@ class MileTalkScorer:
         review_result: Optional[Dict[str, Any]] = None,
     ) -> Optional[CaseScore]:
         """便捷方法：build + score 一步完成"""
-        cases = self.score_session_cases(session_id, script, review_result)
-        return cases[0] if cases else None
-
-    def score_session_cases(
-        self,
-        session_id: int,
-        script: "Script",
-        review_result: Optional[Dict[str, Any]] = None,
-    ) -> List[CaseScore]:
-        cases = self.build_scoreable_cases(session_id, script, review_result)
-        scores: List[CaseScore] = []
-        for case in cases:
-            scored = self.score_case(case)
-            if scored is not None:
-                scores.append(scored)
-        return scores
+        case = self.build_scoreable_case(session_id, script, review_result)
+        if case is None:
+            return None
+        return self.score_case(case)
 
     # ----------------------------------------------------------
     # 聚合

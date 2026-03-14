@@ -1,6 +1,6 @@
 # src/workflows/scheduler.py
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional, Any, Literal, Set
 from queue import Queue
@@ -12,7 +12,6 @@ from miletalk.core.models import (
 )
 from miletalk.resgistry import SCENARIOS
 from miletalk.i18n import t
-from miletalk.evaluation.testchain.session_topics import build_session_topics_from_bindings
 
 
 # 从配置读取场景验证最大重试次数
@@ -47,42 +46,6 @@ class GuaranteeReservation:
     start_slot: int
     end_slot: int
     template_mode: str = "lean"
-
-
-@dataclass
-class PlannedTopicCase:
-    """按 session 逐步推进的 topic testcase 规划单元。"""
-
-    category: Literal["preference", "procedural"]
-    case_kind: Literal["recall", "update"]
-    topic_id: str
-    steps: List[List[Dict[str, Any]]]
-    compatibility_by_step: Dict[int, Set[str]] = field(default_factory=dict)
-    current_step: int = 0
-    last_assigned_schedule_id: Optional[str] = None
-
-    def is_complete(self) -> bool:
-        return self.current_step >= len(self.steps)
-
-    def current_specs(self) -> List[Dict[str, Any]]:
-        if self.is_complete():
-            return []
-        return self.steps[self.current_step]
-
-    def can_attach(self, schedule: ScheduleUnion) -> bool:
-        if self.is_complete():
-            return False
-        if self.last_assigned_schedule_id == schedule.id:
-            return False
-        allowed = self.compatibility_by_step.get(self.current_step)
-        if allowed:
-            scenario_id = schedule.scenario.id if getattr(schedule, "scenario", None) else ""
-            return scenario_id in allowed
-        return True
-
-    def mark_attached(self, schedule: ScheduleUnion) -> None:
-        self.last_assigned_schedule_id = schedule.id
-        self.current_step += 1
 
 
 class GuaranteePlanner:
@@ -219,7 +182,6 @@ class ScriptScheduleFactory:
         self.answer_store = None
         self.test_cases: Dict[str, TestCaseDefinition] = {}
         self._pending_binding_batches: List[List[Dict[str, Any]]] = []
-        self._topic_case_plans: List[PlannedTopicCase] = []
         
         # 调度计数器：按实际产出的 session 数递增
         # - memory_group 产出 2+ session（pre + inserts + memory），+N
@@ -392,7 +354,7 @@ class ScriptScheduleFactory:
         is_primary: bool = False,
         topic_id: Optional[str] = None,
         payload_kind: Optional[str] = None,
-        lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify"]] = None,
+        lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify", "implicit_recall"]] = None,
         trigger_mode: Optional[Literal["explicit", "implicit"]] = None,
     ) -> SessionTestBinding:
         return SessionTestBinding(
@@ -733,145 +695,192 @@ class ScriptScheduleFactory:
             self._execute_reserved_reservation(reservation)
             return
 
+        self._maybe_plan_topic_case()
+
         next_reserved_start = self._next_reserved_start(current_slot)
         max_cost = None if next_reserved_start is None else next_reserved_start - current_slot
         if get_verbose_scheduler():
             print(f"🎲 [调度决策] current_slot={current_slot}, next_reserved_start={next_reserved_start}, max_cost={max_cost}")
         self._create_optional_schedule(max_cost=max_cost)
 
+    # ------------------------------------------------------------------
+    # Three-stage pipeline: generate all session skeletons at once
+    # ------------------------------------------------------------------
+
+    def generate_all_skeletons(
+        self,
+        *,
+        memory_count: int,
+        navigation_count: int,
+        gap_range: tuple,
+        user_profile: Any = None,
+    ) -> List[tuple]:
+        """Generate session skeletons using flat-sequence placement with nesting.
+
+        Stage 1 entry point for the three-stage pipeline.
+
+        Algorithm:
+        1. For each memory group, pick a random gap from *gap_range*.
+        2. Place groups largest-gap-first; smaller groups nest inside larger gaps.
+        3. Fill remaining slots with navigation (respecting min-sessions) then standard.
+
+        Returns a list of ``(session_id, ScheduleUnion)`` pairs, 1-indexed.
+        """
+        self.reset(user_profile=user_profile)
+
+        # Replenish memory scenarios if needed (allow reuse for large memory_count)
+        if memory_count > len(self.memory_scenarios):
+            originals = [s for s in self._all_scenarios if s.pre_memories]
+            while len(self.memory_scenarios) < memory_count and originals:
+                self.memory_scenarios.extend(list(originals))
+
+        sequence = self._plan_flat_sequence(memory_count, navigation_count, gap_range)
+
+        # Locate pre/memory positions per group
+        group_positions: Dict[int, Dict[str, int]] = {}
+        for i, slot in enumerate(sequence):
+            gid = slot.get("group_id")
+            if gid is not None:
+                group_positions.setdefault(gid, {})[slot["type"]] = i
+
+        # Pre-create memory ↔ pre schedule pairs (cross-link IDs)
+        group_schedules: Dict[int, Dict[str, ScheduleUnion]] = {}
+        for gid in sorted(group_positions.keys()):
+            pos = group_positions[gid]
+            gap_size = pos["memory"] - pos["pre"] - 1
+            mem_sched = self.create_memory_schedule()
+            pre_sched = self.create_pre_schedule(
+                mem_sched.scenario.pre_memories, mem_sched.id, gap_size,
+            )
+            mem_sched.related_pre_schedule_id = pre_sched.id
+            group_schedules[gid] = {"pre": pre_sched, "memory": mem_sched}
+
+        # Materialise the full session list
+        results: List[tuple] = []
+        session_id = 0
+
+        if self.first_session_scenario is not None:
+            session_id += 1
+            first_sched = StandardSchedule(
+                scenario=self.first_session_scenario,
+                insert_number=0,
+                start_time=None,
+                end_time=None,
+            )
+            self.registry[first_sched.id] = first_sched
+            results.append((session_id, first_sched))
+
+        for slot in sequence:
+            session_id += 1
+            stype = slot["type"]
+            if stype == "pre":
+                sched = group_schedules[slot["group_id"]]["pre"]
+            elif stype == "memory":
+                sched = group_schedules[slot["group_id"]]["memory"]
+            elif stype == "navigation":
+                sched = self.create_navigation_schedule()
+            elif stype == "standard":
+                sched = self.create_standard_schedule()
+            else:
+                raise ValueError(f"Unknown slot type: {stype}")
+            self.registry[sched.id] = sched
+            results.append((session_id, sched))
+
+        return results
+
+    # ------------------------------------------------------------------
+    # Flat-sequence planner helpers (three-stage only)
+    # ------------------------------------------------------------------
+
+    def _plan_flat_sequence(
+        self,
+        memory_count: int,
+        navigation_count: int,
+        gap_range: tuple,
+    ) -> List[dict]:
+        """Build an ordered slot plan that supports nested memory groups.
+
+        Each slot is a dict with ``type`` ('pre'|'memory'|'navigation'|'standard')
+        and optionally ``group_id`` for pre/memory slots.
+        """
+        groups = [
+            (i, random.randint(gap_range[0], gap_range[1]))
+            for i in range(memory_count)
+        ]
+        groups.sort(key=lambda g: g[1], reverse=True)
+
+        sequence: List[dict] = []
+
+        for group_id, gap_size in groups:
+            needed = gap_size + 2  # pre + gap + memory
+            placed = False
+            runs = self._find_empty_runs(sequence)
+            valid = [(s, l) for s, l in runs if l >= needed]
+            if valid:
+                start, length = random.choice(valid)
+                offset = random.randint(0, length - needed)
+                pos = start + offset
+                sequence[pos] = {"type": "pre", "group_id": group_id}
+                sequence[pos + needed - 1] = {"type": "memory", "group_id": group_id}
+                placed = True
+            if not placed:
+                sequence.append({"type": "pre", "group_id": group_id})
+                sequence.extend({"type": "empty"} for _ in range(gap_size))
+                sequence.append({"type": "memory", "group_id": group_id})
+
+        # Fill empty slots: navigation first (respecting min-sessions), then standard
+        first_offset = 1 if self.first_session_scenario is not None else 0
+        nav_min = self.nav_min_sessions
+
+        empty_indices = [i for i, s in enumerate(sequence) if s["type"] == "empty"]
+        nav_eligible = [i for i in empty_indices if (i + first_offset + 1) >= nav_min]
+        nav_ineligible = [i for i in empty_indices if (i + first_offset + 1) < nav_min]
+        random.shuffle(nav_eligible)
+
+        nav_placed = 0
+        for idx in nav_eligible:
+            if nav_placed < navigation_count:
+                sequence[idx] = {"type": "navigation"}
+                nav_placed += 1
+            else:
+                sequence[idx] = {"type": "standard"}
+        for idx in nav_ineligible:
+            sequence[idx] = {"type": "standard"}
+
+        while nav_placed < navigation_count:
+            sequence.append({"type": "navigation"})
+            nav_placed += 1
+
+        return sequence
+
+    @staticmethod
+    def _find_empty_runs(sequence: List[dict]) -> List[tuple]:
+        """Return contiguous runs of 'empty' slots as ``[(start, length), ...]``."""
+        runs: List[tuple] = []
+        i = 0
+        while i < len(sequence):
+            if sequence[i].get("type") == "empty":
+                start = i
+                while i < len(sequence) and sequence[i].get("type") == "empty":
+                    i += 1
+                runs.append((start, i - start))
+            else:
+                i += 1
+        return runs
+
     def _enqueue_schedule(self, schedule: ScheduleUnion) -> None:
-        self._assign_topic_cases_to_schedule(schedule)
-        schedule.session_topics = build_session_topics_from_bindings(
-            schedule,
-            answer_store=self.answer_store,
-        )
+        self._apply_pending_binding_batch(schedule)
         self._validate_schedule_test_bindings(schedule)
         self.schedule_queue.put(schedule)
         self.registry[schedule.id] = schedule
 
     def _apply_pending_binding_batch(self, schedule: ScheduleUnion) -> None:
-        """兼容旧接口：转发到新的 session-first topic allocation 逻辑。"""
-        self._assign_topic_cases_to_schedule(schedule)
-
-    def _schedule_has_topic_case_binding(self, schedule: ScheduleUnion) -> bool:
-        return any(
-            getattr(binding, "payload_kind", None) in {"preference", "procedural"}
-            for binding in getattr(schedule, "test_bindings", []) or []
-        )
-
-    def _advance_topic_case_plan(self, schedule: ScheduleUnion) -> bool:
-        """让当前 schedule 消费一个已规划 testcase 的下一步。"""
-        for plan in list(self._topic_case_plans):
-            if not plan.can_attach(schedule):
-                continue
-            bindings = [self._make_test_binding(**spec) for spec in plan.current_specs()]
-            self._attach_test_bindings(schedule, bindings)
-            plan.mark_attached(schedule)
-            if plan.is_complete():
-                self._topic_case_plans.remove(plan)
-            return True
-        return False
-
-    def _pick_implicit_procedural_topic_for_schedule(self, scenario_id: str) -> Optional[str]:
-        from miletalk.evaluation.testchain.topic_lifecycle import get_procedural_topic_manager
-
-        proc_manager = get_procedural_topic_manager()
-        candidates: List[str] = []
-        for topic in proc_manager.topics:
-            if topic.id in self._reserved_topic_case_topics["procedural"]:
-                continue
-            if proc_manager.is_unlocked(topic.id):
-                continue
-            recall_topics = getattr(topic, "linked_recall_topic", []) or []
-            if not recall_topics:
-                continue
-            linked_ids = set(getattr(recall_topics[0], "linked_scenario_ids", []) or [])
-            if scenario_id in linked_ids:
-                candidates.append(topic.id)
-        return random.choice(candidates) if candidates else None
-
-    def _maybe_start_implicit_procedural_case(self, schedule: ScheduleUnion) -> bool:
-        remaining_after_current = self.total_groups - self.schedule_count - 1
-        if remaining_after_current <= 0:
-            return False
-        if self._topic_case_counts["procedural_recall"] >= self._topic_case_targets["procedural_recall"]:
-            return False
-        if self._schedule_has_topic_case_binding(schedule):
-            return False
-
-        scenario_id = schedule.scenario.id if getattr(schedule, "scenario", None) else ""
-        topic_id = self._pick_implicit_procedural_topic_for_schedule(scenario_id)
-        if not topic_id:
-            return False
-
-        self._plan_recall_overlay(
-            topic_id=topic_id,
-            category="procedural",
-            trigger_mode="implicit",
-            gap_count=1,
-        )
-        return self._advance_topic_case_plan(schedule)
-
-    def _maybe_start_topic_case_for_schedule(self, schedule: ScheduleUnion) -> bool:
-        """在当前 schedule 上启动一个新的 topic testcase，并立即落 setup/首步。"""
-        if self._schedule_has_topic_case_binding(schedule):
-            return False
-
-        remaining = self.total_groups - self.schedule_count
-        if remaining <= 0:
-            return False
-
-        if self._topic_case_counts["procedural_recall"] < self._topic_case_targets["procedural_recall"]:
-            topic_id = self._pick_procedural_topic_id()
-            if topic_id:
-                self._plan_recall_overlay(
-                    topic_id=topic_id,
-                    category="procedural",
-                    trigger_mode="explicit",
-                    gap_count=1,
-                )
-                return self._advance_topic_case_plan(schedule)
-
-        if self._topic_case_counts["preference_recall"] < self._topic_case_targets["preference_recall"]:
-            topic_id = self._pick_preference_recall_topic_id()
-            if topic_id:
-                self._plan_recall_overlay(
-                    topic_id=topic_id,
-                    category="preference",
-                    gap_count=1,
-                )
-                return self._advance_topic_case_plan(schedule)
-
-        if self._topic_case_counts["preference_update"] < self._topic_case_targets["preference_update"] and remaining >= 7:
-            topic_id = self._pick_preference_update_topic_id()
-            if topic_id:
-                self._plan_update_overlay(
-                    topic_id=topic_id,
-                    category="preference",
-                    gap_count=1,
-                )
-                return self._advance_topic_case_plan(schedule)
-
-        if self._topic_case_counts["procedural_update"] < self._topic_case_targets["procedural_update"] and remaining >= 7:
-            topic_id = self._pick_procedural_topic_id(require_update_metadata=True)
-            if topic_id:
-                self._plan_update_overlay(
-                    topic_id=topic_id,
-                    category="procedural",
-                    gap_count=1,
-                )
-                return self._advance_topic_case_plan(schedule)
-
-        return False
-
-    def _assign_topic_cases_to_schedule(self, schedule: ScheduleUnion) -> None:
-        """session-first：schedule 已确定后，再决定当前 session 承载哪些 topic testcase。"""
-        attached = self._advance_topic_case_plan(schedule)
-        if attached:
+        """从 pending binding 队列弹出一组 binding specs 并附加到 schedule 上。"""
+        if not self._pending_binding_batches:
             return
-        if self._maybe_start_implicit_procedural_case(schedule):
-            return
-        self._maybe_start_topic_case_for_schedule(schedule)
+        binding_specs = self._pending_binding_batches.pop(0)
+        bindings = [self._make_test_binding(**spec) for spec in binding_specs]
+        self._attach_test_bindings(schedule, bindings)
 
     @staticmethod
     def _validate_schedule_test_bindings(schedule: ScheduleUnion) -> None:
@@ -888,30 +897,9 @@ class ScriptScheduleFactory:
                         f"{type(schedule).__name__} 上的 {payload_kind} testcase binding 缺少 topic_id 或 lifecycle_stage"
                     )
 
-    def _preferred_standard_scenario_ids(self) -> Optional[List[str]]:
-        """为等待兼容 session 的 testcase 提供优先场景候选。"""
-        for plan in self._topic_case_plans:
-            if plan.is_complete():
-                continue
-            allowed = plan.compatibility_by_step.get(plan.current_step)
-            if allowed:
-                return list(allowed)
-        return None
-
     def _select_standard_scenario(self, scenario_ids: Optional[List[str]] = None) -> Scenario:
         """选择一个标准场景；给定 scenario_ids 时优先从其中选择。"""
         if not scenario_ids:
-            preferred_ids = self._preferred_standard_scenario_ids()
-            if preferred_ids:
-                candidates = [s for s in self.standard_scenarios if s.id in preferred_ids]
-                if candidates:
-                    for _ in range(MAX_SCENARIO_VALIDATION_RETRIES):
-                        if not candidates:
-                            break
-                        scenario = random.choice(candidates)
-                        if self._validate_scenario(scenario):
-                            return scenario
-                        candidates.remove(scenario)
             return self.random_extract_scenario(use_memory=False)
 
         candidates = [s for s in self.standard_scenarios if s.id in scenario_ids]
@@ -1102,8 +1090,11 @@ class ScriptScheduleFactory:
         return random.choice(candidates) if candidates else None
 
     def _maybe_plan_topic_case(self) -> None:
-        """兼容旧接口：只创建 open topic case plan，不再预绑定未来 slot。"""
-        if self._topic_case_plans:
+        """规划 topic testcase——不创建 schedule、不消耗 slot，
+        仅将 binding 描述压入 _pending_binding_batches 队列。
+        后续每次 _enqueue_schedule() 会自动弹出并附加。
+        """
+        if self._pending_binding_batches:
             return
         if self.total_groups <= 0:
             return
@@ -1180,69 +1171,22 @@ class ScriptScheduleFactory:
             test_id=test_id, primary_case_type=case_type, topic_refs=[topic_id],
         )
 
-        steps: List[List[Dict[str, Any]]] = []
-        compatibility_by_step: Dict[int, Set[str]] = {}
-
-        if category == "procedural" and trigger_mode == "implicit":
-            from miletalk.evaluation.testchain.topic_lifecycle import get_procedural_topic_manager
-
-            topic = get_procedural_topic_manager().get_topic(topic_id)
-            linked_scenario_ids = set()
-            if topic and getattr(topic, "linked_recall_topic", None):
-                linked_scenario_ids = set(
-                    getattr(topic.linked_recall_topic[0], "linked_scenario_ids", []) or []
-                )
-
-            steps = [
-                [{
-                    "test_id": test_id,
-                    "role": TestSessionRole.SETUP,
-                    "topic_id": topic_id,
-                    "payload_kind": category,
-                    "lifecycle_stage": "setup",
-                }],
-                [{
-                    "test_id": test_id,
-                    "role": TestSessionRole.TRIGGER,
-                    "is_primary": True,
-                    "topic_id": topic_id,
-                    "payload_kind": category,
-                    "lifecycle_stage": "recall",
-                    "trigger_mode": "implicit",
-                }],
-            ]
-            if linked_scenario_ids:
-                compatibility_by_step = {
-                    0: linked_scenario_ids,
-                    1: linked_scenario_ids,
-                }
-        else:
-            steps.append([{
-                "test_id": test_id, "role": TestSessionRole.SETUP,
+        self._pending_binding_batches.append([{
+            "test_id": test_id, "role": TestSessionRole.SETUP,
+            "topic_id": topic_id, "payload_kind": category,
+            "lifecycle_stage": "setup",
+        }])
+        for _ in range(gap_count):
+            self._pending_binding_batches.append([{
+                "test_id": test_id, "role": TestSessionRole.GAP,
                 "topic_id": topic_id, "payload_kind": category,
-                "lifecycle_stage": "setup",
             }])
-            for _ in range(gap_count):
-                steps.append([{
-                    "test_id": test_id, "role": TestSessionRole.GAP,
-                    "topic_id": topic_id, "payload_kind": category,
-                }])
-            steps.append([{
-                "test_id": test_id, "role": TestSessionRole.TRIGGER,
-                "is_primary": True, "topic_id": topic_id,
-                "payload_kind": category, "lifecycle_stage": "recall",
-                "trigger_mode": trigger_mode,
-            }])
-
-        self._topic_case_plans.append(
-            PlannedTopicCase(
-                category=category,
-                case_kind="recall",
-                topic_id=topic_id,
-                steps=steps,
-                compatibility_by_step=compatibility_by_step,
-            )
-        )
+        self._pending_binding_batches.append([{
+            "test_id": test_id, "role": TestSessionRole.TRIGGER,
+            "is_primary": True, "topic_id": topic_id,
+            "payload_kind": category, "lifecycle_stage": "recall",
+            "trigger_mode": trigger_mode,
+        }])
         self._topic_case_counts[f"{category}_recall"] += 1
 
     def _plan_update_overlay(
@@ -1271,27 +1215,9 @@ class ScriptScheduleFactory:
             topic_refs=[topic_id], verify_mode="u1",
         )
 
-        compatibility_by_step: Dict[int, Set[str]] = {}
-        if category == "preference":
-            from miletalk.evaluation.testchain.topic_lifecycle import get_preference_topic_manager
-
-            topic = get_preference_topic_manager().get_topic(topic_id)
-        else:
-            from miletalk.evaluation.testchain.topic_lifecycle import get_procedural_topic_manager
-
-            topic = get_procedural_topic_manager().get_topic(topic_id)
-
-        steps: List[List[Dict[str, Any]]] = []
-
-        def _both(
-            step: str,
-            update_role,
-            verify_role,
-            *,
-            update_primary: bool = False,
-            verify_primary: bool = False,
-        ) -> List[Dict[str, Any]]:
-            return [{
+        def _both(step: str, update_role, verify_role,
+                   update_primary=False, verify_primary=False):
+            specs = [{
                 "test_id": update_test_id, "role": update_role,
                 "is_primary": update_primary, "topic_id": topic_id,
                 "payload_kind": category, "lifecycle_stage": step,
@@ -1300,57 +1226,36 @@ class ScriptScheduleFactory:
                 "is_primary": verify_primary, "topic_id": topic_id,
                 "payload_kind": category, "lifecycle_stage": step,
             }]
+            self._pending_binding_batches.append(specs)
 
-        def _gap_both() -> List[Dict[str, Any]]:
-            return [{
+        def _gap_both():
+            """GAP 绑定不携带 lifecycle_stage，防止 screenwriter 生成强制话题。"""
+            self._pending_binding_batches.append([{
                 "test_id": update_test_id, "role": TestSessionRole.GAP,
                 "topic_id": topic_id, "payload_kind": category,
             }, {
                 "test_id": verify_test_id, "role": TestSessionRole.GAP,
                 "topic_id": topic_id, "payload_kind": category,
-            }]
+            }])
 
-        steps.append(_both("setup", TestSessionRole.SETUP, TestSessionRole.SETUP))
+        _both("setup", TestSessionRole.SETUP, TestSessionRole.SETUP)
         for _ in range(gap_count):
-            steps.append(_gap_both())
-        steps.append(_both("recall", TestSessionRole.SUPPORTING, TestSessionRole.SUPPORTING))
+            _gap_both()
+        _both("recall", TestSessionRole.SUPPORTING, TestSessionRole.SUPPORTING)
         for _ in range(gap_count):
-            steps.append(_gap_both())
-        update_step_index = len(steps)
-        steps.append(_both(
-            "update",
-            TestSessionRole.TRIGGER,
-            TestSessionRole.SUPPORTING,
-            update_primary=True,
-        ))
+            _gap_both()
+        _both("update", TestSessionRole.TRIGGER, TestSessionRole.SUPPORTING,
+              update_primary=True)
         for _ in range(gap_count):
-            steps.append([{
+            self._pending_binding_batches.append([{
                 "test_id": verify_test_id, "role": TestSessionRole.GAP,
                 "topic_id": topic_id, "payload_kind": category,
             }])
-        verify_step_index = len(steps)
-        steps.append([{
+        self._pending_binding_batches.append([{
             "test_id": verify_test_id, "role": TestSessionRole.TRIGGER,
             "is_primary": True, "topic_id": topic_id,
             "payload_kind": category, "lifecycle_stage": "verify",
         }])
-
-        update_scenarios = set(getattr(topic, "linked_update_scenario_ids", []) or []) if topic else set()
-        verify_scenarios = set(getattr(topic, "linked_verify_scenario_ids", []) or []) if topic else set()
-        if update_scenarios:
-            compatibility_by_step[update_step_index] = update_scenarios
-        if verify_scenarios:
-            compatibility_by_step[verify_step_index] = verify_scenarios
-
-        self._topic_case_plans.append(
-            PlannedTopicCase(
-                category=category,
-                case_kind="update",
-                topic_id=topic_id,
-                steps=steps,
-                compatibility_by_step=compatibility_by_step,
-            )
-        )
         self._topic_case_counts[f"{category}_update"] += 1
 
     def _can_use_preference_reasoning(self) -> bool:

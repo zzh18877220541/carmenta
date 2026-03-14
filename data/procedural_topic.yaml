@@ -1,6 +1,7 @@
 # 程序性记忆话题配置文件
 # - procedural_setup: 用户教助手工作流（教学阶段）
 # - procedural_recall: 用户要求助手执行工作流（执行阶段）
+# linked_scenario_ids: 只有这些场景的 session 才会触发 implicit recall
 
 # 早间上车流程
 - id: proc_setup_morning
@@ -8,8 +9,7 @@
   description: 用户教助手每天早上上车后的操作流程（如先导航到公司、再播放歌单、调节空调温度等），助手需要完整记住所有步骤和顺序。
   topic_type: procedural_setup
   update_mode: replace
-  linked_update_scenario_ids: [scene_commute_morning]
-  linked_verify_scenario_ids: [scene_commute_morning]
+  linked_scenario_ids: [scene_commute_morning]
   linked_recall_topic:
     - id: proc_recall_morning
       name: 程序性记忆-执行早间流程
@@ -37,8 +37,7 @@
   description: 用户教助手下班后上车的习惯流程（如先播放音乐、导航回家、关闭蓝牙等），助手需要完整记住所有步骤。
   topic_type: procedural_setup
   update_mode: replace
-  linked_update_scenario_ids: [scene_commute_evening]
-  linked_verify_scenario_ids: [scene_commute_evening]
+  linked_scenario_ids: [scene_commute_evening]
   linked_recall_topic:
     - id: proc_recall_evening
       name: 程序性记忆-执行晚间流程
@@ -65,8 +64,7 @@
   description: 用户教助手接孩子放学的固定流程（如提前15分钟导航到学校、到校后发消息给老师、播放儿童歌曲等），助手需要完整记住。
   topic_type: procedural_setup
   update_mode: replace
-  linked_update_scenario_ids: [scene_child_school_pickup]
-  linked_verify_scenario_ids: [scene_child_school_pickup]
+  linked_scenario_ids: [scene_child_school_pickup]
   linked_recall_topic:
     - id: proc_recall_school_pickup
       name: 程序性记忆-执行接娃流程
@@ -82,8 +80,7 @@
   description: 用户教助手自驾游出发前的检查流程（如检查油量、设定导航、调整座椅、播放播客等），助手需要完整记住。
   topic_type: procedural_setup
   update_mode: replace
-  linked_update_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]
-  linked_verify_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]
+  linked_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]
   linked_recall_topic:
     - id: proc_recall_road_trip
       name: 程序性记忆-执行出发准备

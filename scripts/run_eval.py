@@ -191,11 +191,60 @@ def _run_pipeline(*, assistant_type, assistant_config, output_manager,
 # Subcommand: build-workload
 # ============================================================
 
+def _build_workload_three_stage(
+    output_manager,
+    benchmark_profile_id=None,
+    callback_factory=None,
+):
+    """Shared three-stage workload builder for build-workload and benchmark-build."""
+    import miletalk.config as cfg
+
+    user_profile = _load_user_profile(benchmark_profile_id)
+
+    _init_profiling(output_manager.output_dir)
+
+    from miletalk.evaluation.workload_builder import build_workload
+
+    bundle = build_workload(
+        user_profile=user_profile,
+        output_manager=output_manager,
+        memory_count=cfg.MEMORY_COUNT,
+        navigation_count=cfg.NAVIGATION_COUNT,
+        gap_range=cfg.GAP_RANGE,
+        preference_count=cfg.PREFERENCE_COUNT,
+        procedural_count=cfg.PROCEDURAL_COUNT,
+        avoidance_count=cfg.AVOIDANCE_COUNT,
+        second_round_preference=cfg.SECOND_ROUND_PREFERENCE,
+        second_round_procedural=cfg.SECOND_ROUND_PROCEDURAL,
+        benchmark_profile_id=benchmark_profile_id,
+        callback_factory=callback_factory,
+        topic_counts=cfg.TOPIC_COUNTS,
+        enable_console=cfg.ENABLE_CONSOLE,
+    )
+
+    _print_profiling()
+    return bundle
+
+
+def _load_user_profile(benchmark_profile_id=None):
+    """Load or generate user profile."""
+    if benchmark_profile_id:
+        from miletalk.evaluation.benchmark.profiles import get_benchmark_profile
+        from miletalk.core.models import UserProfile
+        bp = get_benchmark_profile(benchmark_profile_id)
+        if bp is None:
+            print(f"错误: 找不到 benchmark profile '{benchmark_profile_id}'")
+            sys.exit(1)
+        profile_dict = bp.to_user_profile_dict(inject_profile_id=True)
+        return UserProfile.model_validate(profile_dict)
+    from miletalk.evaluation.agents import profile_generator
+    return profile_generator.generate_profile()
+
+
 def cmd_build_workload(args):
-    """只生成冻结 workload，不跑助手。"""
+    """只生成冻结 workload，不跑助手（三阶段流水线）。"""
     import miletalk.config as cfg
     from miletalk.presentation.output_manager import OutputManager
-    from miletalk.assistants import AssistantType
 
     if args.profile:
         _apply_profile(args.profile)
@@ -203,11 +252,7 @@ def cmd_build_workload(args):
     benchmark_profile_id = getattr(args, "benchmark_profile", None)
     output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="workload")
 
-    assistant_type_str = cfg.ASSISTANT_TYPE
-    assistant_type = AssistantType(assistant_type_str)
-    assistant_config = cfg.get_assistant_config(assistant_type_str)
-
-    print(f"\n[build-workload] 生成冻结 workload（仅出题，不执行对话）")
+    print(f"\n[build-workload] 三阶段冻结 workload 生成")
     print(f"   profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}")
     if benchmark_profile_id:
         print(f"   benchmark profile: {benchmark_profile_id}")
@@ -215,14 +260,9 @@ def cmd_build_workload(args):
     print(f"   输出目录: {output_manager.output_dir}")
     print()
 
-    _run_pipeline(
-        assistant_type=assistant_type,
-        assistant_config=assistant_config,
+    _build_workload_three_stage(
         output_manager=output_manager,
-        workload_only=True,
         benchmark_profile_id=benchmark_profile_id,
-        run_mode="build-workload",
-        answer_bank_version=_get_answer_bank_version() if benchmark_profile_id else None,
     )
 
     workload_file = output_manager.output_dir / "workload.json"
@@ -695,20 +735,15 @@ def cmd_benchmark_generate_profiles(args):
 
 
 def cmd_benchmark_build(args):
-    """[Benchmark] 指定固定 profile 构建可复现 workload，可选自动审计。"""
+    """[Benchmark] 指定固定 profile 构建可复现 workload（三阶段流水线），可选自动审计。"""
     import miletalk.config as cfg
     from miletalk.presentation.output_manager import OutputManager
-    from miletalk.assistants import AssistantType
 
     if args.profile:
         _apply_profile(args.profile)
 
     benchmark_profile_id = args.benchmark_profile
     output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="workload")
-
-    assistant_type_str = cfg.ASSISTANT_TYPE
-    assistant_type = AssistantType(assistant_type_str)
-    assistant_config = cfg.get_assistant_config(assistant_type_str)
 
     print(f"\n[benchmark-build] 构建可复现 benchmark workload")
     print(f"   benchmark profile: {benchmark_profile_id}")
@@ -717,14 +752,9 @@ def cmd_benchmark_build(args):
     print(f"   输出目录: {output_manager.output_dir}")
     print()
 
-    _run_pipeline(
-        assistant_type=assistant_type,
-        assistant_config=assistant_config,
+    _build_workload_three_stage(
         output_manager=output_manager,
-        workload_only=True,
         benchmark_profile_id=benchmark_profile_id,
-        run_mode="benchmark-build",
-        answer_bank_version=_get_answer_bank_version(),
     )
 
     workload_file = output_manager.output_dir / "workload.json"

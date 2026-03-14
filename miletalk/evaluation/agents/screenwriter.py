@@ -32,10 +32,6 @@ from miletalk.core.models import (
     ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic, UserProfile,
 )
 from miletalk.core.output_patches import fix_json_output
-from miletalk.evaluation.testchain.session_topics import (
-    build_runtime_topics_from_bindings,
-    build_session_topics_from_bindings,
-)
 
 
 # ============================================================
@@ -50,6 +46,15 @@ class SelectedTopics:
     preference_topics: List[Union[PreferenceTopic, PreferenceRecallTopic, PreferenceUpdateTopic, PreferenceVerifyTopic]]
     procedural_topics: List[Union[ProceduralTopic, ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic]]
     raw_topic_ids: List[str]
+
+
+def _build_old_value_summary(answer_store, category: str, topic_id: str) -> str:
+    if not answer_store:
+        return ""
+    truth = answer_store.resolve_effective_truth(category, topic_id)
+    if not truth or not truth.sourced_texts:
+        return ""
+    return "；".join(st.text for st in truth.sourced_texts[:2])
 
 
 def _resolve_avoidance_payload(schedule: ScriptSchedule) -> Optional[dict]:
@@ -88,12 +93,68 @@ def _resolve_reasoning_payload(schedule: ScriptSchedule) -> Optional[dict]:
 
 def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) -> dict:
     """仅从 test-bindings 解析 topic-level testcase 话题。"""
-    runtime_topics = build_runtime_topics_from_bindings(
-        schedule,
-        answer_store=answer_store or scheduler.script_schedule_factory.answer_store,
+    from miletalk.evaluation.testchain.topic_lifecycle import (
+        get_preference_topic_manager,
+        get_procedural_topic_manager,
     )
-    forced_preference_topics = runtime_topics["preference_topics"]
-    forced_procedural_topics = runtime_topics["procedural_topics"]
+
+    pref_manager = get_preference_topic_manager()
+    proc_manager = get_procedural_topic_manager()
+    forced_preference_topics = []
+    forced_procedural_topics = []
+
+    def _append_preference(topic):
+        if topic is not None and all(existing.id != topic.id for existing in forced_preference_topics):
+            forced_preference_topics.append(topic)
+
+    def _append_procedural(topic):
+        if topic is not None and all(existing.id != topic.id for existing in forced_procedural_topics):
+            forced_procedural_topics.append(topic)
+
+    for binding in getattr(schedule, "test_bindings", []) or []:
+        if not binding.topic_id or not binding.payload_kind or not binding.lifecycle_stage:
+            continue
+        if binding.payload_kind == "preference":
+            old_value_summary = ""
+            if binding.lifecycle_stage in ("update", "verify"):
+                old_value_summary = _build_old_value_summary(
+                    answer_store or scheduler.script_schedule_factory.answer_store,
+                    "preference",
+                    binding.topic_id,
+                )
+            _append_preference(
+                pref_manager.build_topic_for_stage(
+                    binding.topic_id,
+                    binding.lifecycle_stage,
+                    old_value_summary=old_value_summary,
+                )
+            )
+        elif binding.payload_kind == "procedural":
+            old_value_summary = ""
+            if binding.lifecycle_stage in ("update", "verify"):
+                old_value_summary = _build_old_value_summary(
+                    answer_store or scheduler.script_schedule_factory.answer_store,
+                    "procedural",
+                    binding.topic_id,
+                )
+            topic = proc_manager.build_topic_for_stage(
+                binding.topic_id,
+                binding.lifecycle_stage,
+                old_value_summary=old_value_summary,
+            )
+            if (
+                topic is not None
+                and getattr(binding, "trigger_mode", None) == "implicit"
+                and isinstance(topic, ProceduralRecallTopic)
+            ):
+                topic = topic.model_copy(update={
+                    "description": (
+                        f"{topic.description}（隐式触发：用户不会直接提起之前教过的流程，"
+                        f"只会自然进入场景。）"
+                    )
+                })
+            _append_procedural(topic)
+
     return {
         "preference_topics": forced_preference_topics,
         "procedural_topics": forced_procedural_topics,
@@ -102,17 +163,6 @@ def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) 
             + [topic.id for topic in forced_procedural_topics]
         ),
     }
-
-
-def _resolve_session_topics(schedule: ScriptSchedule, answer_store=None) -> List[dict]:
-    """优先使用 scheduler 预先分配的 session_topics，缺失时回退到 bindings 投影。"""
-    session_topics = list(getattr(schedule, "session_topics", None) or [])
-    if session_topics:
-        return session_topics
-    return build_session_topics_from_bindings(
-        schedule,
-        answer_store=answer_store or scheduler.script_schedule_factory.answer_store,
-    )
 
 
 def random_select_topics(
@@ -739,18 +789,22 @@ class ScreenwriterAgent:
                 current_scenario_id=getattr(schedule.scenario, "id", None),
             )
 
-            session_topics = _resolve_session_topics(
+            forced_topics = _resolve_forced_package_topics(
                 schedule,
                 answer_store=scheduler.script_schedule_factory.answer_store,
             )
-            if session_topics:
+            if forced_topics["preference_topics"] or forced_topics["procedural_topics"]:
                 existing_ids = set(selected.raw_topic_ids)
-                for topic_entry in session_topics:
-                    topic_id = topic_entry.get("id")
-                    if not topic_id or topic_id in existing_ids:
-                        continue
-                    selected.raw_topic_ids.append(topic_id)
-                    existing_ids.add(topic_id)
+                for topic in forced_topics["preference_topics"]:
+                    if topic.id not in existing_ids:
+                        selected.preference_topics.append(topic)
+                        selected.raw_topic_ids.append(topic.id)
+                        existing_ids.add(topic.id)
+                for topic in forced_topics["procedural_topics"]:
+                    if topic.id not in existing_ids:
+                        selected.procedural_topics.append(topic)
+                        selected.raw_topic_ids.append(topic.id)
+                        existing_ids.add(topic.id)
             
             selected_topics_desc = []
             for topic in selected.general_topics:
@@ -767,7 +821,30 @@ class ScreenwriterAgent:
                     "description": topic.description,
                     "type": "tool_call"
                 })
-            selected_topics_desc.extend(session_topics)
+            for topic in selected.preference_topics:
+                topic_type = topic.topic_type.value if hasattr(topic.topic_type, 'value') else str(topic.topic_type)
+                entry = {
+                    "id": topic.id,
+                    "name": topic.name,
+                    "description": topic.description,
+                    "type": topic_type,
+                }
+                old_val = getattr(topic, "old_value_summary", None)
+                if old_val:
+                    entry["old_value"] = old_val
+                selected_topics_desc.append(entry)
+            for topic in selected.procedural_topics:
+                topic_type = topic.topic_type.value if hasattr(topic.topic_type, 'value') else str(topic.topic_type)
+                entry = {
+                    "id": topic.id,
+                    "name": topic.name,
+                    "description": topic.description,
+                    "type": topic_type,
+                }
+                old_val = getattr(topic, "old_value_summary", None)
+                if old_val:
+                    entry["old_value"] = old_val
+                selected_topics_desc.append(entry)
             
             _log(f"[编剧] 已选话题: {len(selected_topics_desc)} 个", "detail")
             topics = selected.raw_topic_ids
@@ -865,7 +942,6 @@ class ScreenwriterAgent:
             script = Script(
                 schedule=schedule,
                 topics=topics,
-                session_topics=session_topics,
                 stages=stages,
                 test_bindings=list(getattr(schedule, "test_bindings", []) or []),
             )
@@ -880,6 +956,272 @@ class ScreenwriterAgent:
         except Exception as e:
             _log(f"编剧智能体生成脚本失败: {e}", "warning")
             raise e
+
+    # ------------------------------------------------------------------
+    # Three-stage pipeline: generate script from topic list directly
+    # ------------------------------------------------------------------
+
+    def generate_script(
+        self,
+        schedule,
+        topic_assignments: list,
+        user_profile=None,
+        callback_factory=None,
+        script_id: int = None,
+        topic_counts: dict = None,
+    ) -> Script:
+        """Generate a Script from a schedule skeleton and pre-assigned topics.
+
+        Stage 3 entry point for the three-stage pipeline.
+        Builds a flat ``selected_topics`` list where each entry is a dict
+        carrying ``type`` and optionally ``lifecycle_stage``, ``trigger_mode``,
+        ``expected_action``, etc.  The screenwriter prompt handles each
+        lifecycle stage differently.
+        """
+        from miletalk.evaluation.agents.time_scheduler import time_scheduler
+        from miletalk.resgistry import TOPICS, TOOL_TOPICS
+
+        schedule_type = self._classify_schedule_type(schedule)
+        scenario_for_llm = schedule.scenario
+        memory_topics = []
+        insert_number = None
+
+        if isinstance(schedule, NavigationSchedule):
+            scenario_for_llm = self._build_navigation_scenario(schedule)
+        elif isinstance(schedule, StandardSchedule):
+            insert_number = schedule.insert_number
+        elif isinstance(schedule, PreSchedule):
+            insert_number = schedule.insert_number
+            memory_topics = schedule.pre_memories
+        elif isinstance(schedule, MemorySchedule):
+            pass
+
+        scenario_name = getattr(schedule.scenario, "name", "?")
+        _log(f"[编剧] generate_script: {schedule_type} · {scenario_name}", "info")
+
+        topic_counts = topic_counts or {}
+        general_count = (
+            schedule.general_count_override
+            if isinstance(schedule, StandardSchedule) and schedule.general_count_override is not None
+            else topic_counts.get("general_count", 1)
+        )
+        tool_count = (
+            schedule.tool_count_override
+            if isinstance(schedule, StandardSchedule) and schedule.tool_count_override is not None
+            else topic_counts.get("tool_count", 1)
+        )
+
+        # --- build flat selected_topics: general + tool + test assignments ---
+        selected_topics_desc: list[dict] = []
+        all_topic_ids: list[str] = []
+
+        selected = random_select_topics(
+            general_topics=TOPICS,
+            tool_topics=TOOL_TOPICS,
+            preference_topics=[],
+            procedural_topics=[],
+            general_count=general_count,
+            tool_count=tool_count,
+        )
+        for t in selected.general_topics:
+            selected_topics_desc.append({
+                "id": t.id, "name": t.name,
+                "description": t.description, "type": "general",
+            })
+            all_topic_ids.append(t.id)
+        for t in selected.tool_topics:
+            selected_topics_desc.append({
+                "id": t.id, "name": t.name,
+                "description": t.description, "type": "tool_call",
+            })
+            all_topic_ids.append(t.id)
+
+        seen_ids = set(all_topic_ids)
+        for a in topic_assignments:
+            entry = self._assignment_to_dict(a)
+            if entry is None:
+                continue
+            tid = entry.get("id")
+            if tid and tid in seen_ids:
+                continue
+            if tid:
+                seen_ids.add(tid)
+                all_topic_ids.append(tid)
+            selected_topics_desc.append(entry)
+
+        # --- time scheduling ---
+        time_scheduler_callbacks = (
+            [callback_factory.create("time_scheduler", script_id=script_id)]
+            if callback_factory and callback_factory.enabled else None
+        )
+        time_schedule_type = "standard" if schedule_type == "navigation" else schedule_type
+        time_result = time_scheduler.schedule_time(
+            scenario=schedule.scenario,
+            schedule_type=time_schedule_type,
+            pre_time=self.pre_time,
+            insert_number=insert_number,
+            memory_topic_time=self.memory_topic_time if schedule_type == "memory" else None,
+            callbacks=time_scheduler_callbacks,
+        )
+
+        start_time = time_result["start_time"]
+        end_time = time_result["end_time"]
+        result_memory_topic_time = time_result.get("memory_topic_time")
+
+        memory_topic_time_for_llm = "未提供"
+        effective_mtt = result_memory_topic_time or (
+            self.memory_topic_time if schedule_type == "memory" else None
+        )
+        if effective_mtt:
+            memory_topic_time_for_llm = effective_mtt.strftime("%Y年%m月%d日 %H:%M")
+
+        # --- invoke screenwriter LLM ---
+        payload = {
+            "scenario": scenario_for_llm,
+            "selected_topics": selected_topics_desc,
+            "memory_topics": memory_topics,
+            "memory_topic_time": memory_topic_time_for_llm,
+        }
+
+        screenwriter_callbacks = (
+            [callback_factory.create("screenwriter", script_id=script_id)]
+            if callback_factory and callback_factory.enabled else None
+        )
+        config = {}
+        if screenwriter_callbacks:
+            config["callbacks"] = screenwriter_callbacks
+
+        chain_key = "standard" if schedule_type == "navigation" else schedule_type
+        script_data = self.chains[chain_key].invoke(payload, config=config if config else None)
+
+        raw_stages = script_data.get("stages", [])
+        stages = []
+        for raw_stage in raw_stages:
+            if isinstance(raw_stage, dict):
+                stages.append(Stage(
+                    description=raw_stage.get("description", ""),
+                    user_description=raw_stage.get("user_description"),
+                ))
+            else:
+                stages.append(Stage(description=str(raw_stage)))
+
+        schedule.start_time = start_time
+        schedule.end_time = end_time
+        self.pre_time = end_time
+
+        if schedule_type == "pre" and result_memory_topic_time:
+            schedule.memory_topic_time = result_memory_topic_time
+            self.memory_topic_time = result_memory_topic_time
+        elif schedule_type == "memory":
+            schedule.memory_topic_time = self.memory_topic_time
+            self.memory_topic_time = None
+
+        script = Script(
+            schedule=schedule,
+            topics=all_topic_ids,
+            stages=stages,
+        )
+        _log(f"[编剧] generate_script done: {scenario_name} ({len(stages)} stages)", "success")
+        return script
+
+    @staticmethod
+    def _assignment_to_dict(a) -> Optional[dict]:
+        """Convert a single TestAssignment to a flat topic dict for the prompt."""
+        topic = a.topic
+        stage = a.lifecycle_stage
+        kind = a.payload_kind
+
+        # avoidance: don't reveal it's false
+        if kind == "avoidance":
+            desc = ""
+            if a.case_payload:
+                desc = a.case_payload.get("false_memory_description", "")
+            return {
+                "type": "avoidance",
+                "name": "记忆回溯",
+                "description": f"用户随口提起：{desc}，询问助手是否记得。",
+                "lifecycle_stage": "recall",
+            }
+
+        # reasoning recall: no single topic, group-level
+        if kind == "reasoning" and stage == "recall":
+            cat = a.case_payload.get("expected_super_category", "") if a.case_payload else ""
+            return {
+                "type": "reasoning_recall",
+                "name": f"偏好推理-{cat}",
+                "description": f"用户要求助手总结自己在「{cat}」方面的偏好或兴趣。",
+                "lifecycle_stage": "recall",
+            }
+
+        if topic is None:
+            return None
+
+        tid = getattr(topic, "id", None)
+        topic_type = getattr(topic, "topic_type", None)
+        type_val = topic_type.value if hasattr(topic_type, "value") else str(topic_type) if topic_type else kind
+
+        entry: dict = {
+            "id": tid,
+            "name": getattr(topic, "name", ""),
+            "description": getattr(topic, "description", ""),
+            "type": type_val,
+        }
+
+        if stage:
+            entry["lifecycle_stage"] = stage
+        if a.trigger_mode:
+            entry["trigger_mode"] = a.trigger_mode
+
+        if stage == "recall" and kind == "preference":
+            action = None
+            if a.case_payload:
+                action = a.case_payload.get("expected_action")
+            if not action:
+                action = getattr(topic, "expected_action", None)
+            if action:
+                entry["expected_action"] = action
+
+        return entry
+
+    @staticmethod
+    def _classify_schedule_type(schedule) -> str:
+        if isinstance(schedule, NavigationSchedule):
+            return "navigation"
+        if isinstance(schedule, StandardSchedule):
+            return "standard"
+        if isinstance(schedule, PreSchedule):
+            return "pre"
+        if isinstance(schedule, MemorySchedule):
+            return "memory"
+        return "standard"
+
+    def _build_navigation_scenario(self, schedule: NavigationSchedule):
+        user_time = schedule.user_time_expression
+        destination = schedule.destination or "某地点"
+        from miletalk.core.time_utils import format_relative_weekday
+        ref_date = self.pre_time + timedelta(days=1) if self.pre_time else datetime.now()
+        user_date = ref_date - timedelta(days=schedule.pre_link_number)
+        week_expression = format_relative_weekday(user_date, ref_date)
+        date_str = user_date.strftime("%Y年%m月%d日")
+        time_full_expression = f"{user_time}（{week_expression}，{date_str}）"
+        nav_description = (schedule.scenario.description or "").replace(
+            "[用户说的时间]", time_full_expression,
+        ).replace("[用户说的地方]", destination)
+        new_scenario = Scenario(
+            id=schedule.scenario.id,
+            name=schedule.scenario.name,
+            description=nav_description,
+            pre_memories=schedule.scenario.pre_memories,
+            interval=schedule.scenario.interval,
+            requires_children=getattr(schedule.scenario, "requires_children", False),
+            is_navigation=getattr(schedule.scenario, "is_navigation", False),
+            min_sessions_before=getattr(schedule.scenario, "min_sessions_before", 7),
+        )
+        schedule.scenario = new_scenario
+        return new_scenario
+
+    # _build_topics_desc removed — three-stage uses _assignment_to_dict directly,
+    # live-eval path has its own inline topic-desc builder.
 
 
 # 创建全局实例

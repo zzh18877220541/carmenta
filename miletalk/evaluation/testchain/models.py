@@ -41,7 +41,7 @@ class SessionTestBinding(BaseModel):
     is_primary: bool = Field(default=False, description="当前 session 是否承载该 test 的主触发")
     topic_id: Optional[str] = Field(default=None, description="关联 topic ID（若有）")
     payload_kind: Optional[str] = Field(default=None, description="附加 payload 类型，如 preference/procedural/schedule/avoidance/reasoning/navigation")
-    lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify"]] = Field(
+    lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify", "implicit_recall"]] = Field(
         default=None,
         description="若该绑定代表 topic lifecycle payload，则记录当前 session 对应的阶段",
     )

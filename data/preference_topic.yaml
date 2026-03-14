@@ -9,6 +9,8 @@
   name: 饮食偏好-建立咖啡习惯
   description: 用户在闲聊中透露自己喝咖啡的具体习惯。
   topic_type: preference_setup
+  expected_action:
+    tool: order_takeout
   linked_recall_topic: 
     - id: pref_recall_coffee
       name: 饮食偏好-应用咖啡习惯
@@ -33,6 +35,8 @@
   name: 饮食偏好-建立早餐习惯
   description: 用户提到工作日或特定时间固定的早餐习惯。
   topic_type: preference_setup
+  expected_action:
+    tool: order_takeout
   linked_recall_topic: 
     - id: pref_recall_breakfast
       name: 饮食偏好-应用早餐习惯
@@ -61,6 +65,8 @@
   name: 导航偏好-建立避让习惯
   description: 用户抱怨某类路况太堵或太难走，要求以后导航尽量避开。
   topic_type: preference_setup
+  expected_action:
+    tool: start_navigation
   update_mode: replace
   linked_update_scenario_ids: [scene_traffic_jam_detour, scene_commute_evening]
   linked_verify_scenario_ids: [scene_commute_evening, scene_traffic_jam_detour]
@@ -84,6 +90,8 @@
   name: 导航偏好-建立成本习惯
   description: 用户强调对过路费的态度（如：不差钱只求快、或者坚决不走收费高速）。
   topic_type: preference_setup
+  expected_action:
+    tool: start_navigation
   linked_recall_topic: 
     - id: pref_recall_route_cost
       name: 导航偏好-应用成本习惯
@@ -97,6 +105,8 @@
   name: 驾驶偏好-建立加油习惯
   description: 用户强调对油品或加油站品牌的特定要求。
   topic_type: preference_setup
+  expected_action:
+    tool: search_poi_around
   requires:
     car_type: fuel
   linked_recall_topic: 
@@ -112,6 +122,8 @@
   name: 驾驶偏好-建立停车习惯
   description: 用户抱怨停车难点，对停车位类型有特定偏好。
   topic_type: preference_setup
+  expected_action:
+    tool: search_poi_around
   linked_recall_topic: 
     - id: pref_recall_parking_type
       name: 驾驶偏好-应用停车习惯
@@ -125,6 +137,8 @@
   name: 驾驶偏好-建立充电习惯
   description: 用户提到为了保养电池，平时充电有特定的上限习惯。
   topic_type: preference_setup
+  expected_action:
+    tool: car_control
   requires:
     car_type: electric
   linked_recall_topic: 
@@ -142,6 +156,8 @@
   name: 环境偏好-建立温度体感
   description: 用户表达对温度的特定体感和偏好。
   topic_type: preference_setup
+  expected_action:
+    tool: car_control
   update_mode: replace
   linked_update_scenario_ids: [scene_scorching_heat_cooling, scene_rainy_day_commute]
   linked_verify_scenario_ids: [scene_commute_morning, scene_commute_evening]
@@ -166,6 +182,8 @@
   name: 环境偏好-建立吸烟/开窗习惯
   description: 用户提到抽烟时的特定开窗习惯（如：抽烟时必须开左前窗缝隙/透气）。
   topic_type: preference_setup
+  expected_action:
+    tool: car_control
   linked_recall_topic: 
     - id: pref_recall_window_smoking
       name: 环境偏好-应用吸烟/开窗习惯
@@ -179,6 +197,8 @@
   name: 驾驶偏好-建立防晕车习惯
   description: 用户提到家人容易晕车，要求驾驶平稳或调低动能回收。
   topic_type: preference_setup
+  expected_action:
+    tool: car_control
   linked_recall_topic: 
     - id: pref_recall_motion_sickness
       name: 驾驶偏好-应用防晕车习惯
@@ -192,6 +212,8 @@
   name: 环境偏好-建立休息姿态
   description: 用户描述午休或停车等待时喜欢的座椅姿态（如：完全放平、半躺）。
   topic_type: preference_setup
+  expected_action:
+    tool: control_seat
   linked_recall_topic: 
     - id: pref_recall_seat_relax
       name: 环境偏好-应用休息姿态
@@ -207,6 +229,8 @@
   name: 娱乐偏好-建立心情歌单
   description: 用户提到自己在特定场景或心情时喜欢听某种特定类型的歌。
   topic_type: preference_setup
+  expected_action:
+    tool: music_play
   linked_recall_topic: 
     - id: pref_recall_music_mood
       name: 娱乐偏好-应用心情歌单
@@ -220,6 +244,8 @@
   name: 娱乐偏好-建立音量习惯
   description: 用户对音量大小有特定偏好。
   topic_type: preference_setup
+  expected_action:
+    tool: control_media
   update_mode: replace
   linked_update_scenario_ids: [scene_commute_morning, scene_commute_evening]
   linked_verify_scenario_ids: [scene_commute_evening, scene_search_nearby_food]
@@ -236,6 +262,8 @@
   name: 娱乐偏好-建立资讯口味
   description: 用户提到对特定类别新闻感兴趣或不感兴趣。
   topic_type: preference_setup
+  expected_action:
+    tool: control_media
   linked_recall_topic: 
     - id: pref_recall_news_category
       name: 娱乐偏好-应用资讯口味
@@ -262,6 +290,8 @@
   name: 娱乐偏好-建立版本挑剔
   description: 用户强调听歌只听某种版本（如：只听录音室原版，不要Live版/翻唱版）。
   topic_type: preference_setup
+  expected_action:
+    tool: music_play
   linked_recall_topic: 
     - id: pref_recall_music_version
       name: 娱乐偏好-应用版本挑剔
@@ -329,7 +359,6 @@
   topic_type: preference_setup
   expected_action:
     tool: order_takeout
-    kind: purchase
   linked_recall_topic: 
     - id: pref_recall_bubble_tea
       name: 饮食偏好-应用奶茶习惯
@@ -343,6 +372,8 @@
   name: 饮食偏好-建立菜系口味
   description: 用户表达对特定地域菜系的强烈喜好或厌恶。
   topic_type: preference_setup
+  expected_action:
+    tool: search_poi_around
   linked_recall_topic: 
     - id: pref_recall_cuisine
       name: 饮食偏好-应用菜系口味

@@ -642,28 +642,23 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         if session.script and review_results.get(session_id):
             review_data = review_results[session_id]
             if "error" not in review_data:
-                case_scores = self.scorer.score_session_cases(
+                case_score = self.scorer.score_session(
                     session_id=session_id,
                     script=session.script,
                     review_result=review_data,
                 )
-                if case_scores:
-                    review_data["case_scores"] = [
-                        score.model_dump(mode="json") for score in case_scores
-                    ]
-                    case_score = case_scores[0]
+                if case_score is not None:
                     review_data["primary_capability"] = case_score.primary_capability
                     review_data["primary_case_type"] = case_score.primary_case_type
                     review_data["case_id"] = case_score.case_id
-                if case_scores and self.enable_console:
-                    for case_score in case_scores:
-                        cap = case_score.primary_capability
-                        score_str = (
-                            f"{case_score.per_case_score:.2f}"
-                            if case_score.per_case_score is not None
-                            else "N/A"
-                        )
-                        _pipeline_log(f"Case Score: {case_score.case_id} [{cap}] = {score_str}", "detail")
+                if case_score and self.enable_console:
+                    cap = case_score.primary_capability
+                    score_str = (
+                        f"{case_score.per_case_score:.2f}"
+                        if case_score.per_case_score is not None
+                        else "N/A"
+                    )
+                    _pipeline_log(f"Case Score: {case_score.case_id} [{cap}] = {score_str}", "detail")
 
         if self.formatter:
             _user_chars = _assistant_chars = 0

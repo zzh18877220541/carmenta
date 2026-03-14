@@ -152,16 +152,10 @@ def get_test_bindings(script: "Script") -> list:
 
 def get_primary_test_binding(script: "Script"):
     """获取 Script 的主触发 binding。"""
-    bindings = get_primary_test_bindings(script)
-    return bindings[0] if bindings else None
-
-
-def get_primary_test_bindings(script: "Script") -> list:
-    """获取 Script 上所有 primary bindings（一个 session 可承载多个 test-case）。"""
-    return [
-        binding for binding in get_test_bindings(script)
-        if getattr(binding, "is_primary", False)
-    ]
+    for binding in get_test_bindings(script):
+        if getattr(binding, "is_primary", False):
+            return binding
+    return None
 
 
 # ============================================================
@@ -381,15 +375,16 @@ def render_spec_setup_hint_for_user(spec) -> Optional[str]:
     return None
 
 
-def find_compiled_spec_for_binding(
+def find_compiled_spec_for_script(
     compiled_specs: list,
-    binding,
+    script: "Script",
 ) -> Optional[object]:
-    """在 compiled_specs 列表中查找与指定 binding 对应的 spec。"""
-    if binding is None:
+    """在 compiled_specs 列表中查找与 script 的 primary binding 对应的 spec。"""
+    primary = get_primary_test_binding(script)
+    if primary is None:
         return None
 
-    target_spec_id = getattr(binding, "answer_spec_id", None)
+    target_spec_id = getattr(primary, "answer_spec_id", None)
     if target_spec_id:
         for spec in compiled_specs:
             if getattr(spec, "answer_spec_id", None) == target_spec_id:
@@ -401,12 +396,12 @@ def find_compiled_spec_for_binding(
                                 return linked
                 return spec
 
-    target_test_id = getattr(binding, "test_id", None)
+    target_test_id = getattr(primary, "test_id", None)
     if not target_test_id:
         return None
 
-    payload_kind = getattr(binding, "payload_kind", None)
-    lifecycle_stage = getattr(binding, "lifecycle_stage", None)
+    payload_kind = getattr(primary, "payload_kind", None)
+    lifecycle_stage = getattr(primary, "lifecycle_stage", None)
     if payload_kind and lifecycle_stage:
         fallback_spec_id = f"{target_test_id}:{payload_kind}:{lifecycle_stage}"
         for spec in compiled_specs:
@@ -423,15 +418,6 @@ def find_compiled_spec_for_binding(
         if getattr(spec, "test_id", None) == target_test_id:
             return spec
     return None
-
-
-def find_compiled_spec_for_script(
-    compiled_specs: list,
-    script: "Script",
-) -> Optional[object]:
-    """在 compiled_specs 列表中查找与 script 的首个 primary binding 对应的 spec。"""
-    primary = get_primary_test_binding(script)
-    return find_compiled_spec_for_binding(compiled_specs, primary)
 
 
 def _find_compiled_spec_for_script(script: "Script"):
@@ -455,7 +441,6 @@ def _find_compiled_spec_for_script(script: "Script"):
 def resolve_ground_truth_for_user(
     answer_store: Optional["AnswerStore"],
     script: "Script",
-    binding=None,
 ) -> Optional[str]:
     """解析预存答案，生成简化的 ground truth 摘要供用户 prompt 使用。"""
     from miletalk.core.models import ScheduleType as _ST, AvoidanceSchedule, PreferenceReasoningSchedule
@@ -464,7 +449,7 @@ def resolve_ground_truth_for_user(
         return None
 
     schedule = script.schedule
-    primary_binding = binding or get_primary_test_binding(script)
+    primary_binding = get_primary_test_binding(script)
     payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
     lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None) if primary_binding else None
     topic_id = getattr(primary_binding, "topic_id", None) if primary_binding else None

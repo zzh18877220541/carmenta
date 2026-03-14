@@ -262,10 +262,10 @@ class BenchmarkAnswerCompiler:
             )
 
         if payload_kind == "avoidance":
-            return self._compile_avoidance(script, spec_id, test_id, binding=binding)
+            return self._compile_avoidance(script, spec_id, test_id)
 
         if payload_kind == "reasoning":
-            return self._compile_reasoning(script, spec_id, test_id, binding=binding)
+            return self._compile_reasoning(script, spec_id, test_id)
 
         if payload_kind == "navigation":
             return self._compile_navigation(script, spec_id, test_id)
@@ -579,7 +579,7 @@ class BenchmarkAnswerCompiler:
     # ------------------------------------------------------------------
 
     def _compile_avoidance(
-        self, script: "Script", spec_id: str, test_id: str, binding=None,
+        self, script: "Script", spec_id: str, test_id: str,
     ) -> Optional[AvoidanceAnswerSpec]:
         from miletalk.core.models import AvoidanceSchedule
 
@@ -594,21 +594,8 @@ class BenchmarkAnswerCompiler:
                 false_memory_category=schedule.false_memory_category,
             )
 
-        # planner 迁移后：优先从当前 binding.case_payload 读取，回退到 primary binding
-        payload = getattr(binding, "case_payload", None) if binding is not None else None
-        if payload:
-            fmd = payload.get("false_memory_description", "")
-            fmc = payload.get("false_memory_category", "schedule")
-            if fmd:
-                return AvoidanceAnswerSpec(
-                    answer_spec_id=spec_id,
-                    kind="avoidance",
-                    test_id=test_id,
-                    false_memory_description=fmd,
-                    false_memory_category=fmc,
-                )
-
-        from miletalk.evaluation.testchain.resolver import get_primary_test_binding
+        # planner 迁移后：从 binding.case_payload 读取
+        from miletalk.evaluation.testchain.resolver import get_test_bindings, get_primary_test_binding
         primary = get_primary_test_binding(script)
         if primary and primary.case_payload:
             payload = primary.case_payload
@@ -630,7 +617,7 @@ class BenchmarkAnswerCompiler:
     # ------------------------------------------------------------------
 
     def _compile_reasoning(
-        self, script: "Script", spec_id: str, test_id: str, binding=None,
+        self, script: "Script", spec_id: str, test_id: str,
     ) -> Optional[ReasoningAnswerSpec]:
         from miletalk.core.models import PreferenceReasoningSchedule
 
@@ -645,22 +632,7 @@ class BenchmarkAnswerCompiler:
                 expected_super_category=schedule.expected_super_category,
             )
 
-        # planner 迁移后：优先从当前 binding.case_payload 读取，回退到 primary binding
-        payload = getattr(binding, "case_payload", None) if binding is not None else None
-        if payload:
-            topic_ids = payload.get("selected_topic_ids", [])
-            group = payload.get("reasoning_group", "")
-            super_cat = payload.get("expected_super_category", "")
-            if topic_ids and super_cat:
-                return ReasoningAnswerSpec(
-                    answer_spec_id=spec_id,
-                    kind="reasoning",
-                    test_id=test_id,
-                    selected_topic_ids=topic_ids,
-                    reasoning_group=group,
-                    expected_super_category=super_cat,
-                )
-
+        # planner 迁移后：从 binding.case_payload 读取
         from miletalk.evaluation.testchain.resolver import get_primary_test_binding
         primary = get_primary_test_binding(script)
         if primary and primary.case_payload:

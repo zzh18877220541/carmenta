@@ -131,23 +131,6 @@ class TestCaseRegistry:
                 test_case.supporting_session_ids.append(session_id)
 
         primary_binding = get_primary_test_binding(script)
-        case_metadata_items = list(getattr(script, "case_metadata_items", []) or [])
-        if case_metadata_items:
-            for item in case_metadata_items:
-                if not item.case_id:
-                    continue
-                test_case = self._cases.get(item.case_id)
-                if test_case is None:
-                    continue
-                item.primary_case_type = test_case.primary_case_type
-                item.supporting_session_ids = list(test_case.supporting_session_ids)
-            if script.case_metadata is not None:
-                first = case_metadata_items[0]
-                script.case_metadata.case_id = first.case_id
-                script.case_metadata.primary_case_type = first.primary_case_type
-                script.case_metadata.supporting_session_ids = list(first.supporting_session_ids)
-            return
-
         if primary_binding is None or script.case_metadata is None:
             return
 

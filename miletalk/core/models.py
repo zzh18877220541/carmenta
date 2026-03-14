@@ -248,13 +248,18 @@ class ProceduralTopic(Topic):
     is_unlocked: bool = Field(default=False, description="是否已解锁（已教学完成）")
     is_updatable: bool = Field(default=True, description="是否允许后续进入 update 流程")
     update_mode: Literal["replace"] = Field(default="replace", description="更新语义，当前仅支持 replace")
+    linked_scenario_ids: List[str] = Field(
+        default_factory=list,
+        description="implicit recall 适用的场景 ID 列表",
+    )
+    # 旧字段保留向后兼容（live-eval 路径），新数据统一用 linked_scenario_ids
     linked_update_scenario_ids: List[str] = Field(
         default_factory=list,
-        description="update 适用的场景 ID 列表，为空表示不限场景",
+        description="(deprecated) update 适用的场景 ID 列表",
     )
     linked_verify_scenario_ids: List[str] = Field(
         default_factory=list,
-        description="verify 适用的场景 ID 列表，为空表示不限场景",
+        description="(deprecated) verify 适用的场景 ID 列表",
     )
     # ---- Benchmark answer pool（编译期确定性答案候选集，可选）----
     benchmark_steps: List[str] = Field(
@@ -325,10 +330,6 @@ class ScriptSchedule(BaseModel):
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     test_bindings: List[SessionTestBinding] = Field(default_factory=list, description="当前 schedule 参与的 test 链绑定")
-    session_topics: List[Dict[str, Any]] = Field(
-        default_factory=list,
-        description="当前 schedule 上已分配的 topic 列表（screenwriter 直接消费）",
-    )
     model_config = ConfigDict(extra="forbid")
 
 class StandardSchedule(ScriptSchedule):
@@ -493,18 +494,10 @@ class Script(BaseModel):
     """
     schedule: ScriptSchedule
     topics: List[str] = Field(default_factory=list)
-    session_topics: List[Dict[str, Any]] = Field(
-        default_factory=list,
-        description="当前 session/script 上显式分配的 topic 列表",
-    )
     stages: List[Stage] = Field(default_factory=list)
     origin_type: Optional[str] = Field(default=None, description="起点类型: home | work | hometown | random | nearby_4s")
     resolved_destination: Optional[Location] = Field(default=None, description="LocationPlanner 规划的显式终点")
     case_metadata: Optional[CaseMetadata] = Field(default=None, description="评分元数据")
-    case_metadata_items: List[CaseMetadata] = Field(
-        default_factory=list,
-        description="按 test-case 拆分的评分元数据列表，case_metadata 为兼容聚合字段",
-    )
     test_bindings: List[SessionTestBinding] = Field(default_factory=list, description="当前 script 参与的 test 链绑定")
     model_config = ConfigDict(extra="forbid")
 

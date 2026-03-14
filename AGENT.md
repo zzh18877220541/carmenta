@@ -40,8 +40,10 @@ agent_memory_evaluation/
 │   │   │   ├── answer_bank.py       # BenchmarkAnswerBank：topic_id+profile_id→canonical answer
 │   │   │   ├── auditor.py           # BenchmarkAuditor：一致性校验 + coverage 统计
 │   │   │   └── schema.py            # Pydantic 模型（BenchmarkProfile, AuditReport 等）
+│   │   ├── workload_builder.py       # [三阶段构建] build_workload() 入口（Stage1→2→3 + CLI输出）
+│   │   ├── testcase_allocator.py    # [Stage2] TestCaseAllocator 链式分配（setup→recall→update→recall）
 │   │   ├── workload.py              # [Workload] 冻结的 workload bundle
-│   │   ├── scheduler.py             # [调度器] ScriptScheduleFactory
+│   │   ├── scheduler.py             # [调度器] ScriptScheduleFactory（含三阶段平铺嵌套算法）
 │   │   ├── session_checker.py       # [会话质量] 重复检测（纯算法）
 │   │   ├── memory_manager.py        # [记忆管理] Carmenta 记忆操作（从 pipeline 分离）
 │   │   └── agents/                  # [评估 Agents]
@@ -216,15 +218,16 @@ agent_memory_evaluation/
 - **并行流水线**：Producer-Consumer 模式，Screenwriter 生产脚本，Pipeline 消费生成对话
 - **Workload Bundle**：在线生成模式会在 output 目录额外导出 `workload.json`，冻结 `user_profile`、execution-ready `scripts`、显式 `test_cases`、导航事实、world fixtures 与 `AnswerStore` ground truth
 - **Workload 回放模式**：`run_eval.py eval --workload <path>` 会跳过 scheduler / screenwriter / time_scheduler / location_planner 的 workload 生成，直接回放 bundle 内冻结脚本，对不同助手做同 workload 对比
-- **Workload Profile**：`--profile` 控制 workload 生成规模，有 `smoke`（5 组，快速验证）、`test`（15 组，功能测试）、`production`（40 组，完整覆盖）三档。Profile 只影响 `build-workload` 和 `live-eval`，不影响 `eval --workload` 的执行阶段
-- **显式 TestCase 链**：正式测试粒度不再隐式等同于单个 session；`session` 只是 `setup / gap / trigger / verify` 的载体，调度阶段生成 `TestCaseDefinition + SessionTestBinding`，后续由 pipeline / reviewer / scoring / workload / checkpoint 通过 `test_id`、`primary_case_type`、`supporting_session_ids` 串起整条测试链。`memory / navigation / avoidance / reasoning` 是 schedule-level testcase；`preference / procedural recall/update` 是 topic-level testcase，只通过 binding 表达。所有 test-chain 相关模型/解析/注册集中在 `miletalk/evaluation/testchain/` 包
-- **Session-first Topic Allocation**：scheduler 用 `PlannedTopicCase` 替代旧的 `_pending_binding_batches` 队列。session 的 schedule 确定后，才决定是推进已有 topic case plan 的下一步，还是启动新的 topic case。scheduler 在 `_enqueue_schedule()` 时自动调用 `_assign_topic_cases_to_schedule()` 并预写 `schedule.session_topics`（screenwriter 直接消费的序列化 topic 列表）。这确保 topic case 的生命周期步骤与实际 session 的场景兼容性（如 `linked_scenario_ids`）匹配
+- **Workload Profile**：`--profile` 控制 workload 生成规模，有 `test`（小规模功能测试）和 `production`（完整覆盖）两档。Profile 参数为精确计数：`MEMORY_COUNT`/`NAVIGATION_COUNT`/`GAP_RANGE`（Stage 1）、`PREFERENCE_COUNT`/`PROCEDURAL_COUNT`/`AVOIDANCE_COUNT`/`SECOND_ROUND_*`（Stage 2）
+- **三阶段 Workload 构建**：Stage 1（Session Scheduler）→ Stage 2（TestCase Allocator）→ Stage 3（Screenwriter）。`workload_builder.py` 为统一入口，含彩色 CLI 输出、中断保护和性能报告
+- **Stage 1 平铺嵌套调度**：`generate_all_skeletons()` 使用平铺式算法：按 gap 大小降序放置 memory group 锚点，小 group 可嵌套在大 group 的 gap 内。Navigation 和 Standard 填充剩余位置。不再使用概率/比例/保底机制
+- **Stage 2 链式测试分配**：`TestCaseAllocator` 为每个选中的偏好/程序性话题构建完整链条 `setup → recall → update → recall`（可选第二轮 `→ update2 → recall2`）。setup 分层随机分散，recall/update 在 setup 之后随机放置。额外支持：procedural implicit recall（匹配 `linked_scenario_ids` 自动触发）、preference reasoning（多 setup → 一次 recall）、avoidance
+- **Topic 生命周期统一**：`verify` 概念合并入 `recall`（评分器通过链结构推断）。`lifecycle_stage` 仅有 4 种：`setup`、`recall`、`implicit_recall`、`update`。`TopicAssignment` 已重命名为 `TestAssignment`
 - **多 Case/Session 支持**：一个 session 可承载多个 primary binding（多个 test-case 的 trigger 阶段落在同一 session）。Reviewer 通过 `_get_primary_test_bindings()`（复数）逐 case 调用 LLM 审核，返回 `case_reviews` 列表；Scoring 通过 `score_session_cases()` 逐 case 评分。`Script` 新增 `case_metadata_items` 字段持有 per-case 元数据
 - **Benchmark 数据层**：`miletalk/evaluation/benchmark/` 包提供冻结 profile 加载（`ProfileRegistry`）、canonical answer 查找（`BenchmarkAnswerBank`：topic_id + profile_id → 标准答案）和一致性审计（`BenchmarkAuditor`）。`BenchmarkAnswerCompiler` 编译 `CompiledAnswerSpec` 时优先查 answer bank，回退到 topic 候选值。`data/benchmark/` 下存放冻结的 profiles / preference_answers / procedural_answers / schedule_answer_overrides / coverage_targets
 - **Benchmark CLI 工作流**：`benchmark-generate-profiles`（LLM 批量生成冻结 profile）→ `benchmark-build`（指定 profile 构建可复现 workload）→ `benchmark-replay`（回放 workload 对比不同助手）→ `benchmark-audit`（运行审计）
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
-- **记忆更新生命周期**：偏好/程序性话题支持四阶段生命周期 `setup → recall → update → verify`。当前由 `scheduler` 通过 `PlannedTopicCase` 和 topic testcase planner 规划步骤序列，`_enqueue_schedule()` 时 session-first 分配 binding 到 schedule 上；`PreferenceTopicManager` / `ProceduralTopicManager`（位于 `testchain/topic_lifecycle.py`）保留运行态（`_unlocked` / `_recalled` / `_updated`）与 `build_topic_for_stage()`，`session_topics.py` 负责 binding→topic 投影
-- **完成后解锁**：setup topic 在 session 正常完成后才解锁；producer 通过 lookahead 窗口限制，减少 update / verify 脚本生成时 truth 还未落盘的问题
+- **记忆更新生命周期**：偏好/程序性话题支持链式生命周期 `setup → recall → update → recall`。Stage 2 的 `TestCaseAllocator` 负责为每条链分配具体 session 位置，不再由 scheduler 管理 topic 生命周期。`PreferenceTopicManager` / `ProceduralTopicManager`（位于 `testchain/topic_lifecycle.py`）仅供 live-eval 路径使用
 - **答案预存系统**：AnswerStore 在 setup 阶段按 binding 生命周期逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth（含 `expected_action` 契约）做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。truth 解析逻辑集中在 `testchain/resolver.py`，优先走 primary binding，不再依赖 topic suffix 或 legacy schedule 字段。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
 - **评审指标体系**：多维度分类指标替代旧版 1-5 分制。正式评分对象优先读取显式 `test_id / primary_case_type`，session 级展示保留但不再作为唯一主语义来源。按记忆类型统计 `memory_success_rates`（correct/partial/incorrect），按工具调用分类统计 `tool_statistics`（5种 classification）。Reviewer 注入 `<known_preferences>` 防止已建立偏好被误判为幻觉。详见 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
 - **导航记忆**：隐式埋点 + 阻塞等待触发
@@ -254,8 +257,12 @@ agent_memory_evaluation/
 | Workload schema | `miletalk/evaluation/workload.py` | `WorkloadBundle` |
 | Workload 导出 | `miletalk/evaluation/pipeline/orchestrator.py` | `_export_workload()` |
 | Workload 回放 | `miletalk/evaluation/pipeline/orchestrator.py` | `run(workload_path=...)` |
-| 脚本调度创建 | `miletalk/evaluation/scheduler.py` | `ScriptScheduleFactory.create_schedule()` |
-| 脚本生成 | `miletalk/evaluation/agents/screenwriter.py` | `ScreenwriterAgent.run()` |
+| 三阶段构建入口 | `miletalk/evaluation/workload_builder.py` | `build_workload()`（CLI 输出 + 中断保护 + 性能报告） |
+| Stage 1 骨架生成 | `miletalk/evaluation/scheduler.py` | `generate_all_skeletons()`（平铺嵌套算法） |
+| Stage 2 测试分配 | `miletalk/evaluation/testcase_allocator.py` | `TestCaseAllocator.allocate()`（链式：setup→recall→update→recall） |
+| Stage 3 脚本生成 | `miletalk/evaluation/agents/screenwriter.py` | `ScreenwriterAgent.generate_script()` + `_assignment_to_dict()` |
+| 脚本调度创建(live) | `miletalk/evaluation/scheduler.py` | `ScriptScheduleFactory.create_schedule()` |
+| 脚本生成(live) | `miletalk/evaluation/agents/screenwriter.py` | `ScreenwriterAgent.run()` |
 | 话题随机选择 | `miletalk/evaluation/agents/screenwriter.py` | `random_select_topics()` |
 | 时间调度 | `miletalk/evaluation/agents/time_scheduler.py` | `TimeSchedulerAgent.schedule_time()` |
 | 阶段判断 | `miletalk/evaluation/agents/director.py` | `DirectorAgent.judge_next_stage()` |
@@ -458,7 +465,7 @@ agent_memory_evaluation/
 |------|---------|
 | `configs/paths.py` | `PROJECT_ROOT`, `PROMPTS_DIR`, `DATA_DIR`, `OUTPUT_DIR`, `ANSWER_STORE_DIR`, `get_prompts_dir()` |
 | `configs/llm.py` | `AGENT_MODELS`, `AGENT_TEMPERATURES`, `DEFAULT_PROVIDER` |
-| `configs/pipeline.py` | `WORKLOAD_PROFILE`, `NUMBER_OF_GROUPS`, `MEMORY_RATIO`, `NAVIGATION_RATIO`, `AVOIDANCE_RATIO`, `ENABLE_CHECKPOINT` |
+| `configs/pipeline.py` | `WORKLOAD_PROFILE`(`test`/`production`), `MEMORY_COUNT`, `NAVIGATION_COUNT`, `GAP_RANGE`, `PREFERENCE_COUNT`, `PROCEDURAL_COUNT`, `AVOIDANCE_COUNT`, `SECOND_ROUND_*`; live-eval 兼容: `NUMBER_OF_GROUPS`, `MEMORY_RATIO` 等 |
 | `configs/assistant.py` | `ASSISTANT_TYPE`, Mem0/RAG/Letta/FullContext API 端点与超时，RAG v2 环境变量（`RAG_EMBEDDING_BACKEND`/`RAG_RETRIEVAL_MODE`/`RAG_CHUNK_STRATEGY` 等） |
 | `configs/topic.py` | `TOPIC_COUNTS`, `FIXED_DESTINATIONS` |
 | `configs/language.py` | `LANGUAGE`（`MILETALK_LANGUAGE` 环境变量，`zh`/`en`，默认 `zh`） |
@@ -467,7 +474,7 @@ agent_memory_evaluation/
 
 注意：
 
-- `configs/pipeline.py` 当前支持 `test` / `smoke` / `production` 三个 profile
+- `configs/pipeline.py` 当前支持 `test` / `production` 两个 profile（三阶段用精确计数，不再用比例/保底）
 - `WORKLOAD_PROFILE` 当前是**文件内常量**，CLI 可通过 `--profile smoke|test|production` 运行时覆盖
 - 一次性运行时优先使用 CLI `--assistant-type`，这样会自动隔离 `data/runtime/<assistant>/`
 
@@ -524,11 +531,10 @@ agent_memory_evaluation/
 
 **Workload Profile 说明**：
 
-| Profile | 会话数 | 覆盖范围 | 适用场景 |
-|---------|--------|---------|---------|
-| `smoke` | 5 | 最小，关闭导航/回避/推理 | 验证流水线能跑通 |
-| `test` | 15 | 小规模但覆盖所有记忆类型 | 功能开发期间验证 |
-| `production` | 40 | 完整覆盖 + 保底 + checkpoint | 正式评测 |
+| Profile | Memory/Nav | Preference/Procedural/Avoidance | Gap Range | 适用场景 |
+|---------|-----------|--------------------------------|-----------|---------|
+| `test` | 2M / 2N | 5 pref / 3 proc / 1 avoid | (0, 5) | 功能验证 |
+| `production` | 20M / 20N | all pref / all proc / 10 avoid | (0, 50) | 正式评测 |
 
 **测试后检查**：
 ```bash
@@ -556,8 +562,8 @@ ls output/workloads/<timestamp>/workload.json workload.html
 
 > 详细文档：[docs/PROMPT_ROUTING.md](docs/PROMPT_ROUTING.md)
 
-Stage 前缀：`pre_memories:` / `memory_topic:` / `preference:` / `procedural:` / `procedural_implicit:` / `avoidance:` / `reasoning:` / `memory_update:` / `memory_update_verify:`
+Stage 前缀（三阶段）：`preference_setup:` / `preference_recall:` / `procedural_setup:` / `procedural_recall:` / `procedural_implicit:` / `memory_update:` / `reasoning_recall:` / `avoidance:` / `pre_memories:` / `memory_topic:`
 
 ---
 
-*最后更新：2026-03-13* | [完整更新记录](docs/CHANGELOG.md)
+*最后更新：2026-03-14* | [完整更新记录](docs/CHANGELOG.md)

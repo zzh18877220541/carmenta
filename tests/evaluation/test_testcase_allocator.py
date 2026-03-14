@@ -1,0 +1,171 @@
+"""
+TestCaseAllocator unit tests -- verifies the three-stage Stage 2 allocation logic.
+"""
+from __future__ import annotations
+
+import pytest
+
+from miletalk.core.models import (
+    Scenario,
+    StandardSchedule,
+    PreSchedule,
+    MemorySchedule,
+    MemoryTopic,
+)
+from miletalk.evaluation.testcase_allocator import (
+    TestCaseAllocator,
+    TestAssignment,
+)
+
+
+def _scenario(scene_id: str, name: str = "test") -> Scenario:
+    return Scenario(id=scene_id, name=name, interval=30)
+
+
+def _standard(scene_id: str, name: str = "test") -> StandardSchedule:
+    return StandardSchedule(scenario=_scenario(scene_id, name))
+
+
+def _make_skeletons(*scene_ids: str) -> list:
+    return [
+        (i + 1, _standard(sid, f"scene-{sid}"))
+        for i, sid in enumerate(scene_ids)
+    ]
+
+
+class TestAllocatorBasic:
+    def test_empty_skeletons(self):
+        allocator = TestCaseAllocator(skeletons=[], seed=42)
+        result = allocator.allocate()
+        assert result == {}
+        assert allocator.test_cases == []
+
+    def test_standard_sessions_get_no_native_cases(self):
+        skeletons = _make_skeletons("scene_late_night_drive", "scene_parking_mall")
+        allocator = TestCaseAllocator(
+            skeletons=skeletons, seed=42,
+            package_targets={"preference_recall": 0, "procedural_recall": 0,
+                             "preference_update": 0, "procedural_update": 0},
+            avoidance_count=0,
+        )
+        result = allocator.allocate()
+        for sid in (1, 2):
+            assert result.get(sid, []) == []
+
+
+class TestScheduleRecallAllocation:
+    def test_pre_and_memory_get_schedule_case(self):
+        mem_sched = MemorySchedule(
+            scenario=_scenario("scene_weekend_outing_park"),
+            related_pre_schedule_id="placeholder",
+        )
+        pre_sched = PreSchedule(
+            scenario=_scenario("scene_commute_morning"),
+            pre_memories=[
+                MemoryTopic(id="park_outing_plan", name="outing", description="test")
+            ],
+            related_memory_schedule_id=mem_sched.id,
+            insert_number=0,
+        )
+        mem_sched.related_pre_schedule_id = pre_sched.id
+
+        skeletons = [(1, pre_sched), (2, mem_sched)]
+        allocator = TestCaseAllocator(
+            skeletons=skeletons, seed=42,
+            package_targets={"preference_recall": 0, "procedural_recall": 0,
+                             "preference_update": 0, "procedural_update": 0},
+        )
+        result = allocator.allocate()
+
+        pre_assignments = result.get(1, [])
+        schedule_setups = [a for a in pre_assignments if a.payload_kind == "schedule" and a.lifecycle_stage == "setup"]
+        assert len(schedule_setups) == 1
+
+        tcs = allocator.test_cases
+        schedule_cases = [tc for tc in tcs if tc.primary_case_type == "schedule_recall"]
+        assert len(schedule_cases) == 1
+        assert schedule_cases[0].trigger_session_id == 2
+
+
+class TestProceduralImplicitAllocation:
+    def test_first_match_gets_setup_second_gets_trigger(self):
+        skeletons = _make_skeletons(
+            "scene_commute_evening",
+            "scene_late_night_drive",
+            "scene_commute_evening",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons, seed=42,
+            package_targets={"preference_recall": 0, "procedural_recall": 0,
+                             "preference_update": 0, "procedural_update": 0},
+        )
+        result = allocator.allocate()
+
+        session1 = result.get(1, [])
+        session3 = result.get(3, [])
+
+        setup_topics = [a for a in session1 if a.lifecycle_stage == "setup" and a.payload_kind == "procedural"]
+        assert len(setup_topics) >= 1
+
+        trigger_topics = [a for a in session3 if a.trigger_mode == "implicit" and a.payload_kind == "procedural"]
+        assert len(trigger_topics) >= 1
+
+
+class TestPreferenceRecallAllocation:
+    def test_preference_recall_uses_two_sessions(self):
+        skeletons = _make_skeletons(
+            "scene_new_car_pickup",
+            "scene_commute_morning",
+            "scene_late_night_drive",
+            "scene_parking_mall",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons, seed=42,
+            package_targets={"preference_recall": 1, "procedural_recall": 0,
+                             "preference_update": 0, "procedural_update": 0},
+        )
+        result = allocator.allocate()
+
+        all_assignments = [a for assigns in result.values() for a in assigns]
+        pref_setups = [a for a in all_assignments if a.payload_kind == "preference" and a.lifecycle_stage == "setup"]
+        pref_recalls = [a for a in all_assignments if a.payload_kind == "preference" and a.lifecycle_stage == "recall"]
+
+        assert len(pref_setups) >= 1
+        assert len(pref_recalls) >= 1
+
+        tcs = allocator.test_cases
+        pref_cases = [tc for tc in tcs if tc.primary_case_type == "preference_recall"]
+        assert len(pref_cases) == 1
+
+
+class TestBindingBridge:
+    def test_build_test_bindings(self):
+        skeletons = _make_skeletons(
+            "scene_commute_evening",
+            "scene_commute_evening",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons, seed=42,
+            package_targets={"preference_recall": 0, "procedural_recall": 0,
+                             "preference_update": 0, "procedural_update": 0},
+        )
+        allocator.allocate()
+
+        bindings_1 = allocator.build_test_bindings_for_session(1)
+        bindings_2 = allocator.build_test_bindings_for_session(2)
+
+        all_bindings = bindings_1 + bindings_2
+        for b in all_bindings:
+            assert b.test_id
+            assert b.role
+
+
+class TestScenarioToProceduralMap:
+    def test_mapping_from_registry(self):
+        from miletalk.resgistry import PROCEDURAL_TOPICS
+        mapping = _build_scenario_to_procedural_map(PROCEDURAL_TOPICS)
+        assert "scene_commute_evening" in mapping
+        assert "scene_commute_morning" in mapping
+        entries = mapping["scene_commute_evening"]
+        assert len(entries) >= 1
+        assert entries[0]["setup_topic"].id == "proc_setup_evening"

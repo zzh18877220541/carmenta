@@ -157,13 +157,6 @@ class ReviewerAgent:
         from miletalk.evaluation.testchain.resolver import get_primary_test_binding
         return get_primary_test_binding(session.script)
 
-    @staticmethod
-    def _get_primary_test_bindings(session: Session):
-        if not session.script:
-            return []
-        from miletalk.evaluation.testchain.resolver import get_primary_test_bindings
-        return get_primary_test_bindings(session.script)
-
     def _is_primary_binding_trigger_stage(
         self,
         stage_desc: str,
@@ -207,13 +200,11 @@ class ReviewerAgent:
         self,
         session: Session,
         answer_store: Optional["AnswerStore"],
-        *,
-        primary_binding=None,
     ) -> Optional[str]:
         if not answer_store or not session.script:
             return None
 
-        primary_binding = primary_binding or self._get_primary_test_binding(session)
+        primary_binding = self._get_primary_test_binding(session)
         if primary_binding is None:
             return None
 
@@ -377,7 +368,7 @@ class ReviewerAgent:
 
         return None
     
-    def _extract_trigger_turns_for_binding(self, session: Session, primary_binding) -> List[Dict[str, Any]]:
+    def _extract_trigger_turns(self, session: Session) -> List[Dict[str, Any]]:
         """从 session 中只提取"触发阶段"的 turn 对（user + assistant）
         
         触发阶段判定逻辑：
@@ -392,6 +383,7 @@ class ReviewerAgent:
         
         schedule = session.script.schedule
         scenario_id = schedule.scenario.id if schedule.scenario else ""
+        primary_binding = self._get_primary_test_binding(session)
 
         # reasoning/navigation binding：整个 session 都是触发（不依赖 schedule 子类型）
         primary_payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
@@ -436,12 +428,6 @@ class ReviewerAgent:
                     })
         
         return trigger_pairs
-
-    def _extract_trigger_turns(self, session: Session) -> List[Dict[str, Any]]:
-        primary_binding = self._get_primary_test_binding(session)
-        if primary_binding is None:
-            return []
-        return self._extract_trigger_turns_for_binding(session, primary_binding)
     
     def _build_conversation_history(self, conversation: Conversation, current_session: Session) -> List[Dict[str, Any]]:
         """构建完整的对话历史（包括之前的 session 和当前 session）"""
@@ -532,27 +518,26 @@ class ReviewerAgent:
         self,
         session: Session,
         compiled_specs: Optional[list],
-        *,
-        primary_binding=None,
     ) -> Optional[str]:
         """从 CompiledAnswerSpec 列表中渲染 ground_truth 文本（answer_store 无结果时的回退）。"""
         if not compiled_specs or not session.script:
             return None
         try:
             from miletalk.evaluation.testchain.resolver import (
-                find_compiled_spec_for_binding,
+                find_compiled_spec_for_script,
                 render_spec_truth_for_user,
             )
+            from miletalk.evaluation.testchain.resolver import get_primary_test_binding
         except ImportError:
             return None
 
-        primary_binding = primary_binding or self._get_primary_test_binding(session)
+        primary_binding = get_primary_test_binding(session.script)
         if primary_binding is None:
             return None
 
         payload_kind = getattr(primary_binding, "payload_kind", None)
         lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
-        spec = find_compiled_spec_for_binding(compiled_specs, primary_binding)
+        spec = find_compiled_spec_for_script(compiled_specs, session.script)
         if spec is None:
             return None
 
@@ -572,8 +557,6 @@ class ReviewerAgent:
         session: Session,
         answer_store: Optional["AnswerStore"],
         compiled_specs: Optional[list] = None,
-        *,
-        primary_binding=None,
     ) -> str:
         """
         解析预存答案，构建 ground_truth 文本
@@ -589,30 +572,16 @@ class ReviewerAgent:
             return "无"
 
         if answer_store:
-            primary_truth = self._resolve_ground_truth_from_primary_binding(
-                session,
-                answer_store,
-                primary_binding=primary_binding,
-            )
+            primary_truth = self._resolve_ground_truth_from_primary_binding(session, answer_store)
             if primary_truth:
                 return primary_truth
 
         # 回退：使用 compiled spec
-        spec_truth = self._resolve_ground_truth_from_compiled_spec(
-            session,
-            compiled_specs,
-            primary_binding=primary_binding,
-        )
+        spec_truth = self._resolve_ground_truth_from_compiled_spec(session, compiled_specs)
         if spec_truth:
             return spec_truth
 
         return "无"
-
-    def _invoke_chain(self, payload: Dict[str, Any], callbacks: Optional[list] = None):
-        config = {}
-        if callbacks:
-            config["callbacks"] = callbacks
-        return self.chain.invoke(payload, config=config if config else None)
     
     def review(
         self,
@@ -645,7 +614,12 @@ class ReviewerAgent:
             审核结果字典，包含每条回复的评审和总体评价
         """
         session_id = session.id if session else None
-        primary_bindings = self._get_primary_test_bindings(session)
+        
+        # 解析预存答案（优先 answer_store，回退 compiled_specs）
+        ground_truth = self._resolve_ground_truth(session, answer_store, compiled_specs=compiled_specs)
+        
+        # 提取触发阶段的 turn（用于 ground_truth 比对标记）
+        trigger_turns = self._extract_trigger_turns(session)
         
         # 审核所有助手回复
         turns_to_review = self._extract_all_assistant_turns(session)
@@ -703,93 +677,46 @@ class ReviewerAgent:
                     lines.append(f"- {truth.topic_name}: {first_text}")
                 known_preferences_text = "\n".join(lines)
         
-        def _invoke_case_review(primary_binding=None) -> Dict[str, Any]:
-            ground_truth = self._resolve_ground_truth(
-                session,
-                answer_store,
-                compiled_specs=compiled_specs,
-                primary_binding=primary_binding,
-            )
-            trigger_turns = (
-                self._extract_trigger_turns_for_binding(session, primary_binding)
-                if primary_binding is not None
-                else self._extract_trigger_turns(session)
-            )
-            payload = {
-                "user_profile": user_profile,
-                "conversation_history": conversation_history,
-                "scenario_name": scenario_name,
-                "scenario_description": scenario_description,
-                "session_time": session_time,
-                "navigation_context": navigation_context,
-                "available_tools": tools_description,
-                "known_preferences": known_preferences_text,
-                "answer_turns": turns_to_review,
-                "ground_truth": ground_truth,
-                "trigger_turns": trigger_turns,
-            }
-            result = self._invoke_chain(payload, callbacks=callbacks)
-            if isinstance(result, list):
-                result = {
-                    "reviews": result,
-                    "session_summary": {"total_turns_reviewed": len(result)},
-                }
-            result["_ground_truth"] = ground_truth
-            result["_trigger_turns"] = trigger_turns
-            return result
-
+        # 构建 payload（只传 trigger_turns 作为待审核内容）
+        payload = {
+            "user_profile": user_profile,
+            "conversation_history": conversation_history,
+            "scenario_name": scenario_name,
+            "scenario_description": scenario_description,
+            "session_time": session_time,
+            "navigation_context": navigation_context,
+            "available_tools": tools_description,
+            "known_preferences": known_preferences_text,
+            "answer_turns": turns_to_review,
+            "ground_truth": ground_truth,
+            "trigger_turns": trigger_turns,
+        }
+        
         try:
-            if len(primary_bindings) <= 1:
-                primary_binding = primary_bindings[0] if primary_bindings else None
-                result = _invoke_case_review(primary_binding)
-                case_reviews = [{
-                    "case_id": getattr(primary_binding, "test_id", None) or session_id,
-                    "primary_case_type": getattr(primary_binding, "payload_kind", None),
-                    "reviews": result.get("reviews", []),
-                    "session_summary": result.get("session_summary", {}),
-                    "ground_truth": result.pop("_ground_truth", "无"),
-                    "trigger_turns": result.pop("_trigger_turns", []),
-                }]
-                result["case_reviews"] = case_reviews
-                if formatter:
-                    formatter.review_output(result, reasoning_max_length=reasoning_max_length)
-                return result
-
-            case_reviews = []
-            for binding in primary_bindings:
-                result = _invoke_case_review(binding)
-                case_reviews.append({
-                    "case_id": getattr(binding, "test_id", None),
-                    "primary_case_type": getattr(binding, "payload_kind", None),
-                    "reviews": result.get("reviews", []),
-                    "session_summary": result.get("session_summary", {}),
-                    "ground_truth": result.get("_ground_truth", "无"),
-                    "trigger_turns": result.get("_trigger_turns", []),
-                })
-
-            merged = {
-                "case_reviews": case_reviews,
-                "reviews": case_reviews[0].get("reviews", []) if case_reviews else [],
-                "session_summary": {
-                    "total_cases_reviewed": len(case_reviews),
-                    "total_turns_reviewed": len(turns_to_review),
-                    "overall_assessment": " | ".join(
-                        item.get("session_summary", {}).get("overall_assessment", "")
-                        for item in case_reviews
-                        if item.get("session_summary", {}).get("overall_assessment")
-                    ) or "多 case session 审核完成",
-                },
-            }
+            # 构建 config
+            config = {}
+            if callbacks:
+                config["callbacks"] = callbacks
+            
+            result = self.chain.invoke(payload, config=config if config else None)
+            
+            # 防御性处理：LLM 可能返回 list 而非 dict
+            if isinstance(result, list):
+                result = {"reviews": result, "session_summary": {
+                    "total_turns_reviewed": len(result),
+                }}
+            
+            # 通过 formatter 输出详细审核结果
             if formatter:
-                formatter.review_output(merged, reasoning_max_length=reasoning_max_length)
-            return merged
+                formatter.review_output(result, reasoning_max_length=reasoning_max_length)
+            
+            return result
             
         except OutputParserException as exc:
             if formatter:
                 formatter.review_error(f"解析失败: {exc}", session_id=session_id)
             return {
                 "reviews": [],
-                "case_reviews": [],
                 "session_summary": {
                     "total_turns_reviewed": len(turns_to_review),
                     "tool_statistics": {"correct_calls": 0, "error_calls": 0, "missed_calls": 0, "tool_unavailable": 0, "total_tool_scenes": 0},
@@ -804,7 +731,6 @@ class ReviewerAgent:
                 formatter.review_error(f"调用失败: {exc}", session_id=session_id)
             return {
                 "reviews": [],
-                "case_reviews": [],
                 "session_summary": {
                     "total_turns_reviewed": len(turns_to_review),
                     "tool_statistics": {"correct_calls": 0, "error_calls": 0, "missed_calls": 0, "tool_unavailable": 0, "total_tool_scenes": 0},
