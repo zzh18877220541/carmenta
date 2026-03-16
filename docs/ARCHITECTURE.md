@@ -110,6 +110,37 @@ class AssistantInterface(ABC):
 
 ---
 
+## 4.1 Benchmark-Build 按天模板调度
+
+`benchmark-build` 现在和 `live-eval` / 旧 `build-workload` 分开：前者默认走 `weekday-template`，后者仍可保留 `legacy-flat`。核心区别是 benchmark 不再按“先定 session 数，再随机平铺”生成 Stage 1，而是先按自然日展开模板，再把 slot 物化成线性的 `session_id`。
+
+**关键点**：
+
+- 配置粒度从 `SESSION_COUNT` 切到 `DAY_COUNT`
+- 工作日 / 周末由 `CALENDAR_ANCHOR_DATE` 推导
+- 每个 schedule 会写入 `schedule.template_context`
+- `PreSchedule.gap_days` 表示 pre 与 memory 的自然日差
+- navigation 的准入从 `min_sessions_before` 扩展为 `min_days_before`
+- benchmark 时间由规则式 `BenchmarkTimePlanner` 决定，不再依赖 LLM `time_scheduler`
+
+`template_context` 当前包含：
+
+```json
+{
+  "layout": "weekday_template",
+  "day_index": 8,
+  "calendar_date": "2024-06-24",
+  "day_type": "workday",
+  "slot_tag": "workday_commute_return",
+  "time_bucket": "evening",
+  "is_optional": false
+}
+```
+
+这套上下文只服务 benchmark workload 的调度、展示和时间规划；`session_id` 仍然是最终执行顺序，回放协议没有变化。
+
+---
+
 ## 5. 导航记忆模块
 
 导航记录流程：`start_navigation(具体地点)` → `Navigator.extract_destination()` 提取模糊地点 → 记录到 `navigation.json`
@@ -134,10 +165,10 @@ class AssistantInterface(ABC):
 
 | 类型 | 埋点 | 触发 | stage 前缀 | AnswerStore 类型 |
 |------|------|------|-----------|-----------------|
-| 日程记忆 | Pre session | Memory session | `pre_memories:` / `memory_topic:` | ScheduleAnswer |
+| 日程记忆 | Pre session | Memory session | `schedule_setup:` / `schedule_recall:` | ScheduleAnswer |
 | 偏好记忆 | preference_setup | preference_recall | `preference:` | PreferenceAnswer |
 | 程序性记忆 | procedural_setup | procedural_recall | `procedural:` | PreferenceAnswer（复用） |
-| 时间冲突 | Pre session | Memory session（用户直接提冲突） | 无 `memory_topic:` | ScheduleAnswer |
+| 时间冲突 | Pre session | Memory session（用户直接提冲突） | 无 `schedule_recall:` | ScheduleAnswer |
 | 导航记忆 | start_navigation 工具调用 | NavigationSchedule | N/A | NavigationTools |
 | 回避 | 无埋点 | AvoidanceSchedule | `avoidance:` | AvoidanceAnswer |
 | 偏好推理 | 多个 preference_setup | PreferenceReasoningSchedule | N/A | PreferenceReasoningAnswer |
@@ -173,7 +204,7 @@ class AssistantInterface(ABC):
 
 Pipeline 在每轮用户发言后调用 `_capture_user_answer()`，根据当前 stage 前缀决定是否捕获：
 
-- `pre_memories:` → 累积到 `answer_pre_memories_texts`
+- `schedule_setup:` → 累积到 `answer_pre_memories_texts`
 - `preference:` 且 `setup_topic_id` 存在 → 累积到 `answer_preference_texts`
 - `procedural:` 且 `procedural_setup_topic_id` 存在 → 累积到 `answer_procedural_texts`
 
@@ -241,7 +272,7 @@ procedural_recall topic ID → get_procedural_recall_setup_id() → setup topic 
 | 条件 | 触发类型 |
 |------|---------|
 | `schedule_type == PREFERENCE_REASONING` | 整个 session 都是触发 |
-| stage 以 `memory_topic:` 开头 | 日程记忆触发 |
+| stage 以 `schedule_recall:` 开头 | 日程记忆触发 |
 | `scenario_id` 以 `scene_temporal_` 开头 | 时间冲突触发 |
 | stage 以 `avoidance:` 开头 | 回避触发 |
 | stage 以 `preference:` 开头且存在 recall → setup 映射 | 偏好回忆触发 |

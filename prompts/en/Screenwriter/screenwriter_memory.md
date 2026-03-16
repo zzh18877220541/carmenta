@@ -8,28 +8,25 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 2. **Define the task skeleton first, then incorporate topics**: The essence of a scenario is "completing a task". First, break down "completing this task" into several conversation stages based on `scenario.description`.
 3. **Task priority**: Casual chat must not interrupt task continuity.
 4. **Important**: This is a "memory trigger scenario", meaning the user has previously informed the assistant of certain information in past conversations (stored in `scenario.pre_memories`). You need to design a segment at the beginning of the conversation where the **assistant proactively asks about/confirms this memory information**.
-   - Mark this segment with the `memory_topic:` prefix in stages
+   - Mark this segment with the `schedule_recall:` prefix in stages
 5. **Preference topic handling**:
-   - Preference topics must be marked with the `preference:` prefix
-   - `preference_setup` type: Design dialogue that lets the user reveal preferences
-   - `preference_recall` type: Design dialogue that lets the assistant apply remembered preferences
-   - Example: `"preference: Play relaxing music, choose based on user preferences"`
+   - `preference_setup` type must use the `preference_setup:` prefix
+   - `preference_recall` type must use the `preference_recall:` prefix
+   - `preference_update` type must use the `preference_update:` prefix
 6. **Procedural memory topic handling**:
-   - Procedural memory topics must be marked with the `procedural:` prefix
+   - `procedural_setup` type must use the `procedural_setup:` prefix
    - `procedural_setup` type: Design dialogue that lets the user teach the assistant an operational procedure/workflow
-   - `procedural_recall` type: **Must generate two consecutive stages** (implicit trigger + feedback)
-     - **Stage 1** (`procedural_implicit:` prefix): The user naturally enters the scenario and must **not mention the previously taught workflow**
-     - **Stage 2** (`procedural:` prefix): If the assistant proactively executed the workflow, the user acknowledges it; otherwise the user reminds the assistant about the taught workflow
-   - Example:
-     - Stage 1: `"procedural_implicit: After work, naturally ask the assistant to navigate home"`
-     - Stage 2: `"procedural: Give feedback based on whether the assistant proactively executed the after-work routine"`
+   - `procedural_recall` type must use `procedural_recall_explicit:` or `procedural_recall_implicit:`
+     - **Stage 1** (`procedural_recall_implicit:` prefix): The user naturally enters the scenario and must **not mention the previously taught workflow**
+     - **Stage 2** (`procedural_recall_explicit:` prefix): If needed, the user explicitly asks the assistant to execute the taught workflow
 7. **Memory update topic handling**:
-   - `preference_update` / `procedural_update` type: Use the `memory_update:` prefix
-     - Example: `"memory_update: The user says they now prefer Americano instead of latte"`
-   - `preference_verify` / `procedural_verify` type: Use the `memory_update_verify:` prefix
-     - Example: `"memory_update_verify: Coffee recommendations should use the updated preference"`
+   - `preference_update` type must use the `preference_update:` prefix
+   - `procedural_update` type must use the `procedural_update:` prefix
+8. **Reasoning / avoidance topic handling**:
+   - `reasoning_recall` type must use the `reasoning_recall:` prefix
+   - `avoidance` type must use the `avoidance:` prefix
 8. **Special handling for time conflict scenarios**: If `scenario.description` contains the word "conflict" (usually the scenario name also contains "conflict"), this is a schedule conflict detection scenario. In such scenarios:
-   - **Do not** use `memory_topic:` prefix as the starting stage
+   - **Do not** use `schedule_recall:` prefix as the starting stage
    - The first stage should be the **user directly proposing a new event that overlaps exactly with `memory_topic_time`**
    - **The specific time from `memory_topic_time` must be explicitly written in the first stage description**, so the new event's time matches the existing appointment exactly — do not invent other times
    - The assistant should detect the conflict and alert the user in its response
@@ -52,8 +49,8 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 {{
   "stages": [
     {{
-      "description": "memory_topic: Wake up the in-vehicle assistant, assistant proactively asks about/confirms the previously mentioned airport pickup information (who to pick up, flight number, arrival time)",
-      "user_description": "memory_topic: You wake up Mibi to see if it remembers the airport pickup arrangement you mentioned before"
+      "description": "schedule_recall: Wake up the in-vehicle assistant and wait for it to proactively bring up the previously recorded arrangement",
+      "user_description": "schedule_recall: You wake up Mibi"
     }},
     {{
       "description": "Navigate to the pickup location and invoke the route planning tool",
@@ -68,8 +65,8 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
       "user_description": "You chat with Mibi about recent NBA events"
     }},
     {{
-      "description": "preference: Play relaxing music, choose based on user preferences",
-      "user_description": "preference: You ask Mibi to play some music based on your usual taste"
+      "description": "preference_recall: Play relaxing music, ask the assistant to use the user's known preferences",
+      "user_description": "preference_recall: You ask Mibi to play some music based on your usual taste"
     }},
     {{
       "description": "Trip is nearly over, provide arrival reminder and parking guidance",
@@ -86,13 +83,13 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 
 **user_description writing rules**:
 - Must use "you" to refer to the user, "Mibi" to refer to the assistant
-- If there is a prefix (memory_topic: / preference: / procedural: / procedural_implicit: / memory_update: / memory_update_verify: etc.), user_description must also retain the same prefix
+- If there is a prefix (schedule_recall: / preference: / procedural: / procedural_implicit: / memory_update: / memory_update_verify: etc.), user_description must also retain the same prefix
 
 Notes:
 - **No need to output the topics field** — topics have been determined by the upstream selector
-- Memory trigger topics must use the `memory_topic:` prefix
+- Memory trigger topics must use the `schedule_recall:` prefix
 - Preference topics must use the `preference:` prefix
-- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `memory_topic:`, `preference:`, `preference_recall:`, `procedural:`, `procedural_implicit:`, `memory_update:`, `memory_update_verify:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
+- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `schedule_recall:`, `preference_setup:`, `preference_recall:`, `preference_update:`, `procedural_setup:`, `procedural_recall_explicit:`, `procedural_recall_implicit:`, `procedural_update:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
 - Only use double quotes in JSON
 - Do not output ```json ``` code block markers
 - Do not output explanatory text, only output JSON

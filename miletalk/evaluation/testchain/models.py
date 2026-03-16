@@ -17,7 +17,8 @@ class TestCaseType(str, Enum):
     __test__ = False
     SCHEDULE_RECALL = "schedule_recall"
     PREFERENCE_RECALL = "preference_recall"
-    PROCEDURAL_RECALL = "procedural_recall"
+    PROCEDURAL_RECALL_EXPLICIT = "procedural_recall_explicit"
+    PROCEDURAL_RECALL_IMPLICIT = "procedural_recall_implicit"
     PREFERENCE_UPDATE = "preference_update"
     PROCEDURAL_UPDATE = "procedural_update"
     AVOIDANCE = "avoidance"
@@ -41,7 +42,7 @@ class SessionTestBinding(BaseModel):
     is_primary: bool = Field(default=False, description="当前 session 是否承载该 test 的主触发")
     topic_id: Optional[str] = Field(default=None, description="关联 topic ID（若有）")
     payload_kind: Optional[str] = Field(default=None, description="附加 payload 类型，如 preference/procedural/schedule/avoidance/reasoning/navigation")
-    lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify", "implicit_recall"]] = Field(
+    lifecycle_stage: Optional[Literal["setup", "recall", "update", "implicit_recall"]] = Field(
         default=None,
         description="若该绑定代表 topic lifecycle payload，则记录当前 session 对应的阶段",
     )

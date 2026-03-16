@@ -68,6 +68,7 @@ class _TopicChain:
     test_id: str
     setup_session: Optional[int] = None
     recall_session: Optional[int] = None
+    implicit_recall_session: Optional[int] = None
     update_session: Optional[int] = None
     post_update_recall_session: Optional[int] = None
     update2_session: Optional[int] = None
@@ -189,11 +190,11 @@ class TestCaseAllocator:  # noqa: N801
         self._select_and_build_chains()
         self._allocate_chain_setups()
         self._allocate_chain_recalls()
+        self._allocate_procedural_implicit()
         self._allocate_chain_updates()
         self._allocate_post_update_recalls()
         self._allocate_second_round()
 
-        self._allocate_procedural_implicit()
         self._allocate_reasoning()
         self._allocate_avoidance()
 
@@ -302,7 +303,7 @@ class TestCaseAllocator:  # noqa: N801
             test_id = f"proc-chain-{uuid.uuid4()}"
             self._register_test_case(
                 test_id=test_id,
-                case_type=TestCaseType.PROCEDURAL_RECALL.value,
+                case_type=TestCaseType.PROCEDURAL_RECALL_EXPLICIT.value,
                 topic_refs=[topic.id],
             )
             self._chains.append(_TopicChain(
@@ -379,7 +380,7 @@ class TestCaseAllocator:  # noqa: N801
             sid = self._rng.choice(candidates)
             chain.recall_session = sid
 
-            recall_topic = self._get_recall_topic(chain)
+            recall_topic = self._get_recall_topic(chain, trigger_mode="explicit")
             recall_payload = None
             action = getattr(chain.topic, "expected_action", None)
             if action:
@@ -398,16 +399,23 @@ class TestCaseAllocator:  # noqa: N801
     def _allocate_chain_updates(self) -> None:
         """为每条话题链分配更新会话，要求在回忆会话之后且在安全边界以内。"""
         for chain in self._chains:
-            if chain.recall_session is None:
-                continue
+            if chain.category == "procedural":
+                if chain.recall_session is None or chain.implicit_recall_session is None:
+                    continue
+                lower_bound = max(chain.recall_session, chain.implicit_recall_session)
+            else:
+                if chain.recall_session is None:
+                    continue
+                lower_bound = chain.recall_session
+
             candidates = [
                 s.session_id for s in self._slots
-                if chain.recall_session < s.session_id <= self._safe_end
+                if lower_bound < s.session_id <= self._safe_end
             ]
             if not candidates:
                 candidates = [
                     s.session_id for s in self._slots
-                    if s.session_id > chain.recall_session
+                    if s.session_id > lower_bound
                 ]
             if not candidates:
                 continue
@@ -569,11 +577,13 @@ class TestCaseAllocator:  # noqa: N801
     # ============================================================
 
     def _allocate_procedural_implicit(self) -> None:
-        """Scan all sessions after setup/update for linked_scenario matches.
+        """Allocate exactly one implicit recall per procedural chain before update.
 
-        - After setup: each matching session → implicit_recall
-        - After update: same — implicit_recall (scorer infers from chain position)
-        Every match triggers a separate test case.
+        语义约束：
+        - 每条 procedural 链在 update 前必须至少有两次 recall：
+          1) 一次 explicit recall
+          2) 一次 implicit recall
+        - 二者先后顺序不固定，但 update 必须发生在两者之后。
         """
         for chain in self._chains:
             if chain.category != "procedural" or chain.setup_session is None:
@@ -582,36 +592,36 @@ class TestCaseAllocator:  # noqa: N801
             if not linked:
                 continue
 
-            recall_topic = self._get_recall_topic(chain)
+            candidates = [
+                slot.session_id
+                for slot in self._slots
+                if slot.scenario_id in linked and slot.session_id > chain.setup_session
+            ]
+            if chain.recall_session is not None:
+                candidates = [sid for sid in candidates if sid != chain.recall_session]
+            if not candidates:
+                continue
 
-            for slot in self._slots:
-                if slot.scenario_id not in linked:
-                    continue
-                if slot.session_id <= chain.setup_session:
-                    continue
+            sid = self._rng.choice(candidates)
+            chain.implicit_recall_session = sid
+            recall_topic = self._get_recall_topic(chain, trigger_mode="implicit")
 
-                after_update = (
-                    chain.update_session is not None
-                    and slot.session_id > chain.update_session
-                )
-                stage = "implicit_recall"
+            impl_id = f"{chain.test_id}:implicit-s{sid}"
+            self._register_test_case(
+                test_id=impl_id,
+                case_type=TestCaseType.PROCEDURAL_RECALL_IMPLICIT.value,
+                topic_refs=[chain.topic_id],
+            )
+            self._test_cases[impl_id].trigger_session_id = sid
 
-                impl_id = f"{chain.test_id}:implicit-s{slot.session_id}"
-                self._register_test_case(
-                    test_id=impl_id,
-                    case_type=TestCaseType.PROCEDURAL_RECALL.value,
-                    topic_refs=[chain.topic_id],
-                )
-                self._test_cases[impl_id].trigger_session_id = slot.session_id
-
-                slot.assignments.append(TestAssignment(
-                    topic=recall_topic or chain.topic,
-                    test_case_id=impl_id,
-                    role="trigger",
-                    trigger_mode="implicit",
-                    payload_kind="procedural",
-                    lifecycle_stage=stage,
-                ))
+            self._get_slot(sid).assignments.append(TestAssignment(
+                topic=recall_topic or chain.topic,
+                test_case_id=impl_id,
+                role="trigger",
+                trigger_mode="implicit",
+                payload_kind="procedural",
+                lifecycle_stage="implicit_recall",
+            ))
 
     # ============================================================
     # Preference reasoning (multi-setup → one recall)
@@ -751,10 +761,26 @@ class TestCaseAllocator:  # noqa: N801
                 return slot
         raise ValueError(f"找不到 session_id={session_id} 对应的槽位")
 
-    def _get_recall_topic(self, chain: _TopicChain) -> Any:
+    def _get_recall_topic(self, chain: _TopicChain, trigger_mode: Optional[str] = None) -> Any:
         """获取话题链的关联回忆话题（主要用于流程话题）。"""
         recall_topics = getattr(chain.topic, "linked_recall_topic", [])
-        return recall_topics[0] if recall_topics else None
+        if not recall_topics:
+            return None
+
+        if trigger_mode == "implicit":
+            for topic in recall_topics:
+                t = getattr(topic, "topic_type", None)
+                val = getattr(t, "value", t)
+                if val == "procedural_recall_implicit":
+                    return topic
+        if trigger_mode == "explicit":
+            for topic in recall_topics:
+                t = getattr(topic, "topic_type", None)
+                val = getattr(t, "value", t)
+                if val == "procedural_recall_explicit":
+                    return topic
+
+        return recall_topics[0]
 
     def _build_lifecycle_topic(self, chain: _TopicChain, stage: str) -> Any:
         """根据话题类别和生命周期阶段，构建适合该阶段的话题变体。

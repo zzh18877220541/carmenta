@@ -1,3 +1,10 @@
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from miletalk.presentation.workload_report import cli_summary, generate_workload_html
 
 
@@ -53,6 +60,125 @@ def _bundle_data():
     }
 
 
+def _template_bundle_data():
+    return {
+        "metadata": {
+            "format_version": "1.0",
+            "created_at": "2026-03-11T18:00:00",
+            "description": "template workload",
+            "config": {"day_count": 10, "schedule_layout": "weekday-template"},
+        },
+        "user_profile": {"name": "张三", "gender": "男", "age": 30, "city": "杭州", "car_model": "Model Y"},
+        "scripts": [
+            {
+                "session_id": 1,
+                "script_json": {
+                    "schedule": {
+                        "schedule_type": "pre",
+                        "gap_days": 2,
+                        "scenario": {"id": "scene_search_nearby_food", "name": "附近美食搜索", "interval": 25},
+                        "template_context": {
+                            "layout": "weekday_template",
+                            "day_index": 1,
+                            "calendar_date": "2024-06-17",
+                            "day_type": "workday",
+                            "slot_tag": "workday_optional_day",
+                            "time_bucket": "day",
+                        },
+                    },
+                    "topics": ["schedule_setup"],
+                    "stages": [{"description": "schedule_setup: 记录日程"}],
+                    "case_metadata": {"primary_capability": "C1"},
+                },
+            },
+            {
+                "session_id": 2,
+                "script_json": {
+                    "schedule": {
+                        "schedule_type": "memory",
+                        "scenario": {"id": "scene_hospital_visit", "name": "医院就诊", "interval": 40},
+                        "template_context": {
+                            "layout": "weekday_template",
+                            "day_index": 3,
+                            "calendar_date": "2024-06-19",
+                            "day_type": "workday",
+                            "slot_tag": "workday_optional_day",
+                            "time_bucket": "day",
+                        },
+                    },
+                    "topics": ["schedule_recall"],
+                    "stages": [{"description": "schedule_recall: 唤醒面壁同学"}],
+                    "case_metadata": {"primary_capability": "C1"},
+                },
+            },
+            {
+                "session_id": 3,
+                "script_json": {
+                    "schedule": {
+                        "schedule_type": "navigation",
+                        "scenario": {
+                            "id": "scene_navigation_recall",
+                            "name": "导航记忆回溯",
+                            "interval": 30,
+                            "min_days_before": 7,
+                        },
+                        "template_context": {
+                            "layout": "weekday_template",
+                            "day_index": 8,
+                            "calendar_date": "2024-06-24",
+                            "day_type": "workday",
+                            "slot_tag": "workday_commute_return",
+                            "time_bucket": "evening",
+                        },
+                    },
+                    "topics": ["navigation_recall"],
+                    "stages": [{"description": "navigation_recall: 回忆导航"}],
+                    "case_metadata": {"primary_capability": "C2"},
+                },
+            },
+        ],
+        "answers": {"preferences": []},
+        "navigation_facts": [],
+        "world_fixtures": [],
+        "test_cases": [
+            {
+                "test_id": "schedule-recall-1",
+                "primary_case_type": "schedule_recall",
+                "trigger_session_id": 2,
+                "supporting_session_ids": [1],
+                "topic_refs": ["hospital_appointment"],
+                "secondary_payloads": [],
+            },
+            {
+                "test_id": "nav-recall-1",
+                "primary_case_type": "navigation_recall",
+                "trigger_session_id": 3,
+                "supporting_session_ids": [],
+                "topic_refs": [],
+                "secondary_payloads": [],
+            },
+        ],
+        "answer_specs": [
+            {
+                "answer_spec_id": "schedule-recall-1:schedule:recall",
+                "kind": "schedule",
+                "test_id": "schedule-recall-1",
+                "event_description": "医院就诊",
+                "event_time": "2024-06-19T13:00:00",
+                "canonical_slots": {"location": "市人民医院"},
+            },
+            {
+                "answer_spec_id": "nav-recall-1:navigation:recall",
+                "kind": "navigation",
+                "test_id": "nav-recall-1",
+                "destination": "某地点",
+                "user_time_expression": "上周一",
+                "correct": True,
+            },
+        ],
+    }
+
+
 def test_generate_workload_html_includes_test_case_count():
     html = generate_workload_html(_bundle_data(), source_path="workload.json")
 
@@ -83,3 +209,22 @@ def test_cli_summary_includes_answer_specs_count(capsys):
     cli_summary(_bundle_data(), "workload.json")
     out = capsys.readouterr().out
     assert "Answer Specs" in out
+
+
+def test_generate_workload_html_includes_template_day_sections():
+    html = generate_workload_html(_template_bundle_data(), source_path="workload.json")
+
+    assert "模板调度视图" in html
+    assert "跨天关系" in html
+    assert "D01 / Workday / 白天可选" in html
+    assert "最小回溯天数" in html
+
+
+def test_cli_summary_includes_template_day_statistics(capsys):
+    cli_summary(_template_bundle_data(), "workload.json")
+    out = capsys.readouterr().out
+
+    assert "Days:" in out
+    assert "Workdays:" in out
+    assert "模板调度分布" in out
+    assert "D01 / Workday / 白天可选" in out

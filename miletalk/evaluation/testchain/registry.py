@@ -56,8 +56,11 @@ class TestCaseRegistry:
         if payload_kind == "procedural":
             if lifecycle_stage in ("update", "verify"):
                 return "procedural_update"
+            if lifecycle_stage == "implicit_recall":
+                return "procedural_recall_implicit"
             if lifecycle_stage == "recall":
-                return "procedural_recall"
+                trigger_mode = getattr(binding, "trigger_mode", None)
+                return "procedural_recall_implicit" if trigger_mode == "implicit" else "procedural_recall_explicit"
         if payload_kind == "avoidance":
             return "avoidance"
         if payload_kind == "reasoning":

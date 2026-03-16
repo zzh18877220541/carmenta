@@ -4,6 +4,13 @@
 
 MileTalk 的场景调度是概率驱动的：`ScriptScheduleFactory.create_schedule()` 根据 `memory_ratio` / `navigation_ratio` 随机决定每次生成哪种 schedule 类型，再从对应的场景池中随机抽取具体场景。这意味着在正常运行中，特定场景被选中的概率很低（45 个场景只有约 2%）。
 
+对 `benchmark-build` 则不再是这套随机逻辑。benchmark 默认使用 `weekday-template`：先按天生成工作日 / 周末 slot，再展开成线性 session，并把 day/slot 信息写进 `schedule.template_context`。因此 benchmark 的测试重点不再是“是否抽中某个场景”，而是：
+
+1. day-based 模板是否展开正确
+2. `gap_days` / `min_days_before` 是否按自然日生效
+3. CLI / HTML 是否把同一天的 session 展示出来
+4. benchmark 时间是否由规则式 planner 稳定生成
+
 测试新功能时需要绕过这个随机性。以下介绍三种方法，按推荐程度排序。
 
 ---
@@ -29,6 +36,47 @@ python scripts/test_new_features.py --only preference_reasoning
 - 不修改任何源代码
 
 **实现**：`scripts/test_new_features.py`
+
+---
+
+## Benchmark-Build Day Template 验证
+
+### 直接跑 CLI
+
+```bash
+python scripts/run_eval.py benchmark-build \
+  --benchmark-profile p001 \
+  --profile smoke \
+  --schedule-layout weekday-template
+```
+
+应该重点看三处输出：
+
+1. Stage 1 开头是否打印 `天数`
+2. Stage 1 skeleton 列表是否按 `Day XX | Workday/Weekend | YYYY-MM-DD` 分组
+3. 最终 `WORKLOAD SUMMARY` 是否出现 `Days / Workdays / Weekends / 模板调度分布`
+
+### 读 workload.html
+
+`output/workloads/<timestamp>/workload.html` 里现在要重点看：
+
+- `模板调度视图`
+- `跨天关系`
+- 每个 script 卡片里的 `模板: Dxx / Workday|Weekend / Slot`
+
+### 推荐的回归测试
+
+```bash
+pytest tests/evaluation/test_scheduler_weekday_template.py -q
+pytest tests/presentation/test_workload_report.py -q
+pytest tests/cli/test_run_eval_cli.py -q
+```
+
+这些测试覆盖：
+
+- `weekday-template` 的 day/gap/navigation 语义
+- HTML / CLI 的按天展示
+- `benchmark-build --help` 是否暴露 `--schedule-layout`
 
 ---
 
@@ -73,7 +121,7 @@ scenarios:
 ### 日程记忆（已有功能）
 
 **验证点**：
-1. Pre session 中 `pre_memories:` stage 是否触发答案捕获
+1. Pre session 中 `schedule_setup:` stage 是否触发答案捕获
 2. `data/runtime/answers/schedules/` 目录是否生成 JSON 文件
 3. Memory session 中用户说唤醒词 → 助手主动回忆
 4. Reviewer 的 `answer_accuracy` 是否为 correct/partially_correct
@@ -115,7 +163,7 @@ python scripts/test_new_features.py --only procedural
 **验证点**：
 1. `scene_temporal_*` 场景的 Pre session 中用户提供日程（如"明天下午2点看牙"）
 2. Memory session 中**没有唤醒词**，用户直接提出冲突事件
-3. Screenwriter 不生成 `memory_topic:` stage
+3. Screenwriter 不生成 `schedule_recall:` stage
 4. 助手是否检测到冲突并提醒
 5. Reviewer 的 ground_truth 包含"时间推理/日程冲突检测"类型
 
@@ -160,7 +208,7 @@ python scripts/test_new_features.py --only preference_reasoning
 ### 查看脚本生成日志
 ```bash
 # 查看本次运行的所有 stage
-grep -E "(Script #|Scenario:|memory_topic|pre_memories|preference|avoidance)" output/<timestamp>/script.log
+grep -E "(Script #|Scenario:|schedule_recall|schedule_setup|preference|avoidance)" output/<timestamp>/script.log
 ```
 
 ### 查看答案文件

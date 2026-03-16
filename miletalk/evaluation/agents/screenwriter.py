@@ -32,6 +32,20 @@ from miletalk.core.models import (
     ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic, UserProfile,
 )
 from miletalk.core.output_patches import fix_json_output
+from miletalk.evaluation.stage_prefixes import (
+    AVOIDANCE_PREFIX,
+    PREFERENCE_RECALL_PREFIX,
+    PREFERENCE_SETUP_PREFIX,
+    PREFERENCE_UPDATE_PREFIX,
+    PROCEDURAL_RECALL_EXPLICIT_PREFIX,
+    PROCEDURAL_RECALL_IMPLICIT_PREFIX,
+    PROCEDURAL_SETUP_PREFIX,
+    PROCEDURAL_UPDATE_PREFIX,
+    REASONING_RECALL_PREFIX,
+    SCHEDULE_RECALL_PREFIX,
+    SCHEDULE_SETUP_PREFIX,
+    match_stage_prefix,
+)
 
 
 # ============================================================
@@ -91,6 +105,106 @@ def _resolve_reasoning_payload(schedule: ScriptSchedule) -> Optional[dict]:
     return None
 
 
+def _reasoning_prompt_label(case_payload: Optional[dict]) -> str:
+    """Return a coarse-grained label for screenwriter wording without leaking the answer."""
+    if not case_payload:
+        return "某个方面"
+    group = case_payload.get("reasoning_group") or ""
+    mapping = {
+        "classical_music_group": "音乐",
+        "anime_group": "文娱内容",
+        "outdoor_sports_group": "运动和休闲活动",
+    }
+    return mapping.get(group, "某个方面")
+
+
+def _expected_prefixed_stage_counts(schedule_type: str, topic_assignments: list) -> dict[str, int]:
+    counts: dict[str, int] = {}
+
+    def add(prefix: str) -> None:
+        counts[prefix] = counts.get(prefix, 0) + 1
+
+    if schedule_type == "pre":
+        for a in topic_assignments:
+            if getattr(a, "payload_kind", None) == "schedule" and getattr(a, "lifecycle_stage", None) == "setup":
+                add(SCHEDULE_SETUP_PREFIX)
+    elif schedule_type == "memory":
+        for a in topic_assignments:
+            if getattr(a, "payload_kind", None) == "schedule" and getattr(a, "lifecycle_stage", None) == "recall":
+                add(SCHEDULE_RECALL_PREFIX)
+
+    for a in topic_assignments:
+        kind = getattr(a, "payload_kind", None)
+        stage = getattr(a, "lifecycle_stage", None)
+        trigger_mode = getattr(a, "trigger_mode", None)
+        if kind == "preference":
+            if stage == "setup":
+                add(PREFERENCE_SETUP_PREFIX)
+            elif stage == "recall":
+                add(PREFERENCE_RECALL_PREFIX)
+            elif stage == "update":
+                add(PREFERENCE_UPDATE_PREFIX)
+        elif kind == "procedural":
+            if stage == "setup":
+                add(PROCEDURAL_SETUP_PREFIX)
+            elif stage == "recall":
+                add(
+                    PROCEDURAL_RECALL_IMPLICIT_PREFIX
+                    if trigger_mode == "implicit"
+                    else PROCEDURAL_RECALL_EXPLICIT_PREFIX
+                )
+            elif stage == "implicit_recall":
+                add(PROCEDURAL_RECALL_IMPLICIT_PREFIX)
+            elif stage == "update":
+                add(PROCEDURAL_UPDATE_PREFIX)
+        elif kind == "reasoning" and stage == "recall":
+            add(REASONING_RECALL_PREFIX)
+        elif kind == "avoidance":
+            add(AVOIDANCE_PREFIX)
+    return counts
+
+
+def _validate_prefixed_stage_contract(
+    schedule_type: str,
+    stages: list[Stage],
+    topic_assignments: list,
+) -> None:
+    expected = _expected_prefixed_stage_counts(schedule_type, topic_assignments)
+    actual: dict[str, int] = {}
+    for stage in stages:
+        text = (stage.user_description or stage.description or "").strip()
+        spec = match_stage_prefix(text)
+        if not spec:
+            continue
+        actual[spec.prefix] = actual.get(spec.prefix, 0) + 1
+
+    if actual != expected:
+        raise ValueError(
+            "[screenwriter] prefixed stage contract mismatch: "
+            f"expected={expected}, actual={actual}"
+        )
+
+
+def _normalize_schedule_recall_stage(
+    schedule_type: str,
+    scenario: Optional[Scenario],
+    stages: list[Stage],
+) -> None:
+    """Force the first schedule_recall stage into a fixed wake-up template."""
+    if schedule_type != "memory":
+        return
+    scenario_id = getattr(scenario, "id", "") if scenario else ""
+    if scenario_id.startswith("scene_temporal_"):
+        return
+    for stage in stages:
+        text = (stage.user_description or stage.description or "").strip()
+        spec = match_stage_prefix(text)
+        if spec and spec.prefix == SCHEDULE_RECALL_PREFIX:
+            stage.description = "schedule_recall: 你唤醒面壁同学"
+            stage.user_description = "schedule_recall: 你唤醒面壁同学"
+            return
+
+
 def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) -> dict:
     """仅从 test-bindings 解析 topic-level testcase 话题。"""
     from miletalk.evaluation.testchain.topic_lifecycle import (
@@ -137,9 +251,12 @@ def _resolve_forced_package_topics(schedule: ScriptSchedule, answer_store=None) 
                     "procedural",
                     binding.topic_id,
                 )
+            stage_name = binding.lifecycle_stage
+            if stage_name == "recall" and getattr(binding, "trigger_mode", None) == "implicit":
+                stage_name = "implicit_recall"
             topic = proc_manager.build_topic_for_stage(
                 binding.topic_id,
-                binding.lifecycle_stage,
+                stage_name,
                 old_value_summary=old_value_summary,
             )
             if (
@@ -723,8 +840,12 @@ class ScreenwriterAgent:
                 # 3. 标准日期：2024年01月03日
                 # 注意：这里是用户说的时间，不是实际去过的时间
                 from miletalk.core.time_utils import format_relative_weekday
-                # 参考日期（预计会话发生时间）
-                ref_date = self.pre_time + timedelta(days=1) if self.pre_time else datetime.now()
+                template_context = getattr(schedule, "template_context", None) or {}
+                calendar_date = template_context.get("calendar_date")
+                if calendar_date:
+                    ref_date = datetime.strptime(calendar_date, "%Y-%m-%d")
+                else:
+                    ref_date = self.pre_time + timedelta(days=1) if self.pre_time else datetime.now()
                 # 用户说的日期（基于 pre_link_number 计算）
                 user_date = ref_date - timedelta(days=schedule.pre_link_number)
                 week_expression = format_relative_weekday(user_date, ref_date)
@@ -748,6 +869,15 @@ class ScreenwriterAgent:
                     requires_children=getattr(schedule.scenario, 'requires_children', False),
                     is_navigation=getattr(schedule.scenario, 'is_navigation', False),
                     min_sessions_before=getattr(schedule.scenario, 'min_sessions_before', 7),
+                    min_days_before=getattr(schedule.scenario, "min_days_before", 0),
+                    origin_type=getattr(schedule.scenario, "origin_type", None),
+                    primary_capability=getattr(schedule.scenario, "primary_capability", None),
+                    default_content_tags=getattr(schedule.scenario, "default_content_tags", []),
+                    default_difficulty_tags=getattr(schedule.scenario, "default_difficulty_tags", []),
+                    safety_sensitive=getattr(schedule.scenario, "safety_sensitive", False),
+                    benchmark_slot_tags=getattr(schedule.scenario, "benchmark_slot_tags", []),
+                    benchmark_day_types=getattr(schedule.scenario, "benchmark_day_types", []),
+                    benchmark_time_buckets=getattr(schedule.scenario, "benchmark_time_buckets", []),
                 )
                 
                 # ⚠️ 重要：将替换后的 scenario 更新到 schedule，确保 Script 中的 scenario 也是替换后的
@@ -978,8 +1108,9 @@ class ScreenwriterAgent:
         ``expected_action``, etc.  The screenwriter prompt handles each
         lifecycle stage differently.
         """
-        from miletalk.evaluation.agents.time_scheduler import time_scheduler
         from miletalk.resgistry import TOPICS, TOOL_TOPICS
+        from miletalk.evaluation.agents.time_scheduler import time_scheduler
+        from miletalk.evaluation.benchmark.time_planner import benchmark_time_planner
 
         schedule_type = self._classify_schedule_type(schedule)
         scenario_for_llm = schedule.scenario
@@ -1050,19 +1181,24 @@ class ScreenwriterAgent:
             selected_topics_desc.append(entry)
 
         # --- time scheduling ---
-        time_scheduler_callbacks = (
-            [callback_factory.create("time_scheduler", script_id=script_id)]
-            if callback_factory and callback_factory.enabled else None
-        )
-        time_schedule_type = "standard" if schedule_type == "navigation" else schedule_type
-        time_result = time_scheduler.schedule_time(
-            scenario=schedule.scenario,
-            schedule_type=time_schedule_type,
-            pre_time=self.pre_time,
-            insert_number=insert_number,
-            memory_topic_time=self.memory_topic_time if schedule_type == "memory" else None,
-            callbacks=time_scheduler_callbacks,
-        )
+        template_context = getattr(schedule, "template_context", None) or {}
+        use_benchmark_time_planner = template_context.get("layout") == "weekday_template"
+        if use_benchmark_time_planner:
+            time_result = benchmark_time_planner.schedule_time(schedule)
+        else:
+            time_scheduler_callbacks = (
+                [callback_factory.create("time_scheduler", script_id=script_id)]
+                if callback_factory and callback_factory.enabled else None
+            )
+            time_schedule_type = "standard" if schedule_type == "navigation" else schedule_type
+            time_result = time_scheduler.schedule_time(
+                scenario=schedule.scenario,
+                schedule_type=time_schedule_type,
+                pre_time=self.pre_time,
+                insert_number=insert_number,
+                memory_topic_time=self.memory_topic_time if schedule_type == "memory" else None,
+                callbacks=time_scheduler_callbacks,
+            )
 
         start_time = time_result["start_time"]
         end_time = time_result["end_time"]
@@ -1098,18 +1234,30 @@ class ScreenwriterAgent:
         stages = []
         for raw_stage in raw_stages:
             if isinstance(raw_stage, dict):
+                ud = raw_stage.get("user_description") or ""
+                desc = raw_stage.get("description") or ud
                 stages.append(Stage(
-                    description=raw_stage.get("description", ""),
-                    user_description=raw_stage.get("user_description"),
+                    description=desc,
+                    user_description=ud or desc,
                 ))
             else:
                 stages.append(Stage(description=str(raw_stage)))
+
+        _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages)
+        _validate_prefixed_stage_contract(
+            schedule_type=schedule_type,
+            stages=stages,
+            topic_assignments=topic_assignments,
+        )
 
         schedule.start_time = start_time
         schedule.end_time = end_time
         self.pre_time = end_time
 
-        if schedule_type == "pre" and result_memory_topic_time:
+        if use_benchmark_time_planner:
+            if result_memory_topic_time:
+                schedule.memory_topic_time = result_memory_topic_time
+        elif schedule_type == "pre" and result_memory_topic_time:
             schedule.memory_topic_time = result_memory_topic_time
             self.memory_topic_time = result_memory_topic_time
         elif schedule_type == "memory":
@@ -1145,7 +1293,7 @@ class ScreenwriterAgent:
 
         # reasoning recall: no single topic, group-level
         if kind == "reasoning" and stage == "recall":
-            cat = a.case_payload.get("expected_super_category", "") if a.case_payload else ""
+            cat = _reasoning_prompt_label(a.case_payload)
             return {
                 "type": "reasoning_recall",
                 "name": f"偏好推理-{cat}",
@@ -1199,7 +1347,12 @@ class ScreenwriterAgent:
         user_time = schedule.user_time_expression
         destination = schedule.destination or "某地点"
         from miletalk.core.time_utils import format_relative_weekday
-        ref_date = self.pre_time + timedelta(days=1) if self.pre_time else datetime.now()
+        template_context = getattr(schedule, "template_context", None) or {}
+        calendar_date = template_context.get("calendar_date")
+        if calendar_date:
+            ref_date = datetime.strptime(calendar_date, "%Y-%m-%d")
+        else:
+            ref_date = self.pre_time + timedelta(days=1) if self.pre_time else datetime.now()
         user_date = ref_date - timedelta(days=schedule.pre_link_number)
         week_expression = format_relative_weekday(user_date, ref_date)
         date_str = user_date.strftime("%Y年%m月%d日")
@@ -1216,6 +1369,15 @@ class ScreenwriterAgent:
             requires_children=getattr(schedule.scenario, "requires_children", False),
             is_navigation=getattr(schedule.scenario, "is_navigation", False),
             min_sessions_before=getattr(schedule.scenario, "min_sessions_before", 7),
+            min_days_before=getattr(schedule.scenario, "min_days_before", 0),
+            origin_type=getattr(schedule.scenario, "origin_type", None),
+            primary_capability=getattr(schedule.scenario, "primary_capability", None),
+            default_content_tags=getattr(schedule.scenario, "default_content_tags", []),
+            default_difficulty_tags=getattr(schedule.scenario, "default_difficulty_tags", []),
+            safety_sensitive=getattr(schedule.scenario, "safety_sensitive", False),
+            benchmark_slot_tags=getattr(schedule.scenario, "benchmark_slot_tags", []),
+            benchmark_day_types=getattr(schedule.scenario, "benchmark_day_types", []),
+            benchmark_time_buckets=getattr(schedule.scenario, "benchmark_time_buckets", []),
         )
         schedule.scenario = new_scenario
         return new_scenario

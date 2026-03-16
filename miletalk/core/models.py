@@ -101,10 +101,11 @@ class TopicType(str, Enum):
     PREFERENCE_RECALL = "preference_recall"    # 应用偏好
     PREFERENCE_UPDATE = "preference_update"    # 更新偏好（C3）
     PREFERENCE_VERIFY = "preference_verify"    # 验证更新后偏好（C3）
-    PROCEDURAL_SETUP = "procedural_setup"      # 教学工作流
-    PROCEDURAL_RECALL = "procedural_recall"    # 执行工作流
-    PROCEDURAL_UPDATE = "procedural_update"    # 更新工作流（C3）
-    PROCEDURAL_VERIFY = "procedural_verify"    # 验证更新后工作流（C3）
+    PROCEDURAL_SETUP = "procedural_setup"                    # 教学工作流
+    PROCEDURAL_RECALL_EXPLICIT = "procedural_recall_explicit"  # 显式执行工作流（用户主动要求）
+    PROCEDURAL_RECALL_IMPLICIT = "procedural_recall_implicit"  # 隐式执行工作流（场景自动触发）
+    PROCEDURAL_UPDATE = "procedural_update"                  # 更新工作流（C3）
+    PROCEDURAL_VERIFY = "procedural_verify"                  # 验证更新后工作流（C3）
 
 class Topic(BaseModel):
     id: str
@@ -184,7 +185,7 @@ class PreferenceTopic(Topic):
     reasoning_group: Optional[str] = Field(default=None, description="偏好推理组 ID，同组子偏好共享一个超类别")
     reasoning_super_category: Optional[str] = Field(default=None, description="期望推理出的超类别，如'日漫'")
     requires: Optional[Dict[str, str]] = Field(default=None, description="话题适用条件，如 {car_type: electric}，不满足时跳过")
-    expected_action: Optional[Dict[str, str]] = Field(default=None, description="期望助手执行的动作契约，如 {'tool': 'order_takeout', 'kind': 'purchase'}")
+    expected_action: Optional[Dict[str, Any]] = Field(default=None, description="期望助手执行的动作契约，包含 tool 和 check_params")
     # ---- Benchmark answer pool（编译期确定性答案候选集，可选）----
     candidate_values: List[str] = Field(
         default_factory=list,
@@ -202,11 +203,13 @@ class PreferenceTopic(Topic):
 
 
 class ProceduralRecallTopic(BaseModel):
-    """程序性记忆应用话题 - 用于触发已教学的工作流"""
+    """程序性记忆应用话题 - 显式（用户主动要求）或隐式（场景自动触发）"""
     id: str
     name: str
     description: str
-    topic_type: TopicType = Field(default=TopicType.PROCEDURAL_RECALL, frozen=True)
+    topic_type: TopicType = Field(
+        description="procedural_recall_explicit（显式）或 procedural_recall_implicit（隐式）",
+    )
     dependency_id: str = Field(description="依赖的程序性记忆教学话题ID")
     linked_scenario_ids: List[str] = Field(
         default_factory=list,
@@ -292,12 +295,16 @@ class Scenario(BaseModel):
     requires_children: bool = Field(default=False, description="是否需要用户有子女才能使用此场景")
     is_navigation: bool = Field(default=False, description="是否为导航回忆场景")
     min_sessions_before: int = Field(default=0, description="最少需要多少个会话后才能被选取")
+    min_days_before: int = Field(default=0, description="benchmark-build 下最少需要多少个自然日后才能被选取")
     is_first_session: bool = Field(default=False, description="是否为首次对话专属场景（强制 Session 1）")
     origin_type: Optional[str] = Field(default=None, description="固定起点类型（跳过 LocationPlanner）: home | work | hometown | random | nearby_4s")
     primary_capability: Optional[str] = Field(default=None, description="主能力归属: C1-C7")
     default_content_tags: List[str] = Field(default_factory=list, description="默认内容标签")
     default_difficulty_tags: List[str] = Field(default_factory=list, description="默认难度标签")
     safety_sensitive: bool = Field(default=False, description="是否属于安全敏感场景")
+    benchmark_slot_tags: List[str] = Field(default_factory=list, description="benchmark-build 模板调度下允许进入的 slot tags")
+    benchmark_day_types: List[str] = Field(default_factory=list, description="benchmark-build 模板调度下允许进入的 day types")
+    benchmark_time_buckets: List[str] = Field(default_factory=list, description="benchmark-build 模板调度下允许进入的时间桶")
     model_config = ConfigDict(extra="forbid")
 
 class ToolCall(BaseModel):
@@ -329,6 +336,7 @@ class ScriptSchedule(BaseModel):
     scenario: Scenario
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
+    template_context: Optional[Dict[str, Any]] = Field(default=None, description="benchmark-build 按天模板调度上下文")
     test_bindings: List[SessionTestBinding] = Field(default_factory=list, description="当前 schedule 参与的 test 链绑定")
     model_config = ConfigDict(extra="forbid")
 
@@ -350,7 +358,8 @@ class PreSchedule(ScriptSchedule):
     schedule_type: ScheduleType = Field(default=ScheduleType.PRE, frozen=True)
     pre_memories: List[MemoryTopic] = Field(default_factory=list)
     related_memory_schedule_id: str
-    insert_number: int
+    insert_number: int = 0
+    gap_days: Optional[int] = Field(default=None, description="benchmark-build 下 pre 与 memory 相隔的自然日数")
     memory_topic_time: Optional[datetime] = None  # 前置记忆的事件时间
     model_config = ConfigDict(extra="forbid")
 
@@ -477,7 +486,7 @@ class CaseMetadata(BaseModel):
     proactive_expected: bool = Field(default=False, description="是否期待主动行为")
     safety_sensitive: bool = Field(default=False, description="是否属于安全敏感场景")
     verify_mode: Optional[str] = Field(default=None, description="C3 验证模式: u1/u2/u3")
-    expected_action: Optional[Dict[str, str]] = Field(default=None, description="期望助手执行的动作契约，如 {'tool': 'order_takeout', 'kind': 'purchase'}")
+    expected_action: Optional[Dict[str, Any]] = Field(default=None, description="期望助手执行的动作契约，包含 tool 和 check_params")
     model_config = ConfigDict(extra="forbid")
 
 

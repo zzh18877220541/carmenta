@@ -12,11 +12,16 @@ from miletalk.evaluation.agents import (
 from miletalk.evaluation.session_checker import should_terminate_session
 from miletalk.evaluation.memory_manager import get_carmenta_components, process_memory_for_turn
 from miletalk.evaluation.stage_prefixes import (
-    MEMORY_UPDATE_PREFIX,
-    PRE_MEMORIES_PREFIX,
-    PREFERENCE_PREFIX,
-    PROCEDURAL_IMPLICIT_PREFIX,
-    PROCEDURAL_PREFIX,
+    _LEGACY_MEMORY_UPDATE_PREFIX,
+    SCHEDULE_SETUP_PREFIX,
+    PREFERENCE_RECALL_PREFIX,
+    PREFERENCE_SETUP_PREFIX,
+    PROCEDURAL_RECALL_EXPLICIT_PREFIX,
+    PROCEDURAL_RECALL_IMPLICIT_PREFIX,
+    _LEGACY_PROCEDURAL_IMPLICIT_PREFIX,
+    _LEGACY_PROCEDURAL_PREFIX,
+    _LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX,
+    _LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX,
 )
 from miletalk.evaluation.conflict_builder import build_conflict_spec, render_conflict_context
 from miletalk.core.models import (
@@ -241,22 +246,25 @@ class SessionRunnerMixin:
         """答案预存：捕获用户发言"""
         if self._workload_path or not self.answer_store or not user_turn.text:
             return
-        if current_stage.startswith(PRE_MEMORIES_PREFIX):
+        if current_stage.startswith(SCHEDULE_SETUP_PREFIX):
             ctx.in_pre_memories = True
             ctx.answer_pre_memories_texts.append(SourcedText(
                 text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
             ))
-        if current_stage.startswith(PREFERENCE_PREFIX) and ctx.setup_topic_id:
+        if current_stage.startswith(PREFERENCE_RECALL_PREFIX) and ctx.setup_topic_id:
             ctx.in_preference_setup = True
             ctx.answer_preference_texts.append(SourcedText(
                 text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
             ))
-        if current_stage.startswith(PROCEDURAL_PREFIX) and ctx.procedural_setup_topic_id:
+        if (
+            current_stage.startswith(PROCEDURAL_RECALL_EXPLICIT_PREFIX)
+            or current_stage.startswith(_LEGACY_PROCEDURAL_PREFIX)
+        ) and ctx.procedural_setup_topic_id:
             ctx.in_procedural_setup = True
             ctx.answer_procedural_texts.append(SourcedText(
                 text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
             ))
-        if current_stage.startswith(MEMORY_UPDATE_PREFIX):
+        if current_stage.startswith(_LEGACY_MEMORY_UPDATE_PREFIX):
             ctx.in_memory_update = True
             ctx.answer_memory_update_texts.append(SourcedText(
                 text=user_turn.text, session_id=ctx.session_id, turn_id=ctx.turn_id, speaker="user",
@@ -342,9 +350,13 @@ class SessionRunnerMixin:
             schedule_type=ctx.schedule.schedule_type,
             primary_binding=get_primary_test_binding(ctx.script),
         ):
-            if _current_stage_str.strip().startswith(PROCEDURAL_IMPLICIT_PREFIX):
+            if (
+                _current_stage_str.strip().startswith(PROCEDURAL_RECALL_IMPLICIT_PREFIX)
+                or _current_stage_str.strip().startswith(_LEGACY_PROCEDURAL_IMPLICIT_PREFIX)
+                or _current_stage_str.strip().startswith(_LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX)
+            ):
                 _pipeline_log(
-                    f"procedural_implicit 阶段 (turn={ctx.turn_id})：跳过 confirmed_memories（防止信息泄露）",
+                    f"procedural_recall_implicit 阶段 (turn={ctx.turn_id})：跳过 confirmed_memories（防止信息泄露）",
                     "detail",
                 )
                 return
@@ -468,12 +480,12 @@ class SessionRunnerMixin:
             )
     
     def _inject_setup_spec_hint(self, ctx: SessionContext, current_stage: str) -> None:
-        """workload replay 模式下，在 setup/pre_memories 阶段起点注入 canonical 提示到 confirmed_memories。
+        """workload replay 模式下，在 setup/schedule_setup 阶段起点注入 canonical 提示到 confirmed_memories。
 
         触发条件：
         1. 处于 workload replay 模式（self._workload_path 不为空）
         2. 当前 turn 是该阶段的第一轮（stage_start_turn_index == 当前 turns 数量）
-        3. 当前 stage 属于 setup 类型（preference:/procedural:/pre_memories:）
+        3. 当前 stage 属于 setup 类型（preference:/procedural:/schedule_setup:）
         4. 存在对应的 CompiledAnswerSpec
         5. 该 spec 对应的 setup hint 尚未注入（避免同一 stage 重复注入）
 
@@ -492,9 +504,11 @@ class SessionRunnerMixin:
 
         s = current_stage.strip()
         is_setup_stage = (
-            s.startswith(PRE_MEMORIES_PREFIX)
-            or s.startswith(PREFERENCE_PREFIX)
-            or s.startswith(PROCEDURAL_PREFIX)
+            s.startswith(SCHEDULE_SETUP_PREFIX)
+            or s.startswith(PREFERENCE_SETUP_PREFIX)
+            or s.startswith(PROCEDURAL_RECALL_EXPLICIT_PREFIX)
+            or s.startswith(_LEGACY_PROCEDURAL_PREFIX)
+            or s.startswith(_LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX)
         )
         if not is_setup_stage:
             return

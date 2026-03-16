@@ -28,12 +28,18 @@ from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.evaluation.conflict_builder import build_conflict_spec, render_conflict_ground_truth
 from miletalk.evaluation.stage_prefixes import (
     AVOIDANCE_PREFIX,
-    MEMORY_TOPIC_PREFIX,
-    MEMORY_UPDATE_PREFIX,
-    MEMORY_UPDATE_VERIFY_PREFIX,
-    PREFERENCE_PREFIX,
-    PROCEDURAL_IMPLICIT_PREFIX,
-    PROCEDURAL_PREFIX,
+    SCHEDULE_RECALL_PREFIX,
+    PREFERENCE_RECALL_PREFIX,
+    PREFERENCE_UPDATE_PREFIX,
+    PROCEDURAL_RECALL_EXPLICIT_PREFIX,
+    PROCEDURAL_RECALL_IMPLICIT_PREFIX,
+    PROCEDURAL_UPDATE_PREFIX,
+    _LEGACY_MEMORY_UPDATE_PREFIX,
+    _LEGACY_MEMORY_UPDATE_VERIFY_PREFIX,
+    _LEGACY_PROCEDURAL_PREFIX,
+    _LEGACY_PROCEDURAL_IMPLICIT_PREFIX,
+    _LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX,
+    _LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX,
 )
 from miletalk.core.models import (
     UserProfile, Session, Turn, Conversation,
@@ -171,22 +177,29 @@ class ReviewerAgent:
         lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
 
         if payload_kind == "schedule":
-            return s.startswith(MEMORY_TOPIC_PREFIX) or scenario_id.startswith("scene_temporal_")
+            return s.startswith(SCHEDULE_RECALL_PREFIX) or scenario_id.startswith("scene_temporal_")
         if payload_kind == "preference":
             if lifecycle_stage == "recall":
-                return s.startswith(PREFERENCE_PREFIX)
+                return s.startswith(PREFERENCE_RECALL_PREFIX)
             if lifecycle_stage == "update":
-                return s.startswith(MEMORY_UPDATE_PREFIX)
+                return s.startswith(PREFERENCE_UPDATE_PREFIX) or s.startswith(_LEGACY_MEMORY_UPDATE_PREFIX)
             if lifecycle_stage == "verify":
-                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+                return s.startswith(_LEGACY_MEMORY_UPDATE_VERIFY_PREFIX)
             return False
         if payload_kind == "procedural":
-            if lifecycle_stage == "recall":
-                return s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX)
+            if lifecycle_stage in ("recall", "implicit_recall"):
+                return (
+                    s.startswith(PROCEDURAL_RECALL_EXPLICIT_PREFIX)
+                    or s.startswith(PROCEDURAL_RECALL_IMPLICIT_PREFIX)
+                    or s.startswith(_LEGACY_PROCEDURAL_PREFIX)
+                    or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_PREFIX)
+                    or s.startswith(_LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX)
+                    or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX)
+                )
             if lifecycle_stage == "update":
-                return s.startswith(MEMORY_UPDATE_PREFIX)
+                return s.startswith(PROCEDURAL_UPDATE_PREFIX) or s.startswith(_LEGACY_MEMORY_UPDATE_PREFIX)
             if lifecycle_stage == "verify":
-                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+                return s.startswith(_LEGACY_MEMORY_UPDATE_VERIFY_PREFIX)
             return False
         if payload_kind == "avoidance":
             return s.startswith(AVOIDANCE_PREFIX)
@@ -244,10 +257,21 @@ class ReviewerAgent:
                     meta = getattr(session.script, "case_metadata", None)
                     ea = getattr(meta, "expected_action", None) if meta else None
                     if ea:
-                        action_clause = (
-                            f"\n- 期望动作: 助手应调用工具 `{ea.get('tool', '?')}` "
-                            f"（类型: {ea.get('kind', '?')}）来执行该偏好"
-                        )
+                        tool_name = ea.get('tool', '?')
+                        check_params = ea.get('check_params', {})
+                        if check_params:
+                            param_lines = []
+                            for k, v in check_params.items():
+                                if v == "semantic":
+                                    param_lines.append(f"    - `{k}`: 需要根据用户偏好语义判断是否正确")
+                                else:
+                                    param_lines.append(f"    - `{k}`: 应为 `{v}`")
+                            params_str = "\n".join(param_lines)
+                            action_clause = (
+                                f"\n- 期望动作: 助手应调用工具 `{tool_name}`，需检查以下参数:\n{params_str}"
+                            )
+                        else:
+                            action_clause = f"\n- 期望动作: 助手应调用工具 `{tool_name}`"
                     return (
                         f"### 偏好答案（用户原文）\n"
                         f"- 类型: 偏好记忆\n"
@@ -372,7 +396,7 @@ class ReviewerAgent:
         """从 session 中只提取"触发阶段"的 turn 对（user + assistant）
         
         触发阶段判定逻辑：
-        - stage_description 以 memory_topic: 开头 → 日程记忆/程序性记忆触发
+        - stage_description 以 schedule_recall: 开头 → 日程记忆触发
         - stage_description 以 preference: 开头 且 schedule 是 preference_recall → 偏好回忆触发
         - scene_temporal_* 场景的第一个 stage（用户提出冲突事件）
         - stage_description 以 avoidance: 开头 → 回避触发

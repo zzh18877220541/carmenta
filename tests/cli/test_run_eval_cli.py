@@ -75,6 +75,11 @@ class TestHelpOutput:
         assert "--count" in r.stdout
         assert "--append" in r.stdout
 
+    def test_benchmark_build_help_includes_schedule_layout(self):
+        r = _run(["benchmark-build", "--help"])
+        assert "--schedule-layout" in r.stdout
+        assert "weekday-template" in r.stdout
+
 
 class TestRequiredArgs:
     def test_eval_requires_workload(self):

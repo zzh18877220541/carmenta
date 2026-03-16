@@ -10,12 +10,19 @@ from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
 from miletalk.evaluation.stage_prefixes import (
     AVOIDANCE_PREFIX,
-    MEMORY_TOPIC_PREFIX,
-    MEMORY_UPDATE_PREFIX,
-    MEMORY_UPDATE_VERIFY_PREFIX,
-    PREFERENCE_PREFIX,
-    PROCEDURAL_IMPLICIT_PREFIX,
-    PROCEDURAL_PREFIX,
+    SCHEDULE_RECALL_PREFIX,
+    _LEGACY_MEMORY_UPDATE_PREFIX,
+    _LEGACY_MEMORY_UPDATE_VERIFY_PREFIX,
+    PREFERENCE_RECALL_PREFIX,
+    PREFERENCE_SETUP_PREFIX,
+    PROCEDURAL_RECALL_EXPLICIT_PREFIX,
+    PROCEDURAL_RECALL_IMPLICIT_PREFIX,
+    _LEGACY_PROCEDURAL_PREFIX,
+    _LEGACY_PROCEDURAL_IMPLICIT_PREFIX,
+    _LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX,
+    _LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX,
+    PREFERENCE_UPDATE_PREFIX,
+    PROCEDURAL_UPDATE_PREFIX,
 )
 
 if TYPE_CHECKING:
@@ -182,22 +189,29 @@ def is_trigger_stage(
         if payload_kind in {"reasoning", "navigation"}:
             return True
         if payload_kind == "schedule":
-            return s.startswith(MEMORY_TOPIC_PREFIX) or scenario_id.startswith("scene_temporal_")
+            return s.startswith(SCHEDULE_RECALL_PREFIX) or scenario_id.startswith("scene_temporal_")
         if payload_kind == "preference":
             if lifecycle_stage == "recall":
-                return s.startswith(PREFERENCE_PREFIX)
+                return s.startswith(PREFERENCE_RECALL_PREFIX)
             if lifecycle_stage == "update":
-                return s.startswith(MEMORY_UPDATE_PREFIX)
+                return s.startswith(PREFERENCE_UPDATE_PREFIX) or s.startswith(_LEGACY_MEMORY_UPDATE_PREFIX)
             if lifecycle_stage == "verify":
-                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+                return s.startswith(_LEGACY_MEMORY_UPDATE_VERIFY_PREFIX)
             return False
         if payload_kind == "procedural":
-            if lifecycle_stage == "recall":
-                return s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX)
+            if lifecycle_stage in ("recall", "implicit_recall"):
+                return (
+                    s.startswith(PROCEDURAL_RECALL_EXPLICIT_PREFIX)
+                    or s.startswith(PROCEDURAL_RECALL_IMPLICIT_PREFIX)
+                    or s.startswith(_LEGACY_PROCEDURAL_PREFIX)
+                    or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_PREFIX)
+                    or s.startswith(_LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX)
+                    or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX)
+                )
             if lifecycle_stage == "update":
-                return s.startswith(MEMORY_UPDATE_PREFIX)
+                return s.startswith(PROCEDURAL_UPDATE_PREFIX) or s.startswith(_LEGACY_MEMORY_UPDATE_PREFIX)
             if lifecycle_stage == "verify":
-                return s.startswith(MEMORY_UPDATE_VERIFY_PREFIX)
+                return s.startswith(_LEGACY_MEMORY_UPDATE_VERIFY_PREFIX)
             return False
         if payload_kind == "avoidance":
             return s.startswith(AVOIDANCE_PREFIX)
@@ -207,18 +221,25 @@ def is_trigger_stage(
         return True
 
     s = stage_desc.strip()
-    if s.startswith(MEMORY_UPDATE_PREFIX) or s.startswith(MEMORY_UPDATE_VERIFY_PREFIX):
+    if s.startswith(_LEGACY_MEMORY_UPDATE_PREFIX) or s.startswith(_LEGACY_MEMORY_UPDATE_VERIFY_PREFIX):
         return True
-    if s.startswith(MEMORY_TOPIC_PREFIX):
+    if s.startswith(SCHEDULE_RECALL_PREFIX):
         return True
     if scenario_id.startswith("scene_temporal_"):
         return True
     if s.startswith(AVOIDANCE_PREFIX):
         return True
-    if s.startswith(PREFERENCE_PREFIX):
+    if s.startswith(PREFERENCE_RECALL_PREFIX):
         if get_preference_recall_setup_id(script_topics):
             return True
-    if s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX):
+    if (
+        s.startswith(PROCEDURAL_RECALL_EXPLICIT_PREFIX)
+        or s.startswith(PROCEDURAL_RECALL_IMPLICIT_PREFIX)
+        or s.startswith(_LEGACY_PROCEDURAL_PREFIX)
+        or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_PREFIX)
+        or s.startswith(_LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX)
+        or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX)
+    ):
         if get_procedural_recall_setup_id(script_topics):
             return True
     return False
@@ -238,17 +259,28 @@ def determine_trigger_type(
         return "avoidance"
     if stage_desc:
         s = stage_desc.strip()
-        if s.startswith(MEMORY_UPDATE_VERIFY_PREFIX):
+        if s.startswith(_LEGACY_MEMORY_UPDATE_VERIFY_PREFIX):
             return "memory_update_verify"
-        if s.startswith(MEMORY_UPDATE_PREFIX):
+        if s.startswith(_LEGACY_MEMORY_UPDATE_PREFIX):
             return "memory_update"
-        if s.startswith(MEMORY_TOPIC_PREFIX):
+        if s.startswith(PREFERENCE_UPDATE_PREFIX):
+            return "memory_update"
+        if s.startswith(PROCEDURAL_UPDATE_PREFIX):
+            return "memory_update"
+        if s.startswith(SCHEDULE_RECALL_PREFIX):
             if scenario_id.startswith("scene_temporal_"):
                 return "temporal_conflict"
             return "schedule"
-        if s.startswith(PREFERENCE_PREFIX):
+        if s.startswith(PREFERENCE_RECALL_PREFIX) or s.startswith(PREFERENCE_SETUP_PREFIX):
             return "preference"
-        if s.startswith(PROCEDURAL_PREFIX) or s.startswith(PROCEDURAL_IMPLICIT_PREFIX):
+        if (
+            s.startswith(PROCEDURAL_RECALL_EXPLICIT_PREFIX)
+            or s.startswith(PROCEDURAL_RECALL_IMPLICIT_PREFIX)
+            or s.startswith(_LEGACY_PROCEDURAL_PREFIX)
+            or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_PREFIX)
+            or s.startswith(_LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX)
+            or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX)
+        ):
             return "procedural"
     if scenario_id.startswith("scene_temporal_"):
         return "temporal_conflict"

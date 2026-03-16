@@ -1,11 +1,12 @@
 """
 流水线配置
 
-三阶段 workload 构建支持两种 profile：
-- test: 功能测试，小规模快速验证
-- production: 正式测试，完整规模
+三阶段 workload 构建支持三种 profile：
+- smoke: 冒烟测试，最小规模快速验证流程是否跑通
+- test: 功能测试，约 30 session 覆盖主要记忆类型
+- production: 正式评测，完整规模
 
-切换方式：修改下方 WORKLOAD_PROFILE 的值。
+切换方式：修改下方 WORKLOAD_PROFILE 的值，或 CLI --profile 运行时覆盖。
 """
 from .paths import OUTPUT_DIR
 
@@ -14,7 +15,7 @@ from .paths import OUTPUT_DIR
 # 当前 Profile（修改这里切换）
 # ============================================================
 
-WORKLOAD_PROFILE = "production"  # "test" | "production"
+WORKLOAD_PROFILE = "production"  # "smoke" | "test" | "production"
 
 
 # ============================================================
@@ -22,11 +23,16 @@ WORKLOAD_PROFILE = "production"  # "test" | "production"
 # ============================================================
 
 WORKLOAD_PROFILES = {
-    "test": {
+    "smoke": {
+        "DAY_COUNT": 10,
+        "SCHEDULE_LAYOUT": "weekday-template",
         # Stage 1: 调度
         "MEMORY_COUNT": 2,
         "NAVIGATION_COUNT": 2,
-        "GAP_RANGE": (0, 5),
+        "MEMORY_GAP_DAY_RANGE": (0, 5),
+        "WORKDAY_OPTIONAL_RANGE": (0, 2),
+        "WEEKEND_OPTIONAL_RANGE": (0, 2),
+        "CALENDAR_ANCHOR_DATE": "2024-06-17",
         # Stage 2: 测试分配
         "PREFERENCE_COUNT": 5,
         "PROCEDURAL_COUNT": 3,
@@ -34,11 +40,33 @@ WORKLOAD_PROFILES = {
         "SECOND_ROUND_PREFERENCE": 1,
         "SECOND_ROUND_PROCEDURAL": 0,
     },
+    "test": {
+        "DAY_COUNT": 30,
+        "SCHEDULE_LAYOUT": "weekday-template",
+        # Stage 1: 调度
+        "MEMORY_COUNT": 7,
+        "NAVIGATION_COUNT": 7,
+        "MEMORY_GAP_DAY_RANGE": (0, 15),
+        "WORKDAY_OPTIONAL_RANGE": (0, 2),
+        "WEEKEND_OPTIONAL_RANGE": (0, 2),
+        "CALENDAR_ANCHOR_DATE": "2024-06-17",
+        # Stage 2: 测试分配
+        "PREFERENCE_COUNT": -1,
+        "PROCEDURAL_COUNT": -1,
+        "AVOIDANCE_COUNT": 3,
+        "SECOND_ROUND_PREFERENCE": 3,
+        "SECOND_ROUND_PROCEDURAL": 1,
+    },
     "production": {
+        "DAY_COUNT": 60,
+        "SCHEDULE_LAYOUT": "weekday-template",
         # Stage 1: 调度
         "MEMORY_COUNT": 20,
         "NAVIGATION_COUNT": 20,
-        "GAP_RANGE": (0, 50),
+        "MEMORY_GAP_DAY_RANGE": (0, 50),
+        "WORKDAY_OPTIONAL_RANGE": (0, 2),
+        "WEEKEND_OPTIONAL_RANGE": (0, 2),
+        "CALENDAR_ANCHOR_DATE": "2024-06-17",
         # Stage 2: 测试分配（-1 = 全选）
         "PREFERENCE_COUNT": -1,
         "PROCEDURAL_COUNT": -1,
@@ -65,9 +93,16 @@ if _profile is None:
 # 三阶段 workload 构建配置（从 Profile 加载）
 # ============================================================
 
+DAY_COUNT = _profile["DAY_COUNT"]
+SESSION_COUNT = DAY_COUNT  # benchmark-build 向后兼容字段；实际 session 数由模板展开后决定
+SCHEDULE_LAYOUT = _profile["SCHEDULE_LAYOUT"]
 MEMORY_COUNT = _profile["MEMORY_COUNT"]
 NAVIGATION_COUNT = _profile["NAVIGATION_COUNT"]
-GAP_RANGE = _profile["GAP_RANGE"]
+MEMORY_GAP_DAY_RANGE = _profile["MEMORY_GAP_DAY_RANGE"]
+GAP_RANGE = MEMORY_GAP_DAY_RANGE  # 向后兼容 legacy flat builder
+WORKDAY_OPTIONAL_RANGE = _profile["WORKDAY_OPTIONAL_RANGE"]
+WEEKEND_OPTIONAL_RANGE = _profile["WEEKEND_OPTIONAL_RANGE"]
+CALENDAR_ANCHOR_DATE = _profile["CALENDAR_ANCHOR_DATE"]
 
 PREFERENCE_COUNT = _profile["PREFERENCE_COUNT"]
 PROCEDURAL_COUNT = _profile["PROCEDURAL_COUNT"]
@@ -95,7 +130,7 @@ GUARANTEE_CONFIG = {
 }
 PACKAGE_TARGETS = {
     "preference_recall": 1,
-    "procedural_recall": 1,
+    "procedural_recall_explicit": 1,
     "preference_update": 1,
     "procedural_update": 1,
 }

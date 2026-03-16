@@ -262,7 +262,8 @@ class OutputManager:
             memory_results = {
                 "schedule_recall": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
                 "preference_recall": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
-                "procedural_recall": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+                "procedural_recall_explicit": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+                "procedural_recall_implicit": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
                 "avoidance": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
                 "reasoning": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
             }
@@ -277,10 +278,14 @@ class OutputManager:
                 if primary_case_type in memory_results:
                     return primary_case_type
 
+                # 向后兼容旧 case_type
+                if primary_case_type == "procedural_recall":
+                    return "procedural_recall_explicit"
+
                 if any(str(topic_id).startswith("pref_recall_") for topic_id in topics):
                     return "preference_recall"
                 if any(str(topic_id).startswith("proc_recall_") for topic_id in topics):
-                    return "procedural_recall"
+                    return "procedural_recall_explicit"
                 if primary_capability == "C7":
                     return "avoidance"
                 if primary_capability == "C4":
@@ -288,7 +293,7 @@ class OutputManager:
 
                 type_map = {
                     "preference": "preference_recall",
-                    "procedural": "procedural_recall",
+                    "procedural": "procedural_recall_explicit",
                     "avoidance": "avoidance",
                     "reasoning": "reasoning",
                 }

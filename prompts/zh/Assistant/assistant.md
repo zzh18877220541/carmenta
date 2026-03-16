@@ -60,10 +60,6 @@
 
 ## 输入变量
 
-<scenario>
-{scenario}
-</scenario>
-
 <start_time>
 {start_time}
 </start_time>

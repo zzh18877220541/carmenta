@@ -1,7 +1,7 @@
 # src/workflows/scheduler.py
 import random
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date as date_cls, datetime, timedelta
 from typing import List, Dict, Optional, Any, Literal, Set
 from queue import Queue
 from miletalk.core.models import (
@@ -46,6 +46,19 @@ class GuaranteeReservation:
     start_slot: int
     end_slot: int
     template_mode: str = "lean"
+
+
+@dataclass
+class TemplateSlot:
+    day_index: int
+    calendar_date: date_cls
+    day_type: str
+    slot_tag: str
+    time_bucket: str
+    is_optional: bool
+    order_in_day: int
+    slot_type: str = "standard"
+    group_id: Optional[int] = None
 
 
 class GuaranteePlanner:
@@ -182,6 +195,7 @@ class ScriptScheduleFactory:
         self.answer_store = None
         self.test_cases: Dict[str, TestCaseDefinition] = {}
         self._pending_binding_batches: List[List[Dict[str, Any]]] = []
+        self._scenario_validity_cache: Dict[str, bool] = {}
         
         # 调度计数器：按实际产出的 session 数递增
         # - memory_group 产出 2+ session（pre + inserts + memory），+N
@@ -314,7 +328,7 @@ class ScriptScheduleFactory:
     ) -> Dict[str, int]:
         defaults = {
             "preference_recall": 0,
-            "procedural_recall": 1,
+            "procedural_recall_explicit": 1,
             "preference_update": 1,
             "procedural_update": 0,
         }
@@ -354,7 +368,7 @@ class ScriptScheduleFactory:
         is_primary: bool = False,
         topic_id: Optional[str] = None,
         payload_kind: Optional[str] = None,
-        lifecycle_stage: Optional[Literal["setup", "recall", "update", "verify", "implicit_recall"]] = None,
+        lifecycle_stage: Optional[Literal["setup", "recall", "update", "implicit_recall"]] = None,
         trigger_mode: Optional[Literal["explicit", "implicit"]] = None,
     ) -> SessionTestBinding:
         return SessionTestBinding(
@@ -714,19 +728,31 @@ class ScriptScheduleFactory:
         navigation_count: int,
         gap_range: tuple,
         user_profile: Any = None,
+        day_count: Optional[int] = None,
+        schedule_layout: str = "legacy_flat",
+        memory_gap_day_range: Optional[tuple] = None,
+        workday_optional_range: tuple = (0, 2),
+        weekend_optional_range: tuple = (0, 2),
+        calendar_anchor_date: Optional[str] = None,
     ) -> List[tuple]:
-        """Generate session skeletons using flat-sequence placement with nesting.
+        """Generate benchmark skeletons.
 
-        Stage 1 entry point for the three-stage pipeline.
-
-        Algorithm:
-        1. For each memory group, pick a random gap from *gap_range*.
-        2. Place groups largest-gap-first; smaller groups nest inside larger gaps.
-        3. Fill remaining slots with navigation (respecting min-sessions) then standard.
-
-        Returns a list of ``(session_id, ScheduleUnion)`` pairs, 1-indexed.
+        ``legacy_flat`` 保留旧的 session-based 平铺逻辑；
+        ``weekday_template`` 使用按天模板展开为线性 session 序列。
         """
         self.reset(user_profile=user_profile)
+        normalized_layout = str(schedule_layout or "legacy_flat").replace("-", "_")
+
+        if normalized_layout == "weekday_template":
+            return self._generate_weekday_template_skeletons(
+                day_count=day_count or 0,
+                memory_count=memory_count,
+                navigation_count=navigation_count,
+                memory_gap_day_range=memory_gap_day_range or gap_range,
+                workday_optional_range=workday_optional_range,
+                weekend_optional_range=weekend_optional_range,
+                calendar_anchor_date=calendar_anchor_date,
+            )
 
         # Replenish memory scenarios if needed (allow reuse for large memory_count)
         if memory_count > len(self.memory_scenarios):
@@ -787,6 +813,383 @@ class ScriptScheduleFactory:
             results.append((session_id, sched))
 
         return results
+
+    def _generate_weekday_template_skeletons(
+        self,
+        *,
+        day_count: int,
+        memory_count: int,
+        navigation_count: int,
+        memory_gap_day_range: tuple,
+        workday_optional_range: tuple,
+        weekend_optional_range: tuple,
+        calendar_anchor_date: Optional[str],
+    ) -> List[tuple]:
+        if day_count <= 0:
+            raise ValueError("weekday_template 需要 day_count > 0")
+
+        slots = self._build_weekday_template_slots(
+            day_count=day_count,
+            workday_optional_range=workday_optional_range,
+            weekend_optional_range=weekend_optional_range,
+            calendar_anchor_date=calendar_anchor_date,
+        )
+
+        memory_groups = self._assign_memory_groups_to_template_slots(
+            slots,
+            memory_count=memory_count,
+            gap_day_range=memory_gap_day_range,
+        )
+        self._assign_navigation_slots(slots, navigation_count=navigation_count)
+
+        results: List[tuple] = []
+        session_id = 0
+        ordered_slots = sorted(slots, key=lambda s: (s.day_index, s.order_in_day))
+
+        for slot in ordered_slots:
+            session_id += 1
+            template_context = self._slot_to_context(slot)
+            if slot.slot_type == "first_session":
+                schedule = StandardSchedule(
+                    scenario=self.first_session_scenario,
+                    insert_number=0,
+                    start_time=None,
+                    end_time=None,
+                    template_context=template_context,
+                )
+            elif slot.slot_type == "pre":
+                group = memory_groups[slot.group_id]
+                schedule = group["pre_schedule"]
+            elif slot.slot_type == "memory":
+                group = memory_groups[slot.group_id]
+                schedule = group["memory_schedule"]
+            elif slot.slot_type == "navigation":
+                schedule = self._create_benchmark_navigation_schedule(slot)
+            else:
+                scenario = self._select_benchmark_standard_scenario(slot)
+                schedule = StandardSchedule(
+                    scenario=scenario,
+                    insert_number=0,
+                    start_time=None,
+                    end_time=None,
+                    template_context=template_context,
+                )
+            self.registry[schedule.id] = schedule
+            results.append((session_id, schedule))
+
+        return results
+
+    def _build_weekday_template_slots(
+        self,
+        *,
+        day_count: int,
+        workday_optional_range: tuple,
+        weekend_optional_range: tuple,
+        calendar_anchor_date: Optional[str],
+    ) -> List[TemplateSlot]:
+        anchor = self._parse_calendar_anchor_date(calendar_anchor_date)
+        has_children = self._profile_has_children()
+        slots: List[TemplateSlot] = []
+
+        for day_index in range(1, day_count + 1):
+            calendar_date = anchor + timedelta(days=day_index - 1)
+            day_type = "workday" if calendar_date.weekday() < 5 else "weekend"
+
+            if day_index == 1 and self.first_session_scenario is not None:
+                slots.append(
+                    TemplateSlot(
+                        day_index=day_index,
+                        calendar_date=calendar_date,
+                        day_type=day_type,
+                        slot_tag="first_session",
+                        time_bucket="day",
+                        is_optional=False,
+                        order_in_day=0,
+                        slot_type="first_session",
+                    )
+                )
+                continue
+
+            order = 0
+            if day_type == "workday":
+                if has_children:
+                    slots.append(self._template_slot(day_index, calendar_date, day_type, "workday_school_dropoff", "morning", False, order))
+                    order += 1
+                slots.append(self._template_slot(day_index, calendar_date, day_type, "workday_commute_outbound", "morning", False, order))
+                order += 1
+
+                optional_slots = self._sample_optional_tags(
+                    tags=["workday_optional_day", "workday_optional_night"],
+                    count_range=workday_optional_range,
+                )
+                if "workday_optional_day" in optional_slots:
+                    slots.append(self._template_slot(day_index, calendar_date, day_type, "workday_optional_day", "day", True, order))
+                    order += 1
+
+                if has_children:
+                    slots.append(self._template_slot(day_index, calendar_date, day_type, "workday_school_pickup", "evening", False, order))
+                    order += 1
+                slots.append(self._template_slot(day_index, calendar_date, day_type, "workday_commute_return", "evening", False, order))
+                order += 1
+
+                if "workday_optional_night" in optional_slots:
+                    slots.append(self._template_slot(day_index, calendar_date, day_type, "workday_optional_night", "night", True, order))
+            else:
+                optional_slots = self._sample_optional_tags(
+                    tags=["weekend_optional_day", "weekend_optional_evening"],
+                    count_range=weekend_optional_range,
+                )
+                for slot_tag in optional_slots:
+                    time_bucket = "day" if slot_tag == "weekend_optional_day" else "evening"
+                    slots.append(self._template_slot(day_index, calendar_date, day_type, slot_tag, time_bucket, True, order))
+                    order += 1
+
+        return slots
+
+    @staticmethod
+    def _template_slot(
+        day_index: int,
+        calendar_date: date_cls,
+        day_type: str,
+        slot_tag: str,
+        time_bucket: str,
+        is_optional: bool,
+        order_in_day: int,
+    ) -> TemplateSlot:
+        return TemplateSlot(
+            day_index=day_index,
+            calendar_date=calendar_date,
+            day_type=day_type,
+            slot_tag=slot_tag,
+            time_bucket=time_bucket,
+            is_optional=is_optional,
+            order_in_day=order_in_day,
+        )
+
+    @staticmethod
+    def _parse_calendar_anchor_date(calendar_anchor_date: Optional[str]) -> date_cls:
+        anchor_str = calendar_anchor_date or "2024-06-17"
+        anchor = date_cls.fromisoformat(anchor_str)
+        if anchor.weekday() != 0:
+            raise ValueError(f"CALENDAR_ANCHOR_DATE 必须是周一，当前为: {anchor_str}")
+        return anchor
+
+    def _sample_optional_tags(self, *, tags: List[str], count_range: tuple) -> List[str]:
+        min_count, max_count = count_range
+        max_allowed = min(max_count, len(tags))
+        count = random.randint(min_count, max_allowed)
+        if count <= 0:
+            return []
+        picked = random.sample(tags, count)
+        picked.sort(key=tags.index)
+        return picked
+
+    def _assign_memory_groups_to_template_slots(
+        self,
+        slots: List[TemplateSlot],
+        *,
+        memory_count: int,
+        gap_day_range: tuple,
+    ) -> Dict[int, Dict[str, Any]]:
+        originals = [s for s in self._all_scenarios if s.pre_memories]
+        available = list(originals)
+        while len(available) < memory_count and originals:
+            available.extend(list(originals))
+
+        groups: Dict[int, Dict[str, Any]] = {}
+        for group_id in range(memory_count):
+            candidates = self._memory_group_candidates(slots, available, gap_day_range)
+            if not candidates:
+                raise ValueError(
+                    f"weekday_template 无法为第 {group_id + 1}/{memory_count} 个 memory group 找到合法的 pre/memory 槽位"
+                )
+            scenario, pre_slot, mem_slot, gap_days = random.choice(candidates)
+            available.remove(scenario)
+            pre_slot.slot_type = "pre"
+            pre_slot.group_id = group_id
+            mem_slot.slot_type = "memory"
+            mem_slot.group_id = group_id
+
+            pre_scenario = self._select_benchmark_standard_scenario(pre_slot)
+            pre_context = self._slot_to_context(
+                pre_slot,
+                extra={
+                    "memory_target_day_index": mem_slot.day_index,
+                    "memory_target_calendar_date": mem_slot.calendar_date.isoformat(),
+                    "memory_target_slot_tag": mem_slot.slot_tag,
+                },
+            )
+            memory_context = self._slot_to_context(mem_slot)
+            memory_schedule = MemorySchedule(
+                scenario=scenario,
+                related_pre_schedule_id="",
+                start_time=None,
+                end_time=None,
+                template_context=memory_context,
+            )
+            pre_schedule = PreSchedule(
+                scenario=pre_scenario,
+                pre_memories=scenario.pre_memories or [],
+                related_memory_schedule_id=memory_schedule.id,
+                insert_number=0,
+                gap_days=gap_days,
+                start_time=None,
+                end_time=None,
+                template_context=pre_context,
+            )
+            memory_schedule.related_pre_schedule_id = pre_schedule.id
+            groups[group_id] = {
+                "scenario": scenario,
+                "gap_days": gap_days,
+                "pre_schedule": pre_schedule,
+                "memory_schedule": memory_schedule,
+            }
+        return groups
+
+    def _memory_group_candidates(
+        self,
+        slots: List[TemplateSlot],
+        available_scenarios: List[Scenario],
+        gap_day_range: tuple,
+    ) -> List[tuple]:
+        min_gap, max_gap = gap_day_range
+        candidates: List[tuple] = []
+        for scenario in available_scenarios:
+            for mem_slot in slots:
+                if mem_slot.slot_type != "standard":
+                    continue
+                if not self._scenario_matches_template_slot(scenario, mem_slot):
+                    continue
+                for gap_days in range(min_gap, max_gap + 1):
+                    pre_day_index = mem_slot.day_index - gap_days
+                    if pre_day_index < 1:
+                        continue
+                    for pre_slot in slots:
+                        if pre_slot.slot_type != "standard":
+                            continue
+                        if pre_slot.day_index != pre_day_index:
+                            continue
+                        if gap_days == 0 and pre_slot.order_in_day >= mem_slot.order_in_day:
+                            continue
+                        if not self._has_standard_candidate_for_slot(pre_slot):
+                            continue
+                        candidates.append((scenario, pre_slot, mem_slot, gap_days))
+        return candidates
+
+    def _assign_navigation_slots(
+        self,
+        slots: List[TemplateSlot],
+        *,
+        navigation_count: int,
+    ) -> None:
+        if navigation_count <= 0 or self.navigation_scenario is None:
+            return
+        min_days_before = getattr(self.navigation_scenario, "min_days_before", 0) or 0
+        eligible = [
+            slot for slot in slots
+            if slot.slot_type == "standard"
+            and slot.day_index > min_days_before
+            and self._scenario_matches_template_slot(self.navigation_scenario, slot)
+        ]
+        if len(eligible) < navigation_count:
+            raise ValueError(
+                f"weekday_template 无法放置 {navigation_count} 个 navigation slot（仅 {len(eligible)} 个合法候选）"
+            )
+        for slot in random.sample(eligible, navigation_count):
+            slot.slot_type = "navigation"
+
+    def _select_benchmark_standard_scenario(self, slot: TemplateSlot) -> Scenario:
+        candidates = [
+            scenario
+            for scenario in self.standard_scenarios
+            if self._scenario_matches_template_slot(scenario, slot)
+        ]
+        if not candidates:
+            raise ValueError(
+                f"slot={slot.slot_tag} day_type={slot.day_type} 没有找到兼容的 standard/pre 场景"
+            )
+        return random.choice(candidates)
+
+    def _has_standard_candidate_for_slot(self, slot: TemplateSlot) -> bool:
+        return any(
+            self._scenario_matches_template_slot(scenario, slot)
+            for scenario in self.standard_scenarios
+        )
+
+    def _scenario_matches_template_slot(self, scenario: Scenario, slot: TemplateSlot) -> bool:
+        if not self._is_scenario_valid_for_profile(scenario):
+            return False
+        slot_tags = list(getattr(scenario, "benchmark_slot_tags", []) or [])
+        if not slot_tags:
+            return slot.is_optional or slot.slot_tag == "first_session"
+        if slot.slot_tag not in slot_tags:
+            return False
+        day_types = list(getattr(scenario, "benchmark_day_types", []) or [])
+        if day_types and slot.day_type not in day_types:
+            return False
+        time_buckets = list(getattr(scenario, "benchmark_time_buckets", []) or [])
+        if time_buckets and slot.time_bucket not in time_buckets:
+            return False
+        return True
+
+    def _is_scenario_valid_for_profile(self, scenario: Scenario) -> bool:
+        cached = self._scenario_validity_cache.get(scenario.id)
+        if cached is not None:
+            return cached
+        valid = self._validate_scenario(scenario)
+        self._scenario_validity_cache[scenario.id] = valid
+        return valid
+
+    def _profile_has_children(self) -> bool:
+        if not self.user_profile:
+            return False
+        return bool(
+            getattr(self.user_profile, "child_name", None)
+            or getattr(self.user_profile, "child_age", None)
+            or getattr(self.user_profile, "child_school_type", None)
+        )
+
+    def _slot_to_context(self, slot: TemplateSlot, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        context = {
+            "layout": "weekday_template",
+            "day_index": slot.day_index,
+            "calendar_date": slot.calendar_date.isoformat(),
+            "day_type": slot.day_type,
+            "slot_tag": slot.slot_tag,
+            "time_bucket": slot.time_bucket,
+            "is_optional": slot.is_optional,
+        }
+        if extra:
+            context.update(extra)
+        return context
+
+    def _create_benchmark_navigation_schedule(self, slot: TemplateSlot) -> NavigationSchedule:
+        from miletalk.config import NAVIGATION_LINK_RANGE
+
+        max_link = min(NAVIGATION_LINK_RANGE[1], slot.day_index - 1)
+        if max_link < NAVIGATION_LINK_RANGE[0]:
+            raise ValueError(
+                f"navigation slot day_index={slot.day_index} 无法满足 pre_link_number 范围 {NAVIGATION_LINK_RANGE}"
+            )
+        pre_link_number = random.randint(NAVIGATION_LINK_RANGE[0], max_link)
+        nav_time_map = t("nav_time_expressions")
+        fallback = t("nav_time_fallback", n=pre_link_number)
+        expressions = nav_time_map.get(pre_link_number, [fallback])
+        user_time_expression = random.choice(expressions)
+        schedule = NavigationSchedule(
+            scenario=self.navigation_scenario,
+            user_time_expression=user_time_expression,
+            pre_link_number=pre_link_number,
+            correct=random.choice([True, False]),
+            destination=None,
+            actual_time_expression=None,
+            actual_date=None,
+            is_ready=False,
+            start_time=None,
+            end_time=None,
+            template_context=self._slot_to_context(slot),
+        )
+        return schedule
 
     # ------------------------------------------------------------------
     # Flat-sequence planner helpers (three-stage only)
@@ -1102,7 +1505,7 @@ class ScriptScheduleFactory:
         remaining = self.total_groups - self.schedule_count
 
         if (
-            self._topic_case_counts["procedural_recall"] < self._topic_case_targets["procedural_recall"]
+            self._topic_case_counts["procedural_recall_explicit"] < self._topic_case_targets["procedural_recall_explicit"]
             and remaining >= 3
         ):
             topic_id = self._pick_procedural_topic_id()

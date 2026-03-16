@@ -19,6 +19,7 @@ from miletalk.core.models import (
 )
 from miletalk.core.output_patches import fix_json_output
 from miletalk.core.time_utils import format_datetime_with_relative_weekday
+from miletalk.evaluation.stage_prefixes import SCHEDULE_SETUP_PREFIX
 
 PROMPTS_DIR = get_prompts_dir("User")
 
@@ -164,8 +165,8 @@ class UserAgent:
             current_preview = stage_desc[:50] + "..." if len(stage_desc) > 50 else stage_desc
             print(f"👤 [{timestamp}] 用户演绎阶段 [{stage_index + 1}/{len(script.stages)}]: \"{current_preview}\"")
 
-        # 补丁：memory 脚本的第一个阶段（memory_topic）且是 session 的第一个 turn，用户直接说唤醒词
-        # 后续 turn 即使 memory_topic 开头也让用户正常回答
+        # 补丁：memory 脚本的第一个阶段（schedule_recall）且是 session 的第一个 turn，用户直接说唤醒词
+        # 后续 turn 即使以 schedule_recall 开头也让用户正常回答
         # 例外：时间冲突场景（scene_temporal_*）不使用唤醒词，用户直接提出冲突事件
         is_first_turn_of_session = len(session.turns) == 0
         scenario_id = script.schedule.scenario.id if script.schedule and script.schedule.scenario else ""
@@ -175,9 +176,10 @@ class UserAgent:
             print(f"👤 [{timestamp}] [memory脚本首阶段·首轮] 自动返回唤醒词: \"{wake}\"")
             return {"type": "say", "text": wake}
 
-        # 判断当前阶段是否是 pre_memories 阶段（以 "pre_memories:" 开头）
+        # 判断当前阶段是否是日程 setup 阶段
         stage_str = current_stage.description if hasattr(current_stage, 'description') else str(current_stage)
-        is_pre_memories_stage = stage_str.strip().lower().startswith("pre_memories:")
+        stage_norm = stage_str.strip().lower()
+        is_pre_memories_stage = stage_norm.startswith(SCHEDULE_SETUP_PREFIX)
         
         payload = {
             "session": session,

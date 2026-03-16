@@ -2,6 +2,7 @@ from datetime import datetime
 from importlib import import_module
 from pathlib import Path
 import sys
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -12,6 +13,7 @@ from miletalk.core.models import (
     Scenario,
     Script,
     Session,
+    Stage,
     SessionTestBinding,
     StandardSchedule,
     TestSessionRole,
@@ -248,7 +250,7 @@ def test_screenwriter_resolves_topics_only_from_bindings():
     forced = screenwriter_module._resolve_forced_package_topics(schedule)
 
     assert [topic.id for topic in forced["preference_topics"]] == ["pref_setup_user_nickname_update"]
-    assert [topic.id for topic in forced["procedural_topics"]] == ["proc_recall_evening"]
+    assert [topic.id for topic in forced["procedural_topics"]] == ["proc_recall_evening_implicit"]
     assert "隐式触发" in forced["procedural_topics"][0].description
 
 
@@ -307,6 +309,26 @@ def test_preference_reasoning_group_uses_binding_topics_for_setup_sessions():
     sub2_topic = sub2.test_bindings[-1].topic_id
     assert sub1_topic in payload.get("selected_topic_ids", [])
     assert sub2_topic in payload.get("selected_topic_ids", [])
+
+
+def test_screenwriter_rejects_unbound_prefixed_stage():
+    stages = [Stage(description="preference_setup: 你提到自己对驾驶时听什么内容有偏好", user_description="preference_setup: 你提到自己对驾驶时听什么内容有偏好")]
+
+    with pytest.raises(ValueError, match="prefixed stage contract mismatch"):
+        screenwriter_module._validate_prefixed_stage_contract(
+            schedule_type="standard",
+            stages=stages,
+            topic_assignments=[],
+        )
+
+
+def test_memory_schedule_recall_stage_is_normalized_to_wake_word():
+    stages = [Stage(description="schedule_recall: 你询问面壁同学是否还记得你之前提过的安排", user_description="schedule_recall: 你询问面壁同学是否还记得你之前提过的安排")]
+    scenario = Scenario(id="scene_airport_pickup", name="接人", interval=30)
+
+    screenwriter_module._normalize_schedule_recall_stage("memory", scenario, stages)
+
+    assert stages[0].user_description == "schedule_recall: 你唤醒面壁同学"
 
 
 def test_reviewer_resolves_topic_case_ground_truth_from_primary_binding(tmp_path):

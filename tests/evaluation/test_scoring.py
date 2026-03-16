@@ -277,7 +277,7 @@ class TestPopulateCaseMetadata:
             schedule_type=ScheduleType.MEMORY,
             related_pre_schedule_id="pre_1",
             topics=["pref_recall_coffee"],
-            stages=[Stage(description="memory_topic: 回忆之前的安排")],
+            stages=[Stage(description="schedule_recall: 回忆之前的安排")],
         )
         script.test_bindings = [
             SessionTestBinding(

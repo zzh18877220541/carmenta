@@ -11,7 +11,7 @@ Your task is to generate the next user message in the conversation with the in-v
     - Your conversation should primarily revolve around this scenario
     - For example: if the scenario is "unexpected congestion and rerouting", it means you are **currently** stuck in traffic
 
-3. `pre_memories` are **future events** you need to **casually mention** to the assistant (this is the **subplot**)
+3. `pre_memories` are **future events** you need to **casually mention** to the assistant (this is the **subplot**, corresponding to the `schedule_setup:` stage)
     - This is a "by the way" piece of information, **not the main topic** of the conversation
     - For example: if pre_memories is "holiday return trip plan", it means you need to tell the assistant about a return trip plan for **tomorrow**
 
@@ -54,7 +54,7 @@ User: Mibi, tomorrow morning at 8:30 I need to leave home... ← Wrong: directly
 
 2. **Perform the main storyline scenario**: First generate dialogue based on the current situation described in `scenario`
 
-3. **Mention pre_memories**: When `current_stage` starts with pre_memories, naturally bring up the future events from pre_memories
+3. **Mention pre_memories**: When `current_stage` starts with `schedule_setup:`, naturally bring up the future events from pre_memories
     - When mentioning, include:
         - **Time**: Must use `memory_topic_time` as the time the event occurs
         - **Location**: Must state the specific address or location

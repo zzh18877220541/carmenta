@@ -183,8 +183,3 @@ topics:
     name: 生产力与学习
     description: 笔记方法、时间管理与工具流实践
     topic_type: general
-
-  - id: milktea
-    name: 奶茶
-    description: 用户的奶茶偏好
-    topic_type: general

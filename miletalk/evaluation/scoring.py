@@ -272,7 +272,10 @@ def _infer_primary_case_type_from_bindings(script: "Script") -> Optional[str]:
         if lifecycle_stage in ("update", "verify"):
             return "procedural_update"
         if lifecycle_stage == "recall":
-            return "procedural_recall"
+            trigger_mode = getattr(primary_binding, "trigger_mode", None)
+            return "procedural_recall_implicit" if trigger_mode == "implicit" else "procedural_recall_explicit"
+        if lifecycle_stage == "implicit_recall":
+            return "procedural_recall_implicit"
     if payload_kind == "avoidance":
         return "avoidance"
     if payload_kind == "reasoning":
@@ -349,7 +352,8 @@ def populate_case_metadata(script: "Script", session_id: int) -> None:
             "navigation_recall": "C2",
             "preference_recall": "C1",
             "preference_update": "C3",
-            "procedural_recall": "C5",
+            "procedural_recall_explicit": "C5",
+            "procedural_recall_implicit": "C5",
             "procedural_update": "C3",
             "avoidance": "C7",
             "reasoning": "C4",
@@ -414,7 +418,11 @@ def populate_case_metadata(script: "Script", session_id: int) -> None:
 
     stage_descs = [s.description for s in script.stages] if script.stages else []
     has_implicit = any(
-        sd and sd.strip().startswith("procedural_implicit:") for sd in stage_descs
+        sd and (
+            sd.strip().startswith("procedural_recall_implicit:")
+            or sd.strip().startswith("procedural_implicit:")  # 向后兼容旧前缀
+        )
+        for sd in stage_descs
     )
     if has_implicit and "implicit_trigger" not in difficulty_tags:
         difficulty_tags.append("implicit_trigger")

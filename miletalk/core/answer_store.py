@@ -18,15 +18,6 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple, Literal, TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
-from miletalk.evaluation.stage_prefixes import (
-    AVOIDANCE_PREFIX,
-    MEMORY_TOPIC_PREFIX,
-    MEMORY_UPDATE_PREFIX,
-    MEMORY_UPDATE_VERIFY_PREFIX,
-    PREFERENCE_PREFIX,
-    PROCEDURAL_IMPLICIT_PREFIX,
-    PROCEDURAL_PREFIX,
-)
 
 if TYPE_CHECKING:
     from miletalk.core.models import Script, ScheduleType

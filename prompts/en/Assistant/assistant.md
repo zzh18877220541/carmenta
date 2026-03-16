@@ -60,10 +60,6 @@ When the user asks the following types of questions, call the corresponding skil
 
 ## Input Variables
 
-<scenario>
-{scenario}
-</scenario>
-
 <start_time>
 {start_time}
 </start_time>

@@ -195,6 +195,7 @@ def _build_workload_three_stage(
     output_manager,
     benchmark_profile_id=None,
     callback_factory=None,
+    schedule_layout=None,
 ):
     """Shared three-stage workload builder for build-workload and benchmark-build."""
     import miletalk.config as cfg
@@ -208,9 +209,15 @@ def _build_workload_three_stage(
     bundle = build_workload(
         user_profile=user_profile,
         output_manager=output_manager,
+        day_count=cfg.DAY_COUNT,
         memory_count=cfg.MEMORY_COUNT,
         navigation_count=cfg.NAVIGATION_COUNT,
         gap_range=cfg.GAP_RANGE,
+        schedule_layout=schedule_layout or cfg.SCHEDULE_LAYOUT,
+        memory_gap_day_range=cfg.MEMORY_GAP_DAY_RANGE,
+        workday_optional_range=cfg.WORKDAY_OPTIONAL_RANGE,
+        weekend_optional_range=cfg.WEEKEND_OPTIONAL_RANGE,
+        calendar_anchor_date=cfg.CALENDAR_ANCHOR_DATE,
         preference_count=cfg.PREFERENCE_COUNT,
         procedural_count=cfg.PROCEDURAL_COUNT,
         avoidance_count=cfg.AVOIDANCE_COUNT,
@@ -256,13 +263,14 @@ def cmd_build_workload(args):
     print(f"   profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}")
     if benchmark_profile_id:
         print(f"   benchmark profile: {benchmark_profile_id}")
-    print(f"   会话数: {cfg.NUMBER_OF_GROUPS}")
+    print(f"   天数: {cfg.DAY_COUNT}")
     print(f"   输出目录: {output_manager.output_dir}")
     print()
 
     _build_workload_three_stage(
         output_manager=output_manager,
         benchmark_profile_id=benchmark_profile_id,
+        schedule_layout="legacy-flat",
     )
 
     workload_file = output_manager.output_dir / "workload.json"
@@ -748,13 +756,15 @@ def cmd_benchmark_build(args):
     print(f"\n[benchmark-build] 构建可复现 benchmark workload")
     print(f"   benchmark profile: {benchmark_profile_id}")
     print(f"   scale profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}")
-    print(f"   会话数: {cfg.NUMBER_OF_GROUPS}")
+    print(f"   天数: {cfg.DAY_COUNT}")
+    print(f"   schedule layout: {args.schedule_layout}")
     print(f"   输出目录: {output_manager.output_dir}")
     print()
 
     _build_workload_three_stage(
         output_manager=output_manager,
         benchmark_profile_id=benchmark_profile_id,
+        schedule_layout=args.schedule_layout,
     )
 
     workload_file = output_manager.output_dir / "workload.json"
@@ -940,6 +950,13 @@ def main():
                             help="固定 benchmark profile ID（如 p001）")
     p_bm_build.add_argument("--profile", type=str, default=None,
                             help="workload scale profile (smoke/test/production)")
+    p_bm_build.add_argument(
+        "--schedule-layout",
+        type=str,
+        default="weekday-template",
+        choices=["weekday-template", "legacy-flat"],
+        help="benchmark-build 的调度布局（默认 weekday-template）",
+    )
     p_bm_build.add_argument("--audit", action="store_true", help="构建完成后自动运行 BenchmarkAuditor")
     p_bm_build.add_argument("-o", "--open", action="store_true", help="生成后在浏览器打开 HTML 报告")
 

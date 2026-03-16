@@ -110,6 +110,50 @@ class TestProceduralImplicitAllocation:
         trigger_topics = [a for a in session3 if a.trigger_mode == "implicit" and a.payload_kind == "procedural"]
         assert len(trigger_topics) >= 1
 
+    def test_procedural_update_waits_for_both_explicit_and_implicit_recalls(self):
+        from miletalk.resgistry import PROCEDURAL_TOPICS
+
+        skeletons = _make_skeletons(
+            "scene_commute_morning",
+            "scene_late_night_drive",
+            "scene_parking_mall",
+            "scene_commute_morning",
+            "scene_new_car_pickup",
+            "scene_parking_mall",
+            "scene_late_night_drive",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons,
+            seed=42,
+            preference_count=0,
+            procedural_count=1,
+            avoidance_count=0,
+            second_round_preference=0,
+            second_round_procedural=0,
+        )
+        allocator._all_procedurals = [t for t in PROCEDURAL_TOPICS if t.id == "proc_setup_morning"]
+        allocator._select_and_build_chains()
+        chain = next(c for c in allocator._chains if c.topic_id == "proc_setup_morning")
+        chain.setup_session = 1
+        allocator._allocate_chain_recalls()
+        allocator._allocate_procedural_implicit()
+        allocator._allocate_chain_updates()
+
+        result = {slot.session_id: slot.assignments for slot in allocator._slots}
+
+        assert chain.recall_session is not None
+        assert chain.implicit_recall_session is not None
+        assert chain.update_session is not None
+        assert chain.update_session > max(chain.recall_session, chain.implicit_recall_session)
+
+        implicit_assignment = next(
+            a
+            for assigns in result.values()
+            for a in assigns
+            if a.payload_kind == "procedural" and a.trigger_mode == "implicit"
+        )
+        assert getattr(implicit_assignment.topic, "id", "") == "proc_recall_morning_implicit"
+
 
 class TestPreferenceRecallAllocation:
     def test_preference_recall_uses_two_sessions(self):

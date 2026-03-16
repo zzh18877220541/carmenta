@@ -1202,15 +1202,25 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                     sched_label = sched_type.value if hasattr(sched_type, "value") else str(sched_type)
 
                     _PREFIX_TAG = {
-                        "preference:": "偏好设置",
+                        "preference_setup:": "偏好建立",
                         "preference_recall:": "偏好回忆",
-                        "procedural:": "程序性记忆",
-                        "procedural_implicit:": "程序性隐式触发",
-                        "pre_memories:": "前置记忆",
-                        "memory_topic:": "记忆话题",
+                        "preference_update:": "偏好更新",
+                        "procedural_setup:": "程序性教学",
+                        "procedural_recall_explicit:": "程序性显式执行",
+                        "procedural_recall_implicit:": "程序性隐式触发",
+                        "procedural_update:": "程序性更新",
+                        "schedule_setup:": "日程建立",
+                        "schedule_recall:": "日程回忆",
                         "avoidance:": "回避测试",
+                        "reasoning_recall:": "偏好推理",
+                        # 向后兼容旧前缀
+                        "preference:": "偏好回忆",
+                        "procedural:": "程序性显式执行",
+                        "procedural_implicit:": "程序性隐式触发",
                         "memory_update:": "记忆更新",
                         "memory_update_verify:": "更新验证",
+                        "procedural_explicit_recall:": "程序性显式执行",
+                        "procedural_implicit_recall:": "程序性隐式触发",
                     }
                     memory_tags = []
                     for stg in script.stages:

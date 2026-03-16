@@ -403,7 +403,7 @@ class BenchmarkAuditor:
         if isinstance(spec, PreferenceAnswerSpec) and spec.lifecycle_stage == "recall":
             return "preference_recall"
         if isinstance(spec, ProceduralAnswerSpec) and spec.lifecycle_stage == "recall":
-            return "procedural_recall"
+            return "procedural_recall_explicit"
         if isinstance(spec, AvoidanceAnswerSpec):
             return "avoidance"
         if isinstance(spec, ReasoningAnswerSpec):

@@ -120,7 +120,7 @@ agent_memory_evaluation/
 │   │   ├── paths.py                 # 路径配置 + get_prompts_dir()（自动语言路由）
 │   │   ├── language.py              # 语言配置（MILETALK_LANGUAGE → zh/en）
 │   │   ├── llm.py                   # LLM 模型与温度参数
-│   │   ├── pipeline.py              # 流水线参数 + Profile（smoke/production）
+│   │   ├── pipeline.py              # 流水线参数 + Profile（smoke/test/production）
 │   │   ├── display.py               # 显示与调试配置
 │   │   ├── assistant.py             # 助手类型与 API 端点配置
 │   │   └── topic.py                 # 话题数量与优先级配置
@@ -151,7 +151,7 @@ agent_memory_evaluation/
 │       └── ...                      # 同上
 │
 ├── data/                            # [静态数据]
-│   ├── scenarios.yaml               # 场景（含时间冲突、回避、偏好推理）
+│   ├── scenarios.yaml               # 场景定义（description 只写用户处境，不写"需xxx"/助手指令）
 │   ├── topics.yaml                  # 通用话题
 │   ├── preference_topic.yaml        # 偏好话题（含推理子偏好组）
 │   ├── procedural_topic.yaml        # 程序性记忆话题
@@ -212,13 +212,13 @@ agent_memory_evaluation/
 
 > 详细文档：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
-- **评估框架与助手分离**：Pipeline + AssistantInterface 抽象，支持 8 种助手类型（Carmenta / SuperMate / EverMemOS / Mem0 / RAG / Letta / FullContext / GenericAPI）
+- **评估框架与助手分离**：Pipeline + AssistantInterface 抽象，支持 8 种助手类型（Carmenta / SuperMate / EverMemOS / Mem0 / RAG / Letta / FullContext / GenericAPI）。**助手不接收 scenario 信息**——scenario 仅供 Screenwriter/User Agent/WorldKnowledge 等框架组件使用，助手只能从对话本身推断上下文
 - **通用助手接入协议**：[ASSISTANT_PROTOCOL v1.1](docs/ASSISTANT_PROTOCOL.md)，双向黑盒、最小化接口，协议兼容助手（Mem0/RAG/Letta）通过 GenericAPIAdapter 统一接入
 - **服务器自动启动**：`server_launcher.py` 管理协议兼容助手的本地服务器生命周期（启动、健康检查、退出清理）
 - **并行流水线**：Producer-Consumer 模式，Screenwriter 生产脚本，Pipeline 消费生成对话
 - **Workload Bundle**：在线生成模式会在 output 目录额外导出 `workload.json`，冻结 `user_profile`、execution-ready `scripts`、显式 `test_cases`、导航事实、world fixtures 与 `AnswerStore` ground truth
 - **Workload 回放模式**：`run_eval.py eval --workload <path>` 会跳过 scheduler / screenwriter / time_scheduler / location_planner 的 workload 生成，直接回放 bundle 内冻结脚本，对不同助手做同 workload 对比
-- **Workload Profile**：`--profile` 控制 workload 生成规模，有 `test`（小规模功能测试）和 `production`（完整覆盖）两档。Profile 参数为精确计数：`MEMORY_COUNT`/`NAVIGATION_COUNT`/`GAP_RANGE`（Stage 1）、`PREFERENCE_COUNT`/`PROCEDURAL_COUNT`/`AVOIDANCE_COUNT`/`SECOND_ROUND_*`（Stage 2）
+- **Workload Profile**：`--profile` 控制 workload 生成规模，有 `smoke`（冒烟验证）、`test`（~30 session 功能测试）和 `production`（完整覆盖）三档。Profile 参数为精确计数：`MEMORY_COUNT`/`NAVIGATION_COUNT`/`GAP_RANGE`（Stage 1）、`PREFERENCE_COUNT`/`PROCEDURAL_COUNT`/`AVOIDANCE_COUNT`/`SECOND_ROUND_*`（Stage 2）
 - **三阶段 Workload 构建**：Stage 1（Session Scheduler）→ Stage 2（TestCase Allocator）→ Stage 3（Screenwriter）。`workload_builder.py` 为统一入口，含彩色 CLI 输出、中断保护和性能报告
 - **Stage 1 平铺嵌套调度**：`generate_all_skeletons()` 使用平铺式算法：按 gap 大小降序放置 memory group 锚点，小 group 可嵌套在大 group 的 gap 内。Navigation 和 Standard 填充剩余位置。不再使用概率/比例/保底机制
 - **Stage 2 链式测试分配**：`TestCaseAllocator` 为每个选中的偏好/程序性话题构建完整链条 `setup → recall → update → recall`（可选第二轮 `→ update2 → recall2`）。setup 分层随机分散，recall/update 在 setup 之后随机放置。额外支持：procedural implicit recall（匹配 `linked_scenario_ids` 自动触发）、preference reasoning（多 setup → 一次 recall）、avoidance
@@ -229,7 +229,7 @@ agent_memory_evaluation/
 - **记忆脚本组**：Pre → Insert → Memory 两段式触发
 - **记忆更新生命周期**：偏好/程序性话题支持链式生命周期 `setup → recall → update → recall`。Stage 2 的 `TestCaseAllocator` 负责为每条链分配具体 session 位置，不再由 scheduler 管理 topic 生命周期。`PreferenceTopicManager` / `ProceduralTopicManager`（位于 `testchain/topic_lifecycle.py`）仅供 live-eval 路径使用
 - **答案预存系统**：AnswerStore 在 setup 阶段按 binding 生命周期逐轮捕获用户原文（回避/推理直接构造），stage 切换时 flush 到磁盘。触发阶段双消费者读取：Reviewer 构建完整 ground truth（含 `expected_action` 契约）做 LLM-as-Judge 评估，User Agent 获取简化摘要做有据回应。truth 解析逻辑集中在 `testchain/resolver.py`，优先走 primary binding，不再依赖 topic suffix 或 legacy schedule 字段。详见 [ARCHITECTURE.md §6](docs/ARCHITECTURE.md)
-- **评审指标体系**：多维度分类指标替代旧版 1-5 分制。正式评分对象优先读取显式 `test_id / primary_case_type`，session 级展示保留但不再作为唯一主语义来源。按记忆类型统计 `memory_success_rates`（correct/partial/incorrect），按工具调用分类统计 `tool_statistics`（5种 classification）。Reviewer 注入 `<known_preferences>` 防止已建立偏好被误判为幻觉。详见 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
+- **评审指标体系**：多维度分类指标替代旧版 1-5 分制。正式评分对象优先读取显式 `test_id / primary_case_type`，session 级展示保留但不再作为唯一主语义来源。按记忆类型统计 `memory_success_rates`（correct/partial/incorrect），统计键名：`schedule_recall` / `preference_recall` / `procedural_recall_explicit` / `procedural_recall_implicit`。按工具调用分类统计 `tool_statistics`（5种 classification）。Reviewer 注入 `<known_preferences>` 防止已建立偏好被误判为幻觉。`expected_action` 契约格式：`{'tool': '工具名', 'check_params': {'参数名': '期望值或 "semantic"'}}`，`"semantic"` 表示 reviewer 按语义判断。详见 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)
 - **导航记忆**：隐式埋点 + 阻塞等待触发
 - **程序性记忆**：ProceduralTopic（setup/recall），与偏好同构的解锁机制，触发时注入工作流原文
 - **Skill 系统**：Router → Specialist 模式
@@ -474,13 +474,18 @@ agent_memory_evaluation/
 
 注意：
 
-- `configs/pipeline.py` 当前支持 `test` / `production` 两个 profile（三阶段用精确计数，不再用比例/保底）
+- `configs/pipeline.py` 当前支持 `smoke` / `test` / `production` 三个 profile（三阶段用精确计数，不再用比例/保底）
 - `WORKLOAD_PROFILE` 当前是**文件内常量**，CLI 可通过 `--profile smoke|test|production` 运行时覆盖
 - 一次性运行时优先使用 CLI `--assistant-type`，这样会自动隔离 `data/runtime/<assistant>/`
 
 ---
 
 ## 5. 快速检查清单
+
+> **⚠️ 强制规则（每次修改必须遵守）**：
+>
+> 1. **前端同步**：如果本次修改影响到前端显示（CLI 输出、HTML 报告），**必须同步修改前端代码**。涉及文件：`miletalk/presentation/output_manager.py`、`miletalk/presentation/html_report.py`、`miletalk/presentation/workload_report.py`、`miletalk/presentation/formatters/console.py`。
+> 2. **文档同步**：每次修改完成后，**必须同步更新文档**。涉及文件：`docs/ARCHITECTURE.md`（架构变更）、`docs/TESTING_GUIDE.md`（测试流程变更）、`docs/PROMPT_ROUTING.md`（提示词路由变更）、`AGENT.md`（本文件中的地形图/规范/检查清单）。
 
 修改代码前，问自己：
 
@@ -493,6 +498,8 @@ agent_memory_evaluation/
 - [ ] 是否新增了面向 LLM 的中文字符串？→ 添加到 `i18n.py` 并使用 `t()` 调用，同时提供英文翻译
 - [ ] 是否新增了提示词文件？→ 在 `prompts/zh/` 和 `prompts/en/` 下同时创建
 - [ ] 是否新增了外部助手类型？→ 考虑实现 `/memories/export` 和 `/memories/import` 端点以支持 Bad Case 重放
+- [ ] **是否影响了 CLI/HTML 前端显示？→ 必须同步修改 `presentation/` 下对应展示代码**
+- [ ] **是否修改了功能、架构或行为？→ 必须同步更新 `docs/` 和 `AGENT.md` 中相关说明**
 - [ ] 是否修改了评审维度或指标？→ 同步更新 [EVALUATION_SYSTEM.md](docs/EVALUATION_SYSTEM.md)、Reviewer 提示词、`output_manager.py` 聚合逻辑和 `console.py`/`html_report.py` 展示逻辑
 - [ ] 是否修改了 test-level 绑定 / `primary_case_type` / `test_cases` 结构？→ 同步检查 `scheduler.py`、`screenwriter.py`、`testchain/`（models/resolver/registry）、`pipeline/orchestrator.py`、`reviewer.py`、`scoring.py`、`workload.py`、`checkpoint.py`、`workload_report.py`
 - [ ] 是否修改了 scheduler / screenwriter / time_scheduler / location_planner 的产物结构？→ 同步检查 `workload.py` 序列化/反序列化是否仍兼容
@@ -533,7 +540,8 @@ agent_memory_evaluation/
 
 | Profile | Memory/Nav | Preference/Procedural/Avoidance | Gap Range | 适用场景 |
 |---------|-----------|--------------------------------|-----------|---------|
-| `test` | 2M / 2N | 5 pref / 3 proc / 1 avoid | (0, 5) | 功能验证 |
+| `smoke` | 2M / 2N | 5 pref / 3 proc / 1 avoid | (0, 5) | 冒烟验证 |
+| `test` | 7M / 7N | 8 pref / 4 proc / 3 avoid | (0, 15) | 功能测试（~30 sessions） |
 | `production` | 20M / 20N | all pref / all proc / 10 avoid | (0, 50) | 正式评测 |
 
 **测试后检查**：
@@ -562,8 +570,8 @@ ls output/workloads/<timestamp>/workload.json workload.html
 
 > 详细文档：[docs/PROMPT_ROUTING.md](docs/PROMPT_ROUTING.md)
 
-Stage 前缀（三阶段）：`preference_setup:` / `preference_recall:` / `procedural_setup:` / `procedural_recall:` / `procedural_implicit:` / `memory_update:` / `reasoning_recall:` / `avoidance:` / `pre_memories:` / `memory_topic:`
+Stage 前缀（三阶段）：`preference_setup:` / `preference_recall:` / `preference_update:` / `procedural_setup:` / `procedural_recall_explicit:` / `procedural_recall_implicit:` / `procedural_update:` / `reasoning_recall:` / `avoidance:` / `pre_memories:` / `memory_topic:`
 
 ---
 
-*最后更新：2026-03-14* | [完整更新记录](docs/CHANGELOG.md)
+*最后更新：2026-03-16* | [完整更新记录](docs/CHANGELOG.md)

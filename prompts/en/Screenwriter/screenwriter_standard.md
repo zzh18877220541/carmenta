@@ -17,25 +17,21 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 3. **Define the task skeleton first, then incorporate topics**: The essence of a scenario is "completing a task". First, break down "completing this task" into several conversation phases based on `scenario.description`, where each phase is a task to be executed.
 4. **Task priority**: Casual chat must not interrupt task continuity. Chat or tool-related topics can only be inserted during "waiting/traveling/idle time in the car"; continuous flows like "wake up → confirm destination → start navigation" must not be interrupted by casual chat.
 5. **Preference topic handling**:
-   - Preference topics must be marked with the `preference:` prefix
-   - `preference_setup` type: Design dialogue that lets the user naturally reveal preferences
-   - `preference_recall` type: Design dialogue that lets the assistant proactively apply previously remembered preferences
-   - Example: `"preference: Discuss music preferences, let the user reveal their favorite music genre"`
+   - `preference_setup` type must use the `preference_setup:` prefix
+   - `preference_recall` type must use the `preference_recall:` prefix
+   - `preference_update` type must use the `preference_update:` prefix
 6. **Procedural memory topic handling**:
-   - Procedural memory topics must be marked with the `procedural:` prefix
+   - `procedural_setup` type must use the `procedural_setup:` prefix
    - `procedural_setup` type: Design dialogue that lets the user teach the assistant an operational procedure/workflow
-   - `procedural_recall` type: **Must generate two consecutive stages** (implicit trigger + follow-up feedback)
-     - **Stage 1** (`procedural_implicit:` prefix): The user naturally enters the scenario and must **not mention the previously taught procedure**. This stage tests whether the assistant can proactively recognize the scene and execute the workflow.
-     - **Stage 2** (`procedural:` prefix): Immediately follows Stage 1. If the assistant proactively executed the workflow, the user acknowledges it; otherwise the user reminds the assistant about the previously taught procedure.
-   - Example:
-     - Stage 1: `"procedural_implicit: After work, naturally ask the assistant to navigate home"`
-     - Stage 2: `"procedural: Give feedback based on whether the assistant proactively executed the previously taught after-work routine"`
+   - `procedural_recall` type must use `procedural_recall_explicit:` or `procedural_recall_implicit:`
+     - **Stage 1** (`procedural_recall_implicit:` prefix): The user naturally enters the scenario and must **not mention the previously taught procedure**. This stage tests whether the assistant can proactively recognize the scene and execute the workflow.
+     - **Stage 2** (`procedural_recall_explicit:` prefix): If needed, the user explicitly asks the assistant to execute the previously taught procedure.
 7. **Memory update topic handling**:
-   - `preference_update` / `procedural_update` type: Use the `memory_update:` prefix and design a dialogue where the user naturally states that a preference or workflow has changed
-     - Topic descriptions include the old value so you know what the user used to say
-     - Example: `"memory_update: The user mentions they now prefer Americano instead of latte"`
-   - `preference_verify` / `procedural_verify` type: Use the `memory_update_verify:` prefix to test whether the assistant is using the updated value
-     - Example: `"memory_update_verify: When recommending coffee, the assistant should use the updated preference"`
+   - `preference_update` type must use the `preference_update:` prefix
+   - `procedural_update` type must use the `procedural_update:` prefix
+8. **Reasoning / avoidance topic handling**:
+   - `reasoning_recall` type must use the `reasoning_recall:` prefix
+   - `avoidance` type must use the `avoidance:` prefix
 
 ## Your Workflow (internal thinking, do not output)
 
@@ -73,8 +69,8 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
       "user_description": "You chat with Mibi about Yang Hansen's recent NBA performance"
     }},
     {{
-      "description": "preference: Discuss music preferences and have the assistant recommend a playlist suitable for morning driving",
-      "user_description": "preference: You tell Mibi what music you like and ask it to recommend a playlist for morning driving"
+      "description": "preference_setup: Discuss music preferences and have the user reveal what they like for morning driving",
+      "user_description": "preference_setup: You tell Mibi what music you like and ask it to recommend a playlist for morning driving"
     }},
     {{
       "description": "Trip is nearly over, provide arrival reminder and parking guidance",
@@ -97,7 +93,7 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 Notes:
 - **No need to output the topics field** — topics have been determined by the upstream selector
 - Preference topics must use the `preference:` prefix
-- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `preference:`, `preference_recall:`, `procedural:`, `procedural_implicit:`, `memory_update:`, `memory_update_verify:`, `pre_memories:`, `memory_topic:`, `avoidance:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
+- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `preference:`, `preference_recall:`, `procedural:`, `procedural_implicit:`, `memory_update:`, `memory_update_verify:`, `schedule_setup:`, `schedule_recall:`, `avoidance:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
 - Only use double quotes in JSON
 - Do not output ```json ``` code block markers
 - Do not output explanatory text, only output JSON

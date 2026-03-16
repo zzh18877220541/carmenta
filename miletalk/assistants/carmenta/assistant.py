@@ -65,10 +65,6 @@ def _build_context_message(context: AssistantContext) -> str:
     """从 AssistantContext 构建上下文消息内容"""
     parts = []
     
-    # 场景信息
-    if context.scenario:
-        parts.append(f"<scenario>\n{json.dumps(context.scenario, ensure_ascii=False)}\n</scenario>")
-    
     # 时间信息
     parts.append(f"<start_time>\n{_format_time(context.current_time)}\n</start_time>")
     

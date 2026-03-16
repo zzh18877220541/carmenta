@@ -8,23 +8,22 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 2. **Define the task skeleton first, then incorporate topics**: The essence of a scenario is "completing a task". First, break down "completing this task" into several conversation stages based on `scenario.description`.
 3. **Task priority**: Casual chat must not interrupt task continuity.
 4. **Memory topic handling**: All memory topics from `memory_topics` must be used.
-   - Mark these memory topics with the `pre_memories:` prefix in stages
+   - Mark these memory topics with the `schedule_setup:` prefix in stages
    - Let the user naturally provide memory information (time, location, etc.)
-   - **The `pre_memories:` stage must reference the specific date indicated by `memory_topic_time`**, e.g., "You tell Mibi that you have a dentist appointment next Wednesday at 3pm" — the date must match `memory_topic_time`, do not invent other dates
+   - **The `schedule_setup:` stage must reference the specific date indicated by `memory_topic_time`**, e.g., "You tell Mibi that you have a dentist appointment next Wednesday at 3pm" — the date must match `memory_topic_time`, do not invent other dates
 5. **Preference topic handling**:
-   - Preference topics must be marked with the `preference:` prefix
-   - `preference_setup` type: Design dialogue that lets the user reveal preferences
-   - `preference_recall` type: Design dialogue that lets the assistant apply remembered preferences
-   - Example: `"preference: Discuss music preferences, let the user reveal their favorite music genre"`
+   - `preference_setup` type must use the `preference_setup:` prefix
+   - `preference_recall` type must use the `preference_recall:` prefix
+   - `preference_update` type must use the `preference_update:` prefix
 6. **Procedural memory topic handling**:
-   - Procedural memory topics must be marked with the `procedural:` prefix
+   - `procedural_setup` type must use the `procedural_setup:` prefix
    - `procedural_setup` type: Design dialogue that lets the user teach the assistant an operational procedure/workflow
-   - `procedural_recall` type: **Must generate two consecutive stages** (implicit trigger + feedback)
-     - **Stage 1** (`procedural_implicit:` prefix): The user naturally enters the scenario and must **not mention the previously taught workflow**
-     - **Stage 2** (`procedural:` prefix): If the assistant proactively executed the workflow, the user acknowledges it; otherwise the user reminds the assistant about the taught workflow
-   - Example:
-     - Stage 1: `"procedural_implicit: After work, naturally ask the assistant to navigate home"`
-     - Stage 2: `"procedural: Give feedback based on whether the assistant proactively executed the after-work routine"`
+   - `procedural_recall` type must use `procedural_recall_explicit:` or `procedural_recall_implicit:`
+     - **Stage 1** (`procedural_recall_implicit:` prefix): The user naturally enters the scenario and must **not mention the previously taught workflow**
+     - **Stage 2** (`procedural_recall_explicit:` prefix): If needed, the user explicitly asks the assistant to execute the taught workflow
+7. **Reasoning / avoidance topic handling**:
+   - `reasoning_recall` type must use the `reasoning_recall:` prefix
+   - `avoidance` type must use the `avoidance:` prefix
 
 ## Final Output Format
 
@@ -40,16 +39,16 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
       "user_description": "You ask Mibi to navigate to the office"
     }},
     {{
-      "description": "pre_memories: Provide airport pickup information, including time, flight, and who to pick up",
-      "user_description": "pre_memories: You mention to Mibi that you need to pick up your daughter at Pudong Airport on a certain day, and ask it to remember"
+      "description": "schedule_setup: Provide airport pickup information, including time, flight, and who to pick up",
+      "user_description": "schedule_setup: You mention to Mibi that you need to pick up your daughter at Pudong Airport on a certain day, and ask it to remember"
     }},
     {{
       "description": "Chat about sports: Discuss recent NBA events",
       "user_description": "You chat with Mibi about recent NBA events"
     }},
     {{
-      "description": "preference: Play relaxing music, let the user reveal music preferences",
-      "user_description": "preference: You tell Mibi what kind of music you like"
+      "description": "preference_setup: Play relaxing music, let the user reveal music preferences",
+      "user_description": "preference_setup: You tell Mibi what kind of music you like"
     }},
     {{
       "description": "Trip is nearly over, provide arrival reminder and parking guidance",
@@ -66,13 +65,13 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 
 **user_description writing rules**:
 - Must use "you" to refer to the user, "Mibi" to refer to the assistant
-- If there is a prefix (pre_memories: / preference: / procedural: / procedural_implicit: etc.), user_description must also retain the same prefix
+- If there is a prefix (schedule_setup: / preference: / procedural: / procedural_implicit: etc.), user_description must also retain the same prefix
 
 Notes:
 - **No need to output the topics field** — topics have been determined by the upstream selector
-- Memory topics must use the `pre_memories:` prefix
+- Memory topics must use the `schedule_setup:` prefix
 - Preference topics must use the `preference:` prefix
-- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `pre_memories:`, `preference:`, `preference_recall:`, `procedural:`, `procedural_implicit:`, `memory_update:`, `memory_update_verify:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
+- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `schedule_setup:`, `preference_setup:`, `preference_recall:`, `preference_update:`, `procedural_setup:`, `procedural_recall_explicit:`, `procedural_recall_implicit:`, `procedural_update:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
 - Only use double quotes in JSON
 - Do not output ```json ``` code block markers
 - Do not output explanatory text, only output JSON

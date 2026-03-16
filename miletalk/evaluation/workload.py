@@ -128,11 +128,21 @@ class WorkloadScriptEntry(BaseModel):
 class WorkloadConfig(BaseModel):
     """生成 workload 时的配置快照"""
     number_of_groups: int = 0
+    session_count: int = 0
+    day_count: int = 0
+    schedule_layout: str = "legacy-flat"
+    memory_count: int = 0
+    navigation_count: int = 0
     memory_ratio: float = 0.0
     navigation_ratio: float = 0.0
     avoidance_ratio: float = 0.0
     preference_reasoning_ratio: float = 0.0
     insert_range: List[int] = Field(default_factory=lambda: [1, 2])
+    gap_range: List[int] = Field(default_factory=lambda: [0, 5])
+    memory_gap_day_range: List[int] = Field(default_factory=lambda: [0, 5])
+    workday_optional_range: List[int] = Field(default_factory=lambda: [0, 2])
+    weekend_optional_range: List[int] = Field(default_factory=lambda: [0, 2])
+    calendar_anchor_date: str = ""
     topic_counts: Dict[str, int] = Field(default_factory=dict)
     model_config = ConfigDict(extra="forbid")
 

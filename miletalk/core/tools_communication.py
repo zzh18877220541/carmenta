@@ -386,7 +386,7 @@ def order_takeout(
     item_name: str,
     quantity: int = 1,
     merchant: Optional[str] = None,
-    options: Optional[Dict[str, Any]] = None,
+    remark: Optional[str] = None,
     delivery_address: Optional[str] = None,
     scheduled_time: Optional[str] = None,
     provider: str = "meituan",
@@ -401,7 +401,7 @@ def order_takeout(
         item_name: 商品名称，如"黑糖珍珠奶茶"
         quantity: 数量，默认 1
         merchant: 商家名称（可选）
-        options: 商品选项，如甜度、冰度、加料等
+        remark: 订单备注，如"不要辣"、"少冰三分糖"、"多放醋"等用户特殊要求
         delivery_address: 配送地址（可选）
         scheduled_time: 预约送达时间（可选）
         provider: 平台提供方，当前仅支持 meituan
@@ -411,6 +411,7 @@ def order_takeout(
     """
     item_name = _normalize_text(item_name)
     merchant = _normalize_text(merchant) or None
+    remark = _normalize_text(remark) or None
     delivery_address = _normalize_text(delivery_address) or None
     scheduled_time = _normalize_text(scheduled_time) or None
     provider = _normalize_text(provider) or "meituan"
@@ -427,12 +428,6 @@ def order_takeout(
         return _error_response("配送地址不能为空", field="delivery_address")
     if scheduled_time is not None and not scheduled_time:
         return _error_response("预约时间不能为空", field="scheduled_time")
-    if options is not None and not isinstance(options, dict):
-        return _error_response(
-            "options 必须是对象字典",
-            field="options",
-            value=options,
-        )
     if provider != "meituan":
         return _error_response(
             "当前仅支持 meituan 作为 provider",
@@ -450,8 +445,8 @@ def order_takeout(
     }
     if merchant:
         order_payload["merchant"] = merchant
-    if options:
-        order_payload["options"] = options
+    if remark:
+        order_payload["remark"] = remark
     if delivery_address:
         order_payload["delivery_address"] = delivery_address
     if scheduled_time:

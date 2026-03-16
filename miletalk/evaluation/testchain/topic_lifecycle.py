@@ -160,7 +160,7 @@ class ProceduralTopicManager:
     def build_topic_for_stage(
         self,
         topic_id: str,
-        stage: Literal["setup", "recall", "update", "verify"],
+        stage: Literal["setup", "recall", "implicit_recall", "update", "verify"],
         *,
         old_value_summary: str = "",
     ) -> Optional[ProceduralTopic | ProceduralRecallTopic | ProceduralUpdateTopic | ProceduralVerifyTopic]:
@@ -170,6 +170,12 @@ class ProceduralTopicManager:
         if stage == "setup":
             return topic
         if stage == "recall":
+            return topic.linked_recall_topic[0] if topic.linked_recall_topic else topic
+        if stage == "implicit_recall":
+            for recall_topic in topic.linked_recall_topic:
+                topic_type = getattr(recall_topic, "topic_type", None)
+                if getattr(topic_type, "value", topic_type) == "procedural_recall_implicit":
+                    return recall_topic
             return topic.linked_recall_topic[0] if topic.linked_recall_topic else topic
         if stage == "update" and getattr(topic, "is_updatable", True):
             desc = f"【流程更新】用户告诉助手「{topic.name}」的操作流程发生了变更，需要更新。"

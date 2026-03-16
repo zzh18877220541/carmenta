@@ -50,6 +50,23 @@ SPEC_KIND_LABELS = {
     "navigation": "导航回忆",
 }
 
+DAY_TYPE_LABELS = {
+    "workday": "Workday",
+    "weekend": "Weekend",
+}
+
+SLOT_TAG_LABELS = {
+    "first_session": "首次对话",
+    "workday_school_dropoff": "送孩子上学",
+    "workday_commute_outbound": "上班通勤",
+    "workday_optional_day": "白天可选",
+    "workday_school_pickup": "接孩子放学",
+    "workday_commute_return": "下班回家",
+    "workday_optional_night": "夜间可选",
+    "weekend_optional_day": "周末白天",
+    "weekend_optional_evening": "周末晚上",
+}
+
 
 def _esc(text: Any) -> str:
     return escape(str(text)) if text else ""
@@ -61,6 +78,26 @@ def _badge(text: str, color: str) -> str:
         f'font-size:12px;font-weight:600;color:#fff;background:{color}">'
         f'{_esc(text)}</span>'
     )
+
+
+def _template_context(script_json: Dict[str, Any]) -> Dict[str, Any]:
+    return (script_json.get("schedule", {}) or {}).get("template_context", {}) or {}
+
+
+def _template_brief(ctx: Dict[str, Any]) -> str:
+    if not ctx:
+        return ""
+    day_index = int(ctx.get("day_index", 0) or 0)
+    day_type = DAY_TYPE_LABELS.get(ctx.get("day_type", ""), ctx.get("day_type", ""))
+    slot_tag = SLOT_TAG_LABELS.get(ctx.get("slot_tag", ""), ctx.get("slot_tag", ""))
+    parts = []
+    if day_index:
+        parts.append(f"D{day_index:02d}")
+    if day_type:
+        parts.append(day_type)
+    if slot_tag:
+        parts.append(slot_tag)
+    return " / ".join(parts)
 
 
 def _render_spec_preview_cli(spec: dict) -> str:
@@ -221,6 +258,24 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
     answer_counts = {k: len(v) for k, v in answers.items() if isinstance(v, list)}
     total_answers = sum(answer_counts.values())
     total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
+    template_scripts = []
+    day_groups: Dict[int, List[Dict[str, Any]]] = {}
+    slot_counts: Dict[str, int] = {}
+    day_type_counts: Dict[str, int] = {}
+    for entry in scripts:
+        sj = entry.get("script_json", {})
+        ctx = _template_context(sj)
+        if not ctx:
+            continue
+        template_scripts.append(entry)
+        day_index = int(ctx.get("day_index", 0) or 0)
+        day_groups.setdefault(day_index, []).append(entry)
+        slot_tag = ctx.get("slot_tag", "")
+        day_type = ctx.get("day_type", "")
+        if slot_tag:
+            slot_counts[slot_tag] = slot_counts.get(slot_tag, 0) + 1
+        if day_type:
+            day_type_counts[day_type] = day_type_counts.get(day_type, 0) + 1
 
     parts: List[str] = []
 
@@ -275,6 +330,7 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
     # ==================== Overview Stats ====================
     parts.append('<h2>概览</h2><div class="stats-grid">')
     stats = [
+        (str(config.get("day_count", 0) or len(day_groups)), "Days"),
         (str(len(scripts)), "Scripts"),
         (str(len(test_cases)), "Test Cases"),
         (str(len(answer_specs)), "Answer Specs"),
@@ -296,7 +352,12 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
         ("语言", meta.get("language", "")),
         ("描述", meta.get("description", "")),
         ("随机种子", meta.get("seed", "未设置")),
-        ("会话数", config.get("number_of_groups", "")),
+        ("布局", config.get("schedule_layout", "")),
+        ("天数", config.get("day_count", "")),
+        ("会话数", config.get("session_count", "") or config.get("number_of_groups", "")),
+        ("Memory 组数", config.get("memory_count", "")),
+        ("Navigation 数", config.get("navigation_count", "")),
+        ("Memory Gap(day)", config.get("memory_gap_day_range", "")),
         ("Memory 比例", config.get("memory_ratio", "")),
         ("Navigation 比例", config.get("navigation_ratio", "")),
         ("Avoidance 比例", config.get("avoidance_ratio", "")),
@@ -344,6 +405,96 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             parts.append(f'<tr><td><b>{cap}</b></td><td>{CAPABILITY_LABELS.get(cap, "")}</td><td>{cap_counts[cap]}</td></tr>')
         parts.append('</table></div>')
 
+    if day_groups:
+        parts.append('<h2>模板调度视图</h2>')
+        parts.append('<div class="card"><table>')
+        parts.append('<tr><th>维度</th><th>统计</th></tr>')
+        day_summary = ", ".join(
+            f"{DAY_TYPE_LABELS.get(k, k)}={v}" for k, v in sorted(day_type_counts.items())
+        )
+        slot_summary = ", ".join(
+            f"{SLOT_TAG_LABELS.get(k, k)}={v}" for k, v in sorted(slot_counts.items())
+        )
+        parts.append(f'<tr><th style="width:160px">工作日/周末</th><td>{_esc(day_summary)}</td></tr>')
+        parts.append(f'<tr><th style="width:160px">Slot 分布</th><td>{_esc(slot_summary)}</td></tr>')
+        parts.append('</table></div>')
+
+        for day_index in sorted(day_groups):
+            entries = sorted(day_groups[day_index], key=lambda e: e.get("session_id", 0))
+            ctx = _template_context(entries[0].get("script_json", {}))
+            calendar_date = ctx.get("calendar_date", "")
+            day_type = DAY_TYPE_LABELS.get(ctx.get("day_type", ""), ctx.get("day_type", ""))
+            parts.append(
+                f'<details><summary>Day {day_index:02d} | {_esc(day_type)} | {_esc(calendar_date)} '
+                f'({len(entries)} sessions)</summary>'
+            )
+            for entry in entries:
+                sid = entry.get("session_id", "?")
+                sj = entry.get("script_json", {})
+                sched = sj.get("schedule", {})
+                slot_ctx = _template_context(sj)
+                slot_tag = slot_ctx.get("slot_tag", "")
+                scenario_name = sched.get("scenario", {}).get("name", "?")
+                schedule_type = sched.get("schedule_type", "?")
+                extra = ""
+                if schedule_type == "pre":
+                    extra = f' gap_days={_esc(sched.get("gap_days", ""))}'
+                elif schedule_type == "navigation":
+                    extra = f' min_days_before={_esc(sched.get("scenario", {}).get("min_days_before", ""))}'
+                parts.append(
+                    f'<div class="stage"><b>#{sid}</b> {_esc(schedule_type)} · {_esc(scenario_name)} '
+                    f'<span class="meta">[{_esc(SLOT_TAG_LABELS.get(slot_tag, slot_tag))}]{extra}</span></div>'
+                )
+            parts.append('</details>')
+
+    if test_cases and day_groups:
+        session_index = {
+            entry.get("session_id"): entry.get("script_json", {})
+            for entry in scripts
+        }
+        spec_by_test_id = {
+            spec.get("test_id", ""): spec
+            for spec in answer_specs
+            if spec.get("test_id", "")
+        }
+        relation_rows: List[str] = []
+        for tc in test_cases:
+            primary_case = tc.get("primary_case_type", "")
+            trigger_sid = tc.get("trigger_session_id")
+            support_sids = sorted(tc.get("supporting_session_ids", []))
+            trigger_ctx = _template_context(session_index.get(trigger_sid, {}))
+            if primary_case == "schedule_recall" and support_sids and trigger_ctx:
+                pre_sid = support_sids[0]
+                pre_ctx = _template_context(session_index.get(pre_sid, {}))
+                if pre_ctx:
+                    relation_rows.append(
+                        "<tr>"
+                        f"<td>schedule_recall</td>"
+                        f"<td><a href=\"#script-{pre_sid}\" style=\"color:var(--accent)\">#{pre_sid}</a></td>"
+                        f"<td>{_esc(_template_brief(pre_ctx))}</td>"
+                        f"<td><a href=\"#script-{trigger_sid}\" style=\"color:var(--accent)\">#{trigger_sid}</a></td>"
+                        f"<td>{_esc(_template_brief(trigger_ctx))}</td>"
+                        f"<td>{int(trigger_ctx.get('day_index', 0) or 0) - int(pre_ctx.get('day_index', 0) or 0)}</td>"
+                        "</tr>"
+                    )
+            elif primary_case == "navigation_recall" and trigger_ctx:
+                spec = spec_by_test_id.get(tc.get("test_id", ""))
+                relation_rows.append(
+                    "<tr>"
+                    f"<td>navigation_recall</td>"
+                    f"<td>-</td>"
+                    f"<td>-</td>"
+                    f"<td><a href=\"#script-{trigger_sid}\" style=\"color:var(--accent)\">#{trigger_sid}</a></td>"
+                    f"<td>{_esc(_template_brief(trigger_ctx))}</td>"
+                    f"<td>{_esc((spec or {}).get('user_time_expression', ''))}</td>"
+                    "</tr>"
+                )
+        if relation_rows:
+            parts.append('<h2>跨天关系</h2><div class="card"><table>')
+            parts.append('<tr><th>类型</th><th>Setup</th><th>Setup Day</th><th>Trigger</th><th>Trigger Day</th><th>关系</th></tr>')
+            parts.extend(relation_rows)
+            parts.append('</table></div>')
+
     if test_cases:
         parts.append(f'<h2>Test Cases ({len(test_cases)})</h2><div class="card"><table>')
         parts.append('<tr><th>Test ID</th><th>Primary Case</th><th>Trigger Session</th><th>Supporting Sessions</th><th>Topic Refs</th></tr>')
@@ -369,7 +520,8 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
         CASE_TYPE_COLORS = {
             "preference_recall": "#8b5cf6",
             "preference_update": "#a855f7",
-            "procedural_recall": "#06b6d4",
+            "procedural_recall_explicit": "#06b6d4",
+            "procedural_recall_implicit": "#0e7490",
             "procedural_update": "#0891b2",
             "schedule_recall": "#3b82f6",
             "navigation_recall": "#10b981",
@@ -384,6 +536,9 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             scenario_name = sched.get("scenario", {}).get("name", "?")
             short = scenario_name[:18] + ".." if len(str(scenario_name)) > 20 else scenario_name
             type_label, _ = SCHEDULE_TYPE_LABELS.get(st, (st, "#6b7280"))
+            template_label = _template_brief(_template_context(sj))
+            if template_label:
+                return f"#{sid} {type_label} · {short} · {template_label}"
             return f"#{sid} {type_label} · {short}"
 
         parts.append(f'<h2>Test Chain 链路视图</h2>')
@@ -440,6 +595,7 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
         start_time = sched.get("start_time", "")
         end_time = sched.get("end_time", "")
         mem_time = sched.get("memory_topic_time", "")
+        template_label = _template_brief(_template_context(sj))
 
         label, color = SCHEDULE_TYPE_LABELS.get(st, (st, "#6b7280"))
         cap = cm.get("primary_capability", "")
@@ -458,6 +614,8 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             parts.append(f' | 记忆事件: {_esc(mem_time[:16])}')
         if origin:
             parts.append(f' | 起点: {_esc(origin)}')
+        if template_label:
+            parts.append(f' | 模板: {_esc(template_label)}')
         parts.append('</p>')
 
         if scenario.get("description"):
@@ -494,12 +652,16 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             "correct": "时间正确",
             "expected_super_category": "期望超类别",
             "sub_preference_ids": "子偏好 IDs",
+            "gap_days": "跨天间隔",
         }
         extra_rows = []
         for key, label in sched_keys.items():
             val = sched.get(key)
             if val is not None and val != "" and val != []:
                 extra_rows.append((label, val))
+        scenario_min_days = (sched.get("scenario") or {}).get("min_days_before")
+        if scenario_min_days not in (None, "", 0):
+            extra_rows.append(("最小回溯天数", scenario_min_days))
         if extra_rows:
             parts.append('<details><summary>Schedule 详情</summary><table>')
             for label, val in extra_rows:
@@ -686,6 +848,22 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
     total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
     answer_total = sum(len(v) for v in answers.values() if isinstance(v, list))
     answer_specs = data.get("answer_specs", []) or []
+    day_groups: Dict[int, List[Dict[str, Any]]] = {}
+    slot_counts: Dict[str, int] = {}
+    day_type_counts: Dict[str, int] = {}
+
+    for entry in scripts:
+        ctx = _template_context(entry.get("script_json", {}))
+        if not ctx:
+            continue
+        day_index = int(ctx.get("day_index", 0) or 0)
+        day_groups.setdefault(day_index, []).append(entry)
+        slot_tag = ctx.get("slot_tag", "")
+        day_type = ctx.get("day_type", "")
+        if slot_tag:
+            slot_counts[slot_tag] = slot_counts.get(slot_tag, 0) + 1
+        if day_type:
+            day_type_counts[day_type] = day_type_counts.get(day_type, 0) + 1
 
     print(f"\n{'='*60}")
     print(f"  WORKLOAD SUMMARY")
@@ -708,6 +886,12 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         f"Answer Specs: {len(answer_specs)}  |  Ground Truth: {answer_total}  |  "
         f"Nav Facts: {len(nav_facts)}  |  Fixtures: {total_fixtures}"
     )
+    if day_groups:
+        print(
+            f"  Days: {config.get('day_count', len(day_groups))}  |  "
+            f"Workdays: {day_type_counts.get('workday', 0)}  |  "
+            f"Weekends: {day_type_counts.get('weekend', 0)}"
+        )
     print()
 
     type_counts: Dict[str, int] = {}
@@ -736,6 +920,18 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
             label = _CLI_CAPABILITY_LABELS.get(cap, cap)
             print(f"    {cap} {label:<16s} {cap_counts[cap]:>3d}")
 
+    if day_groups:
+        print()
+        print("  模板调度分布:")
+        if day_type_counts:
+            day_summary = "  ".join(
+                f"{DAY_TYPE_LABELS.get(k, k)}={v}" for k, v in sorted(day_type_counts.items())
+            )
+            print(f"    Day Types: {day_summary}")
+        if slot_counts:
+            for slot_tag in sorted(slot_counts):
+                print(f"    {SLOT_TAG_LABELS.get(slot_tag, slot_tag):<20s} {slot_counts[slot_tag]:>3d}")
+
     if answers:
         print()
         print("  Ground Truth 分布:")
@@ -756,6 +952,9 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         name = sched.get("scenario", {}).get("name", "?")
         short = name[:20] + ".." if len(str(name)) > 22 else name
         type_label = _CLI_SCHEDULE_LABELS.get(st, st)
+        template_label = _template_brief(_template_context(sj))
+        if template_label:
+            return f"#{sid} {type_label}/{short} [{template_label}]"
         return f"#{sid} {type_label}/{short}"
 
     # 构建 test_id -> spec 查找表（供 chain 视图内联展示）
@@ -824,11 +1023,14 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         stages = sj.get("stages", [])
         topics = sj.get("topics", [])
         label = _CLI_SCHEDULE_LABELS.get(st, st)
+        template_label = _template_brief(_template_context(sj))
 
         scenario_short = scenario[:20] + ".." if len(str(scenario)) > 22 else scenario
         topics_str = ", ".join(topics[:3])
         if len(topics) > 3:
             topics_str += f" +{len(topics)-3}"
+        if template_label:
+            topics_str = f"[{template_label}] {topics_str}".strip()
 
         print(f"  {sid:<4} {label:<18s} {scenario_short:<22s} {cap:<4s} {len(stages):<7d} {topics_str}")
 

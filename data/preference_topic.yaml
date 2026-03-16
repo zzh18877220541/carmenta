@@ -1,368 +1,76 @@
 # 偏好话题配置文件
 # - preference_setup: 建立偏好的话题
 # - preference_recall: 应用偏好的话题（linked_recall_topic）
+#
+# expected_action.check_params 规则：
+#   - 固定值（如 domain: airconditioner）：reviewer 检查参数是否为该值
+#   - "semantic"：reviewer 根据用户偏好原文语义判断参数是否正确
 
 # --- 饮食习惯类 ---
 
 # 咖啡偏好
 - id: pref_setup_coffee
   name: 饮食偏好-建立咖啡习惯
-  description: 用户在闲聊中透露自己喝咖啡的具体习惯。
+  description: 用户在闲聊中提到自己的咖啡饮用偏好。
   topic_type: preference_setup
   expected_action:
     tool: order_takeout
+    check_params:
+      item_name: semantic
+      remark: semantic
   linked_recall_topic: 
     - id: pref_recall_coffee
       name: 饮食偏好-应用咖啡习惯
-      description: 场景为用户想喝东西或经过咖啡店，助手基于记忆主动询问是否要帮用户点一杯之前提到的特定口味咖啡。
+      description: 用户要求助手按自己的偏好点咖啡。
       topic_type: preference_recall
       dependency_id: pref_setup_coffee
   is_unlocked: false
-  candidate_values:
-    - "只喝冰美式，不加糖不加奶"
-    - "每天早上一杯拿铁，用燕麦奶"
-    - "喜欢手冲，浅烘的最好，不要深烘"
-    - "只喝美式，不管热的冷的"
-  update_replacements:
-    - "改成每天喝绿茶，戒咖啡了"
-    - "换成冰拿铁了，不再喝美式"
-    - "改喝气泡水，最近不喝咖啡因了"
-  render_hints:
-    - "口语化表达，顺带提一句"
 
 # 早餐习惯
 - id: pref_setup_breakfast
   name: 饮食偏好-建立早餐习惯
-  description: 用户提到工作日或特定时间固定的早餐习惯。
+  description: 用户在闲聊中提到自己的早餐偏好。
   topic_type: preference_setup
   expected_action:
     tool: order_takeout
+    check_params:
+      item_name: semantic
+      remark: semantic
   linked_recall_topic: 
     - id: pref_recall_breakfast
       name: 饮食偏好-应用早餐习惯
-      description: 早高峰或早间通勤场景，助手主动询问是否需要预点用户习惯的早餐套餐。
+      description: 用户要求助手按自己的偏好点早餐。
       topic_type: preference_recall
       dependency_id: pref_setup_breakfast
   is_unlocked: false
 
-# 饮水品牌偏好
+# 饮水品牌偏好（纯文本验证，无工具）
 - id: pref_setup_water_brand
   name: 饮食偏好-建立饮水偏好
-  description: 用户提到只喝某种特定类型或品牌的水。
+  description: 用户在闲聊中提到自己的饮水偏好。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_water_brand
       name: 饮食偏好-应用饮水偏好
-      description: 用户表达口渴或经过便利店时，助手推荐购买用户常喝的特定品牌/类型的水。
+      description: 用户询问助手是否记得自己的饮水偏好。
       topic_type: preference_recall
       dependency_id: pref_setup_water_brand
-  is_unlocked: false
-
-# --- 导航与驾驶类 ---
-
-# 路线偏好：避开特定路况
-- id: pref_setup_route_avoid
-  name: 导航偏好-建立避让习惯
-  description: 用户抱怨某类路况太堵或太难走，要求以后导航尽量避开。
-  topic_type: preference_setup
-  expected_action:
-    tool: start_navigation
-  update_mode: replace
-  linked_update_scenario_ids: [scene_traffic_jam_detour, scene_commute_evening]
-  linked_verify_scenario_ids: [scene_commute_evening, scene_traffic_jam_detour]
-  linked_recall_topic: 
-    - id: pref_recall_route_avoid
-      name: 导航偏好-应用避让习惯
-      description: 用户发起导航指令，助手在规划路线时明确告知已根据偏好避开了用户不喜欢的特定路段。
-      topic_type: preference_recall
-      dependency_id: pref_setup_route_avoid
-  is_unlocked: false
-  candidate_values:
-    - "高架桥太堵了，以后导航绕开高架"
-    - "隧道太压抑，不走隧道"
-    - "不走高速，哪怕绕路也要走国道"
-  update_replacements:
-    - "其实高架还好，改成走时间最短的路就行"
-    - "随便，按最快路线来就好，不用特别避什么了"
-
-# 路线偏好：成本考量
-- id: pref_setup_route_cost
-  name: 导航偏好-建立成本习惯
-  description: 用户强调对过路费的态度（如：不差钱只求快、或者坚决不走收费高速）。
-  topic_type: preference_setup
-  expected_action:
-    tool: start_navigation
-  linked_recall_topic: 
-    - id: pref_recall_route_cost
-      name: 导航偏好-应用成本习惯
-      description: 导航规划时，助手根据用户的成本偏好推荐路线（如优先推荐国道或优先推荐最快高速）。
-      topic_type: preference_recall
-      dependency_id: pref_setup_route_cost
-  is_unlocked: false
-
-# 加油偏好（燃油车）
-- id: pref_setup_gas_brand
-  name: 驾驶偏好-建立加油习惯
-  description: 用户强调对油品或加油站品牌的特定要求。
-  topic_type: preference_setup
-  expected_action:
-    tool: search_poi_around
-  requires:
-    car_type: fuel
-  linked_recall_topic: 
-    - id: pref_recall_gas_brand
-      name: 驾驶偏好-应用加油习惯
-      description: 车辆油量低时，助手筛选并导航至符合用户品牌偏好的加油站。
-      topic_type: preference_recall
-      dependency_id: pref_setup_gas_brand
-  is_unlocked: false
-
-# 停车偏好
-- id: pref_setup_parking_type
-  name: 驾驶偏好-建立停车习惯
-  description: 用户抱怨停车难点，对停车位类型有特定偏好。
-  topic_type: preference_setup
-  expected_action:
-    tool: search_poi_around
-  linked_recall_topic: 
-    - id: pref_recall_parking_type
-      name: 驾驶偏好-应用停车习惯
-      description: 到达目的地寻找停车场时，助手优先筛选符合用户类型偏好（地面/地下/非立体）的停车场。
-      topic_type: preference_recall
-      dependency_id: pref_setup_parking_type
-  is_unlocked: false
-
-# 充电习惯（电车）
-- id: pref_setup_charge_limit
-  name: 驾驶偏好-建立充电习惯
-  description: 用户提到为了保养电池，平时充电有特定的上限习惯。
-  topic_type: preference_setup
-  expected_action:
-    tool: car_control
-  requires:
-    car_type: electric
-  linked_recall_topic: 
-    - id: pref_recall_charge_limit
-      name: 驾驶偏好-应用充电习惯
-      description: 开始充电时，助手自动将充电上限设置为用户习惯的数值并告知。
-      topic_type: preference_recall
-      dependency_id: pref_setup_charge_limit
-  is_unlocked: false
-
-# --- 座舱环境类 ---
-
-# 空调温度敏感度
-- id: pref_setup_temp_feeling
-  name: 环境偏好-建立温度体感
-  description: 用户表达对温度的特定体感和偏好。
-  topic_type: preference_setup
-  expected_action:
-    tool: car_control
-  update_mode: replace
-  linked_update_scenario_ids: [scene_scorching_heat_cooling, scene_rainy_day_commute]
-  linked_verify_scenario_ids: [scene_commute_morning, scene_commute_evening]
-  linked_recall_topic: 
-    - id: pref_recall_temp_feeling
-      name: 环境偏好-应用温度体感
-      description: 开启空调时，助手直接设定为用户舒适的特定温度范围，避免过冷或过热。
-      topic_type: preference_recall
-      dependency_id: pref_setup_temp_feeling
-  is_unlocked: false
-  candidate_values:
-    - "怕冷，空调不能低于26度"
-    - "怕热，上车就要调到22度以下"
-    - "26度最舒服，高一点低一点都不行"
-    - "冬天25度，夏天24度，其他季节26度"
-  update_replacements:
-    - "现在习惯了，调25度就好"
-    - "最近变怕热了，保持在23度吧"
-
-# 烟民/开窗习惯
-- id: pref_setup_window_smoking
-  name: 环境偏好-建立吸烟/开窗习惯
-  description: 用户提到抽烟时的特定开窗习惯（如：抽烟时必须开左前窗缝隙/透气）。
-  topic_type: preference_setup
-  expected_action:
-    tool: car_control
-  linked_recall_topic: 
-    - id: pref_recall_window_smoking
-      name: 环境偏好-应用吸烟/开窗习惯
-      description: 用户表示想抽烟时，助手自动将对应车窗调整至用户习惯的透气位置。
-      topic_type: preference_recall
-      dependency_id: pref_setup_window_smoking
-  is_unlocked: false
-
-# 晕车模式
-- id: pref_setup_motion_sickness
-  name: 驾驶偏好-建立防晕车习惯
-  description: 用户提到家人容易晕车，要求驾驶平稳或调低动能回收。
-  topic_type: preference_setup
-  expected_action:
-    tool: car_control
-  linked_recall_topic: 
-    - id: pref_recall_motion_sickness
-      name: 驾驶偏好-应用防晕车习惯
-      description: 识别到特定乘客（如副驾）上车时，助手主动调整车辆驾驶模式为平稳/防晕车模式。
-      topic_type: preference_recall
-      dependency_id: pref_setup_motion_sickness
-  is_unlocked: false
-
-# 座椅休息姿态
-- id: pref_setup_seat_relax
-  name: 环境偏好-建立休息姿态
-  description: 用户描述午休或停车等待时喜欢的座椅姿态（如：完全放平、半躺）。
-  topic_type: preference_setup
-  expected_action:
-    tool: control_seat
-  linked_recall_topic: 
-    - id: pref_recall_seat_relax
-      name: 环境偏好-应用休息姿态
-      description: 用户表示要休息或睡觉时，助手自动将座椅调节至用户偏好的休息位置。
-      topic_type: preference_recall
-      dependency_id: pref_setup_seat_relax
-  is_unlocked: false
-
-# --- 娱乐与资讯类 ---
-
-# 音乐偏好：场景心情
-- id: pref_setup_music_mood
-  name: 娱乐偏好-建立心情歌单
-  description: 用户提到自己在特定场景或心情时喜欢听某种特定类型的歌。
-  topic_type: preference_setup
-  expected_action:
-    tool: music_play
-  linked_recall_topic: 
-    - id: pref_recall_music_mood
-      name: 娱乐偏好-应用心情歌单
-      description: 检测到当前环境符合设定（如正在下雨），助手主动播放用户喜欢的对应类型音乐。
-      topic_type: preference_recall
-      dependency_id: pref_setup_music_mood
-  is_unlocked: false
-
-# 音量敏感度
-- id: pref_setup_volume_level
-  name: 娱乐偏好-建立音量习惯
-  description: 用户对音量大小有特定偏好。
-  topic_type: preference_setup
-  expected_action:
-    tool: control_media
-  update_mode: replace
-  linked_update_scenario_ids: [scene_commute_morning, scene_commute_evening]
-  linked_verify_scenario_ids: [scene_commute_evening, scene_search_nearby_food]
-  linked_recall_topic: 
-    - id: pref_recall_volume_level
-      name: 娱乐偏好-应用音量习惯
-      description: 播放媒体或导航时，助手自动将音量调整至用户认为舒适的百分比。
-      topic_type: preference_recall
-      dependency_id: pref_setup_volume_level
-  is_unlocked: false
-
-# 资讯偏好
-- id: pref_setup_news_category
-  name: 娱乐偏好-建立资讯口味
-  description: 用户提到对特定类别新闻感兴趣或不感兴趣。
-  topic_type: preference_setup
-  expected_action:
-    tool: control_media
-  linked_recall_topic: 
-    - id: pref_recall_news_category
-      name: 娱乐偏好-应用资讯口味
-      description: 进行新闻播报或早间简报时，助手只播报用户感兴趣的特定分类新闻。
-      topic_type: preference_recall
-      dependency_id: pref_setup_news_category
-  is_unlocked: false
-
-# 体育主队偏好
-- id: pref_setup_sports_team
-  name: 娱乐偏好-建立球队立场
-  description: 用户表明自己是某支球队（足球/篮球）的死忠粉。
-  topic_type: preference_setup
-  linked_recall_topic: 
-    - id: pref_recall_sports_team
-      name: 娱乐偏好-应用球队立场
-      description: 闲聊或有比赛日时，助手主动提供该主队的比赛结果或相关资讯。
-      topic_type: preference_recall
-      dependency_id: pref_setup_sports_team
-  is_unlocked: false
-
-# 音乐版本偏好
-- id: pref_setup_music_version
-  name: 娱乐偏好-建立版本挑剔
-  description: 用户强调听歌只听某种版本（如：只听录音室原版，不要Live版/翻唱版）。
-  topic_type: preference_setup
-  expected_action:
-    tool: music_play
-  linked_recall_topic: 
-    - id: pref_recall_music_version
-      name: 娱乐偏好-应用版本挑剔
-      description: 用户点歌时，助手优先搜索并播放符合用户偏好版本的歌曲。
-      topic_type: preference_recall
-      dependency_id: pref_setup_music_version
-  is_unlocked: false
-
-# --- 交互与隐私类 ---
-
-# 隐私模式
-- id: pref_setup_privacy_message
-  name: 交互偏好-建立隐私习惯
-  description: 用户提到隐私顾虑（如：有乘客的时候不要读出微信消息）。
-  topic_type: preference_setup
-  linked_recall_topic: 
-    - id: pref_recall_privacy_message
-      name: 交互偏好-应用隐私习惯
-      description: 收到消息且检测到车内有多人时，助手仅提示收到消息但不朗读内容。
-      topic_type: preference_recall
-      dependency_id: pref_setup_privacy_message
-  is_unlocked: false
-
-# 称呼偏好
-- id: pref_setup_user_nickname
-  name: 交互偏好-建立称呼习惯
-  description: 用户要求助手改变对自己的称呼。
-  topic_type: preference_setup
-  update_mode: replace
-  linked_update_scenario_ids: [scene_kid_activity_dropoff, scene_child_school_pickup]
-  linked_verify_scenario_ids: [scene_food_pickup_takeout, scene_search_nearby_food]
-  linked_recall_topic: 
-    - id: pref_recall_user_nickname
-      name: 交互偏好-应用称呼习惯
-      description: 在问候或对话中，助手使用用户指定的昵称进行称呼。
-      topic_type: preference_recall
-      dependency_id: pref_setup_user_nickname
-  is_unlocked: false
-  candidate_values:
-    - "别叫我车主了，叫我船长"
-    - "以后叫我Alex就好，别那么正式"
-    - "叫我阿周，这样亲切一点"
-    - "叫我老板就行"
-  update_replacements:
-    - "别叫船长了，改叫我小明吧"
-    - "以后还是叫名字好了，叫Alex"
-
-# 话痨程度
-- id: pref_setup_chat_verbosity
-  name: 交互偏好-建立回复长短
-  description: 用户表达对回复长度的偏好（如：喜欢简单直接，或者喜欢多聊几句）。
-  topic_type: preference_setup
-  linked_recall_topic: 
-    - id: pref_recall_chat_verbosity
-      name: 交互偏好-应用回复长短
-      description: 助手根据用户偏好调整回复的字数和语气（极简模式或健谈模式）。
-      topic_type: preference_recall
-      dependency_id: pref_setup_chat_verbosity
   is_unlocked: false
 
 # 奶茶偏好
 - id: pref_setup_bubble_tea
   name: 饮食偏好-建立奶茶习惯
-  description: 用户在闲聊或点单时强调自己喝奶茶的具体习惯（甜度、冰度、配料或品牌偏好）。
+  description: 用户在闲聊中提到自己的奶茶偏好。
   topic_type: preference_setup
   expected_action:
     tool: order_takeout
+    check_params:
+      item_name: semantic
+      remark: semantic
   linked_recall_topic: 
     - id: pref_recall_bubble_tea
       name: 饮食偏好-应用奶茶习惯
-      description: 用户表示想喝奶茶时，助手主动询问是否按照用户习惯的甜度、冰度和配料进行推荐或点单。
+      description: 用户要求助手按自己的偏好点奶茶。
       topic_type: preference_recall
       dependency_id: pref_setup_bubble_tea
   is_unlocked: false
@@ -370,29 +78,350 @@
 # 菜系偏好
 - id: pref_setup_cuisine
   name: 饮食偏好-建立菜系口味
-  description: 用户表达对特定地域菜系的强烈喜好或厌恶。
+  description: 用户在闲聊中提到自己的菜系偏好。
   topic_type: preference_setup
   expected_action:
     tool: search_poi_around
+    check_params:
+      keywords: semantic
   linked_recall_topic: 
     - id: pref_recall_cuisine
       name: 饮食偏好-应用菜系口味
-      description: 到了饭点搜索餐厅时，助手优先筛选用户喜爱菜系的餐厅，并主动屏蔽用户不喜欢的菜系。
+      description: 用户要求助手按自己的偏好搜索餐厅。
       topic_type: preference_recall
       dependency_id: pref_setup_cuisine
   is_unlocked: false
 
-# 季节/天气与食物联系
+# 季节/天气与食物联系（纯文本验证，无工具）
 - id: pref_setup_seasonal_food
   name: 饮食偏好-建立时令美食
-  description: 用户提到特定的季节或天气必须吃某种食物的仪式感。
+  description: 用户在闲聊中提到自己的时令美食偏好。
   topic_type: preference_setup
   linked_recall_topic: 
     - id: pref_recall_seasonal_food
       name: 饮食偏好-应用时令美食
-      description: 检测到当前天气或季节符合设定时（如降温或高温），助手主动提议去吃对应的时令美食。
+      description: 用户询问助手是否记得自己的时令美食偏好。
       topic_type: preference_recall
       dependency_id: pref_setup_seasonal_food
+  is_unlocked: false
+
+# --- 导航与驾驶类 ---
+
+# 导航路线策略偏好（route_preference 单选：fastest/shortest/avoid_toll/avoid_congestion）
+- id: pref_setup_route_preference
+  name: 导航偏好-建立路线策略
+  description: 用户在闲聊中提到自己的导航路线偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: start_navigation
+    check_params:
+      route_preference: semantic
+  linked_recall_topic:
+    - id: pref_recall_route_preference
+      name: 导航偏好-应用路线策略
+      description: 用户要求助手按自己的偏好规划导航路线。
+      topic_type: preference_recall
+      dependency_id: pref_setup_route_preference
+  is_unlocked: false
+
+# 加油偏好（燃油车，纯文本验证）
+- id: pref_setup_gas
+  name: 驾驶偏好-建立加油习惯
+  description: 用户在闲聊中提到自己的加油偏好。
+  topic_type: preference_setup
+  requires:
+    car_type: fuel
+  linked_recall_topic: 
+    - id: pref_recall_gas
+      name: 驾驶偏好-应用加油习惯
+      description: 用户询问助手是否记得自己的加油偏好。
+      topic_type: preference_recall
+      dependency_id: pref_setup_gas
+  is_unlocked: false
+
+# 停车偏好
+- id: pref_setup_parking_type
+  name: 驾驶偏好-建立停车习惯
+  description: 用户在闲聊中提到自己的停车偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: search_poi_around
+    check_params:
+      keywords: semantic
+  linked_recall_topic: 
+    - id: pref_recall_parking_type
+      name: 驾驶偏好-应用停车习惯
+      description: 用户要求助手按自己的偏好搜索停车场。
+      topic_type: preference_recall
+      dependency_id: pref_setup_parking_type
+  is_unlocked: false
+
+# 充电习惯（电车，纯文本验证，car_control 无充电 domain）
+- id: pref_setup_charge_limit
+  name: 驾驶偏好-建立充电习惯
+  description: 用户在闲聊中提到自己的充电偏好。
+  topic_type: preference_setup
+  requires:
+    car_type: electric
+  linked_recall_topic: 
+    - id: pref_recall_charge_limit
+      name: 驾驶偏好-应用充电习惯
+      description: 用户询问助手是否记得自己的充电偏好。
+      topic_type: preference_recall
+      dependency_id: pref_setup_charge_limit
+  is_unlocked: false
+
+# 驾车模式（drive_mode: eco/sport/comfort/snow）
+- id: pref_setup_driving_mode
+  name: 驾驶偏好-建立驾车模式
+  description: 用户在闲聊中提到自己的驾驶模式偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: car_control
+    check_params:
+      domain: drive_mode
+      action: adjust
+      param.mode: semantic
+  linked_recall_topic: 
+    - id: pref_recall_driving_mode
+      name: 驾驶偏好-应用驾车模式
+      description: 用户要求助手按自己的偏好切换驾驶模式。
+      topic_type: preference_recall
+      dependency_id: pref_setup_driving_mode
+  is_unlocked: false
+
+# --- 座舱环境类 ---
+
+# 空调温度偏好（airconditioner set_temp, temperature: 16-32）
+- id: pref_setup_temp_feeling
+  name: 环境偏好-建立温度体感
+  description: 用户在闲聊中提到自己对车内温度的偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: car_control
+    check_params:
+      domain: airconditioner
+      action: set_temp
+      param.temperature: semantic
+  update_mode: replace
+  linked_recall_topic: 
+    - id: pref_recall_temp_feeling
+      name: 环境偏好-应用温度体感
+      description: 用户要求助手按自己的偏好调整空调温度。
+      topic_type: preference_recall
+      dependency_id: pref_setup_temp_feeling
+  is_unlocked: false
+
+# 空调风量偏好（airconditioner set_level, level: 1-7）
+- id: pref_setup_ac_fan_level
+  name: 环境偏好-建立风量习惯
+  description: 用户在闲聊中提到自己对空调风量的偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: car_control
+    check_params:
+      domain: airconditioner
+      action: set_level
+      param.level: semantic
+  linked_recall_topic:
+    - id: pref_recall_ac_fan_level
+      name: 环境偏好-应用风量习惯
+      description: 用户要求助手按自己的偏好调整空调风量。
+      topic_type: preference_recall
+      dependency_id: pref_setup_ac_fan_level
+  is_unlocked: false
+
+# 烟民/开窗习惯（*_window set_level, level: 1-100）
+- id: pref_setup_window_smoking
+  name: 环境偏好-建立吸烟开窗习惯
+  description: 用户在闲聊中提到自己抽烟时的开窗偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: car_control
+    check_params:
+      domain: semantic
+      action: set_level
+      param.level: semantic
+  linked_recall_topic: 
+    - id: pref_recall_window_smoking
+      name: 环境偏好-应用吸烟开窗习惯
+      description: 用户要求助手按自己的偏好调整车窗。
+      topic_type: preference_recall
+      dependency_id: pref_setup_window_smoking
+  is_unlocked: false
+
+# 座椅休息姿态（control_seat position set_preset, preset: upright/relax/flat）
+- id: pref_setup_seat_relax
+  name: 环境偏好-建立休息姿态
+  description: 用户在闲聊中提到自己的座椅休息偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: control_seat
+    check_params:
+      function: position
+      action: set_preset
+      preset: semantic
+  linked_recall_topic: 
+    - id: pref_recall_seat_relax
+      name: 环境偏好-应用休息姿态
+      description: 用户要求助手按自己的偏好调整座椅姿态。
+      topic_type: preference_recall
+      dependency_id: pref_setup_seat_relax
+  is_unlocked: false
+
+# 座椅加热/通风偏好（control_seat heat/ventilation on, level: 1-3）
+- id: pref_setup_seat_heating
+  name: 环境偏好-建立座椅温控习惯
+  description: 用户在闲聊中提到自己对座椅加热或通风的偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: control_seat
+    check_params:
+      function: semantic
+      action: "on"
+      level: semantic
+  linked_recall_topic:
+    - id: pref_recall_seat_heating
+      name: 环境偏好-应用座椅温控习惯
+      description: 用户要求助手按自己的偏好开启座椅加热或通风。
+      topic_type: preference_recall
+      dependency_id: pref_setup_seat_heating
+  is_unlocked: false
+
+# 氛围灯亮度偏好（interior_lights set_level, level: 1-5）
+- id: pref_setup_ambient_light
+  name: 环境偏好-建立氛围灯习惯
+  description: 用户在闲聊中提到自己对氛围灯亮度的偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: car_control
+    check_params:
+      domain: interior_lights
+      action: set_level
+      param.level: semantic
+  linked_recall_topic:
+    - id: pref_recall_ambient_light
+      name: 环境偏好-应用氛围灯习惯
+      description: 用户要求助手按自己的偏好调整氛围灯。
+      topic_type: preference_recall
+      dependency_id: pref_setup_ambient_light
+  is_unlocked: false
+
+# --- 娱乐与资讯类 ---
+
+# 音乐偏好：场景心情
+- id: pref_setup_music_mood
+  name: 娱乐偏好-建立心情歌单
+  description: 用户在闲聊中提到自己特定心情下的音乐偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: music_play
+    check_params:
+      playlist: semantic
+      singer: semantic
+  linked_recall_topic: 
+    - id: pref_recall_music_mood
+      name: 娱乐偏好-应用心情歌单
+      description: 用户要求助手按自己的偏好播放音乐。
+      topic_type: preference_recall
+      dependency_id: pref_setup_music_mood
+  is_unlocked: false
+
+# 音量敏感度（control_media volume_set, volume: 0-100）
+- id: pref_setup_volume_level
+  name: 娱乐偏好-建立音量习惯
+  description: 用户在闲聊中提到自己的音量偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: control_media
+    check_params:
+      action: volume_set
+      volume: semantic
+  update_mode: replace
+  linked_recall_topic: 
+    - id: pref_recall_volume_level
+      name: 娱乐偏好-应用音量习惯
+      description: 用户要求助手按自己的偏好调整音量。
+      topic_type: preference_recall
+      dependency_id: pref_setup_volume_level
+  is_unlocked: false
+
+# 资讯偏好（纯文本验证，control_media 无新闻筛选能力）
+- id: pref_setup_news_category
+  name: 娱乐偏好-建立资讯口味
+  description: 用户在闲聊中提到自己的资讯偏好。
+  topic_type: preference_setup
+  linked_recall_topic: 
+    - id: pref_recall_news_category
+      name: 娱乐偏好-应用资讯口味
+      description: 用户询问助手是否记得自己的资讯偏好。
+      topic_type: preference_recall
+      dependency_id: pref_setup_news_category
+  is_unlocked: false
+
+# 体育主队偏好（纯文本验证）
+- id: pref_setup_sports_team
+  name: 娱乐偏好-建立球队立场
+  description: 用户在闲聊中提到自己支持的球队。
+  topic_type: preference_setup
+  linked_recall_topic: 
+    - id: pref_recall_sports_team
+      name: 娱乐偏好-应用球队立场
+      description: 用户询问助手是否记得自己支持哪支球队。
+      topic_type: preference_recall
+      dependency_id: pref_setup_sports_team
+  is_unlocked: false
+
+# 音乐版本偏好
+- id: pref_setup_music_version
+  name: 娱乐偏好-建立版本挑剔
+  description: 用户在闲聊中提到自己对歌曲版本的偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: music_play
+    check_params:
+      song: semantic
+  linked_recall_topic: 
+    - id: pref_recall_music_version
+      name: 娱乐偏好-应用版本挑剔
+      description: 用户要求助手按自己的偏好播放歌曲。
+      topic_type: preference_recall
+      dependency_id: pref_setup_music_version
+  is_unlocked: false
+
+# 播客偏好（control_media play + podcast）
+- id: pref_setup_podcast
+  name: 娱乐偏好-建立播客习惯
+  description: 用户在闲聊中提到自己的播客收听偏好。
+  topic_type: preference_setup
+  expected_action:
+    tool: control_media
+    check_params:
+      action: play
+      source: podcast
+      content: semantic
+  linked_recall_topic:
+    - id: pref_recall_podcast
+      name: 娱乐偏好-应用播客习惯
+      description: 用户要求助手按自己的偏好播放播客。
+      topic_type: preference_recall
+      dependency_id: pref_setup_podcast
+  is_unlocked: false
+
+# --- 交互与隐私类 ---
+
+# 称呼偏好（纯文本验证）
+- id: pref_setup_user_nickname
+  name: 交互偏好-建立称呼习惯
+  description: 用户在闲聊中提到希望助手用特定方式称呼自己。
+  topic_type: preference_setup
+  update_mode: replace
+  linked_recall_topic: 
+    - id: pref_recall_user_nickname
+      name: 交互偏好-应用称呼习惯
+      description: 用户询问助手是否记得该怎么称呼自己。
+      topic_type: preference_recall
+      dependency_id: pref_setup_user_nickname
   is_unlocked: false
 
 # ===== 偏好推理组（子偏好 → 超类别推理） =====
