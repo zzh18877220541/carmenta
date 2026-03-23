@@ -5,7 +5,7 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 ## Guidelines
 
 1. **Use pre-selected topics**: Topics have already been chosen by the upstream selector. You need to use these topics to build the conversation flow.
-2. **Define the task skeleton first, then incorporate topics**: The essence of a scenario is "completing a task". First, break down "completing this task" into several conversation stages based on `scenario.description`.
+2. **Define the task skeleton first, then incorporate topics**: Use scenario.origin (departure) and scenario.destination (destination) to determine the trip's start and end points. Then break down the task based on scenario.description. If the scenario includes conditions (weather/traffic/vehicle), weave them naturally into the scene. Do NOT invent new destinations or turn conditions into new tasks.
 3. **Task priority**: Casual chat must not interrupt task continuity.
 4. **Important**: This is a "memory trigger scenario", meaning the user has previously informed the assistant of certain information in past conversations (stored in `scenario.pre_memories`). You need to design a segment at the beginning of the conversation where the **assistant proactively asks about/confirms this memory information**.
    - Mark this segment with the `schedule_recall:` prefix in stages

@@ -5,9 +5,6 @@ MileTalk 评测统一入口
 子命令：
   build-workload              只生成冻结 workload（出题，自动输出 CLI 摘要 + HTML 报告）
   eval                        基于现成 workload 跑某个助手
-  live-eval                   在线生成 workload 并直接执行
-  resume                      从 checkpoint 继续当前 run
-  replay                      从 checkpoint 回退到指定 session/turn 并重跑
   batch-eval                  同一 workload 跑多个助手
   compare                     比较多个 run 结果
 
@@ -32,9 +29,6 @@ Benchmark 典型工作流：
 用法：
   python scripts/run_eval.py build-workload --profile production [-o]
   python scripts/run_eval.py eval --workload output/workloads/<id>/workload.json --assistant-type mem0
-  python scripts/run_eval.py live-eval --assistant-type carmenta
-  python scripts/run_eval.py resume --checkpoint output/runs/<id>/checkpoint.json
-  python scripts/run_eval.py replay --checkpoint output/runs/<id>/checkpoint.json --session 5 --turn 3
   python scripts/run_eval.py batch-eval --workload output/workloads/<id>/workload.json --assistants carmenta,mem0,letta
   python scripts/run_eval.py compare output/runs/run_a output/runs/run_b
 """
@@ -134,7 +128,7 @@ def _run_pipeline(*, assistant_type, assistant_config, output_manager,
                   workload_path=None, checkpoint_path=None, rewind_target=None,
                   workload_only=False, benchmark_profile_id=None,
                   run_mode=None, answer_bank_version=None):
-    """Core pipeline execution shared by eval / live-eval / resume / replay / build-workload."""
+    """Core pipeline execution shared by eval, batch-eval, and benchmark-replay."""
     import miletalk.config as cfg
     from miletalk.evaluation import generate_pipeline
 
@@ -322,104 +316,6 @@ def cmd_eval(args):
         output_manager=output_manager,
         workload_path=str(workload_path),
         run_mode="eval",
-    )
-
-
-# ============================================================
-# Subcommand: live-eval
-# ============================================================
-
-def cmd_live_eval(args):
-    """在线生成 workload 并直接执行。"""
-    import miletalk.config as cfg
-    from miletalk.presentation.output_manager import OutputManager
-
-    if args.profile:
-        _apply_profile(args.profile)
-
-    assistant_type, assistant_config, isolated_dir = _resolve_assistant(args)
-    output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="run")
-
-    print(f"\n[live-eval] 在线生成 + 评测")
-    print(f"   profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}")
-    print(f"   assistant: {assistant_type.value}")
-    if isolated_dir:
-        print(f"   隔离运行时: {isolated_dir}")
-    print(f"   输出目录: {output_manager.output_dir}")
-    print()
-
-    _run_pipeline(
-        assistant_type=assistant_type,
-        assistant_config=assistant_config,
-        output_manager=output_manager,
-        run_mode="live-eval",
-    )
-
-
-# ============================================================
-# Subcommand: resume
-# ============================================================
-
-def cmd_resume(args):
-    """从 checkpoint 继续当前 run。"""
-    import miletalk.config as cfg
-    from miletalk.presentation.output_manager import OutputManager
-
-    checkpoint_path = args.checkpoint
-    if not Path(checkpoint_path).exists():
-        print(f"错误: checkpoint 文件不存在: {checkpoint_path}")
-        sys.exit(1)
-
-    assistant_type, assistant_config, isolated_dir = _resolve_assistant(args)
-    output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="run")
-
-    print(f"\n[resume] 从 checkpoint 继续")
-    print(f"   checkpoint: {checkpoint_path}")
-    print(f"   assistant: {assistant_type.value}")
-    print(f"   输出目录: {output_manager.output_dir}")
-    print()
-
-    _run_pipeline(
-        assistant_type=assistant_type,
-        assistant_config=assistant_config,
-        output_manager=output_manager,
-        checkpoint_path=checkpoint_path,
-        run_mode="resume",
-    )
-
-
-# ============================================================
-# Subcommand: replay
-# ============================================================
-
-def cmd_replay(args):
-    """从 checkpoint 回退到指定 session/turn 并重跑 bad case。"""
-    import miletalk.config as cfg
-    from miletalk.presentation.output_manager import OutputManager
-
-    checkpoint_path = args.checkpoint
-    if not Path(checkpoint_path).exists():
-        print(f"错误: checkpoint 文件不存在: {checkpoint_path}")
-        sys.exit(1)
-
-    rewind_target = (args.session, args.turn)
-    assistant_type, assistant_config, isolated_dir = _resolve_assistant(args)
-    output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="run")
-
-    print(f"\n[replay] Bad case 回放")
-    print(f"   checkpoint: {checkpoint_path}")
-    print(f"   目标: Session {args.session}, Turn {args.turn}")
-    print(f"   assistant: {assistant_type.value}")
-    print(f"   输出目录: {output_manager.output_dir}")
-    print()
-
-    _run_pipeline(
-        assistant_type=assistant_type,
-        assistant_config=assistant_config,
-        output_manager=output_manager,
-        checkpoint_path=checkpoint_path,
-        rewind_target=rewind_target,
-        run_mode="replay",
     )
 
 
@@ -903,23 +799,6 @@ def main():
     p_eval.add_argument("--workload", type=str, required=True, help="workload.json 路径")
     p_eval.add_argument("--assistant-type", type=str, default=None, choices=valid_types, help="助手类型")
 
-    # ---- live-eval ----
-    p_live = subparsers.add_parser("live-eval", help="在线生成 workload 并直接执行")
-    p_live.add_argument("--assistant-type", type=str, default=None, choices=valid_types, help="助手类型")
-    p_live.add_argument("--profile", type=str, default=None, help="workload profile (smoke/test/production)")
-
-    # ---- resume ----
-    p_resume = subparsers.add_parser("resume", help="从 checkpoint 继续当前 run")
-    p_resume.add_argument("--checkpoint", type=str, required=True, help="checkpoint.json 路径")
-    p_resume.add_argument("--assistant-type", type=str, default=None, choices=valid_types, help="助手类型")
-
-    # ---- replay ----
-    p_replay = subparsers.add_parser("replay", help="Bad case 回放：回退到指定 session/turn")
-    p_replay.add_argument("--checkpoint", type=str, required=True, help="checkpoint.json 路径")
-    p_replay.add_argument("--session", type=int, required=True, help="目标 session ID")
-    p_replay.add_argument("--turn", type=int, required=True, help="目标 turn ID")
-    p_replay.add_argument("--assistant-type", type=str, default=None, choices=valid_types, help="助手类型")
-
     # ---- batch-eval ----
     p_batch = subparsers.add_parser("batch-eval", help="同一 workload 跑多个助手")
     p_batch.add_argument("--workload", type=str, required=True, help="workload.json 路径")
@@ -982,9 +861,6 @@ def main():
     dispatch = {
         "build-workload": cmd_build_workload,
         "eval": cmd_eval,
-        "live-eval": cmd_live_eval,
-        "resume": cmd_resume,
-        "replay": cmd_replay,
         "batch-eval": cmd_batch_eval,
         "compare": cmd_compare,
         "benchmark-generate-profiles": cmd_benchmark_generate_profiles,

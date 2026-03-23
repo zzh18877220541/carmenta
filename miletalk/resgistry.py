@@ -14,19 +14,21 @@ import yaml
 from pydantic import TypeAdapter
 
 from miletalk.core.models import (
-    Scenario, GeneralTopic, ToolCallTopic,
+    Condition, Scenario, GeneralTopic, ToolCallTopic,
     PreferenceTopic, ProceduralTopic,
 )
 
 BASE_DIR = Path(__file__).resolve().parents[1] / "data"
 
 SCENARIOS_PATH = BASE_DIR / "scenarios.yaml"
+CONDITIONS_PATH = BASE_DIR / "conditions.yaml"
 TOPICS_PATH = BASE_DIR / "topics.yaml"
 PREFERENCE_TOPICS_PATH = BASE_DIR / "preference_topic.yaml"
 PROCEDURAL_TOPICS_PATH = BASE_DIR / "procedural_topic.yaml"
 
 # 创建类型适配器
 ScenarioListAdapter = TypeAdapter(List[Scenario])
+ConditionListAdapter = TypeAdapter(List[Condition])
 GeneralTopicListAdapter = TypeAdapter(List[GeneralTopic])
 PreferenceTopicListAdapter = TypeAdapter(List[PreferenceTopic])
 ProceduralTopicListAdapter = TypeAdapter(List[ProceduralTopic])
@@ -35,6 +37,11 @@ ProceduralTopicListAdapter = TypeAdapter(List[ProceduralTopic])
 with SCENARIOS_PATH.open(encoding="utf-8") as fp:
     _scenarios_raw = yaml.safe_load(fp)["scenarios"]
     SCENARIOS: List[Scenario] = ScenarioListAdapter.validate_python(_scenarios_raw)
+
+# 加载 conditions
+with CONDITIONS_PATH.open(encoding="utf-8") as fp:
+    _conditions_raw = yaml.safe_load(fp)["conditions"]
+    CONDITIONS: List[Condition] = ConditionListAdapter.validate_python(_conditions_raw)
 
 # 加载通用话题
 with TOPICS_PATH.open(encoding="utf-8") as fp:
@@ -99,6 +106,7 @@ with PROCEDURAL_TOPICS_PATH.open(encoding="utf-8") as fp:
 
 # 原始数据（用于调试）
 SCENARIOS_RAW = _scenarios_raw
+CONDITIONS_RAW = _conditions_raw
 TOPICS_RAW = _topics_raw
 TOOL_TOPICS_RAW = [{"id": t.id, "name": t.name, "description": t.description} for t in TOOL_TOPICS]
 PREFERENCE_TOPICS_RAW = _preference_topics_raw

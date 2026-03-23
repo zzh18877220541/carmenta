@@ -5,8 +5,6 @@ from miletalk.evaluation.pipeline.helpers import (
     _prefill_route_for_script,
     _extract_canonical_nav_fact,
     _pipeline_log,
-    _get_topic_manager_checkpoint_state,
-    _serialize_checkpoint_conversation,
 )
 from miletalk.evaluation.pipeline.orchestrator import (
     EvaluationPipeline,
@@ -21,6 +19,4 @@ __all__ = [
     "_prefill_route_for_script",
     "_extract_canonical_nav_fact",
     "_pipeline_log",
-    "_get_topic_manager_checkpoint_state",
-    "_serialize_checkpoint_conversation",
 ]

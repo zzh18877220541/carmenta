@@ -1,5 +1,9 @@
 # MileTalk 评测体系设计
 
+> **文档角色**：Supplemental。本文保留评测 taxonomy / case 设计说明，不是当前实现与统计口径的最终裁定源。
+>
+> 当前权威文档请看：`docs/EVALUATION_SYSTEM.md` 与 `docs/README.md`。
+
 ## 1. 目标
 
 本文档定义 MileTalk 的正式评测体系，用于统一：

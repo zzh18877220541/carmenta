@@ -41,7 +41,7 @@ class TestAllocatorBasic:
         assert allocator.test_cases == []
 
     def test_standard_sessions_get_no_native_cases(self):
-        skeletons = _make_skeletons("scene_late_night_drive", "scene_parking_mall")
+        skeletons = _make_skeletons("scene_scenic_drive_leisure", "scene_parking_mall")
         allocator = TestCaseAllocator(
             skeletons=skeletons, seed=42,
             package_targets={"preference_recall": 0, "procedural_recall": 0,
@@ -60,7 +60,7 @@ class TestScheduleRecallAllocation:
             related_pre_schedule_id="placeholder",
         )
         pre_sched = PreSchedule(
-            scenario=_scenario("scene_commute_morning"),
+            scenario=_scenario("scene_commute_to_work"),
             pre_memories=[
                 MemoryTopic(id="park_outing_plan", name="outing", description="test")
             ],
@@ -90,9 +90,9 @@ class TestScheduleRecallAllocation:
 class TestProceduralImplicitAllocation:
     def test_first_match_gets_setup_second_gets_trigger(self):
         skeletons = _make_skeletons(
-            "scene_commute_evening",
-            "scene_late_night_drive",
-            "scene_commute_evening",
+            "scene_commute_to_home",
+            "scene_scenic_drive_leisure",
+            "scene_commute_to_home",
         )
         allocator = TestCaseAllocator(
             skeletons=skeletons, seed=42,
@@ -114,13 +114,13 @@ class TestProceduralImplicitAllocation:
         from miletalk.resgistry import PROCEDURAL_TOPICS
 
         skeletons = _make_skeletons(
-            "scene_commute_morning",
-            "scene_late_night_drive",
+            "scene_commute_to_work",
+            "scene_scenic_drive_leisure",
             "scene_parking_mall",
-            "scene_commute_morning",
+            "scene_commute_to_work",
             "scene_new_car_pickup",
             "scene_parking_mall",
-            "scene_late_night_drive",
+            "scene_scenic_drive_leisure",
         )
         allocator = TestCaseAllocator(
             skeletons=skeletons,
@@ -159,8 +159,8 @@ class TestPreferenceRecallAllocation:
     def test_preference_recall_uses_two_sessions(self):
         skeletons = _make_skeletons(
             "scene_new_car_pickup",
-            "scene_commute_morning",
-            "scene_late_night_drive",
+            "scene_commute_to_work",
+            "scene_scenic_drive_leisure",
             "scene_parking_mall",
         )
         allocator = TestCaseAllocator(
@@ -185,8 +185,8 @@ class TestPreferenceRecallAllocation:
 class TestBindingBridge:
     def test_build_test_bindings(self):
         skeletons = _make_skeletons(
-            "scene_commute_evening",
-            "scene_commute_evening",
+            "scene_commute_to_home",
+            "scene_commute_to_home",
         )
         allocator = TestCaseAllocator(
             skeletons=skeletons, seed=42,
@@ -208,8 +208,8 @@ class TestScenarioToProceduralMap:
     def test_mapping_from_registry(self):
         from miletalk.resgistry import PROCEDURAL_TOPICS
         mapping = _build_scenario_to_procedural_map(PROCEDURAL_TOPICS)
-        assert "scene_commute_evening" in mapping
-        assert "scene_commute_morning" in mapping
-        entries = mapping["scene_commute_evening"]
+        assert "scene_commute_to_home" in mapping
+        assert "scene_commute_to_work" in mapping
+        entries = mapping["scene_commute_to_home"]
         assert len(entries) >= 1
         assert entries[0]["setup_topic"].id == "proc_setup_evening"

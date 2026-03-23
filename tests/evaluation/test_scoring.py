@@ -39,7 +39,7 @@ from miletalk.evaluation.scoring import (
 # Fixtures
 # ============================================================
 
-def _make_scenario(id_: str = "scene_commute_morning", **kwargs) -> Scenario:
+def _make_scenario(id_: str = "scene_commute_to_work", **kwargs) -> Scenario:
     defaults = dict(id=id_, name="通勤", interval=60)
     defaults.update(kwargs)
     return Scenario(**defaults)

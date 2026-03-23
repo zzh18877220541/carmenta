@@ -113,47 +113,57 @@ class LocationPlannerAgent:
         callbacks: list = None,
     ) -> Script:
         """根据场景和用户档案，使用 LLM 判断起点和终点，填充到 Script 中。"""
-        scenario_origin_type = getattr(scenario, 'origin_type', None)
+        scenario_origin = getattr(scenario, 'origin', None)
+        scenario_destination = getattr(scenario, 'destination', None)
 
-        start_time = script.schedule.start_time if script.schedule else None
-        stages_desc = [s.description for s in script.stages] if script.stages else []
+        _PROFILE_KEYS = {"home", "work", "school", "hometown"}
 
-        payload = {
-            "scenario": {
-                "name": scenario.name,
-                "description": scenario.description or "",
-            },
-            "start_time": start_time,
-            "user_profile": user_profile,
-            "stages": stages_desc,
-        }
-
-        config = {}
-        if callbacks:
-            config["callbacks"] = callbacks
-
+        origin_type = scenario_origin or "home"
         destination_type = None
         destination_query = None
 
-        try:
-            result = self.chain.invoke(payload, config=config if config else None)
-
-            origin_type = scenario_origin_type or result.get("origin_type", "home")
-            destination_type = result.get("destination_type")
-            destination_query = result.get("destination_query")
-            reasoning = result.get("reasoning", "")
-
-            timestamp = datetime.now().strftime("%H:%M:%S")
+        if scenario_destination and scenario_destination not in ("historical_poi", "random"):
+            if scenario_destination in _PROFILE_KEYS:
+                destination_type = scenario_destination
+            else:
+                destination_query = scenario_destination
             logger.info(
-                f"[{timestamp}] 位置规划: origin={origin_type}, "
+                f"位置规划(scenario直接): origin={origin_type}, "
                 f"dest_type={destination_type}, dest_query={destination_query}"
             )
-            if reasoning:
-                logger.debug(f"[{timestamp}] 理由: {reasoning}")
-
-        except Exception as e:
-            logger.warning(f"LLM 位置规划失败，使用默认值: {e}")
-            origin_type = scenario_origin_type or "home"
+        else:
+            start_time = script.schedule.start_time if script.schedule else None
+            stages_desc = [s.description for s in script.stages] if script.stages else []
+            payload = {
+                "scenario": {
+                    "name": scenario.name,
+                    "description": scenario.description or "",
+                    "origin": scenario_origin,
+                    "destination": scenario_destination,
+                },
+                "start_time": start_time,
+                "user_profile": user_profile,
+                "stages": stages_desc,
+            }
+            config = {}
+            if callbacks:
+                config["callbacks"] = callbacks
+            try:
+                result = self.chain.invoke(payload, config=config if config else None)
+                origin_type = scenario_origin or result.get("origin_type", "home")
+                destination_type = result.get("destination_type")
+                destination_query = result.get("destination_query")
+                reasoning = result.get("reasoning", "")
+                timestamp = datetime.now().strftime("%H:%M:%S")
+                logger.info(
+                    f"[{timestamp}] 位置规划(LLM): origin={origin_type}, "
+                    f"dest_type={destination_type}, dest_query={destination_query}"
+                )
+                if reasoning:
+                    logger.debug(f"[{timestamp}] 理由: {reasoning}")
+            except Exception as e:
+                logger.warning(f"LLM 位置规划失败，使用默认值: {e}")
+                origin_type = scenario_origin or "home"
 
         script.origin_type = origin_type
 

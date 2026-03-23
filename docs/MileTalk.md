@@ -1,5 +1,9 @@
 # MileTalk
 
+> **文档角色**：Supplemental。本文是项目高层概览，不是工程行为的最终裁定源。
+>
+> 当前权威文档请看：`docs/ARCHITECTURE.md`、`docs/EVALUATION_SYSTEM.md`、`docs/ASSISTANT_PROTOCOL.md`、`docs/README.md`。
+
 > 车载场景 AI 助手记忆能力自动化评估框架
 
 ---

@@ -28,7 +28,7 @@ def _build_preference_topic(topic_id: str) -> PreferenceTopic:
         id=topic_id,
         name="咖啡偏好",
         description="建立咖啡偏好",
-        linked_update_scenario_ids=["scene_commute_evening"],
+        linked_update_scenario_ids=["scene_commute_to_home"],
         linked_verify_scenario_ids=["scene_search_nearby_food"],
         linked_recall_topic=[
             PreferenceRecallTopic(
@@ -46,7 +46,7 @@ def _build_procedural_topic(topic_id: str) -> ProceduralTopic:
         id=topic_id,
         name="下班流程",
         description="教授下班流程",
-        linked_update_scenario_ids=["scene_commute_evening"],
+        linked_update_scenario_ids=["scene_commute_to_home"],
         linked_verify_scenario_ids=["scene_search_nearby_food"],
         linked_recall_topic=[
             ProceduralRecallTopic(
@@ -164,7 +164,7 @@ def test_random_select_topics_only_returns_general_and_tool_topics(monkeypatch):
         tool_count=1,
         preference_count=1,
         procedural_count=1,
-        current_scenario_id="scene_commute_evening",
+        current_scenario_id="scene_commute_to_home",
     )
 
     assert selected.raw_topic_ids == ["general_weather", "tool_map"]

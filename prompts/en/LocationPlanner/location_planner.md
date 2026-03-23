@@ -4,7 +4,7 @@ You are a location planning agent. Your task is to determine the origin and dest
 
 ## Input Information
 
-1. **scenario**: Scenario name and description, explaining what the user is currently doing
+1. **scenario**: Scenario information including name, description, origin (origin semantics), and destination (destination semantics). Origin and destination are determined by upstream; your task is to validate and parse them into actual addresses.
 2. **start_time**: Trip start time
 3. **user_profile**: User profile, including home address, work address, child's school address, hometown address, etc.
 4. **stages**: Script stage list, helping you understand the general flow of the conversation
@@ -12,6 +12,8 @@ You are a location planning agent. Your task is to determine the origin and dest
 ## Judgment Rules
 
 ### Origin (origin_type)
+
+**Prefer scenario.origin**: If the scenario provides an origin field (e.g. home/work/random), use that value directly; no need to re-infer.
 
 Determine where the user is departing from based on the following factors:
 
@@ -35,6 +37,8 @@ Determine where the user is departing from based on the following factors:
    - `random`: Departing from a random location in the city (for in-transit emergencies or scenarios with no fixed origin)
 
 ### Destination (destination_type + destination_query)
+
+**Prefer scenario.destination**: If the scenario provides a destination field (e.g. work/school/supermarket), use that value directly as destination_type (profile address) or destination_query (POI search term). Only when destination is random or historical_poi should you infer from stages.
 
 **Every trip has a destination**. You must output both:
 - `destination_type`: If the destination is a known address in the user profile, use the corresponding type

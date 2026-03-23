@@ -15,6 +15,8 @@ Review only the current change set: the current diff, recently edited files, or 
 
 Do not turn this into a repository-wide audit unless the user explicitly asks for full codebase review.
 
+For this repository, after the review is complete and any important findings are fixed, write a concise task update note into `docs/agent_updates/`.
+
 When reporting findings, prioritize:
 
 1. correctness and maintainability risks
@@ -194,3 +196,22 @@ For each finding:
 - concise list of the most worthwhile next edits
 
 If there are no meaningful issues, say so explicitly and still mention what was checked.
+
+---
+
+## Required update note
+
+After completing the review and applying any necessary fixes, create one markdown note in `docs/agent_updates/`.
+
+Suggested filename pattern:
+
+- `YYYY-MM-DD-HHMM-<short-task-slug>.md`
+
+Include:
+
+- task/request summary
+- changed files
+- key changes
+- verification performed
+- `review-diff` conclusion
+- remaining risks or follow-ups

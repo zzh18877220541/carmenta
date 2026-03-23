@@ -251,7 +251,7 @@ def test_pipeline_injects_updated_procedural_truth_into_recall_context(tmp_path)
     )
     script = Script(
         schedule=StandardSchedule(
-            scenario=Scenario(id="scene_commute_evening", name="晚高峰回家", interval=30),
+            scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
             start_time=datetime(2025, 1, 2, 18, 0, 0),
             end_time=datetime(2025, 1, 2, 18, 30, 0),
             test_bindings=[
@@ -281,19 +281,6 @@ def test_pipeline_injects_updated_procedural_truth_into_recall_context(tmp_path)
 
     assert "先开空调再导航回家" in ctx.scenario_info["description"]
     assert "先回家再播歌" not in ctx.scenario_info["description"]
-
-
-def test_pipeline_can_limit_script_producer_lookahead():
-    assert EvaluationPipeline._can_produce_next_script(
-        produced_scripts=1,
-        sessions_completed=0,
-        max_lookahead=1,
-    ) is False
-    assert EvaluationPipeline._can_produce_next_script(
-        produced_scripts=1,
-        sessions_completed=1,
-        max_lookahead=1,
-    ) is True
 
 
 def test_pipeline_registers_runtime_test_cases_from_session_bindings():
@@ -354,64 +341,6 @@ def test_pipeline_registers_runtime_test_cases_from_session_bindings():
     assert test_case.trigger_session_id == 2
     assert test_case.supporting_session_ids == [1]
     assert trigger_session.script.case_metadata.supporting_session_ids == [1]
-
-
-def test_pipeline_export_workload_includes_test_cases(tmp_path):
-    pipeline = EvaluationPipeline(
-        assistant=DummyAssistant(),
-        output_manager=OutputManager(base_dir=tmp_path, mode="workload"),
-        enable_console=False,
-    )
-    profile = UserProfile(
-        name="张伟",
-        gender="男",
-        city="上海",
-        home_address="家",
-        work_address="公司",
-    )
-    script = Script(
-        schedule=StandardSchedule(
-            scenario=Scenario(id="scene_commute", name="通勤", interval=30),
-        ),
-        topics=["pref_recall_coffee"],
-        stages=[Stage(description="preference: 按习惯推荐咖啡")],
-        test_bindings=[
-            SessionTestBinding(
-                test_id="pref-recall-test-1",
-                role=TestSessionRole.SETUP,
-                is_primary=False,
-                topic_id="pref_setup_coffee",
-                payload_kind="preference",
-                lifecycle_stage="setup",
-            ),
-            SessionTestBinding(
-                test_id="pref-recall-test-1",
-                role=TestSessionRole.TRIGGER,
-                is_primary=True,
-                topic_id="pref_setup_coffee",
-                payload_kind="preference",
-                lifecycle_stage="recall",
-            ),
-        ],
-    )
-    populate_case_metadata(script, session_id=1)
-    pipeline._test_registry.register_script(script, 1)
-    pipeline._scripts_archive["1"] = script.model_dump(mode="json", serialize_as_any=True)
-
-    pipeline._export_workload(
-        user_profile=profile,
-        number_of_groups=1,
-        memory_ratio=0.0,
-        navigation_ratio=0.0,
-        insert_range=(1, 1),
-        topic_counts={},
-    )
-
-    workload = WorkloadBundle.load(pipeline.output_manager.output_dir / "workload.json")
-
-    assert len(workload.test_cases) == 1
-    assert workload.test_cases[0].test_id == "pref-recall-test-1"
-    assert workload.test_cases[0].supporting_session_ids == [1]
 
 
 def test_prefill_route_fills_intermediate_stages():

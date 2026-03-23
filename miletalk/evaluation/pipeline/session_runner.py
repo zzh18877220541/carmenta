@@ -632,23 +632,6 @@ class SessionRunnerMixin:
             self._handle_stage_transition(ctx, stage_index, next_stage_index)
             self._handle_memory_management(ctx, response, user_turn, assistant_turn, manager_callbacks)
             
-            if self.memory_tracker:
-                self.memory_tracker.check_and_snapshot(session_id, ctx.turn_id)
-            if self.controller:
-                self.controller.update_position(session_id, ctx.turn_id)
-                if self.memory_tracker:
-                    self.controller.update_snapshot_labels(list(self.memory_tracker.index.keys()))
-                cmd = self.controller.check_at_turn_boundary()
-                if cmd is not None:
-                    cmd_name, cmd_payload = cmd
-                    if cmd_name == "rewind":
-                        from miletalk.utils.pipeline_controller import RewindRequest
-                        raise RewindRequest(session_id=cmd_payload[0], turn_id=cmd_payload[1])
-                    elif cmd_name == "quit":
-                        ctx.session.terminated_early = True
-                        ctx.session.termination_reason = "user_quit"
-                        break
-            
             ctx.prev_user_turn = user_turn
             ctx.prev_assistant_turn = assistant_turn
             ctx.turn_id += 1

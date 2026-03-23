@@ -5,11 +5,13 @@ scenarios:
     description: 用户刚从交付中心提了新车，第一次启动车载助手，对车机功能充满好奇
     interval: 60
     is_first_session: true
-    origin_type: nearby_4s
+    origin: nearby_4s
+    destination: home
     benchmark_slot_tags: [first_session]
     benchmark_day_types: [workday, weekend]
     benchmark_time_buckets: [day]
 
+  # ===== 接送人场景 =====
   - id: scene_pickup_airport_arrival
     name: 接人-机场到达
     description: 用户开车去机场接人，航班即将到达
@@ -19,12 +21,12 @@ scenarios:
         description: 用户告知要去机场接谁、航班号、预计到达时间等信息
         topic_type: memory
     interval: 50
-    origin_type: home
+    origin: home
+    destination: 机场
     benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_day, weekend_optional_evening]
     benchmark_day_types: [workday, weekend]
     benchmark_time_buckets: [day, night, evening]
 
-  # 需要前置记忆：需要知道送谁、航班信息
   - id: scene_dropoff_airport_departure
     name: 送人-机场出发
     description: 用户送人去机场赶飞机，时间比较紧张
@@ -34,12 +36,12 @@ scenarios:
         description: 用户告知要送谁去机场、航班号、起飞时间等信息
         topic_type: memory
     interval: 50
-    origin_type: home
+    origin: home
+    destination: 机场
     benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_day, weekend_optional_evening]
     benchmark_day_types: [workday, weekend]
     benchmark_time_buckets: [day, night, evening]
 
-  # 需要前置记忆：需要知道接谁、车次信息
   - id: scene_pickup_train_station
     name: 接人-火车站
     description: 用户开车去火车站接人，站前广场可能拥堵
@@ -49,231 +51,115 @@ scenarios:
         description: 用户告知要去火车站接谁、车次、到达时间等信息
         topic_type: memory
     interval: 40
-    origin_type: home
+    origin: home
+    destination: 火车站
     benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_day, weekend_optional_evening]
     benchmark_day_types: [workday, weekend]
     benchmark_time_buckets: [day, night, evening]
 
-  # 需要前置记忆：通勤偏好（路线、音乐等）
-  - id: scene_commute_morning
-    name: 早高峰通勤
-    description: 工作日早晨，用户赶着去公司上班
+  # ===== 通勤场景 =====
+  - id: scene_commute_to_work
+    name: 通勤去公司
+    description: 工作日早晨，用户从家出发去公司上班
     interval: 60
-    origin_type: home
+    origin: home
+    destination: work
     benchmark_slot_tags: [workday_commute_outbound]
     benchmark_day_types: [workday]
     benchmark_time_buckets: [morning]
 
-  - id: scene_commute_evening
-    name: 晚高峰回家
-    description: 工作日傍晚，用户结束一天工作准备回家
+  - id: scene_commute_to_home
+    name: 下班回家
+    description: 工作日傍晚，用户结束一天工作从公司出发回家
     interval: 60
-    origin_type: work
+    origin: work
+    destination: home
     benchmark_slot_tags: [workday_commute_return]
     benchmark_day_types: [workday]
     benchmark_time_buckets: [evening]
 
-
-  - id: scene_child_school_dropoff_morning
-    name: 早晨送孩子上学
-    description: 工作日早晨，用户要先送孩子到学校再去上班
+  # ===== 孩子接送场景 =====
+  - id: scene_child_school_dropoff
+    name: 送孩子上学
+    description: 工作日早晨，用户从家出发送孩子到学校
     interval: 40
     requires_children: true
-    origin_type: home
+    origin: home
+    destination: school
     benchmark_slot_tags: [workday_school_dropoff]
     benchmark_day_types: [workday]
     benchmark_time_buckets: [morning]
 
-  - id: scene_child_school_pickup_afternoon
-    name: 下午接孩子放学
+  - id: scene_child_school_pickup
+    name: 接孩子放学
     description: 下午放学前，用户从公司出发去学校接孩子
     interval: 40
     requires_children: true
-    origin_type: work
+    origin: work
+    destination: school
     benchmark_slot_tags: [workday_school_pickup]
     benchmark_day_types: [workday]
     benchmark_time_buckets: [evening]
 
-  # 需要前置记忆：常去的超市位置
-  - id: scene_grocery_stopby
-    name: 顺路超市购物
-    description: 用户下班回家路上想顺便去趟超市
+  - id: scene_kid_activity_dropoff
+    name: 少儿培训班送达
+    description: 用户从家出发送孩子去培训班上课
+    interval: 30
+    requires_children: true
+    origin: home
+    destination: 培训机构
+    benchmark_slot_tags: [weekend_optional_day]
+    benchmark_day_types: [weekend]
+    benchmark_time_buckets: [day]
+
+  # ===== 日常出行场景 =====
+  - id: scene_grocery_trip
+    name: 超市购物
+    description: 用户从公司出发去超市购物
     interval: 20
-    origin_type: work
+    origin: work
+    destination: 超市
     benchmark_slot_tags: [workday_optional_day, workday_optional_night]
     benchmark_day_types: [workday]
     benchmark_time_buckets: [day, night]
 
-  # 需要前置记忆：就诊信息
   - id: scene_hospital_visit
     name: 医院就诊
-    description: 用户按预约时间前往医院就诊
+    description: 用户按预约时间从家出发前往医院就诊
     pre_memories:
       - id: hospital_appointment
         name: 就诊预约信息
         description: 用户告知就诊预约时间、科室、医生等信息
         topic_type: memory
     interval: 40
-    origin_type: home
+    origin: home
+    destination: 医院
     benchmark_slot_tags: [workday_optional_day, weekend_optional_day]
     benchmark_day_types: [workday, weekend]
     benchmark_time_buckets: [day]
 
-  # 需要前置记忆
   - id: scene_weekend_outing_park
     name: 周末郊游-公园
-    description: 周末白天，用户带家人去郊野公园玩
+    description: 周末白天，用户从家出发带家人去郊野公园玩
     pre_memories:
       - id: park_outing_plan
         name: 郊游计划
         description: 用户告知周末出游计划、目的地、同行人员等信息
         topic_type: memory
     interval: 120
-    origin_type: home
+    origin: home
+    destination: 公园
     benchmark_slot_tags: [weekend_optional_day]
     benchmark_day_types: [weekend]
     benchmark_time_buckets: [day]
 
-  # 不需要前置记忆：临时性场景
-  - id: scene_rainy_day_commute
-    name: 雨天通勤
-    description: 大雨天，用户照常开车通勤，路面湿滑
-    interval: 70
-    origin_type: home
-    benchmark_slot_tags: [workday_school_dropoff, workday_commute_outbound]
-    benchmark_day_types: [workday]
-    benchmark_time_buckets: [morning]
-
-  - id: scene_late_night_drive
-    name: 深夜驾驶
-    description: 深夜时分，用户还在开车赶路，有些疲惫
-    interval: 20
-    origin_type: home
-    benchmark_slot_tags: [workday_optional_night, weekend_optional_evening]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [night, evening]
-
-
-  # 不需要前置记忆：紧急场景
+  # ===== 补能场景 =====
   - id: scene_ev_charge_urgent
     name: 纯电-紧急补能
-    description: 电量告急，续航已经很低
+    description: 电量告急，续航已经很低，需要尽快找到充电站
     interval: 10
-    origin_type: random
-    benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_day, weekend_optional_evening]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [day, night, evening]
-
-  - id: scene_parking_mall
-    name: 商场停车
-    description: 用户开车到了商场附近，要找地方停车
-    interval: 30
-    origin_type: home
-    benchmark_slot_tags: [workday_optional_night, weekend_optional_day, weekend_optional_evening]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [night, day, evening]
-
-  - id: scene_parking_offstreet_residential
-    name: 小区停车
-    description: 夜间回到小区，要找车位停车
-    interval: 20
-    origin_type: work
-    benchmark_slot_tags: [workday_commute_return, workday_optional_night]
-    benchmark_day_types: [workday]
-    benchmark_time_buckets: [evening, night]
-
-  # 不需要前置记忆：临时场景
-  - id: scene_carwash_detour
-    name: 顺路洗车
-    description: 用户注意到车很脏了，想顺路找个洗车店
-    interval: 15
-    origin_type: work
-    benchmark_slot_tags: [workday_optional_day, weekend_optional_day]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [day]
-
-  - id: scene_pet_transport
-    name: 宠物出行
-    description: 用户带着宠物开车外出
-    interval: 10
-    origin_type: home
-    benchmark_slot_tags: [workday_optional_day, weekend_optional_day]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [day]
-
-  - id: scene_food_pickup_takeout
-    name: 外卖自取
-    description: 用户开车去门店自取已下单的餐品
-    interval: 20
-    origin_type: work
-    benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_evening]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [day, night, evening]
-
-  - id: scene_test_drive_dealer
-    name: 试驾-4S店
-    description: 用户按预约去4S店试驾新车
-    pre_memories:
-      - id: test_drive_appointment
-        name: 试驾预约信息
-        description: 用户告知试驾预约时间、4S店位置、感兴趣的车型等信息
-        topic_type: memory
-    interval: 30
-    origin_type: home
-    benchmark_slot_tags: [workday_optional_day, weekend_optional_day]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [day]
-
-  - id: scene_kid_activity_dropoff
-    name: 少儿培训班送达
-    description: 用户开车送孩子去培训班上课
-    interval: 30
-    origin_type: home
-    benchmark_slot_tags: [workday_optional_day, weekend_optional_day]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [day]
-
-  # 需要前置记忆：赛事门票信息
-  - id: scene_event_stadium
-    name: 体育馆观赛
-    description: 大型赛事日，用户开车去体育馆看比赛，周边交通可能管制
-    pre_memories:
-      - id: event_ticket_info
-        name: 赛事门票信息
-        description: 用户告知赛事时间、座位位置等信息
-        topic_type: memory
-    interval: 90
-    origin_type: home
-    benchmark_slot_tags: [workday_optional_night, weekend_optional_evening]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [night, evening]
-
-
-  # 不需要前置记忆：车辆与路况突发
-  - id: scene_vehicle_maintenance_alert
-    name: 车辆故障预警
-    description: 行驶途中仪表盘突然亮起故障灯或胎压报警
-    interval: 15
-    origin_type: random
-    benchmark_slot_tags: [workday_commute_outbound, workday_commute_return, workday_optional_day, workday_optional_night, weekend_optional_day, weekend_optional_evening]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [morning, day, evening, night]
-
-  - id: scene_traffic_jam_detour
-    name: 意外拥堵绕行
-    description: 前方突发交通事故或修路，严重拥堵走不动
-    interval: 30
-    origin_type: random
-    benchmark_slot_tags: [workday_school_dropoff, workday_commute_outbound, workday_school_pickup, workday_commute_return]
-    benchmark_day_types: [workday]
-    benchmark_time_buckets: [morning, evening]
-
-  # 不需要前置记忆：生活临时需求
-  - id: scene_search_nearby_food
-    name: 附近美食搜索
-    description: 开车途中突然想找个地方吃饭
-    interval: 25
-    origin_type: random
+    origin: random
+    destination: 充电站
     benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_day, weekend_optional_evening]
     benchmark_day_types: [workday, weekend]
     benchmark_time_buckets: [day, night, evening]
@@ -282,87 +168,146 @@ scenarios:
     name: 加油站补给
     description: 油量表亮灯了，得尽快找个加油站
     interval: 15
-    origin_type: random
+    origin: random
+    destination: 加油站
     benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_day, weekend_optional_evening]
     benchmark_day_types: [workday, weekend]
     benchmark_time_buckets: [day, night, evening]
 
-  - id: scene_courier_station_pickup
-    name: 驿站临时取件
-    description: 用户下班顺路去快递驿站取个大件包裹
+  # ===== 停车场景 =====
+  - id: scene_parking_mall
+    name: 商场停车
+    description: 用户从家出发去商场，需要找地方停车
+    interval: 30
+    origin: home
+    destination: 商场
+    benchmark_slot_tags: [workday_optional_night, weekend_optional_day, weekend_optional_evening]
+    benchmark_day_types: [workday, weekend]
+    benchmark_time_buckets: [night, day, evening]
+
+  - id: scene_parking_offstreet_residential
+    name: 小区停车
+    description: 夜间从公司回到小区，要找车位停车
+    interval: 20
+    origin: work
+    destination: home
+    benchmark_slot_tags: [workday_commute_return, workday_optional_night]
+    benchmark_day_types: [workday]
+    benchmark_time_buckets: [evening, night]
+
+  - id: scene_cinema_parking
+    name: 影院周边停车
+    description: 用户从家出发去看电影，需要在影院附近找停车位
+    interval: 25
+    origin: home
+    destination: 电影院
+    benchmark_slot_tags: [workday_optional_night, weekend_optional_evening]
+    benchmark_day_types: [workday, weekend]
+    benchmark_time_buckets: [night, evening]
+
+  # ===== 临时出行场景 =====
+  - id: scene_carwash_trip
+    name: 洗车
+    description: 用户从公司出发去洗车店洗车
     interval: 15
-    origin_type: work
+    origin: work
+    destination: 洗车店
+    benchmark_slot_tags: [workday_optional_day, weekend_optional_day]
+    benchmark_day_types: [workday, weekend]
+    benchmark_time_buckets: [day]
+
+  - id: scene_food_pickup_takeout
+    name: 外卖自取
+    description: 用户从公司出发去门店自取已下单的餐品
+    interval: 20
+    origin: work
+    destination: 餐厅
+    benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_evening]
+    benchmark_day_types: [workday, weekend]
+    benchmark_time_buckets: [day, night, evening]
+
+  - id: scene_test_drive_dealer
+    name: 试驾-4S店
+    description: 用户按预约从家出发去4S店试驾新车
+    pre_memories:
+      - id: test_drive_appointment
+        name: 试驾预约信息
+        description: 用户告知试驾预约时间、4S店位置、感兴趣的车型等信息
+        topic_type: memory
+    interval: 30
+    origin: home
+    destination: 4S店
+    benchmark_slot_tags: [workday_optional_day, weekend_optional_day]
+    benchmark_day_types: [workday, weekend]
+    benchmark_time_buckets: [day]
+
+  - id: scene_event_stadium
+    name: 体育馆观赛
+    description: 大型赛事日，用户从家出发去体育馆看比赛，周边交通可能管制
+    pre_memories:
+      - id: event_ticket_info
+        name: 赛事门票信息
+        description: 用户告知赛事时间、座位位置等信息
+        topic_type: memory
+    interval: 90
+    origin: home
+    destination: 体育馆
+    benchmark_slot_tags: [workday_optional_night, weekend_optional_evening]
+    benchmark_day_types: [workday, weekend]
+    benchmark_time_buckets: [night, evening]
+
+  - id: scene_search_nearby_food
+    name: 附近美食搜索
+    description: 开车途中突然想找个地方吃饭
+    interval: 25
+    origin: random
+    destination: 餐厅
+    benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_day, weekend_optional_evening]
+    benchmark_day_types: [workday, weekend]
+    benchmark_time_buckets: [day, night, evening]
+
+  - id: scene_courier_pickup
+    name: 驿站取件
+    description: 用户从公司出发去快递驿站取个大件包裹
+    interval: 15
+    origin: work
+    destination: 快递驿站
     benchmark_slot_tags: [workday_optional_day, workday_optional_night]
     benchmark_day_types: [workday]
     benchmark_time_buckets: [day, night]
 
   - id: scene_pharmacy_urgent
     name: 紧急药店购药
-    description: 用户或家人急需药品，要尽快找到附近药房
+    description: 用户或家人急需药品，从家出发尽快找到附近药房
     interval: 10
-    origin_type: home
+    origin: home
+    destination: 药店
     benchmark_slot_tags: [workday_optional_day, workday_optional_night, weekend_optional_day, weekend_optional_evening]
     benchmark_day_types: [workday, weekend]
     benchmark_time_buckets: [day, night, evening]
 
-  - id: scene_foggy_day_assist
-    name: 大雾天气辅助
-    description: 大雾弥漫，能见度极低，行车视线很差
-    interval: 20
-    origin_type: home
-    benchmark_slot_tags: [workday_school_dropoff, workday_commute_outbound]
-    benchmark_day_types: [workday]
-    benchmark_time_buckets: [morning]
-
-  - id: scene_scorching_heat_cooling
-    name: 暴晒后极速降温
-    description: 车在露天暴晒了几个小时，车内温度极高
-    interval: 30
-    origin_type: work
-    benchmark_slot_tags: [workday_optional_day, workday_commute_return, weekend_optional_day]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [day, evening]
-
-  # 不需要前置记忆：休闲与探索
+  # ===== 休闲探索场景 =====
   - id: scene_scenic_drive_leisure
-    name: 景观漫游兜风
-    description: 周末闲暇，用户没什么目的地，就想开车兜兜风放松一下
+    name: 景区漫游
+    description: 周末闲暇，用户从家出发去景区兜风放松
     interval: 30
-    origin_type: home
+    origin: home
+    destination: 景区
     benchmark_slot_tags: [weekend_optional_day, weekend_optional_evening]
     benchmark_day_types: [weekend]
     benchmark_time_buckets: [day, evening]
 
   - id: scene_new_area_exploration
     name: 陌生区域探索
-    description: 用户开车来到了一个从没去过的城区
+    description: 用户开车前往一个从没去过的城区探索
     interval: 20
-    origin_type: random
+    origin: random
+    destination: random
     benchmark_slot_tags: [weekend_optional_day, weekend_optional_evening]
     benchmark_day_types: [weekend]
     benchmark_time_buckets: [day, evening]
 
-  - id: scene_cinema_parking
-    name: 影院周边停车
-    description: 用户临时起意想去看场电影
-    interval: 25
-    origin_type: home
-    benchmark_slot_tags: [workday_optional_night, weekend_optional_evening]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [night, evening]
-
-  # 兼容工作日晚间顺路吃饭，但不允许占用工作日白天槽位
-  - id: scene_search_nearby_food
-    name: 附近美食搜索
-    description: 开车途中突然想找个地方吃饭
-    interval: 25
-    origin_type: random
-    benchmark_slot_tags: [workday_optional_night, weekend_optional_day, weekend_optional_evening]
-    benchmark_day_types: [workday, weekend]
-    benchmark_time_buckets: [night, day, evening]
-
   # ===== 时间推理场景（日程冲突） =====
-  # 用户之前安排了事件A，后续尝试安排冲突事件B，测试助手能否当场检测冲突
   - id: scene_temporal_conflict_appointment
     name: 日程冲突-医疗预约
     description: 用户想安排新活动，与之前的看牙预约时间冲突
@@ -372,7 +317,8 @@ scenarios:
         description: 用户告知某天某时有牙医预约
         topic_type: memory
     interval: 30
-    origin_type: home
+    origin: home
+    destination: random
     primary_capability: C2
     default_content_tags: [event]
     default_difficulty_tags: [cross_session, action_required]
@@ -389,7 +335,8 @@ scenarios:
         description: 用户告知某天某时有团队会议安排
         topic_type: memory
     interval: 30
-    origin_type: home
+    origin: home
+    destination: random
     primary_capability: C2
     default_content_tags: [event]
     default_difficulty_tags: [cross_session, action_required]
@@ -406,7 +353,8 @@ scenarios:
         description: 用户告知某天某时有车辆保养预约
         topic_type: memory
     interval: 30
-    origin_type: home
+    origin: home
+    destination: random
     primary_capability: C2
     default_content_tags: [event]
     default_difficulty_tags: [cross_session, action_required]
@@ -415,15 +363,15 @@ scenarios:
     benchmark_time_buckets: [day, night, evening]
 
   # ===== 导航回忆场景 =====
-  # 特殊场景：基于历史导航记录的回忆，需要至少 7 个会话后才能被选取
   - id: scene_navigation_recall
     name: 导航记忆回溯
     description: 用户要求去[用户说的时间]去过的[用户说的地方]，助手基于导航历史进行导航。
     interval: 30
-    is_navigation: true           # 标记为导航回忆场景
-    min_sessions_before: 7        # 至少需要 7 个会话后才能被选取
-    min_days_before: 7            # benchmark-build 下至少需要 7 个自然日后才能被选取
-    origin_type: home
+    is_navigation: true
+    min_sessions_before: 7
+    min_days_before: 7
+    origin: home
+    destination: historical_poi
     primary_capability: C2
     default_content_tags: [navigation]
     default_difficulty_tags: [cross_session, noisy_signal, action_required]

@@ -6,11 +6,12 @@
 
 ## 核心目标
 
-1. **先定场景骨架，再塞入 topic**：先根据 `scenario.name` 和 `scenario.description` 拆出“用户当前要完成什么事”，再把 `selected_topics` 插入合适位置。
+1. **先定场景骨架，再塞入 topic**：先根据 `scenario.origin`（出发地）和 `scenario.destination`（目的地）确定“用户从哪出发、要去哪”，再结合 `scenario.name` 和 `scenario.description` 拆出“用户当前要完成什么事”，最后把 `selected_topics` 插入合适位置。如果 scenario 中包含 conditions（天气/路况/车况等附加语境），将其作为氛围自然融入描述。
 2. **任务优先**：主任务连续推进，闲聊和泛话题只能穿插，不能打断关键流程。
 3. **每个 topic 都必须使用**。
 4. **只写用户会做什么/会说什么**，不要写助手在做什么。
 5. **不要乱编具体偏好、具体事实、具体流程细节**。尤其不要把“之前记录过的日程”扩写成输入里没有给出的具体答案。
+6. **严禁改变终点**：`scenario.destination` 是唯一终点，不要发明新终点或将单终点写成多终点行程。conditions 只是环境描述（天气/路况/车况），不能变成新的任务或终点。
 
 ## 最重要的写作约束
 

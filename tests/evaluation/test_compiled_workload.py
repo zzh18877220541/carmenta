@@ -1,19 +1,17 @@
 """
 Compiled Workload 保证性测试
 
-覆盖计划中要求的 5 类保证性测试：
-1. build-workload 的 history_scripts_ready / canonical nav facts 机制（单元级）
-2. workload export 中即使 raw answers 为空，也有 answer_specs 和 canonical navigation facts
-3. eval --workload 消费 frozen user_description 和 frozen answer_specs，不重新生成脚本
-4. avoidance/reasoning 在没有 scene_avoidance/scene_preference_reasoning 时仍能通过 planner 跑通
-5. live 模式依然能把真实用户原话捕获进 AnswerStore，与 compiled benchmark 模式并存
+覆盖：
+1. workload export 中即使 raw answers 为空，也有 answer_specs 和 canonical navigation facts
+2. eval --workload 消费 frozen user_description 和 frozen answer_specs，不重新生成脚本
+3. avoidance/reasoning 在没有 scene_avoidance/scene_preference_reasoning 时仍能通过 planner 跑通
+4. AnswerStore 兼容性（保存/读取/与 compiled spec 共存）
+5. BenchmarkAnswerCompiler 基本功能
 """
 from __future__ import annotations
 
 import json
 import tempfile
-import threading
-import time
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, List
@@ -22,103 +20,7 @@ import pytest
 
 
 # ============================================================
-# 1. history_scripts_ready 机制
-# ============================================================
-
-class TestHistorySyncState:
-    def test_initial_state_is_zero(self):
-        from miletalk.evaluation.agents.screenwriter import HistorySyncState
-        state = HistorySyncState()
-        assert state.history_scripts_ready == 0
-        assert state.sessions_completed == 0
-        assert len(state._canonical_records) == 0
-
-    def test_notify_script_ready_increments_history(self):
-        from miletalk.evaluation.agents.screenwriter import HistorySyncState
-        state = HistorySyncState()
-        state.notify_script_ready()
-        assert state.history_scripts_ready == 1
-        assert state.sessions_completed == 0
-
-    def test_notify_script_ready_with_canonical_record(self):
-        from miletalk.evaluation.agents.screenwriter import HistorySyncState
-        from miletalk.core.models import NavigationRecord
-        state = HistorySyncState()
-        rec = NavigationRecord(
-            destination="健身房",
-            timestamp=datetime(2024, 6, 15, 10, 0, 0),
-        )
-        state.notify_script_ready(canonical_record=rec)
-        assert state.history_scripts_ready == 1
-        assert len(state._canonical_records) == 1
-        assert rec.id in state._canonical_records
-
-    def test_notify_session_complete_only_updates_sessions(self):
-        from miletalk.evaluation.agents.screenwriter import HistorySyncState
-        state = HistorySyncState()
-        state.notify_session_complete()
-        assert state.sessions_completed == 1
-        assert state.history_scripts_ready == 0
-
-    def test_navigation_sync_state_is_alias(self):
-        """NavigationSyncState 是 HistorySyncState 的向后兼容别名。"""
-        from miletalk.evaluation.agents.screenwriter import NavigationSyncState, HistorySyncState
-        assert NavigationSyncState is HistorySyncState
-
-    def test_waiting_thread_unblocks_on_script_ready(self):
-        """模拟 navigation recall 等待 history_scripts_ready 的场景。"""
-        from miletalk.evaluation.agents.screenwriter import HistorySyncState
-        state = HistorySyncState()
-        unblocked = [False]
-
-        def waiter():
-            with state.condition:
-                while state.history_scripts_ready < 2:
-                    state.condition.wait(timeout=5.0)
-            unblocked[0] = True
-
-        t = threading.Thread(target=waiter, daemon=True)
-        t.start()
-        time.sleep(0.05)
-        state.notify_script_ready()
-        state.notify_script_ready()
-        t.join(timeout=2.0)
-        assert unblocked[0], "等待线程应该在 2 次 notify_script_ready 后解锁"
-
-    def test_query_by_date_returns_matching_records(self):
-        from miletalk.evaluation.agents.screenwriter import HistorySyncState
-        from miletalk.core.models import NavigationRecord
-        state = HistorySyncState()
-        r1 = NavigationRecord(destination="超市", timestamp=datetime(2024, 6, 15, 10, 0, 0))
-        r2 = NavigationRecord(destination="健身房", timestamp=datetime(2024, 6, 16, 18, 0, 0))
-        state.notify_script_ready(r1)
-        state.notify_script_ready(r2)
-
-        result = state.query_by_date(datetime(2024, 6, 15))
-        assert len(result) == 1
-        assert result[0].destination == "超市"
-
-    def test_get_canonical_facts_as_dicts_is_serializable(self):
-        from miletalk.evaluation.agents.screenwriter import HistorySyncState
-        from miletalk.core.models import NavigationRecord
-        state = HistorySyncState()
-        rec = NavigationRecord(
-            destination="医院",
-            timestamp=datetime(2024, 6, 18, 9, 0, 0),
-            metadata={"session_id": 3, "source": "canonical"},
-        )
-        state.notify_script_ready(rec)
-        dicts = state.get_canonical_facts_as_dicts()
-        assert len(dicts) == 1
-        fact = dicts[0]
-        assert fact["destination"] == "医院"
-        assert "timestamp" in fact
-        # 可 JSON 序列化
-        json.dumps(dicts)
-
-
-# ============================================================
-# 2. workload export 包含 answer_specs 和 canonical navigation facts
+# 1. workload export 包含 answer_specs 和 canonical navigation facts
 # ============================================================
 
 class TestWorkloadExportContents:

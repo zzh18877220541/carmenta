@@ -40,9 +40,6 @@ class TestHelpOutput:
         assert "build-workload" in r.stdout
         assert "eval" in r.stdout  # inspect-workload removed; merged into build-workload
         assert "eval" in r.stdout
-        assert "live-eval" in r.stdout
-        assert "resume" in r.stdout
-        assert "replay" in r.stdout
         assert "batch-eval" in r.stdout
         assert "compare" in r.stdout
         assert "benchmark-generate-profiles" in r.stdout
@@ -58,12 +55,6 @@ class TestHelpOutput:
         r = _run(["eval", "--help"])
         assert "--workload" in r.stdout
         assert "--assistant-type" in r.stdout
-
-    def test_replay_help(self):
-        r = _run(["replay", "--help"])
-        assert "--checkpoint" in r.stdout
-        assert "--session" in r.stdout
-        assert "--turn" in r.stdout
 
     def test_batch_eval_help(self):
         r = _run(["batch-eval", "--help"])
@@ -86,14 +77,6 @@ class TestRequiredArgs:
         r = _run(["eval"], expect_ok=False)
         assert r.returncode != 0
         assert "workload" in r.stderr.lower() or "required" in r.stderr.lower()
-
-    def test_replay_requires_checkpoint(self):
-        r = _run(["replay", "--session", "1", "--turn", "1"], expect_ok=False)
-        assert r.returncode != 0
-
-    def test_replay_requires_session_and_turn(self):
-        r = _run(["replay", "--checkpoint", "/tmp/fake.json"], expect_ok=False)
-        assert r.returncode != 0
 
     def test_no_subcommand_fails(self):
         r = _run([], expect_ok=False)

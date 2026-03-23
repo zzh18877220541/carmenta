@@ -4,7 +4,7 @@
 
 ## 输入信息
 
-1. **scenario**: 场景名称和描述，说明用户当前要做什么
+1. **scenario**: 场景信息，包含 name、description、origin（出发地语义）和 destination（目的地语义）。origin 和 destination 已由上游确定，你的任务是验证并解析为实际地址。
 2. **start_time**: 出行开始时间
 3. **user_profile**: 用户档案，包含家庭住址、工作地址、孩子学校地址、老家地址等
 4. **stages**: 脚本阶段列表，帮助你理解对话的大致流程
@@ -12,6 +12,8 @@
 ## 判断规则
 
 ### 起点 (origin_type)
+
+**优先使用 scenario.origin**：如果 scenario 已提供 origin 字段（如 home/work/random），直接使用该值，无需重新推断。
 
 根据以下因素综合判断用户从哪里出发：
 
@@ -35,6 +37,8 @@
    - `random`：从市内随机位置出发（用于行驶中突发或无固定起点的场景）
 
 ### 终点 (destination_type + destination_query)
+
+**优先使用 scenario.destination**：如果 scenario 已提供 destination 字段（如 work/school/超市 等），直接使用该值作为 destination_type（档案地址）或 destination_query（POI 搜索词）。仅当 destination 为 random 或 historical_poi 时才需要从 stages 推断。
 
 **每一次出行都有终点**。你需要同时输出：
 - `destination_type`：如果终点是用户档案中的已知地址，用对应类型

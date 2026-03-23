@@ -14,7 +14,7 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
    - "Discuss current weather conditions" (both parties understand the current topic is weather)
    - "Discuss music preferences and perform corresponding media playback operations" (both parties understand it's time to handle music)
 2. **Use pre-selected topics**: Topics have already been chosen by the upstream selector. You need to use these topics to build the conversation flow — you cannot select other topics on your own.
-3. **Define the task skeleton first, then incorporate topics**: The essence of a scenario is "completing a task". First, break down "completing this task" into several conversation phases based on `scenario.description`, where each phase is a task to be executed.
+3. **Define the task skeleton first, then incorporate topics**: Use scenario.origin (departure) and scenario.destination (destination) to determine the trip's start and end points. Then break down the task based on scenario.description. If the scenario includes conditions (weather/traffic/vehicle), weave them naturally into the scene. Do NOT invent new destinations or turn conditions into new tasks.
 4. **Task priority**: Casual chat must not interrupt task continuity. Chat or tool-related topics can only be inserted during "waiting/traveling/idle time in the car"; continuous flows like "wake up → confirm destination → start navigation" must not be interrupted by casual chat.
 5. **Preference topic handling**:
    - `preference_setup` type must use the `preference_setup:` prefix

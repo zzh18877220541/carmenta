@@ -181,21 +181,3 @@ def _pipeline_log(message: str, level: str = "info", enable_console: bool = True
     }
     prefix = prefix_map.get(level, "")
     print(f"{prefix} [{timestamp}] {message}" if prefix else f"[{timestamp}] {message}")
-
-
-def _get_topic_manager_checkpoint_state() -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    from miletalk.evaluation.testchain.topic_lifecycle import (
-        get_preference_topic_manager,
-        get_procedural_topic_manager,
-    )
-
-    return (
-        get_preference_topic_manager().get_runtime_state(),
-        get_procedural_topic_manager().get_runtime_state(),
-    )
-
-
-def _serialize_checkpoint_conversation(conversation) -> Dict[str, Any]:
-    if conversation is None:
-        return {}
-    return conversation.model_dump(mode="json")

@@ -5,12 +5,13 @@ from datetime import date as date_cls, datetime, timedelta
 from typing import List, Dict, Optional, Any, Literal, Set
 from queue import Queue
 from miletalk.core.models import (
+    Condition,
     ScriptSchedule, Topic, Scenario, MemoryTopic,
     ScheduleUnion, StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule,
     AvoidanceSchedule, PreferenceReasoningSchedule,
     SessionTestBinding, TestCaseDefinition, TestSessionRole, TestCaseType,
 )
-from miletalk.resgistry import SCENARIOS
+from miletalk.resgistry import CONDITIONS, SCENARIOS
 from miletalk.i18n import t
 
 
@@ -849,9 +850,11 @@ class ScriptScheduleFactory:
         for slot in ordered_slots:
             session_id += 1
             template_context = self._slot_to_context(slot)
+            slot_conditions = self._select_conditions_for_slot(slot)
             if slot.slot_type == "first_session":
                 schedule = StandardSchedule(
                     scenario=self.first_session_scenario,
+                    conditions=slot_conditions,
                     insert_number=0,
                     start_time=None,
                     end_time=None,
@@ -860,15 +863,19 @@ class ScriptScheduleFactory:
             elif slot.slot_type == "pre":
                 group = memory_groups[slot.group_id]
                 schedule = group["pre_schedule"]
+                schedule.conditions = slot_conditions
             elif slot.slot_type == "memory":
                 group = memory_groups[slot.group_id]
                 schedule = group["memory_schedule"]
+                schedule.conditions = slot_conditions
             elif slot.slot_type == "navigation":
                 schedule = self._create_benchmark_navigation_schedule(slot)
+                schedule.conditions = slot_conditions
             else:
                 scenario = self._select_benchmark_standard_scenario(slot)
                 schedule = StandardSchedule(
                     scenario=scenario,
+                    conditions=slot_conditions,
                     insert_number=0,
                     start_time=None,
                     end_time=None,
@@ -1131,6 +1138,30 @@ class ScriptScheduleFactory:
         if time_buckets and slot.time_bucket not in time_buckets:
             return False
         return True
+
+    @staticmethod
+    def _condition_matches_template_slot(condition: Condition, slot: TemplateSlot) -> bool:
+        slot_tags = list(condition.benchmark_slot_tags or [])
+        if slot_tags and slot.slot_tag not in slot_tags:
+            return False
+        day_types = list(condition.benchmark_day_types or [])
+        if day_types and slot.day_type not in day_types:
+            return False
+        time_buckets = list(condition.benchmark_time_buckets or [])
+        if time_buckets and slot.time_bucket not in time_buckets:
+            return False
+        return True
+
+    def _select_conditions_for_slot(self, slot: TemplateSlot) -> list[Condition]:
+        compatible = [
+            c for c in CONDITIONS
+            if self._condition_matches_template_slot(c, slot)
+        ]
+        if not compatible:
+            return []
+        k = random.choices([0, 1, 2], weights=[0.5, 0.35, 0.15], k=1)[0]
+        k = min(k, len(compatible))
+        return random.sample(compatible, k) if k else []
 
     def _is_scenario_valid_for_profile(self, scenario: Scenario) -> bool:
         cached = self._scenario_validity_cache.get(scenario.id)

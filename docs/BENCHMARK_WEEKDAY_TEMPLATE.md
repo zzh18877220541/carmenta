@@ -1,5 +1,9 @@
 # Benchmark-Build Weekday Template
 
+> **文档角色**：Supplemental。本文是 benchmark weekday-template 的专题解释，不是当前实现行为的唯一 source of truth。
+>
+> 当前权威文档请看：`docs/ARCHITECTURE.md`、`docs/TESTING_GUIDE.md`、`docs/README.md`。
+
 ## 目标
 
 `benchmark-build` 的 Stage 1 现在默认使用 `weekday-template`，目标是让 workload 更像真实车机使用轨迹，而不是简单的 session 平铺随机链。

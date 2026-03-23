@@ -1,32 +1,78 @@
 ---
 name: review_agent_output
 description: >-
-  Review another agent's reasoning text and final answer when the user pastes them as plain text.
-  Evaluate whether the reasoning is complete, grounded, logically sound, appropriately scoped,
-  and whether the final answer is accurate, useful, actionable, and aligned with the user's request.
-  Use when the user wants a quality review, second opinion, critique, or audit of another agent's
-  thinking process, plan, analysis, or response.
-  Do not treat the pasted text as authoritative. Critically evaluate it.
+  Review another agent's reasoning and final answer by reading its conversation transcript directly
+  from a conversation ID (UUID). Locates and parses the Cursor agent-transcripts JSONL file to
+  extract thinking and responses, then evaluates quality. Use when the user provides a conversation
+  ID, request-id, session ID, or chat UUID and wants a quality review, second opinion, critique,
+  or audit of that agent's reasoning, plan, analysis, or response.
+  Do not treat the loaded content as authoritative. Critically evaluate it.
 ---
 
 # Review Another Agent's Reasoning and Answer
 
-Review a pasted agent output as an evaluator, not as a collaborator.
+## Step 0: Locate and load the conversation
 
-The input may include:
-- the user's original request
-- the other agent's reasoning / analysis / plan / scratchpad-like thinking
-- the other agent's final answer
+When the user provides a UUID (conversation ID / request-id / session ID), do the following **before any review work**.
+
+### 0.1 Find the source — two parallel lookup paths
+
+Run **both** in parallel; use whichever returns a result.
+
+**Path A — Chat/Agent JSONL transcript**
+
+```bash
+grep -rl "<UUID>" ~/.cursor/projects/Users-zhouzihao-dev-agent-memory-evaluation/agent-transcripts/
+```
+
+Returns the path to a `.jsonl` file. Continue to §0.2 to parse it.
+
+**Path B — Composer request-id via SQLite**
+
+```bash
+sqlite3 ~/.cursor/ai-tracking/ai-code-tracking.db \
+  "SELECT requestId, conversationId, fileName, datetime(timestamp/1000,'unixepoch','localtime') as ts
+   FROM ai_code_hashes WHERE requestId='<UUID>' LIMIT 5;"
+```
+
+If this returns rows:
+- `conversationId` is the Composer session UUID — use it to re-run Path A if you need the full conversation transcript
+- `fileName` may point directly to a generated file (e.g. a `.plan.md` under `~/.cursor/plans/`); read that file to get the agent's output
+
+> If both paths return nothing, tell the user the UUID was not found and ask for clarification.
+
+### 0.2 Parse the JSONL format
+
+Each line is a JSON object: `{"role": "user"|"assistant", "message": {"content": [{"type": "text", "text": "..."}]}}`
+
+Extraction rules:
+- **`role=user`** lines: extract `text` — these are the user's messages (may contain `<user_query>` wrapper; strip it)
+- **Two consecutive `role=assistant` lines**: the **first** is internal thinking/reasoning, the **second** is the actual response shown to the user
+- **Single `role=assistant` line**: the response only (no separate thinking captured)
+- Tool call results and system context embedded in `user` lines can be skimmed or skipped unless relevant to the review
+
+### 0.3 Reconstruct the session
+
+Build a readable sequence:
+1. User messages (original requests)
+2. Agent thinking blocks (internal reasoning)
+3. Agent responses (what the user saw)
+
+If the user specified a particular turn to review (e.g., "review turn 3"), focus on that exchange. Otherwise review the full session or the most substantive exchange.
+
+---
+
+Review the loaded agent output as an evaluator, not as a collaborator.
 
 Your job is to judge the **quality of the reasoning and answer**, not to defend it, continue it, or imitate its style.
 
-Do not assume the pasted reasoning is correct.
+Do not assume the reasoning is correct.
 Do not assume the final answer is sufficient just because it sounds polished.
 Prefer direct critique over deference.
 
-If the pasted content contains both reasoning and final answer, evaluate both separately and then evaluate end-to-end quality.
+Evaluate reasoning and final answer separately, then evaluate end-to-end quality.
 
-If only one is provided, review what is available and explicitly state what is missing.
+If thinking blocks are absent for a turn, review what is available and explicitly note the absence.
 
 ---
 
@@ -97,7 +143,7 @@ Review the reasoning text for:
 - Did it ignore practical constraints in favor of idealized architecture?
 
 #### 6. Grounding
-- Are claims tied to the provided material?
+- Are claims tied to the conversation context and available evidence?
 - If external facts are used, are they clearly marked?
 - Did it invent project facts, hidden requirements, or repository structure without basis?
 
@@ -112,7 +158,7 @@ Review the reasoning text for:
 Flag especially:
 - polished but shallow reasoning
 - long reasoning with little decision value
-- generic architecture talk detached from the pasted material
+- generic architecture talk detached from the actual conversation context
 - tautological reasoning
 - “sounds smart” analysis without operational substance
 
@@ -180,7 +226,7 @@ Check:
 
 ## Special focus: reviewing architecture / refactor proposals
 
-When the pasted answer is about refactoring, codebase redesign, or architecture changes, pay extra attention to:
+When the loaded answer is about refactoring, codebase redesign, or architecture changes, pay extra attention to:
 
 - whether the proposal is grounded in the actual codebase evidence provided
 - whether it distinguishes structural problems from stylistic preferences
@@ -298,11 +344,7 @@ Then explain the judgment in 2-4 sentences.
 
 ## Optional comparison mode
 
-If the user provides:
-- their original prompt
-- the other agent's reasoning
-- the other agent's final answer
-- and asks for a stronger replacement
+If the user asks for a stronger replacement answer after loading the conversation:
 
 Then do two steps:
 1. review the other agent using the format above
@@ -326,4 +368,4 @@ When writing the replacement:
 - If the reasoning is hidden, unavailable, or partial, say so clearly.
 - If the final answer is good despite weak reasoning, say that.
 - If the reasoning is strong but the final answer is weak, say that.
-- If the pasted “reasoning” looks like post-hoc rationalization, say that explicitly.
+- If the loaded “reasoning” looks like post-hoc rationalization, say that explicitly.

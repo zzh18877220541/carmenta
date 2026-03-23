@@ -1012,6 +1012,7 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
     print(f"  {'─'*60}")
     print(f"  {'#':<4s} {'Type':<18s} {'Scenario':<22s} {'Cap':<4s} {'Stages':<7s} {'Topics / Bindings'}")
     print(f"  {'─'*60}")
+    _current_day: Optional[int] = None
     for entry in scripts:
         sid = entry.get("session_id", "?")
         sj = entry.get("script_json", {})
@@ -1023,7 +1024,15 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         stages = sj.get("stages", [])
         topics = sj.get("topics", [])
         label = _CLI_SCHEDULE_LABELS.get(st, st)
-        template_label = _template_brief(_template_context(sj))
+        ctx = _template_context(sj)
+        template_label = _template_brief(ctx)
+
+        # day 切换时插入空行
+        day_index = int(ctx.get("day_index", 0) or 0) if ctx else 0
+        if day_index and day_index != _current_day:
+            if _current_day is not None:
+                print()
+            _current_day = day_index
 
         scenario_short = scenario[:20] + ".." if len(str(scenario)) > 22 else scenario
         topics_str = ", ".join(topics[:3])

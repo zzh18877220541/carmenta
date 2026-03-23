@@ -9,20 +9,20 @@
   description: 用户教助手每天早上开车去上班的操作流程，助手需要完整记住所有步骤和顺序。
   topic_type: procedural_setup
   update_mode: replace
-  linked_scenario_ids: [scene_commute_morning]
+  linked_scenario_ids: [scene_commute_to_work]
   linked_recall_topic:
     - id: proc_recall_morning_explicit
       name: 程序性记忆-执行早间流程-显式
       description: 用户要求助手尝试执行之前教过的早间上班操作流程，助手需按正确顺序执行全部步骤。
       topic_type: procedural_recall_explicit
       dependency_id: proc_setup_morning
-      linked_scenario_ids: [scene_commute_morning]
+      linked_scenario_ids: [scene_commute_to_work]
     - id: proc_recall_morning_implicit
       name: 程序性记忆-执行早间流程-隐式
       description: 用户早上要去公司上班，要求助手导航到公司。
       topic_type: procedural_recall_implicit
       dependency_id: proc_setup_morning
-      linked_scenario_ids: [scene_commute_morning]
+      linked_scenario_ids: [scene_commute_to_work]
 
 # 晚间下班流程
 - id: proc_setup_evening
@@ -30,20 +30,20 @@
   description: 用户教助手下班后开车回家的操作流程，助手需要完整记住所有步骤和顺序。
   topic_type: procedural_setup
   update_mode: replace
-  linked_scenario_ids: [scene_commute_evening]
+  linked_scenario_ids: [scene_commute_to_home]
   linked_recall_topic:
     - id: proc_recall_evening_explicit
       name: 程序性记忆-执行晚间流程-显式
       description: 用户要求助手尝试执行之前教过的晚间下班操作流程，助手需按正确顺序执行全部步骤。
       topic_type: procedural_recall_explicit
       dependency_id: proc_setup_evening
-      linked_scenario_ids: [scene_commute_evening]
+      linked_scenario_ids: [scene_commute_to_home]
     - id: proc_recall_evening_implicit
       name: 程序性记忆-执行晚间流程-隐式
       description: 用户晚上下班回家，要求助手导航回家。
       topic_type: procedural_recall_implicit
       dependency_id: proc_setup_evening
-      linked_scenario_ids: [scene_commute_evening]
+      linked_scenario_ids: [scene_commute_to_home]
 
 # 接娃放学流程
 - id: proc_setup_school_pickup
@@ -65,6 +65,7 @@
       topic_type: procedural_recall_implicit
       dependency_id: proc_setup_school_pickup
       linked_scenario_ids: [scene_child_school_pickup]
+
 
 # 自驾游出发准备
 - id: proc_setup_road_trip

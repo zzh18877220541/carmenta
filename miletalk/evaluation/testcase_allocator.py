@@ -239,7 +239,7 @@ class TestCaseAllocator:  # noqa: N801
             self._test_cases[test_id].supporting_session_ids.append(slot.session_id)
             self._test_cases[test_id].trigger_session_id = mem_slot.session_id
 
-            # 将所有前置记忆作为 setup 任务分配到当前会话
+            # 将所有前置记忆作为 setup 任务分配到当前会话（PreSchedule）
             for mem in pre_memories:
                 slot.assignments.append(TestAssignment(
                     topic=mem,
@@ -248,6 +248,15 @@ class TestCaseAllocator:  # noqa: N801
                     payload_kind="schedule",
                     lifecycle_stage="setup",
                 ))
+
+            # 为 MemorySchedule 端分配 recall 任务，驱动 schedule_recall: 前缀契约
+            mem_slot.assignments.append(TestAssignment(
+                topic=pre_memories[0] if pre_memories else None,
+                test_case_id=test_id,
+                role="trigger",
+                payload_kind="schedule",
+                lifecycle_stage="recall",
+            ))
 
     def _allocate_navigation_recall(self) -> None:
         """为 NavigationSchedule 类型的会话分配导航回忆测试用例。

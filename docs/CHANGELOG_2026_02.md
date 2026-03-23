@@ -1,5 +1,9 @@
 # MileTalk 2026年2月 新功能说明
 
+> **文档角色**：Historical。本文是阶段性月度总结，不是持续维护的变更总表。
+>
+> 当前变更记录请看：`docs/CHANGELOG.md` 与 `docs/README.md`。
+
 > 本文档总结 2026 年 2 月 MileTalk 项目新增的功能与改进。
 
 ---

@@ -126,7 +126,7 @@ def test_user_ground_truth_summary_prefers_updated_value_for_recall_topics(tmp_p
     )
     script = Script(
         schedule=StandardSchedule(
-            scenario=Scenario(id="scene_commute_morning", name="早高峰通勤", interval=30),
+            scenario=Scenario(id="scene_commute_to_work", name="早高峰通勤", interval=30),
         ),
         topics=["pref_recall_coffee"],
         stages=[Stage(description="preference: 按习惯推荐咖啡")],
@@ -147,7 +147,7 @@ def test_user_ground_truth_summary_supports_topic_level_update_verify(tmp_path):
     )
     script = Script(
         schedule=StandardSchedule(
-            scenario=Scenario(id="scene_commute_morning", name="早高峰通勤", interval=30),
+            scenario=Scenario(id="scene_commute_to_work", name="早高峰通勤", interval=30),
         ),
         topics=["pref_setup_coffee_verify"],
         stages=[Stage(description="memory_update_verify: 按现在偏好推荐")],
@@ -163,7 +163,7 @@ def test_user_ground_truth_summary_supports_topic_level_update_verify(tmp_path):
 def test_memory_update_verify_stage_is_treated_as_trigger():
     assert is_trigger_stage(
         stage_desc="memory_update_verify: 按现在偏好推荐",
-        scenario_id="scene_commute_morning",
+        scenario_id="scene_commute_to_work",
         script_topics=["pref_setup_coffee_verify"],
         schedule_type=ScheduleType.STANDARD,
     ) is True
@@ -172,11 +172,11 @@ def test_memory_update_verify_stage_is_treated_as_trigger():
 def test_determine_trigger_type_for_memory_update():
     assert determine_trigger_type(
         "memory_update: 用户改了偏好",
-        "scene_commute_morning",
+        "scene_commute_to_work",
         ScheduleType.STANDARD,
     ) == "memory_update"
     assert determine_trigger_type(
         "memory_update_verify: 按新偏好推荐",
-        "scene_commute_morning",
+        "scene_commute_to_work",
         ScheduleType.STANDARD,
     ) == "memory_update_verify"

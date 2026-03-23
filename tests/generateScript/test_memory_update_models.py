@@ -25,7 +25,7 @@ def test_preference_and_procedural_topics_support_is_updatable_flag():
         description="建立咖啡偏好",
         is_updatable=False,
         update_mode="replace",
-        linked_update_scenario_ids=["scene_commute_evening"],
+        linked_update_scenario_ids=["scene_commute_to_home"],
         linked_verify_scenario_ids=["scene_search_nearby_food"],
         linked_recall_topic=[
             PreferenceRecallTopic(
@@ -41,8 +41,8 @@ def test_preference_and_procedural_topics_support_is_updatable_flag():
         name="下班流程",
         description="教授下班流程",
         update_mode="replace",
-        linked_update_scenario_ids=["scene_commute_evening"],
-        linked_verify_scenario_ids=["scene_commute_evening"],
+        linked_update_scenario_ids=["scene_commute_to_home"],
+        linked_verify_scenario_ids=["scene_commute_to_home"],
         linked_recall_topic=[
             ProceduralRecallTopic(
                 id="proc_recall_evening",
@@ -55,12 +55,12 @@ def test_preference_and_procedural_topics_support_is_updatable_flag():
 
     assert pref.is_updatable is False
     assert pref.update_mode == "replace"
-    assert pref.linked_update_scenario_ids == ["scene_commute_evening"]
+    assert pref.linked_update_scenario_ids == ["scene_commute_to_home"]
     assert pref.linked_verify_scenario_ids == ["scene_search_nearby_food"]
     assert proc.is_updatable is True
     assert proc.update_mode == "replace"
-    assert proc.linked_update_scenario_ids == ["scene_commute_evening"]
-    assert proc.linked_verify_scenario_ids == ["scene_commute_evening"]
+    assert proc.linked_update_scenario_ids == ["scene_commute_to_home"]
+    assert proc.linked_verify_scenario_ids == ["scene_commute_to_home"]
 
 
 def test_update_and_verify_topic_types_exist():

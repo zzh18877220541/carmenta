@@ -25,7 +25,6 @@ from miletalk.resgistry import SCENARIOS
 
 screenwriter_module = import_module("miletalk.evaluation.agents.screenwriter")
 
-
 def _factory(topic_case_targets: dict | None = None) -> ScriptScheduleFactory:
     factory = ScriptScheduleFactory(SCENARIOS)
     factory.reset(
@@ -224,67 +223,6 @@ def test_topic_case_bindings_can_attach_to_navigation_schedule():
     assert queued[2].test_bindings[-1].is_primary is True
 
 
-def test_screenwriter_resolves_topics_only_from_bindings():
-    schedule = StandardSchedule(
-        scenario=Scenario(id="scene_commute_evening", name="晚高峰回家", interval=30),
-        test_bindings=[
-            SessionTestBinding(
-                test_id="tc_pref_update",
-                role=TestSessionRole.SUPPORTING,
-                topic_id="pref_setup_user_nickname",
-                payload_kind="preference",
-                lifecycle_stage="update",
-            ),
-            SessionTestBinding(
-                test_id="tc_proc_recall",
-                role=TestSessionRole.TRIGGER,
-                is_primary=True,
-                topic_id="proc_setup_evening",
-                payload_kind="procedural",
-                lifecycle_stage="recall",
-                trigger_mode="implicit",
-            ),
-        ],
-    )
-
-    forced = screenwriter_module._resolve_forced_package_topics(schedule)
-
-    assert [topic.id for topic in forced["preference_topics"]] == ["pref_setup_user_nickname_update"]
-    assert [topic.id for topic in forced["procedural_topics"]] == ["proc_recall_evening_implicit"]
-    assert "隐式触发" in forced["procedural_topics"][0].description
-
-
-def test_screenwriter_resolves_verify_payload_topics_with_late_bound_truth(tmp_path):
-    from miletalk.core.answer_store import AnswerStore
-
-    answer_store = AnswerStore(tmp_path / "answers")
-    answer_store.save_preference_answer(
-        _preference_answer(
-            topic_id="pref_setup_user_nickname",
-            text="以后叫我阿周",
-            session_id=1,
-        )
-    )
-    schedule = StandardSchedule(
-        scenario=Scenario(id="scene_commute_evening", name="晚高峰回家", interval=30),
-        test_bindings=[
-            SessionTestBinding(
-                test_id="tc_pref_verify",
-                role=TestSessionRole.TRIGGER,
-                is_primary=True,
-                topic_id="pref_setup_user_nickname",
-                payload_kind="preference",
-                lifecycle_stage="verify",
-            ),
-        ],
-    )
-
-    forced = screenwriter_module._resolve_forced_package_topics(schedule, answer_store=answer_store)
-
-    assert [topic.id for topic in forced["preference_topics"]] == ["pref_setup_user_nickname_verify"]
-    assert forced["preference_topics"][0].old_value_summary == "以后叫我阿周"
-
-
 def test_preference_reasoning_group_uses_binding_topics_for_setup_sessions():
     """测试 _plan_reasoning_case() 产出正确的 testcase 链（已迁移到新 planner）。"""
     factory = _factory()
@@ -345,7 +283,7 @@ def test_reviewer_resolves_topic_case_ground_truth_from_primary_binding(tmp_path
 
     script = Script(
         schedule=StandardSchedule(
-            scenario=Scenario(id="scene_commute_evening", name="晚高峰回家", interval=30),
+            scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
             test_bindings=[
                 SessionTestBinding(
                     test_id="tc_proc_recall",
@@ -370,7 +308,7 @@ def test_reviewer_resolves_topic_case_ground_truth_from_primary_binding(tmp_path
 
 def test_standard_schedule_dump_does_not_include_legacy_testcase_fields():
     schedule = StandardSchedule(
-        scenario=Scenario(id="scene_commute_evening", name="晚高峰回家", interval=30),
+        scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
     )
 
     dumped = schedule.model_dump(mode="json")
@@ -383,7 +321,7 @@ def test_standard_schedule_dump_does_not_include_legacy_testcase_fields():
 
 def test_workload_round_trip_uses_test_bindings_without_legacy_schedule_fields():
     schedule = StandardSchedule(
-        scenario=Scenario(id="scene_commute_evening", name="晚高峰回家", interval=30),
+        scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
         test_bindings=[
             SessionTestBinding(
                 test_id="tc_pref_recall",
