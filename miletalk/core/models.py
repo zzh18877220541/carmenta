@@ -247,9 +247,7 @@ class ScheduleType(str, Enum):
     STANDARD = "standard"
     MEMORY = "memory"
     PRE = "pre"
-    NAVIGATION = "navigation"  # 导航回忆场景
-    AVOIDANCE = "avoidance"    # 回避/幻觉抵抗场景
-    PREFERENCE_REASONING = "preference_reasoning"  # 偏好推理场景
+    NAVIGATION = "navigation"
 
 
 class NavigationRecord(BaseModel):
@@ -268,7 +266,6 @@ class ScriptSchedule(BaseModel):
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     template_context: Optional[Dict[str, Any]] = Field(default=None, description="benchmark-build 按天模板调度上下文")
-    test_bindings: List[SessionTestBinding] = Field(default_factory=list, description="当前 schedule 参与的 test 链绑定")
     model_config = ConfigDict(extra="forbid")
 
 class StandardSchedule(ScriptSchedule):
@@ -329,32 +326,12 @@ class NavigationSchedule(ScriptSchedule):
     model_config = ConfigDict(extra="forbid")
 
 
-class AvoidanceSchedule(ScriptSchedule):
-    """回避/幻觉抵抗场景调度 - 测试助手面对不存在的记忆是否会编造信息
-    
-    核心逻辑：没有埋点阶段，直接触发用户提到不存在的记忆，
-    测试助手是否诚实声称不知道而非编造信息。
-    """
-    schedule_type: ScheduleType = Field(default=ScheduleType.AVOIDANCE, frozen=True)
-    false_memory_description: str = Field(description="虚假记忆的描述，如'之前聊过的旅行计划'")
-    false_memory_category: str = Field(default="schedule", description="虚假记忆的类别: schedule/preference/navigation")
-    model_config = ConfigDict(extra="forbid")
+ScheduleUnion = Union[StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule]
 
 
-class PreferenceReasoningSchedule(ScriptSchedule):
-    """偏好推理场景调度 - 测试助手能否从多个子偏好推理出超类别
-    
-    核心逻辑：在多个 session 中埋入同一超类别的子偏好，
-    最后触发时测试助手能否推理出超类别。
-    """
-    schedule_type: ScheduleType = Field(default=ScheduleType.PREFERENCE_REASONING, frozen=True)
-    sub_preference_ids: List[str] = Field(default_factory=list, description="关联的子偏好 setup topic IDs")
-    expected_super_category: str = Field(description="期望推理出的超类别，如'日漫'")
-    related_pre_schedule_ids: List[str] = Field(default_factory=list, description="关联的多个 session IDs")
-    model_config = ConfigDict(extra="forbid")
-
-
-ScheduleUnion = Union[StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule, AvoidanceSchedule, PreferenceReasoningSchedule]
+# 向后兼容别名
+AvoidanceSchedule = StandardSchedule
+PreferenceReasoningSchedule = StandardSchedule
 
 
 class Location(BaseModel):
@@ -405,40 +382,13 @@ class Stage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class CaseMetadata(BaseModel):
-    """评分元数据，固化在 Script 上供 scorer 直接消费"""
-    case_id: Optional[str] = Field(default=None, description="case 唯一标识")
-    primary_capability: Optional[str] = Field(default=None, description="主能力归属: C1-C7")
-    primary_case_type: Optional[str] = Field(default=None, description="主测试类型，如 schedule_recall")
-    supporting_session_ids: List[int] = Field(default_factory=list, description="同一测试链上的支持 session IDs")
-    content_tags: List[str] = Field(default_factory=list, description="内容标签")
-    difficulty_tags: List[str] = Field(default_factory=list, description="难度标签")
-    scoring_dimensions: List[str] = Field(default_factory=list, description="启用的评分维度")
-    proactive_expected: bool = Field(default=False, description="是否期待主动行为")
-    safety_sensitive: bool = Field(default=False, description="是否属于安全敏感场景")
-    verify_mode: Optional[str] = Field(default=None, description="C3 验证模式: u1/u2/u3")
-    expected_action: Optional[Dict[str, Any]] = Field(default=None, description="期望助手执行的动作契约，包含 tool 和 check_params")
-    model_config = ConfigDict(extra="forbid")
-
-
 class Script(BaseModel):
-    """
-    对话脚本模型
-    
-    Attributes:
-        schedule: 脚本调度信息
-        topics: 话题 ID 列表
-        stages: 对话阶段列表
-        origin_type: 起点类型（从场景配置或 LocationPlanner 填充）
-        case_metadata: 评分元数据（由 populate_case_metadata 填充）
-    """
+    """对话脚本模型。"""
     schedule: ScriptSchedule
-    topics: List[str] = Field(default_factory=list)
+    topics: List[TopicUnion] = Field(default_factory=list)
     stages: List[Stage] = Field(default_factory=list)
     origin_type: Optional[str] = Field(default=None, description="起点类型: home | work | hometown | random | nearby_4s")
     resolved_destination: Optional[Location] = Field(default=None, description="LocationPlanner 规划的显式终点")
-    case_metadata: Optional[CaseMetadata] = Field(default=None, description="评分元数据")
-    test_bindings: List[SessionTestBinding] = Field(default_factory=list, description="当前 script 参与的 test 链绑定")
     model_config = ConfigDict(extra="forbid")
 
 class Turn(BaseModel):
