@@ -247,7 +247,8 @@ def build_workload(
             )
 
             bindings = allocator.build_test_bindings_for_session(session_id)
-            script.test_bindings = bindings
+            from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+            set_schedule_test_bindings(script.schedule.id, bindings)
 
             from miletalk.evaluation.agents.location_planner import get_location_planner
             location_planner = get_location_planner()

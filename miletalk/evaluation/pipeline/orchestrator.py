@@ -30,7 +30,7 @@ from miletalk.core.answer_store import AnswerStore
 from miletalk.presentation.output_manager import OutputManager, PromptLoggingCallbackFactory
 from miletalk.presentation.formatters.console import ConsoleOutputFormatter
 from miletalk.evaluation.testchain.registry import TestCaseRegistry
-from miletalk.evaluation.testchain.resolver import get_test_bindings
+from miletalk.evaluation.testchain.resolver import get_test_bindings, get_primary_test_binding
 from miletalk.evaluation.pipeline.helpers import (
     PipelineResult,
     _pipeline_log,
@@ -84,6 +84,13 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         self._test_registry = TestCaseRegistry()
         self._compiled_answer_specs: list = []  # CompiledAnswerSpec list, accumulated across scripts
 
+    def _primary_case_type_for_script(self, script: Script) -> Optional[str]:
+        pb = get_primary_test_binding(script)
+        if pb is None:
+            return None
+        tc = self._test_registry.cases.get(pb.test_id)
+        return tc.primary_case_type if tc else None
+
     # ------------------------------------------------------------------
     # Topic 生命周期
     # ------------------------------------------------------------------
@@ -104,7 +111,10 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         if session.terminated_early:
             return
 
-        for topic_id in session.script.topics:
+        for topic in session.script.topics:
+            topic_id = getattr(topic, "id", None)
+            if topic_id is None:
+                continue
             if topic_id in pref_manager._topics:
                 pref_manager.unlock(topic_id)
             if topic_id in proc_manager._topics:
@@ -284,8 +294,8 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                         else []
                     ),
                     "primary_case_type": (
-                        session.script.case_metadata.primary_case_type
-                        if session.script and session.script.case_metadata
+                        self._primary_case_type_for_script(session.script)
+                        if session.script
                         else None
                     ),
                     **review_result,

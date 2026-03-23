@@ -16,7 +16,14 @@ from miletalk.evaluation.testchain.resolver import (
     is_trigger_stage,
     resolve_ground_truth_for_user,
 )
-from miletalk.core.models import Scenario, Script, Stage, StandardSchedule, ScheduleType
+from miletalk.core.models import (
+    PreferenceTopic,
+    Scenario,
+    Script,
+    Stage,
+    StandardSchedule,
+    ScheduleType,
+)
 
 
 def _sourced_text(text: str, session_id: int, turn_id: int = 1) -> SourcedText:
@@ -128,7 +135,13 @@ def test_user_ground_truth_summary_prefers_updated_value_for_recall_topics(tmp_p
         schedule=StandardSchedule(
             scenario=Scenario(id="scene_commute_to_work", name="早高峰通勤", interval=30),
         ),
-        topics=["pref_recall_coffee"],
+        topics=[
+            PreferenceTopic(
+                id="pref_recall_coffee",
+                name="咖啡回忆",
+                description="回忆咖啡偏好",
+            )
+        ],
         stages=[Stage(description="preference: 按习惯推荐咖啡")],
     )
 
@@ -149,7 +162,13 @@ def test_user_ground_truth_summary_supports_topic_level_update_verify(tmp_path):
         schedule=StandardSchedule(
             scenario=Scenario(id="scene_commute_to_work", name="早高峰通勤", interval=30),
         ),
-        topics=["pref_setup_coffee_verify"],
+        topics=[
+            PreferenceTopic(
+                id="pref_setup_coffee_verify",
+                name="咖啡偏好验证",
+                description="验证咖啡偏好",
+            )
+        ],
         stages=[Stage(description="memory_update_verify: 按现在偏好推荐")],
     )
 

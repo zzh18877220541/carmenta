@@ -133,18 +133,6 @@ class TestCaseRegistry:
             elif session_id not in test_case.supporting_session_ids:
                 test_case.supporting_session_ids.append(session_id)
 
-        primary_binding = get_primary_test_binding(script)
-        if primary_binding is None or script.case_metadata is None:
-            return
-
-        primary_test = self._cases.get(primary_binding.test_id)
-        if primary_test is None:
-            return
-
-        script.case_metadata.case_id = primary_test.test_id
-        script.case_metadata.primary_case_type = primary_test.primary_case_type
-        script.case_metadata.supporting_session_ids = list(primary_test.supporting_session_ids)
-
     def register_session(self, session: "Session") -> None:
         """注册 session 的 test bindings（代理到 register_script）。"""
         if not session.script:

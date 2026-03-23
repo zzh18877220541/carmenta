@@ -581,21 +581,7 @@ class BenchmarkAnswerCompiler:
     def _compile_avoidance(
         self, script: "Script", spec_id: str, test_id: str,
     ) -> Optional[AvoidanceAnswerSpec]:
-        from miletalk.core.models import AvoidanceSchedule
-
-        schedule = script.schedule
-        # 也支持从 binding case_payload 读取（Phase 6 迁移后）
-        if isinstance(schedule, AvoidanceSchedule):
-            return AvoidanceAnswerSpec(
-                answer_spec_id=spec_id,
-                kind="avoidance",
-                test_id=test_id,
-                false_memory_description=schedule.false_memory_description,
-                false_memory_category=schedule.false_memory_category,
-            )
-
-        # planner 迁移后：从 binding.case_payload 读取
-        from miletalk.evaluation.testchain.resolver import get_test_bindings, get_primary_test_binding
+        from miletalk.evaluation.testchain.resolver import get_primary_test_binding
         primary = get_primary_test_binding(script)
         if primary and primary.case_payload:
             payload = primary.case_payload
@@ -619,20 +605,6 @@ class BenchmarkAnswerCompiler:
     def _compile_reasoning(
         self, script: "Script", spec_id: str, test_id: str,
     ) -> Optional[ReasoningAnswerSpec]:
-        from miletalk.core.models import PreferenceReasoningSchedule
-
-        schedule = script.schedule
-        if isinstance(schedule, PreferenceReasoningSchedule):
-            return ReasoningAnswerSpec(
-                answer_spec_id=spec_id,
-                kind="reasoning",
-                test_id=test_id,
-                selected_topic_ids=list(schedule.sub_preference_ids),
-                reasoning_group="",
-                expected_super_category=schedule.expected_super_category,
-            )
-
-        # planner 迁移后：从 binding.case_payload 读取
         from miletalk.evaluation.testchain.resolver import get_primary_test_binding
         primary = get_primary_test_binding(script)
         if primary and primary.case_payload:

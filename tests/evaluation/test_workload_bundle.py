@@ -17,7 +17,7 @@ from miletalk.evaluation.workload import (
     WorldFixtureEntry,
     WORKLOAD_FORMAT_VERSION,
 )
-from miletalk.evaluation.testchain.models import TestCaseDefinition, TestSessionRole, SessionTestBinding
+from miletalk.evaluation.testchain.models import TestCaseDefinition
 
 
 @pytest.fixture
@@ -34,7 +34,20 @@ def sample_bundle() -> WorkloadBundle:
                         "schedule_type": "standard",
                         "scenario": {"id": "s1", "name": "日常通勤", "interval": 30},
                     },
-                    "topics": ["t1", "t2"],
+                    "topics": [
+                        {
+                            "id": "t1",
+                            "topic_type": "general",
+                            "name": "话题一",
+                            "description": "d1",
+                        },
+                        {
+                            "id": "t2",
+                            "topic_type": "general",
+                            "name": "话题二",
+                            "description": "d2",
+                        },
+                    ],
                     "stages": [{"description": "出发"}],
                 },
             ),
@@ -127,8 +140,7 @@ class TestToScript:
 
     def test_avoidance_script(self, sample_bundle: WorkloadBundle):
         script = sample_bundle.scripts[1].to_script()
-        assert script.schedule.schedule_type.value == "avoidance"
-        assert hasattr(script.schedule, "false_memory_description")
+        assert script.schedule.schedule_type.value == "standard"
 
     def test_unknown_schedule_type_raises(self):
         entry = WorkloadScriptEntry(
@@ -142,42 +154,31 @@ class TestToScript:
         with pytest.raises(ValueError, match="Unknown schedule_type"):
             entry.to_script()
 
-    def test_script_round_trip_preserves_test_bindings(self):
+    def test_script_round_trip_without_embedded_bindings(self):
         entry = WorkloadScriptEntry(
             session_id=1,
             script_json={
                 "schedule": {
                     "schedule_type": "standard",
                     "scenario": {"id": "s1", "name": "日常通勤", "interval": 30},
-                    "test_bindings": [
-                        {
-                            "test_id": "tc_pref_1",
-                            "role": "setup",
-                            "is_primary": False,
-                            "topic_id": "pref_setup_user_nickname",
-                            "payload_kind": "preference",
-                        }
-                    ],
                 },
-                "topics": ["pref_setup_user_nickname"],
-                "stages": [{"description": "preference: 记录称呼偏好"}],
-                "test_bindings": [
+                "topics": [
                     {
-                        "test_id": "tc_pref_1",
-                        "role": "setup",
-                        "is_primary": False,
-                        "topic_id": "pref_setup_user_nickname",
-                        "payload_kind": "preference",
+                        "id": "pref_setup_user_nickname",
+                        "topic_type": "preference",
+                        "name": "称呼偏好",
+                        "description": "记录称呼偏好",
                     }
                 ],
+                "stages": [{"description": "preference: 记录称呼偏好"}],
             },
         )
 
         script = entry.to_script()
 
-        assert script.schedule.test_bindings[0].test_id == "tc_pref_1"
-        assert script.test_bindings[0].role == TestSessionRole.SETUP
-        assert script.test_bindings[0].payload_kind == "preference"
+        assert script.schedule.scenario.id == "s1"
+        assert len(script.topics) == 1
+        assert script.topics[0].id == "pref_setup_user_nickname"
 
 
 class TestFromPipeline:

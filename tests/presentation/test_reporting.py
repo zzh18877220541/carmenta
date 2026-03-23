@@ -107,7 +107,7 @@ def test_output_manager_groups_memory_success_rates_by_topics_and_capability(tmp
     rates = data["overall_statistics"]["memory_success_rates"]
 
     assert rates["preference_recall"]["total"] == 1
-    assert rates["procedural_recall"]["total"] == 1
+    assert rates["procedural_recall_explicit"]["total"] == 1
     assert rates["avoidance"]["total"] == 1
     assert rates["reasoning"]["total"] == 1
     assert rates["schedule_recall"]["total"] == 1

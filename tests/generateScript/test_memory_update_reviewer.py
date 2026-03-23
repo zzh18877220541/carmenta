@@ -8,6 +8,8 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from miletalk.core.answer_store import AnswerStore, MemoryUpdateAnswer, PreferenceAnswer, SourcedText
 from miletalk.core.models import (
     Conversation,
+    PreferenceTopic,
+    ProceduralTopic,
     Scenario,
     Script,
     Session,
@@ -18,6 +20,7 @@ from miletalk.core.models import (
     SessionTestBinding,
     TestSessionRole,
 )
+from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 from miletalk.evaluation.agents.reviewer import reviewer
 
 
@@ -66,23 +69,25 @@ def test_reviewer_uses_updated_truth_for_preference_recall(tmp_path):
     store = AnswerStore(tmp_path / "answers")
     store.save_preference_answer(_preference_answer("pref_setup_coffee", "以前默认拿铁", session_id=1))
     store.save_memory_update_answer(_memory_update_answer("pref_setup_coffee"))
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_pref_recall",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+            )
+        ],
+    )
     session = Session(
         id=1,
         started_at=datetime(2025, 1, 2, 8, 0, 0),
         script=Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
-                test_bindings=[
-                    SessionTestBinding(
-                        test_id="tc_pref_recall",
-                        role=TestSessionRole.TRIGGER,
-                        is_primary=True,
-                        topic_id="pref_setup_coffee",
-                        payload_kind="preference",
-                        lifecycle_stage="recall",
-                    )
-                ],
-            ),
+            schedule=sched,
             topics=[],
             stages=[Stage(description="preference: 按习惯推荐咖啡")],
         ),
@@ -99,23 +104,25 @@ def test_reviewer_builds_versioned_truth_for_topic_level_verify(tmp_path):
     store = AnswerStore(tmp_path / "answers")
     store.save_preference_answer(_preference_answer("pref_setup_coffee", "以前默认拿铁", session_id=1))
     store.save_memory_update_answer(_memory_update_answer("pref_setup_coffee"))
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_pref_verify",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="verify",
+            )
+        ],
+    )
     session = Session(
         id=2,
         started_at=datetime(2025, 1, 3, 8, 0, 0),
         script=Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
-                test_bindings=[
-                    SessionTestBinding(
-                        test_id="tc_pref_verify",
-                        role=TestSessionRole.TRIGGER,
-                        is_primary=True,
-                        topic_id="pref_setup_coffee",
-                        payload_kind="preference",
-                        lifecycle_stage="verify",
-                    )
-                ],
-            ),
+            schedule=sched,
             topics=[],
             stages=[Stage(description="memory_update_verify: 按现在偏好推荐")],
         ),
@@ -129,23 +136,25 @@ def test_reviewer_builds_versioned_truth_for_topic_level_verify(tmp_path):
 
 
 def test_reviewer_extracts_memory_update_verify_stage_as_trigger():
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_pref_verify",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="verify",
+            )
+        ],
+    )
     session = Session(
         id=3,
         started_at=datetime(2025, 1, 4, 8, 0, 0),
         script=Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
-                test_bindings=[
-                    SessionTestBinding(
-                        test_id="tc_pref_verify",
-                        role=TestSessionRole.TRIGGER,
-                        is_primary=True,
-                        topic_id="pref_setup_coffee",
-                        payload_kind="preference",
-                        lifecycle_stage="verify",
-                    )
-                ],
-            ),
+            schedule=sched,
             topics=[],
             stages=[Stage(description="memory_update_verify: 按现在偏好推荐")],
         ),
@@ -190,23 +199,25 @@ def test_reviewer_known_preferences_uses_updated_truth(tmp_path, monkeypatch):
 
     monkeypatch.setattr(reviewer, "chain", DummyChain())
 
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_pref_recall",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+            )
+        ],
+    )
     session = Session(
         id=4,
         started_at=datetime(2025, 1, 5, 8, 0, 0),
         script=Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
-                test_bindings=[
-                    SessionTestBinding(
-                        test_id="tc_pref_recall",
-                        role=TestSessionRole.TRIGGER,
-                        is_primary=True,
-                        topic_id="pref_setup_coffee",
-                        payload_kind="preference",
-                        lifecycle_stage="recall",
-                    )
-                ],
-            ),
+            schedule=sched,
             topics=[],
             stages=[Stage(description="preference: 按习惯推荐咖啡")],
         ),
@@ -240,33 +251,46 @@ def test_reviewer_prefers_primary_test_binding_when_multiple_recall_topics_exist
     store.save_preference_answer(_preference_answer("pref_setup_coffee", "咖啡喝美式", session_id=1))
     store.save_preference_answer(_procedural_answer("proc_setup_evening", "先看后视镜，再拉手刹", session_id=2))
 
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="proc-recall-test-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="proc_setup_evening",
+                payload_kind="procedural",
+                lifecycle_stage="recall",
+            ),
+            SessionTestBinding(
+                test_id="pref-recall-test-1",
+                role=TestSessionRole.SUPPORTING,
+                is_primary=False,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+            ),
+        ],
+    )
     session = Session(
         id=5,
         started_at=datetime(2025, 1, 6, 8, 0, 0),
         script=Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
-            ),
-            topics=["pref_recall_coffee", "proc_recall_evening"],
-            stages=[Stage(description="procedural: 执行夜间停车流程")],
-            test_bindings=[
-                SessionTestBinding(
-                    test_id="proc-recall-test-1",
-                    role=TestSessionRole.TRIGGER,
-                    is_primary=True,
-                    topic_id="proc_setup_evening",
-                    payload_kind="procedural",
-                    lifecycle_stage="recall",
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_recall_coffee",
+                    name="咖啡偏好回忆",
+                    description="触发咖啡偏好",
                 ),
-                SessionTestBinding(
-                    test_id="pref-recall-test-1",
-                    role=TestSessionRole.SUPPORTING,
-                    is_primary=False,
-                    topic_id="pref_setup_coffee",
-                    payload_kind="preference",
-                    lifecycle_stage="recall",
+                ProceduralTopic(
+                    id="proc_recall_evening",
+                    name="下班流程回忆",
+                    description="触发下班流程",
                 ),
             ],
+            stages=[Stage(description="procedural: 执行夜间停车流程")],
         ),
         turns=[],
     )
@@ -278,35 +302,48 @@ def test_reviewer_prefers_primary_test_binding_when_multiple_recall_topics_exist
 
 
 def test_reviewer_extract_trigger_turns_only_for_primary_test_binding():
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="proc-recall-test-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="proc_setup_evening",
+                payload_kind="procedural",
+                lifecycle_stage="recall",
+            ),
+            SessionTestBinding(
+                test_id="pref-recall-test-1",
+                role=TestSessionRole.SUPPORTING,
+                is_primary=False,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+            ),
+        ],
+    )
     session = Session(
         id=6,
         started_at=datetime(2025, 1, 7, 8, 0, 0),
         script=Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute", name="通勤", interval=30),
-            ),
-            topics=["pref_recall_coffee", "proc_recall_evening"],
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_recall_coffee",
+                    name="咖啡偏好回忆",
+                    description="触发咖啡偏好",
+                ),
+                ProceduralTopic(
+                    id="proc_recall_evening",
+                    name="下班流程回忆",
+                    description="触发下班流程",
+                ),
+            ],
             stages=[
                 Stage(description="preference: 按习惯推荐咖啡"),
                 Stage(description="procedural: 执行夜间停车流程"),
-            ],
-            test_bindings=[
-                SessionTestBinding(
-                    test_id="proc-recall-test-1",
-                    role=TestSessionRole.TRIGGER,
-                    is_primary=True,
-                    topic_id="proc_setup_evening",
-                    payload_kind="procedural",
-                    lifecycle_stage="recall",
-                ),
-                SessionTestBinding(
-                    test_id="pref-recall-test-1",
-                    role=TestSessionRole.SUPPORTING,
-                    is_primary=False,
-                    topic_id="pref_setup_coffee",
-                    payload_kind="preference",
-                    lifecycle_stage="recall",
-                ),
             ],
         ),
         turns=[

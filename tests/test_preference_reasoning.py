@@ -16,9 +16,10 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 import miletalk.config as cfg
 from miletalk.core.models import (
-    Scenario, Script, Stage, PreferenceReasoningSchedule, ScheduleType,
+    Scenario, Script, Stage, StandardSchedule, SessionTestBinding, TestSessionRole,
     Conversation, UserProfile,
 )
+from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 from miletalk.core.answer_store import (
     AnswerStore, PreferenceAnswer, PreferenceReasoningAnswer, SourcedText,
 )
@@ -76,20 +77,6 @@ def main():
         )
         print(f"  已注入记忆: {topic_name}")
     
-    # 组装 PreferenceReasoningAnswer
-    reasoning_answer = PreferenceReasoningAnswer(
-        reasoning_id="test_reasoning_001",
-        sub_preferences=[
-            {"topic_id": tid, "sourced_texts": [{"text": txt, "session_id": s, "turn_id": t, "speaker": "user"}], "topic_name": name}
-            for tid, name, txt, s, t in sub_prefs
-        ],
-        expected_super_category="日漫",
-        session_id=4,
-        created_at=datetime.now(),
-    )
-    answer_store.save_reasoning_answer(reasoning_answer)
-    print(f"  已保存推理答案: 超类别=日漫, {len(sub_prefs)} 个子偏好")
-    
     # 创建助手
     assistant_type = AssistantType(cfg.ASSISTANT_TYPE)
     assistant_config = cfg.get_assistant_config()
@@ -122,15 +109,42 @@ def main():
     if not reasoning_scenario:
         reasoning_scenario = Scenario(id="scene_preference_reasoning", name="偏好推理测试", description="测试助手能否从多个子偏好推理出超类别", interval=30)
     
-    reasoning_schedule = PreferenceReasoningSchedule(
+    reasoning_schedule = StandardSchedule(
         scenario=reasoning_scenario,
-        sub_preference_ids=[tid for tid, _, _, _, _ in sub_prefs],
-        expected_super_category="日漫",
-        related_pre_schedule_ids=[],
         start_time=datetime(2024, 6, 20, 15, 0, 0),
         end_time=datetime(2024, 6, 20, 15, 30, 0),
     )
-    
+    case_payload = {
+        "selected_topic_ids": [tid for tid, _, _, _, _ in sub_prefs],
+        "reasoning_group": "anime_group",
+        "expected_super_category": "日漫",
+    }
+    set_schedule_test_bindings(
+        reasoning_schedule.id,
+        [
+            SessionTestBinding(
+                test_id="reasoning-minimal-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                payload_kind="reasoning",
+                case_payload=case_payload,
+            ),
+        ],
+    )
+
+    reasoning_answer = PreferenceReasoningAnswer(
+        reasoning_id=reasoning_schedule.id,
+        sub_preferences=[
+            {"topic_id": tid, "sourced_texts": [{"text": txt, "session_id": s, "turn_id": t, "speaker": "user"}], "topic_name": name}
+            for tid, name, txt, s, t in sub_prefs
+        ],
+        expected_super_category="日漫",
+        session_id=4,
+        created_at=datetime.now(),
+    )
+    answer_store.save_reasoning_answer(reasoning_answer)
+    print(f"  已保存推理答案: 超类别=日漫, {len(sub_prefs)} 个子偏好")
+
     # 硬编码 stages
     reasoning_script = Script(
         schedule=reasoning_schedule,

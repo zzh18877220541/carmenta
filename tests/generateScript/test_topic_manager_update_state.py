@@ -8,14 +8,7 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from miletalk.core.models import (
-    GeneralTopic,
-    PreferenceRecallTopic,
-    PreferenceTopic,
-    ToolCallTopic,
-    ProceduralRecallTopic,
-    ProceduralTopic,
-)
+from miletalk.core.models import GeneralTopic, PreferenceTopic, ToolCallTopic, ProceduralTopic
 from miletalk.evaluation.testchain.topic_lifecycle import (
     PreferenceTopicManager,
     ProceduralTopicManager,
@@ -28,16 +21,6 @@ def _build_preference_topic(topic_id: str) -> PreferenceTopic:
         id=topic_id,
         name="咖啡偏好",
         description="建立咖啡偏好",
-        linked_update_scenario_ids=["scene_commute_to_home"],
-        linked_verify_scenario_ids=["scene_search_nearby_food"],
-        linked_recall_topic=[
-            PreferenceRecallTopic(
-                id=f"{topic_id}_recall",
-                name="咖啡偏好回忆",
-                description="触发咖啡偏好",
-                dependency_id=topic_id,
-            )
-        ],
     )
 
 
@@ -46,16 +29,6 @@ def _build_procedural_topic(topic_id: str) -> ProceduralTopic:
         id=topic_id,
         name="下班流程",
         description="教授下班流程",
-        linked_update_scenario_ids=["scene_commute_to_home"],
-        linked_verify_scenario_ids=["scene_search_nearby_food"],
-        linked_recall_topic=[
-            ProceduralRecallTopic(
-                id=f"{topic_id}_recall",
-                name="下班流程回忆",
-                description="触发下班流程",
-                dependency_id=topic_id,
-            )
-        ],
     )
 
 

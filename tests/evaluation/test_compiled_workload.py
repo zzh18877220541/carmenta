@@ -215,8 +215,10 @@ class TestPlannerDrivenAvoidanceReasoning:
         schedule = queued[0]
         assert isinstance(schedule, StandardSchedule)
 
+        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule
+
         # 确认有 avoidance primary binding
-        primary = next((b for b in schedule.test_bindings if b.is_primary), None)
+        primary = next((b for b in get_schedule_test_bindings_for_schedule(schedule) if b.is_primary), None)
         assert primary is not None
         assert primary.payload_kind == "avoidance"
         assert primary.case_payload is not None
@@ -244,9 +246,11 @@ class TestPlannerDrivenAvoidanceReasoning:
         for sched in queued:
             assert isinstance(sched, StandardSchedule)
 
+        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule
+
         # 最后一个有 reasoning primary binding with case_payload
         trigger = queued[-1]
-        primary = next((b for b in trigger.test_bindings if b.is_primary), None)
+        primary = next((b for b in get_schedule_test_bindings_for_schedule(trigger) if b.is_primary), None)
         assert primary is not None
         assert primary.payload_kind == "reasoning"
         assert primary.case_payload is not None
@@ -257,10 +261,14 @@ class TestPlannerDrivenAvoidanceReasoning:
         """_resolve_avoidance_payload 从 binding.case_payload 能正确读取。"""
         from miletalk.evaluation.agents.screenwriter import _resolve_avoidance_payload
         from miletalk.core.models import StandardSchedule, Scenario, SessionTestBinding, TestSessionRole
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 
         schedule = StandardSchedule(
             scenario=Scenario(id="s1", name="test", interval=30),
-            test_bindings=[
+        )
+        set_schedule_test_bindings(
+            schedule.id,
+            [
                 SessionTestBinding(
                     test_id="av-001",
                     role=TestSessionRole.TRIGGER,
@@ -278,29 +286,34 @@ class TestPlannerDrivenAvoidanceReasoning:
         assert payload["false_memory_description"] == "不存在的旅行计划"
 
     def test_scoring_infers_c7_from_avoidance_payload_kind(self):
-        """populate_case_metadata 通过 avoidance binding 推断 C7 capability。"""
+        """build_scoreable_case 通过 avoidance binding 推断 C7 capability。"""
         from miletalk.core.models import Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole
-        from miletalk.evaluation.scoring import populate_case_metadata
+        from miletalk.evaluation.scoring import MileTalkScorer
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 
+        schedule = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            schedule.id,
+            [
+                SessionTestBinding(
+                    test_id="av-001",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    payload_kind="avoidance",
+                    case_payload={"false_memory_description": "虚假的", "false_memory_category": "schedule"},
+                )
+            ],
+        )
         script = Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
-                test_bindings=[
-                    SessionTestBinding(
-                        test_id="av-001",
-                        role=TestSessionRole.TRIGGER,
-                        is_primary=True,
-                        payload_kind="avoidance",
-                        case_payload={"false_memory_description": "虚假的", "false_memory_category": "schedule"},
-                    )
-                ],
-            ),
+            schedule=schedule,
             topics=[],
             stages=[Stage(description="avoidance: 用户提到虚假记忆")],
         )
-        populate_case_metadata(script, session_id=5)
-        assert script.case_metadata is not None
-        assert script.case_metadata.primary_capability == "C7"
+        case = MileTalkScorer().build_scoreable_case(5, script, None)
+        assert case is not None
+        assert case.primary_capability == "C7"
 
 
 # ============================================================
@@ -330,7 +343,7 @@ class TestLiveModeAnswerStoreCompat:
         """live 模式：没有 compiled spec 时，resolver 仍从 AnswerStore 读取 ground truth。"""
         from miletalk.core.answer_store import AnswerStore, PreferenceAnswer, SourcedText
         from miletalk.core.models import Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole
-        from miletalk.evaluation.testchain.resolver import resolve_ground_truth_for_user
+        from miletalk.evaluation.testchain.resolver import resolve_ground_truth_for_user, set_schedule_test_bindings
 
         store = AnswerStore(tmp_path / "answers")
         store.save_preference_answer(PreferenceAnswer(
@@ -342,21 +355,33 @@ class TestLiveModeAnswerStoreCompat:
             created_at=datetime(2025, 1, 1),
         ))
 
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="pref-recall-test",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                )
+            ],
+        )
+        from miletalk.core.models import PreferenceTopic
+
         script = Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
-                test_bindings=[
-                    SessionTestBinding(
-                        test_id="pref-recall-test",
-                        role=TestSessionRole.TRIGGER,
-                        is_primary=True,
-                        topic_id="pref_setup_coffee",
-                        payload_kind="preference",
-                        lifecycle_stage="recall",
-                    )
-                ],
-            ),
-            topics=["pref_recall_coffee"],
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_recall_coffee",
+                    name="咖啡回忆",
+                    description="回忆咖啡偏好",
+                )
+            ],
             stages=[Stage(description="preference: 推荐咖啡")],
         )
 
@@ -406,20 +431,26 @@ class TestBenchmarkAnswerCompiler:
     def test_compiler_produces_avoidance_spec(self):
         from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
-            Script, Stage, AvoidanceSchedule, Scenario, SessionTestBinding, TestSessionRole,
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=42)
-        schedule = AvoidanceSchedule(
+        schedule = StandardSchedule(
             scenario=Scenario(id="s1", name="test", interval=30),
-            false_memory_description="不存在的旅游计划",
-            false_memory_category="schedule",
-            test_bindings=[
+        )
+        set_schedule_test_bindings(
+            schedule.id,
+            [
                 SessionTestBinding(
                     test_id="av-spec-001",
                     role=TestSessionRole.TRIGGER,
                     is_primary=True,
                     payload_kind="avoidance",
+                    case_payload={
+                        "false_memory_description": "不存在的旅游计划",
+                        "false_memory_category": "schedule",
+                    },
                 )
             ],
         )
@@ -434,6 +465,7 @@ class TestBenchmarkAnswerCompiler:
             Script, Stage, NavigationSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
         from datetime import datetime
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=99)
         schedule = NavigationSchedule(
@@ -445,7 +477,10 @@ class TestBenchmarkAnswerCompiler:
             actual_time_expression="前天",
             actual_date=datetime(2024, 6, 13, 10, 0, 0),
             is_ready=True,
-            test_bindings=[
+        )
+        set_schedule_test_bindings(
+            schedule.id,
+            [
                 SessionTestBinding(
                     test_id="nav-spec-001",
                     role=TestSessionRole.TRIGGER,
@@ -466,31 +501,44 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
+        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule, set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=7)
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="update-case-001",
+                    role=TestSessionRole.SETUP,
+                    is_primary=False,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="setup",
+                ),
+                SessionTestBinding(
+                    test_id="verify-case-001",
+                    role=TestSessionRole.SETUP,
+                    is_primary=False,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="setup",
+                ),
+            ],
+        )
+        from miletalk.core.models import PreferenceTopic
+
         script = Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
-                test_bindings=[
-                    SessionTestBinding(
-                        test_id="update-case-001",
-                        role=TestSessionRole.SETUP,
-                        is_primary=False,
-                        topic_id="pref_setup_coffee",
-                        payload_kind="preference",
-                        lifecycle_stage="setup",
-                    ),
-                    SessionTestBinding(
-                        test_id="verify-case-001",
-                        role=TestSessionRole.SETUP,
-                        is_primary=False,
-                        topic_id="pref_setup_coffee",
-                        payload_kind="preference",
-                        lifecycle_stage="setup",
-                    ),
-                ],
-            ),
-            topics=["pref_setup_coffee"],
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_setup_coffee",
+                    name="咖啡偏好",
+                    description="建立咖啡偏好",
+                )
+            ],
             stages=[Stage(description="preference: 建立咖啡偏好")],
         )
 
@@ -501,8 +549,9 @@ class TestBenchmarkAnswerCompiler:
             "verify-case-001:preference:setup",
         }
         # supporting bindings 也应被回填 answer_spec_id，供 replay 精确匹配
-        assert script.schedule.test_bindings[0].answer_spec_id == "update-case-001:preference:setup"
-        assert script.schedule.test_bindings[1].answer_spec_id == "verify-case-001:preference:setup"
+        bound = get_schedule_test_bindings_for_schedule(script.schedule)
+        assert bound[0].answer_spec_id == "update-case-001:preference:setup"
+        assert bound[1].answer_spec_id == "verify-case-001:preference:setup"
 
     def test_find_compiled_spec_for_verify_returns_linked_update_spec(self):
         """verify session 回放时，应通过 verify spec 找到其对应的 update spec 作为当前 truth。"""
@@ -517,6 +566,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 
         update_spec = MemoryUpdateAnswerSpec(
             answer_spec_id="verify-case-001:preference:update",
@@ -536,22 +586,34 @@ class TestBenchmarkAnswerCompiler:
             update_spec_id="verify-case-001:preference:update",
             verify_mode="u1",
         )
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="verify-case-001",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="verify",
+                    answer_spec_id="verify-case-001:preference:verify",
+                )
+            ],
+        )
+        from miletalk.core.models import PreferenceTopic
+
         script = Script(
-            schedule=StandardSchedule(
-                scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
-                test_bindings=[
-                    SessionTestBinding(
-                        test_id="verify-case-001",
-                        role=TestSessionRole.TRIGGER,
-                        is_primary=True,
-                        topic_id="pref_setup_coffee",
-                        payload_kind="preference",
-                        lifecycle_stage="verify",
-                        answer_spec_id="verify-case-001:preference:verify",
-                    )
-                ],
-            ),
-            topics=["pref_setup_coffee"],
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_setup_coffee",
+                    name="咖啡偏好",
+                    description="建立咖啡偏好",
+                )
+            ],
             stages=[Stage(description="memory_update: 验证新偏好")],
         )
 

@@ -44,7 +44,6 @@ from miletalk.evaluation.stage_prefixes import (
 from miletalk.core.models import (
     UserProfile, Session, Turn, Conversation,
     NavigationSchedule, ScheduleType,
-    AvoidanceSchedule, PreferenceReasoningSchedule,
 )
 from miletalk.core.output_patches import fix_json_output
 
@@ -254,8 +253,8 @@ class ReviewerAgent:
                 if truth:
                     text = self._format_sourced_texts(truth.sourced_texts)
                     action_clause = ""
-                    meta = getattr(session.script, "case_metadata", None)
-                    ea = getattr(meta, "expected_action", None) if meta else None
+                    from miletalk.evaluation.scoring import resolve_expected_action_for_script
+                    ea = resolve_expected_action_for_script(session.script)
                     if ea:
                         tool_name = ea.get('tool', '?')
                         check_params = ea.get('check_params', {})

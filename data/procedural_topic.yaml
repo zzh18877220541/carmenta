@@ -7,7 +7,7 @@
 - id: proc_setup_morning
   name: 程序性记忆-早间上班流程
   description: 用户教助手每天早上开车去上班的操作流程，助手需要完整记住所有步骤和顺序。
-  topic_type: procedural_setup
+  topic_type: procedural
   update_mode: replace
   linked_scenario_ids: [scene_commute_to_work]
   linked_recall_topic:
@@ -28,7 +28,7 @@
 - id: proc_setup_evening
   name: 程序性记忆-晚间下班流程
   description: 用户教助手下班后开车回家的操作流程，助手需要完整记住所有步骤和顺序。
-  topic_type: procedural_setup
+  topic_type: procedural
   update_mode: replace
   linked_scenario_ids: [scene_commute_to_home]
   linked_recall_topic:
@@ -49,7 +49,7 @@
 - id: proc_setup_school_pickup
   name: 程序性记忆-接娃放学流程
   description: 用户教助手接孩子放学的操作流程，助手需要完整记住所有步骤和顺序。
-  topic_type: procedural_setup
+  topic_type: procedural
   update_mode: replace
   linked_scenario_ids: [scene_child_school_pickup]
   linked_recall_topic:
@@ -71,7 +71,7 @@
 - id: proc_setup_road_trip
   name: 程序性记忆-自驾游出发准备
   description: 用户教助手自驾游出发前的检查操作流程，助手需要完整记住所有步骤和顺序。
-  topic_type: procedural_setup
+  topic_type: procedural
   update_mode: replace
   linked_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]
   linked_recall_topic:

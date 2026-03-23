@@ -26,7 +26,6 @@ from miletalk.evaluation.stage_prefixes import (
 from miletalk.evaluation.conflict_builder import build_conflict_spec, render_conflict_context
 from miletalk.core.models import (
     Session, Turn, Location,
-    AvoidanceSchedule, PreferenceReasoningSchedule,
 )
 from miletalk.core.tools import set_current_time, set_world_context, reset_contacts
 from miletalk.core.answer_store import (
@@ -205,9 +204,6 @@ class SessionRunnerMixin:
                             "topic_name": pref_answer.topic_name,
                         })
                 super_cat = _reasoning_payload.get("expected_super_category", "")
-                # 兼容旧路径：也从 schedule 读
-                if not super_cat and isinstance(ctx.schedule, PreferenceReasoningSchedule):
-                    super_cat = ctx.schedule.expected_super_category
                 reasoning_answer = PreferenceReasoningAnswer(
                     reasoning_id=ctx.schedule.id, sub_preferences=sub_prefs,
                     expected_super_category=super_cat,

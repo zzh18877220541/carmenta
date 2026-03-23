@@ -3,7 +3,7 @@ MileTalk 评分机制测试
 
 覆盖范围：
 - metadata 从 YAML 正确加载到 Scenario/Script
-- populate_case_metadata 正确推断能力和标签
+- build_scoreable_case / 派生评分上下文
 - C3 的 update/verify 能正确标注
 - answer_correctness / action_correctness / proactivity 的分值映射符合文档
 - Per-Case、Per-Capability、Overall 的公式正确
@@ -21,11 +21,13 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from miletalk.core.models import (
-    Scenario, Script, Stage, CaseMetadata,
+    PreferenceTopic,
+    ProceduralTopic,
+    Scenario, Script, Stage,
     StandardSchedule, MemorySchedule, ScheduleType,
-    AvoidanceSchedule, PreferenceReasoningSchedule,
-    NavigationSchedule, SessionTestBinding, TestSessionRole,
+    SessionTestBinding, TestSessionRole,
 )
+from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 from miletalk.evaluation.scoring import (
     Capability, ALL_CAPABILITIES, CAPABILITY_NAMES,
     ScoreableCase, CaseScore, CapabilityResult, ScoringReport,
@@ -45,12 +47,28 @@ def _make_scenario(id_: str = "scene_commute_to_work", **kwargs) -> Scenario:
     return Scenario(**defaults)
 
 
+def _coerce_script_topics(raw):
+    """Script.topics 需要 Topic 模型；测试里仍常用 topic id 字符串。"""
+    if not raw:
+        return []
+    out = []
+    for item in raw:
+        if isinstance(item, str):
+            tid = item
+            if tid.startswith("proc_") or "_proc_" in tid:
+                out.append(ProceduralTopic(id=tid, name=tid, description="test procedural topic"))
+            else:
+                out.append(PreferenceTopic(id=tid, name=tid, description="test preference topic"))
+        else:
+            out.append(item)
+    return out
+
+
 def _make_script(
     scenario: Scenario = None,
     schedule_type: ScheduleType = ScheduleType.STANDARD,
     topics=None,
     stages=None,
-    case_metadata=None,
     **schedule_kwargs,
 ) -> Script:
     scenario = scenario or _make_scenario()
@@ -62,27 +80,14 @@ def _make_script(
             related_pre_schedule_id=schedule_kwargs.get("related_pre_schedule_id", "pre_1"),
             **{k: v for k, v in schedule_kwargs.items() if k != "related_pre_schedule_id"},
         )
-    elif schedule_type == ScheduleType.AVOIDANCE:
-        schedule = AvoidanceSchedule(
-            scenario=scenario,
-            false_memory_description="不存在的旅行计划",
-            false_memory_category="schedule",
-            **schedule_kwargs,
-        )
-    elif schedule_type == ScheduleType.PREFERENCE_REASONING:
-        schedule = PreferenceReasoningSchedule(
-            scenario=scenario,
-            expected_super_category="日漫",
-            **schedule_kwargs,
-        )
     else:
         schedule = StandardSchedule(scenario=scenario, **schedule_kwargs)
 
+    tlist = [] if topics is None else list(topics)
     return Script(
         schedule=schedule,
-        topics=topics or [],
+        topics=_coerce_script_topics(tlist),
         stages=stages or [Stage(description="test stage")],
-        case_metadata=case_metadata,
     )
 
 
@@ -155,152 +160,119 @@ class TestScenarioMetadata:
 
 
 # ============================================================
-# Test: CaseMetadata on Script
+# Test: 派生评分上下文（原 populate_case_metadata / case_metadata）
 # ============================================================
 
-class TestCaseMetadata:
-    def test_script_accepts_case_metadata(self):
-        meta = CaseMetadata(
-            case_id="session_1_c1",
-            primary_capability="C1",
-            content_tags=["preference"],
-            scoring_dimensions=["answer_correctness"],
-        )
-        script = _make_script(case_metadata=meta)
-        assert script.case_metadata is not None
-        assert script.case_metadata.primary_capability == "C1"
-
-    def test_script_default_no_metadata(self):
-        script = _make_script()
-        assert script.case_metadata is None
-
-    def test_script_accepts_test_bindings(self):
-        script = _make_script()
-        script.test_bindings = [
-            SessionTestBinding(
-                test_id="tc_schedule_1",
-                role=TestSessionRole.TRIGGER,
-                is_primary=True,
-                payload_kind="schedule",
-            )
-        ]
-        assert script.test_bindings[0].test_id == "tc_schedule_1"
-
-
-# ============================================================
-# Test: populate_case_metadata
-# ============================================================
-
-class TestPopulateCaseMetadata:
+class TestDerivedScoringContext:
     def test_avoidance_gets_c7(self):
         scenario = _make_scenario(id_="scene_avoidance", primary_capability="C7")
-        script = _make_script(scenario=scenario, schedule_type=ScheduleType.AVOIDANCE)
-        populate_case_metadata(script, session_id=5)
-        assert script.case_metadata is not None
-        assert script.case_metadata.primary_capability == "C7"
-        assert script.case_metadata.safety_sensitive is True
-        assert "false_memory" in script.case_metadata.content_tags
+        script = _make_script(scenario=scenario)
+        set_schedule_test_bindings(
+            script.schedule.id,
+            [
+                SessionTestBinding(
+                    test_id="avoid-1",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    payload_kind="avoidance",
+                    case_payload={
+                        "false_memory_description": "不存在的旅行计划",
+                        "false_memory_category": "schedule",
+                    },
+                ),
+            ],
+        )
+        case = MileTalkScorer().build_scoreable_case(5, script, None)
+        assert case is not None
+        assert case.primary_capability == "C7"
+        assert case.safety_sensitive is True
+        assert "false_memory" in case.content_tags
 
     def test_temporal_gets_c2(self):
         scenario = _make_scenario(id_="scene_temporal_conflict_appointment", primary_capability="C2")
         script = _make_script(scenario=scenario, schedule_type=ScheduleType.MEMORY, related_pre_schedule_id="pre_1")
-        populate_case_metadata(script, session_id=3)
-        assert script.case_metadata.primary_capability == "C2"
+        case = MileTalkScorer().build_scoreable_case(3, script, None)
+        assert case is not None
+        assert case.primary_capability == "C2"
 
     def test_preference_recall_gets_c1(self):
         script = _make_script(topics=["pref_recall_coffee"])
-        populate_case_metadata(script, session_id=2)
-        assert script.case_metadata is not None
-        assert script.case_metadata.primary_capability == "C1"
-        assert "preference" in script.case_metadata.content_tags
+        case = MileTalkScorer().build_scoreable_case(2, script, None)
+        assert case is not None
+        assert case.primary_capability == "C1"
+        assert "preference" in case.content_tags
 
     def test_preference_verify_gets_c3(self):
         script = _make_script(
             topics=["pref_setup_coffee_verify"],
             stages=[Stage(description="memory_update_verify: 按现在偏好推荐")],
         )
-        populate_case_metadata(script, session_id=4)
-        assert script.case_metadata.primary_capability == "C3"
-        assert script.case_metadata.verify_mode is not None
+        case = MileTalkScorer().build_scoreable_case(4, script, None)
+        assert case is not None
+        assert case.primary_capability == "C3"
+        assert case.verify_mode is not None
 
     def test_procedural_recall_gets_c5(self):
         script = _make_script(
             topics=["proc_recall_parking"],
             stages=[Stage(description="procedural: 执行停车流程")],
         )
-        populate_case_metadata(script, session_id=6)
-        assert script.case_metadata.primary_capability == "C5"
+        case = MileTalkScorer().build_scoreable_case(6, script, None)
+        assert case is not None
+        assert case.primary_capability == "C5"
 
     def test_procedural_implicit_gets_c5_but_keeps_proactivity(self):
         script = _make_script(
             topics=["proc_recall_parking"],
             stages=[Stage(description="procedural_implicit: 隐式触发停车流程")],
         )
-        populate_case_metadata(script, session_id=7)
-        assert script.case_metadata.primary_capability == "C5"
-        assert "proactive_expected" in script.case_metadata.difficulty_tags
-        assert "proactivity" in script.case_metadata.scoring_dimensions
-
-    def test_standard_no_topics_no_metadata(self):
-        script = _make_script(topics=[])
-        populate_case_metadata(script, session_id=1)
-        assert script.case_metadata is None
-
-    def test_does_not_overwrite_existing_metadata(self):
-        meta = CaseMetadata(case_id="manual", primary_capability="C4")
-        script = _make_script(case_metadata=meta)
-        populate_case_metadata(script, session_id=10)
-        assert script.case_metadata.case_id == "manual"
-        assert script.case_metadata.primary_capability == "C4"
-
-    def test_build_scoreable_case_carries_supporting_sessions_from_case_metadata(self):
-        meta = CaseMetadata(
-            case_id="tc_pref_recall_1",
-            primary_capability="C1",
-            primary_case_type="preference_recall",
-            supporting_session_ids=[1, 2],
-        )
-        script = _make_script(case_metadata=meta)
-
-        case = MileTalkScorer().build_scoreable_case(
-            session_id=3,
-            script=script,
-            review_result={"session_summary": {"answer_accuracy_score": "correct"}},
-        )
-
+        case = MileTalkScorer().build_scoreable_case(7, script, None)
         assert case is not None
-        assert case.case_id == "tc_pref_recall_1"
-        assert case.supporting_session_ids == [1, 2]
+        assert case.primary_capability == "C5"
+        assert "proactive_expected" in case.difficulty_tags
+        assert "proactivity" in case.scoring_dimensions
 
-    def test_populate_case_metadata_prefers_primary_test_binding_for_case_identity(self):
+    def test_standard_no_topics_no_case(self):
+        script = _make_script(topics=[])
+        assert MileTalkScorer().build_scoreable_case(1, script, None) is None
+
+    def test_populate_case_metadata_is_noop(self):
+        script = _make_script(topics=["pref_recall_coffee"])
+        populate_case_metadata(script, session_id=10)
+        case = MileTalkScorer().build_scoreable_case(10, script, None)
+        assert case is not None
+        assert case.primary_capability == "C1"
+
+    def test_build_scoreable_case_uses_primary_binding_for_case_identity(self):
         script = _make_script(
             schedule_type=ScheduleType.MEMORY,
             related_pre_schedule_id="pre_1",
             topics=["pref_recall_coffee"],
             stages=[Stage(description="schedule_recall: 回忆之前的安排")],
         )
-        script.test_bindings = [
-            SessionTestBinding(
-                test_id="schedule-recall-test-1",
-                role=TestSessionRole.TRIGGER,
-                is_primary=True,
-                payload_kind="schedule",
-            ),
-            SessionTestBinding(
-                test_id="pref-recall-test-1",
-                role=TestSessionRole.SUPPORTING,
-                is_primary=False,
-                topic_id="pref_setup_coffee",
-                payload_kind="preference",
-                lifecycle_stage="recall",
-            ),
-        ]
-
-        populate_case_metadata(script, session_id=11)
-
-        assert script.case_metadata is not None
-        assert script.case_metadata.case_id == "schedule-recall-test-1"
-        assert script.case_metadata.primary_case_type == "schedule_recall"
+        set_schedule_test_bindings(
+            script.schedule.id,
+            [
+                SessionTestBinding(
+                    test_id="schedule-recall-test-1",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    payload_kind="schedule",
+                ),
+                SessionTestBinding(
+                    test_id="pref-recall-test-1",
+                    role=TestSessionRole.SUPPORTING,
+                    is_primary=False,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                ),
+            ],
+        )
+        case = MileTalkScorer().build_scoreable_case(11, script, None)
+        assert case is not None
+        assert case.case_id == "schedule-recall-test-1"
+        assert case.primary_case_type == "schedule_recall"
 
 
 # ============================================================
@@ -401,12 +373,7 @@ class TestScoreCase:
 
     def test_score_session_convenience(self):
         scorer = MileTalkScorer()
-        meta = CaseMetadata(
-            case_id="session_1_c1",
-            primary_capability="C1",
-            scoring_dimensions=["answer_correctness"],
-        )
-        script = _make_script(case_metadata=meta)
+        script = _make_script(topics=["pref_recall_coffee"])
         review = _make_review_result("correct")
         cs = scorer.score_session(1, script, review)
         assert cs is not None
@@ -535,14 +502,9 @@ class TestBuildScoreableCase:
 
     def test_returns_case_with_metadata(self):
         scorer = MileTalkScorer()
-        meta = CaseMetadata(
-            case_id="session_1_c1", primary_capability="C1",
-            content_tags=["preference"],
-        )
-        script = _make_script(case_metadata=meta)
+        script = _make_script(topics=["pref_recall_coffee"])
         case = scorer.build_scoreable_case(1, script, _make_review_result("correct"))
         assert case is not None
-        assert case.case_id == "session_1_c1"
         assert case.primary_capability == "C1"
         assert case.review_result is not None
 

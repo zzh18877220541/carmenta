@@ -10,10 +10,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Literal, Optional
 
-from miletalk.core.models import (
-    PreferenceTopic, PreferenceRecallTopic, PreferenceUpdateTopic, PreferenceVerifyTopic,
-    ProceduralTopic, ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic,
-)
+from miletalk.core.models import PreferenceTopic, ProceduralTopic
 
 
 class PreferenceTopicManager:
@@ -24,7 +21,7 @@ class PreferenceTopicManager:
             topic.id: topic for topic in preference_topics
         }
         self._unlocked: Dict[str, bool] = {
-            topic.id: topic.is_unlocked for topic in preference_topics
+            topic.id: getattr(topic, "is_unlocked", False) for topic in preference_topics
         }
         self._recalled: set[str] = set()
         self._updated: set[str] = set()
@@ -55,7 +52,7 @@ class PreferenceTopicManager:
 
     def reset(self) -> None:
         for topic_id, topic in self._topics.items():
-            self._unlocked[topic_id] = topic.is_unlocked
+            self._unlocked[topic_id] = getattr(topic, "is_unlocked", False)
         self._recalled.clear()
         self._updated.clear()
 
@@ -65,35 +62,44 @@ class PreferenceTopicManager:
         stage: Literal["setup", "recall", "update", "verify"],
         *,
         old_value_summary: str = "",
-    ) -> Optional[PreferenceTopic | PreferenceRecallTopic | PreferenceUpdateTopic | PreferenceVerifyTopic]:
+    ) -> Optional[PreferenceTopic]:
         topic = self._topics.get(topic_id)
         if topic is None:
             return None
         if stage == "setup":
             return topic
         if stage == "recall":
-            return topic.linked_recall_topic[0] if topic.linked_recall_topic else topic
+            linked = getattr(topic, "linked_recall_topic", None) or []
+            if linked:
+                return linked[0]
+            from miletalk.resgistry import PREFERENCE_CHAIN_BLUEPRINTS
+
+            for bp in PREFERENCE_CHAIN_BLUEPRINTS:
+                if bp.topic_id == topic_id and bp.recall_topic_ids:
+                    rid = bp.recall_topic_ids[0]
+                    return PreferenceTopic(
+                        id=rid,
+                        name=topic.name,
+                        description=f"回忆：{topic.description}",
+                    )
+            return topic
         if stage == "update" and getattr(topic, "is_updatable", True):
             desc = f"【偏好更新】用户告诉助手自己对「{topic.name}」的偏好发生了变化，需要更新。"
             if old_value_summary:
                 desc += f"旧偏好是：{old_value_summary}。用户需要明确告知新偏好与旧偏好不同。"
-            return PreferenceUpdateTopic(
+            return PreferenceTopic(
                 id=f"{topic_id}_update",
                 name=f"{topic.name}（更新）",
                 description=desc,
-                dependency_id=topic_id,
-                old_value_summary=old_value_summary,
             )
         if stage == "verify" and getattr(topic, "is_updatable", True):
             desc = f"【更新验证】检验助手是否已使用「{topic.name}」更新后的新值，而非旧值。"
             if old_value_summary:
                 desc += f"旧值是：{old_value_summary}，助手不应再使用此旧值。"
-            return PreferenceVerifyTopic(
+            return PreferenceTopic(
                 id=f"{topic_id}_verify",
                 name=f"{topic.name}（更新验证）",
                 description=desc,
-                dependency_id=topic_id,
-                old_value_summary=old_value_summary,
             )
         return None
 
@@ -109,7 +115,9 @@ class PreferenceTopicManager:
             return
         unlocked = state.get("unlocked", {})
         for topic_id in self._topics:
-            self._unlocked[topic_id] = bool(unlocked.get(topic_id, self._topics[topic_id].is_unlocked))
+            self._unlocked[topic_id] = bool(
+                unlocked.get(topic_id, getattr(self._topics[topic_id], "is_unlocked", False))
+            )
         self._recalled = {tid for tid in state.get("recalled", []) if tid in self._topics}
         self._updated = {tid for tid in state.get("updated", []) if tid in self._topics}
 
@@ -122,7 +130,7 @@ class ProceduralTopicManager:
             topic.id: topic for topic in procedural_topics
         }
         self._unlocked: Dict[str, bool] = {
-            topic.id: topic.is_unlocked for topic in procedural_topics
+            topic.id: getattr(topic, "is_unlocked", False) for topic in procedural_topics
         }
         self._recalled: set[str] = set()
         self._updated: set[str] = set()
@@ -153,7 +161,7 @@ class ProceduralTopicManager:
 
     def reset(self) -> None:
         for topic_id, topic in self._topics.items():
-            self._unlocked[topic_id] = topic.is_unlocked
+            self._unlocked[topic_id] = getattr(topic, "is_unlocked", False)
         self._recalled.clear()
         self._updated.clear()
 
@@ -163,41 +171,51 @@ class ProceduralTopicManager:
         stage: Literal["setup", "recall", "implicit_recall", "update", "verify"],
         *,
         old_value_summary: str = "",
-    ) -> Optional[ProceduralTopic | ProceduralRecallTopic | ProceduralUpdateTopic | ProceduralVerifyTopic]:
+    ) -> Optional[ProceduralTopic]:
         topic = self._topics.get(topic_id)
         if topic is None:
             return None
         if stage == "setup":
             return topic
         if stage == "recall":
-            return topic.linked_recall_topic[0] if topic.linked_recall_topic else topic
+            linked = getattr(topic, "linked_recall_topic", None) or []
+            if linked:
+                return linked[0]
+            from miletalk.resgistry import PROCEDURAL_CHAIN_BLUEPRINTS
+
+            for bp in PROCEDURAL_CHAIN_BLUEPRINTS:
+                if bp.topic_id == topic_id and bp.recall_topic_ids:
+                    rid = bp.recall_topic_ids[0]
+                    return ProceduralTopic(
+                        id=rid,
+                        name=topic.name,
+                        description=f"回忆：{topic.description}",
+                    )
+            return topic
         if stage == "implicit_recall":
-            for recall_topic in topic.linked_recall_topic:
+            linked = getattr(topic, "linked_recall_topic", None) or []
+            for recall_topic in linked:
                 topic_type = getattr(recall_topic, "topic_type", None)
                 if getattr(topic_type, "value", topic_type) == "procedural_recall_implicit":
                     return recall_topic
-            return topic.linked_recall_topic[0] if topic.linked_recall_topic else topic
+            return linked[0] if linked else topic
         if stage == "update" and getattr(topic, "is_updatable", True):
             desc = f"【流程更新】用户告诉助手「{topic.name}」的操作流程发生了变更，需要更新。"
             if old_value_summary:
                 desc += f"旧流程是：{old_value_summary}。用户需要明确告知新流程与旧流程不同。"
-            return ProceduralUpdateTopic(
+            return ProceduralTopic(
                 id=f"{topic_id}_update",
                 name=f"{topic.name}（更新）",
                 description=desc,
-                dependency_id=topic_id,
-                old_value_summary=old_value_summary,
             )
         if stage == "verify" and getattr(topic, "is_updatable", True):
             desc = f"【更新验证】检验助手是否已执行「{topic.name}」更新后的新流程，而非旧流程。"
             if old_value_summary:
                 desc += f"旧流程是：{old_value_summary}，助手不应再执行此旧流程。"
-            return ProceduralVerifyTopic(
+            return ProceduralTopic(
                 id=f"{topic_id}_verify",
                 name=f"{topic.name}（更新验证）",
                 description=desc,
-                dependency_id=topic_id,
-                old_value_summary=old_value_summary,
             )
         return None
 
@@ -213,7 +231,9 @@ class ProceduralTopicManager:
             return
         unlocked = state.get("unlocked", {})
         for topic_id in self._topics:
-            self._unlocked[topic_id] = bool(unlocked.get(topic_id, self._topics[topic_id].is_unlocked))
+            self._unlocked[topic_id] = bool(
+                unlocked.get(topic_id, getattr(self._topics[topic_id], "is_unlocked", False))
+            )
         self._recalled = {tid for tid in state.get("recalled", []) if tid in self._topics}
         self._updated = {tid for tid in state.get("updated", []) if tid in self._topics}
 

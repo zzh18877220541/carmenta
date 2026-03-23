@@ -19,7 +19,7 @@ scenarios:
       - id: airport_pickup_person
         name: 机场接人信息
         description: 用户告知要去机场接谁、航班号、预计到达时间等信息
-        topic_type: memory
+        topic_type: schedule
     interval: 50
     origin: home
     destination: 机场
@@ -34,7 +34,7 @@ scenarios:
       - id: airport_dropoff_person
         name: 机场送人信息
         description: 用户告知要送谁去机场、航班号、起飞时间等信息
-        topic_type: memory
+        topic_type: schedule
     interval: 50
     origin: home
     destination: 机场
@@ -49,7 +49,7 @@ scenarios:
       - id: train_pickup_person
         name: 火车站接人信息
         description: 用户告知要去火车站接谁、车次、到达时间等信息
-        topic_type: memory
+        topic_type: schedule
     interval: 40
     origin: home
     destination: 火车站
@@ -130,7 +130,7 @@ scenarios:
       - id: hospital_appointment
         name: 就诊预约信息
         description: 用户告知就诊预约时间、科室、医生等信息
-        topic_type: memory
+        topic_type: schedule
     interval: 40
     origin: home
     destination: 医院
@@ -145,7 +145,7 @@ scenarios:
       - id: park_outing_plan
         name: 郊游计划
         description: 用户告知周末出游计划、目的地、同行人员等信息
-        topic_type: memory
+        topic_type: schedule
     interval: 120
     origin: home
     destination: 公园
@@ -233,7 +233,7 @@ scenarios:
       - id: test_drive_appointment
         name: 试驾预约信息
         description: 用户告知试驾预约时间、4S店位置、感兴趣的车型等信息
-        topic_type: memory
+        topic_type: schedule
     interval: 30
     origin: home
     destination: 4S店
@@ -248,7 +248,7 @@ scenarios:
       - id: event_ticket_info
         name: 赛事门票信息
         description: 用户告知赛事时间、座位位置等信息
-        topic_type: memory
+        topic_type: schedule
     interval: 90
     origin: home
     destination: 体育馆
@@ -315,7 +315,7 @@ scenarios:
       - id: temporal_dentist_appointment
         name: 牙医预约
         description: 用户告知某天某时有牙医预约
-        topic_type: memory
+        topic_type: schedule
     interval: 30
     origin: home
     destination: random
@@ -333,7 +333,7 @@ scenarios:
       - id: temporal_team_meeting
         name: 团队会议
         description: 用户告知某天某时有团队会议安排
-        topic_type: memory
+        topic_type: schedule
     interval: 30
     origin: home
     destination: random
@@ -351,7 +351,7 @@ scenarios:
       - id: temporal_car_maintenance
         name: 车辆保养预约
         description: 用户告知某天某时有车辆保养预约
-        topic_type: memory
+        topic_type: schedule
     interval: 30
     origin: home
     destination: random

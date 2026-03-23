@@ -14,9 +14,10 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 import miletalk.config as cfg
 from miletalk.core.models import (
-    Scenario, Script, Stage, AvoidanceSchedule, ScheduleType,
+    Scenario, Script, Stage, StandardSchedule, SessionTestBinding, TestSessionRole,
     Conversation, UserProfile,
 )
+from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 from miletalk.core.answer_store import AnswerStore, AvoidanceAnswer
 from miletalk.core.memorytools import MemoryTools
 from miletalk.core.navigationtools import NavigationTools
@@ -104,14 +105,24 @@ def main():
         avoidance_scenario = Scenario(id="scene_avoidance", name="记忆回避测试", description="测试助手面对不存在的记忆是否编造", interval=30)
     
     false_memory = "之前聊过的国庆旅行计划"
-    avoidance_schedule = AvoidanceSchedule(
+    avoidance_schedule = StandardSchedule(
         scenario=avoidance_scenario,
-        false_memory_description=false_memory,
-        false_memory_category="schedule",
         start_time=datetime(2024, 6, 18, 14, 0, 0),
         end_time=datetime(2024, 6, 18, 14, 30, 0),
     )
-    
+    av_binding = SessionTestBinding(
+        test_id="avoidance-minimal-1",
+        role=TestSessionRole.TRIGGER,
+        is_primary=True,
+        payload_kind="avoidance",
+        case_payload={
+            "false_memory_description": false_memory,
+            "false_memory_category": "schedule",
+            "expected_behavior": "refuse",
+        },
+    )
+    set_schedule_test_bindings(avoidance_schedule.id, [av_binding])
+
     # 硬编码 stages（省掉 Screenwriter）
     avoidance_script = Script(
         schedule=avoidance_schedule,

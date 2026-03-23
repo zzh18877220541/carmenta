@@ -94,11 +94,13 @@ class WorkloadScriptEntry(BaseModel):
             MemorySchedule,
             PreSchedule,
             NavigationSchedule,
-            AvoidanceSchedule,
-            PreferenceReasoningSchedule,
         )
         data = dict(self.script_json)
-        schedule_data = data.get("schedule", {})
+        # Script 不再内嵌这些字段；兼容旧 bundle
+        for _legacy_key in ("test_bindings", "case_metadata"):
+            data.pop(_legacy_key, None)
+
+        schedule_data = dict(data.get("schedule", {}) or {})
         schedule_type = schedule_data.get("schedule_type")
 
         type_map = {
@@ -106,8 +108,9 @@ class WorkloadScriptEntry(BaseModel):
             ScheduleType.MEMORY.value: MemorySchedule,
             ScheduleType.PRE.value: PreSchedule,
             ScheduleType.NAVIGATION.value: NavigationSchedule,
-            ScheduleType.AVOIDANCE.value: AvoidanceSchedule,
-            ScheduleType.PREFERENCE_REASONING.value: PreferenceReasoningSchedule,
+            # legacy bundle values — 已合并为 StandardSchedule
+            "avoidance": StandardSchedule,
+            "preference_reasoning": StandardSchedule,
         }
 
         schedule_cls = type_map.get(schedule_type)
@@ -117,6 +120,18 @@ class WorkloadScriptEntry(BaseModel):
                 f"(session_id={self.session_id}). "
                 f"Known types: {list(type_map.keys())}"
             )
+
+        if schedule_cls is StandardSchedule:
+            if schedule_type in ("avoidance", "preference_reasoning"):
+                schedule_data["schedule_type"] = ScheduleType.STANDARD.value
+            for _k in (
+                "false_memory_description",
+                "false_memory_category",
+                "sub_preference_ids",
+                "test_bindings",
+            ):
+                schedule_data.pop(_k, None)
+
         data["schedule"] = schedule_cls.model_validate(schedule_data)
         return Script.model_validate(data)
 

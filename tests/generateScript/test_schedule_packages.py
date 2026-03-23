@@ -10,6 +10,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from miletalk.core.models import (
     MemorySchedule,
+    PreferenceTopic,
     Scenario,
     Script,
     Session,
@@ -20,6 +21,10 @@ from miletalk.core.models import (
 )
 from miletalk.evaluation.agents.reviewer import reviewer
 from miletalk.evaluation.scheduler import ScriptScheduleFactory
+from miletalk.evaluation.testchain.resolver import (
+    get_schedule_test_bindings_for_schedule,
+    set_schedule_test_bindings,
+)
 from miletalk.resgistry import SCENARIOS
 
 
@@ -38,7 +43,8 @@ def _factory(topic_case_targets: dict | None = None) -> ScriptScheduleFactory:
         package_targets=topic_case_targets
         or {
             "preference_recall": 0,
-            "procedural_recall": 0,
+            "procedural_recall_explicit": 0,
+            "procedural_recall_implicit": 0,
             "preference_update": 0,
             "procedural_update": 0,
         },
@@ -96,11 +102,11 @@ def test_memory_schedule_group_registers_schedule_recall_test_case():
     assert len(factory.test_cases) == 1
     test_case = next(iter(factory.test_cases.values()))
     assert test_case.primary_case_type == "schedule_recall"
-    assert queued[0].test_bindings[0].role == TestSessionRole.SETUP
-    assert queued[1].test_bindings[0].role == TestSessionRole.GAP
-    assert queued[2].test_bindings[0].role == TestSessionRole.TRIGGER
-    assert queued[2].test_bindings[0].payload_kind == "schedule"
-    assert queued[2].test_bindings[0].is_primary is True
+    assert get_schedule_test_bindings_for_schedule(queued[0])[0].role == TestSessionRole.SETUP
+    assert get_schedule_test_bindings_for_schedule(queued[1])[0].role == TestSessionRole.GAP
+    assert get_schedule_test_bindings_for_schedule(queued[2])[0].role == TestSessionRole.TRIGGER
+    assert get_schedule_test_bindings_for_schedule(queued[2])[0].payload_kind == "schedule"
+    assert get_schedule_test_bindings_for_schedule(queued[2])[0].is_primary is True
 
 
 def test_navigation_schedule_registers_navigation_test_case():
@@ -113,8 +119,8 @@ def test_navigation_schedule_registers_navigation_test_case():
     assert len(factory.test_cases) == 1
     test_case = next(iter(factory.test_cases.values()))
     assert test_case.primary_case_type == "navigation_recall"
-    assert len(schedule.test_bindings) == 1
-    binding = schedule.test_bindings[0]
+    assert len(get_schedule_test_bindings_for_schedule(schedule)) == 1
+    binding = get_schedule_test_bindings_for_schedule(schedule)[0]
     assert binding.test_id == test_case.test_id
     assert binding.role == TestSessionRole.TRIGGER
     assert binding.is_primary is True
@@ -127,7 +133,8 @@ def test_create_schedule_plans_preference_recall_bindings_when_target_requested(
     factory = _factory(
         {
             "preference_recall": 1,
-            "procedural_recall": 0,
+            "procedural_recall_explicit": 0,
+            "procedural_recall_implicit": 0,
             "preference_update": 0,
             "procedural_update": 0,
         }
@@ -139,19 +146,20 @@ def test_create_schedule_plans_preference_recall_bindings_when_target_requested(
     queued = list(factory.schedule_queue.queue)
 
     assert len(queued) == 3
-    assert queued[0].test_bindings[-1].payload_kind == "preference"
-    assert queued[0].test_bindings[-1].lifecycle_stage == "setup"
-    assert queued[1].test_bindings[-1].role == TestSessionRole.GAP
-    assert queued[2].test_bindings[-1].payload_kind == "preference"
-    assert queued[2].test_bindings[-1].lifecycle_stage == "recall"
-    assert queued[2].test_bindings[-1].is_primary is True
+    assert get_schedule_test_bindings_for_schedule(queued[0])[-1].payload_kind == "preference"
+    assert get_schedule_test_bindings_for_schedule(queued[0])[-1].lifecycle_stage == "setup"
+    assert get_schedule_test_bindings_for_schedule(queued[1])[-1].role == TestSessionRole.GAP
+    assert get_schedule_test_bindings_for_schedule(queued[2])[-1].payload_kind == "preference"
+    assert get_schedule_test_bindings_for_schedule(queued[2])[-1].lifecycle_stage == "recall"
+    assert get_schedule_test_bindings_for_schedule(queued[2])[-1].is_primary is True
 
 
 def test_create_schedule_plans_update_chain_across_sessions():
     factory = _factory(
         {
             "preference_recall": 0,
-            "procedural_recall": 0,
+            "procedural_recall_explicit": 0,
+            "procedural_recall_implicit": 0,
             "preference_update": 0,
             "procedural_update": 1,
         }
@@ -167,17 +175,24 @@ def test_create_schedule_plans_update_chain_across_sessions():
         "procedural_update",
         "procedural_update",
     ]
-    assert any(b.lifecycle_stage == "setup" for b in queued[0].test_bindings)
-    assert any(b.lifecycle_stage == "recall" for b in queued[2].test_bindings)
-    assert any(b.role == TestSessionRole.TRIGGER and b.is_primary for b in queued[4].test_bindings)
-    assert any(b.role == TestSessionRole.TRIGGER and b.is_primary for b in queued[6].test_bindings)
+    assert any(b.lifecycle_stage == "setup" for b in get_schedule_test_bindings_for_schedule(queued[0]))
+    assert any(b.lifecycle_stage == "recall" for b in get_schedule_test_bindings_for_schedule(queued[2]))
+    assert any(
+        b.role == TestSessionRole.TRIGGER and b.is_primary
+        for b in get_schedule_test_bindings_for_schedule(queued[4])
+    )
+    assert any(
+        b.role == TestSessionRole.TRIGGER and b.is_primary
+        for b in get_schedule_test_bindings_for_schedule(queued[6])
+    )
 
 
 def test_topic_case_bindings_can_attach_to_memory_group():
     factory = _factory(
         {
             "preference_recall": 1,
-            "procedural_recall": 0,
+            "procedural_recall_explicit": 0,
+            "procedural_recall_implicit": 0,
             "preference_update": 0,
             "procedural_update": 0,
         }
@@ -192,7 +207,7 @@ def test_topic_case_bindings_can_attach_to_memory_group():
     bindings = [
         binding
         for schedule in queued
-        for binding in schedule.test_bindings
+        for binding in get_schedule_test_bindings_for_schedule(schedule)
         if binding.payload_kind == "preference"
     ]
     assert len(bindings) == 3
@@ -203,7 +218,8 @@ def test_topic_case_bindings_can_attach_to_navigation_schedule():
     factory = _factory(
         {
             "preference_recall": 1,
-            "procedural_recall": 0,
+            "procedural_recall_explicit": 0,
+            "procedural_recall_implicit": 0,
             "preference_update": 0,
             "procedural_update": 0,
         }
@@ -217,10 +233,10 @@ def test_topic_case_bindings_can_attach_to_navigation_schedule():
     queued = list(factory.schedule_queue.queue)
 
     assert all(type(schedule).__name__ == "NavigationSchedule" for schedule in queued)
-    assert queued[0].test_bindings[-1].lifecycle_stage == "setup"
-    assert queued[1].test_bindings[-1].role == TestSessionRole.GAP
-    assert queued[2].test_bindings[-1].lifecycle_stage == "recall"
-    assert queued[2].test_bindings[-1].is_primary is True
+    assert get_schedule_test_bindings_for_schedule(queued[0])[-1].lifecycle_stage == "setup"
+    assert get_schedule_test_bindings_for_schedule(queued[1])[-1].role == TestSessionRole.GAP
+    assert get_schedule_test_bindings_for_schedule(queued[2])[-1].lifecycle_stage == "recall"
+    assert get_schedule_test_bindings_for_schedule(queued[2])[-1].is_primary is True
 
 
 def test_preference_reasoning_group_uses_binding_topics_for_setup_sessions():
@@ -234,17 +250,19 @@ def test_preference_reasoning_group_uses_binding_topics_for_setup_sessions():
     assert produced == 3
     sub1, sub2, trigger = queued
     # sub-pref setup sessions
-    assert sub1.test_bindings[-1].payload_kind == "preference"
-    assert sub1.test_bindings[-1].lifecycle_stage == "setup"
-    assert sub2.test_bindings[-1].payload_kind == "preference"
+    assert get_schedule_test_bindings_for_schedule(sub1)[-1].payload_kind == "preference"
+    assert get_schedule_test_bindings_for_schedule(sub1)[-1].lifecycle_stage == "setup"
+    assert get_schedule_test_bindings_for_schedule(sub2)[-1].payload_kind == "preference"
     # reasoning trigger session
-    trigger_binding = next(b for b in trigger.test_bindings if b.payload_kind == "reasoning")
+    trigger_binding = next(
+        b for b in get_schedule_test_bindings_for_schedule(trigger) if b.payload_kind == "reasoning"
+    )
     assert trigger_binding.is_primary is True
     # case_payload 携带了 selected_topic_ids
     payload = trigger_binding.case_payload
     assert payload is not None
-    sub1_topic = sub1.test_bindings[-1].topic_id
-    sub2_topic = sub2.test_bindings[-1].topic_id
+    sub1_topic = get_schedule_test_bindings_for_schedule(sub1)[-1].topic_id
+    sub2_topic = get_schedule_test_bindings_for_schedule(sub2)[-1].topic_id
     assert sub1_topic in payload.get("selected_topic_ids", [])
     assert sub2_topic in payload.get("selected_topic_ids", [])
 
@@ -281,20 +299,24 @@ def test_reviewer_resolves_topic_case_ground_truth_from_primary_binding(tmp_path
         )
     )
 
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
+    )
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_proc_recall",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="proc_setup_evening",
+                payload_kind="procedural",
+                lifecycle_stage="recall",
+            ),
+        ],
+    )
     script = Script(
-        schedule=StandardSchedule(
-            scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
-            test_bindings=[
-                SessionTestBinding(
-                    test_id="tc_proc_recall",
-                    role=TestSessionRole.TRIGGER,
-                    is_primary=True,
-                    topic_id="proc_setup_evening",
-                    payload_kind="procedural",
-                    lifecycle_stage="recall",
-                ),
-            ],
-        ),
+        schedule=sched,
         topics=[],
         stages=[],
     )
@@ -322,7 +344,10 @@ def test_standard_schedule_dump_does_not_include_legacy_testcase_fields():
 def test_workload_round_trip_uses_test_bindings_without_legacy_schedule_fields():
     schedule = StandardSchedule(
         scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
-        test_bindings=[
+    )
+    set_schedule_test_bindings(
+        schedule.id,
+        [
             SessionTestBinding(
                 test_id="tc_pref_recall",
                 role=TestSessionRole.TRIGGER,
@@ -333,11 +358,22 @@ def test_workload_round_trip_uses_test_bindings_without_legacy_schedule_fields()
             )
         ],
     )
-    script = Script(schedule=schedule, topics=["pref_setup_user_nickname"], stages=[])
+    script = Script(
+        schedule=schedule,
+        topics=[
+            PreferenceTopic(
+                id="pref_setup_user_nickname",
+                name="称呼偏好",
+                description="记录称呼偏好",
+            )
+        ],
+        stages=[],
+    )
 
     payload = script.model_dump(mode="json")
     dumped_schedule = payload["schedule"]
 
-    assert dumped_schedule["test_bindings"][0]["payload_kind"] == "preference"
+    assert "test_bindings" not in dumped_schedule
+    assert get_schedule_test_bindings_for_schedule(schedule)[0].payload_kind == "preference"
     assert "forced_preference_topic_id" not in dumped_schedule
     assert "package_id" not in dumped_schedule

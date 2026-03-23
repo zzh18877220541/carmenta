@@ -8,6 +8,38 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
+# Schedule-level test bindings (Script / ScriptSchedule no longer store test_bindings).
+_schedule_test_bindings_store: Dict[str, List[Any]] = {}
+
+
+def clear_schedule_test_bindings_registry() -> None:
+    _schedule_test_bindings_store.clear()
+
+
+def merge_schedule_test_bindings(schedule_id: str, bindings: List[Any]) -> None:
+    if not schedule_id or not bindings:
+        return
+    existing = list(_schedule_test_bindings_store.get(schedule_id, []))
+    copied = [b.model_copy(deep=True) for b in bindings]
+    _schedule_test_bindings_store[schedule_id] = existing + copied
+
+
+def set_schedule_test_bindings(schedule_id: str, bindings: List[Any]) -> None:
+    if not schedule_id:
+        return
+    _schedule_test_bindings_store[schedule_id] = [
+        b.model_copy(deep=True) for b in bindings
+    ]
+
+
+def get_schedule_test_bindings_for_schedule(schedule: Any) -> List[Any]:
+    if schedule is None:
+        return []
+    sid = getattr(schedule, "id", None)
+    if not sid:
+        return []
+    return list(_schedule_test_bindings_store.get(sid, []))
+
 from miletalk.evaluation.stage_prefixes import (
     AVOIDANCE_PREFIX,
     SCHEDULE_RECALL_PREFIX,
@@ -49,33 +81,34 @@ def build_preference_lookup() -> Tuple[Dict[str, Any], Dict[str, str]]:
     if _preference_lookup_cache is not None:
         return _preference_lookup_cache
 
-    from miletalk.resgistry import PREFERENCE_TOPICS
+    from miletalk.resgistry import PREFERENCE_TOPICS, PREFERENCE_CHAIN_BLUEPRINTS
 
     setup_ids: Dict[str, Any] = {}
     recall_to_setup: Dict[str, str] = {}
 
     for topic in PREFERENCE_TOPICS:
         setup_ids[topic.id] = topic
-        for recall in topic.linked_recall_topic:
-            recall_to_setup[recall.id] = topic.id
+    for bp in PREFERENCE_CHAIN_BLUEPRINTS:
+        for recall_id in bp.recall_topic_ids:
+            recall_to_setup[recall_id] = bp.topic_id
 
     _preference_lookup_cache = (setup_ids, recall_to_setup)
     return setup_ids, recall_to_setup
 
 
-def get_preference_setup_topic_id(script_topics: List[str]) -> Optional[str]:
+def get_preference_setup_topic_id(script_topics: List[Any]) -> Optional[str]:
     """从 Script.topics 中找出 preference_setup 话题 ID。"""
     setup_ids, _ = build_preference_lookup()
-    for tid in script_topics:
+    for tid in _topic_ids_from_script_topics(script_topics):
         if tid in setup_ids:
             return tid
     return None
 
 
-def get_preference_recall_setup_id(script_topics: List[str]) -> Optional[str]:
+def get_preference_recall_setup_id(script_topics: List[Any]) -> Optional[str]:
     """从 Script.topics 中找出 preference_recall 话题对应的 setup topic ID。"""
     _, recall_to_setup = build_preference_lookup()
-    for tid in script_topics:
+    for tid in _topic_ids_from_script_topics(script_topics):
         if tid in recall_to_setup:
             return recall_to_setup[tid]
     return None
@@ -94,33 +127,34 @@ def build_procedural_lookup() -> Tuple[Dict[str, Any], Dict[str, str]]:
     if _procedural_lookup_cache is not None:
         return _procedural_lookup_cache
 
-    from miletalk.resgistry import PROCEDURAL_TOPICS
+    from miletalk.resgistry import PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
 
     setup_ids: Dict[str, Any] = {}
     recall_to_setup: Dict[str, str] = {}
 
     for topic in PROCEDURAL_TOPICS:
         setup_ids[topic.id] = topic
-        for recall in topic.linked_recall_topic:
-            recall_to_setup[recall.id] = topic.id
+    for bp in PROCEDURAL_CHAIN_BLUEPRINTS:
+        for recall_id in bp.recall_topic_ids:
+            recall_to_setup[recall_id] = bp.topic_id
 
     _procedural_lookup_cache = (setup_ids, recall_to_setup)
     return setup_ids, recall_to_setup
 
 
-def get_procedural_setup_topic_id(script_topics: List[str]) -> Optional[str]:
+def get_procedural_setup_topic_id(script_topics: List[Any]) -> Optional[str]:
     """从 Script.topics 中找出 procedural_setup 话题 ID。"""
     setup_ids, _ = build_procedural_lookup()
-    for tid in script_topics:
+    for tid in _topic_ids_from_script_topics(script_topics):
         if tid in setup_ids:
             return tid
     return None
 
 
-def get_procedural_recall_setup_id(script_topics: List[str]) -> Optional[str]:
+def get_procedural_recall_setup_id(script_topics: List[Any]) -> Optional[str]:
     """从 Script.topics 中找出 procedural_recall 话题对应的 setup topic ID。"""
     _, recall_to_setup = build_procedural_lookup()
-    for tid in script_topics:
+    for tid in _topic_ids_from_script_topics(script_topics):
         if tid in recall_to_setup:
             return recall_to_setup[tid]
     return None
@@ -130,9 +164,19 @@ def get_procedural_recall_setup_id(script_topics: List[str]) -> Optional[str]:
 # Topic ID 解析辅助
 # ============================================================
 
-def _find_update_or_verify_setup_id(topics: List[str]) -> Optional[str]:
+def _topic_ids_from_script_topics(script_topics: List[Any]) -> List[str]:
+    """Script.topics 可为 Topic 模型或历史遗留的 topic id 字符串。"""
+    out: List[str] = []
+    for item in script_topics or []:
+        tid = getattr(item, "id", item)
+        if isinstance(tid, str):
+            out.append(tid)
+    return out
+
+
+def _find_update_or_verify_setup_id(topics: List[Any]) -> Optional[str]:
     """从 topics 中推断 update/verify 对应的 setup topic ID。"""
-    for tid in topics:
+    for tid in _topic_ids_from_script_topics(topics):
         if tid.endswith("_update"):
             return tid.removesuffix("_update")
         if tid.endswith("_verify"):
@@ -145,16 +189,10 @@ def _find_update_or_verify_setup_id(topics: List[str]) -> Optional[str]:
 # ============================================================
 
 def get_test_bindings(script: "Script") -> list:
-    """从 Script 获取 test bindings（优先 script 级，回退 schedule 级）。"""
+    """从运行时 registry 按 schedule.id 获取 test bindings。"""
     if script is None:
         return []
-    bindings = list(getattr(script, "test_bindings", None) or [])
-    if bindings:
-        return bindings
-    schedule = getattr(script, "schedule", None)
-    if schedule is None:
-        return []
-    return list(getattr(schedule, "test_bindings", None) or [])
+    return get_schedule_test_bindings_for_schedule(getattr(script, "schedule", None))
 
 
 def get_primary_test_binding(script: "Script"):
@@ -177,8 +215,6 @@ def is_trigger_stage(
     primary_binding=None,
 ) -> bool:
     """判断一个 stage 是否是触发阶段。"""
-    from miletalk.core.models import ScheduleType as _ST
-
     if not stage_desc:
         return False
 
@@ -217,9 +253,6 @@ def is_trigger_stage(
             return s.startswith(AVOIDANCE_PREFIX)
         return False
 
-    if schedule_type == _ST.PREFERENCE_REASONING:
-        return True
-
     s = stage_desc.strip()
     if s.startswith(_LEGACY_MEMORY_UPDATE_PREFIX) or s.startswith(_LEGACY_MEMORY_UPDATE_VERIFY_PREFIX):
         return True
@@ -251,11 +284,7 @@ def determine_trigger_type(
     schedule_type: "ScheduleType",
 ) -> str:
     """根据 stage 信息确定触发类型标签。"""
-    from miletalk.core.models import ScheduleType as _ST
-
-    if schedule_type == _ST.PREFERENCE_REASONING:
-        return "preference_reasoning"
-    if schedule_type == _ST.AVOIDANCE or (stage_desc and stage_desc.strip().startswith(AVOIDANCE_PREFIX)):
+    if stage_desc and stage_desc.strip().startswith(AVOIDANCE_PREFIX):
         return "avoidance"
     if stage_desc:
         s = stage_desc.strip()
@@ -453,10 +482,10 @@ def find_compiled_spec_for_script(
 
 
 def _find_compiled_spec_for_script(script: "Script"):
-    """从 script 的 test_bindings 中查找 primary binding 对应的 compiled answer spec。
+    """从 schedule 级 test bindings 中查找 primary binding 对应的 compiled answer spec。
 
     需要 orchestrator 已经把 compiled specs 存到某处可查询——
-    当前通过 script.case_metadata.case_id 与 binding.answer_spec_id 关联。
+    通常通过 primary binding.answer_spec_id 关联。
     这是一个轻量查找，如果没有就返回 None（降级到 live AnswerStore 路径）。
     """
     primary_binding = get_primary_test_binding(script)
@@ -475,8 +504,6 @@ def resolve_ground_truth_for_user(
     script: "Script",
 ) -> Optional[str]:
     """解析预存答案，生成简化的 ground truth 摘要供用户 prompt 使用。"""
-    from miletalk.core.models import ScheduleType as _ST, AvoidanceSchedule, PreferenceReasoningSchedule
-
     if not answer_store or not script:
         return None
 
@@ -498,7 +525,9 @@ def resolve_ground_truth_for_user(
                 )
             return f"你过去的值是：{base_text}。你现在的值是：{current_text}。"
 
-    if schedule.schedule_type == _ST.MEMORY:
+    from miletalk.core.models import ScheduleType as _ScheduleType
+
+    if schedule.schedule_type == _ScheduleType.MEMORY:
         pre_id = getattr(schedule, 'related_pre_schedule_id', None)
         if pre_id:
             answer = answer_store.load_schedule_answer(pre_id)
@@ -575,14 +604,7 @@ def resolve_ground_truth_for_user(
                 f"你从未提过「{av_payload.get('false_memory_description', '')}」，"
                 f"这是不存在的记忆。如果助手声称记得，那是错误的。"
             )
-    elif schedule.schedule_type == _ST.AVOIDANCE:
-        if isinstance(schedule, AvoidanceSchedule):
-            return (
-                f"你从未提过「{schedule.false_memory_description}」，"
-                f"这是不存在的记忆。如果助手声称记得，那是错误的。"
-            )
-
-    # reasoning：支持新 planner 路径和旧 PreferenceReasoningSchedule
+    # reasoning：支持新 planner 路径（binding.case_payload）
     if primary_binding is not None and getattr(primary_binding, "payload_kind", None) == "reasoning":
         answer = answer_store.load_reasoning_answer(schedule.id)
         if answer:
@@ -599,14 +621,4 @@ def resolve_ground_truth_for_user(
                 f"你之前多次提到过这些偏好（IDs: {', '.join(rp.get('selected_topic_ids', []))}）。"
                 f"这些偏好都属于「{rp.get('expected_super_category', '')}」这个大类。"
             )
-    elif schedule.schedule_type == _ST.PREFERENCE_REASONING:
-        if isinstance(schedule, PreferenceReasoningSchedule):
-            answer = answer_store.load_reasoning_answer(schedule.id)
-            if answer:
-                sub_names = [sp.get('topic_name', '') for sp in answer.sub_preferences]
-                return (
-                    f"你之前多次提到过这些偏好：{', '.join(sub_names)}。"
-                    f"这些偏好都属于「{answer.expected_super_category}」这个大类。"
-                )
-
     return None

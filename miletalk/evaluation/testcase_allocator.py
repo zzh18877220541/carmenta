@@ -105,9 +105,11 @@ class TestCaseAllocator:  # noqa: N801
         second_round_preference: int = 1,  # 参与第二轮的偏好话题数量
         second_round_procedural: int = 0,  # 参与第二轮的流程话题数量
         seed: Optional[int] = None,        # 随机数种子，用于复现分配结果
+        package_targets: Optional[Dict[str, int]] = None,  # 兼容旧测试 / 预留与 scheduler 对齐
     ):
         self._skeletons = skeletons
         self._user_profile = user_profile
+        self._package_targets = package_targets
         self._preference_count = preference_count
         self._procedural_count = procedural_count
         self._avoidance_count = avoidance_count
@@ -136,7 +138,10 @@ class TestCaseAllocator:  # noqa: N801
         self._load_topic_catalogs()
 
     def _load_topic_catalogs(self) -> None:
-        from miletalk.resgistry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS
+        from miletalk.resgistry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
+
+        recall_setup_ids = {bp.topic_id for bp in PROCEDURAL_CHAIN_BLUEPRINTS if bp.recall_topic_ids}
+
         self._all_preferences = [
             t for t in PREFERENCE_TOPICS
             if not getattr(t, "reasoning_group", None)
@@ -144,7 +149,7 @@ class TestCaseAllocator:  # noqa: N801
         ]
         self._all_procedurals = [
             t for t in PROCEDURAL_TOPICS
-            if t.linked_recall_topic
+            if t.id in recall_setup_ids
             and self._topic_matches_profile(t)
         ]
         # 偏好推理组: {group_id -> [topic, ...]}
@@ -184,8 +189,20 @@ class TestCaseAllocator:  # noqa: N801
     # ============================================================
 
     def allocate(self) -> Dict[int, List[TestAssignment]]:
+        if not self._slots:
+            return {}
+
         self._allocate_schedule_recall()
         self._allocate_navigation_recall()
+
+        if (
+            self._preference_count == 0
+            and self._procedural_count == 0
+            and self._avoidance_count == 0
+            and self._second_round_preference == 0
+            and self._second_round_procedural == 0
+        ):
+            return {slot.session_id: slot.assignments for slot in self._slots}
 
         self._select_and_build_chains()
         self._allocate_chain_setups()
@@ -772,8 +789,33 @@ class TestCaseAllocator:  # noqa: N801
 
     def _get_recall_topic(self, chain: _TopicChain, trigger_mode: Optional[str] = None) -> Any:
         """获取话题链的关联回忆话题（主要用于流程话题）。"""
-        recall_topics = getattr(chain.topic, "linked_recall_topic", [])
+        recall_topics = list(getattr(chain.topic, "linked_recall_topic", None) or [])
         if not recall_topics:
+            from miletalk.resgistry import PREFERENCE_CHAIN_BLUEPRINTS, PROCEDURAL_CHAIN_BLUEPRINTS
+            from miletalk.core.models import PreferenceTopic, ProceduralTopic
+
+            bps = PREFERENCE_CHAIN_BLUEPRINTS if chain.category == "preference" else PROCEDURAL_CHAIN_BLUEPRINTS
+            for bp in bps:
+                if bp.topic_id == chain.topic_id and bp.recall_topic_ids:
+                    ids = list(bp.recall_topic_ids)
+                    if chain.category == "procedural":
+                        if trigger_mode == "implicit" and len(ids) >= 2:
+                            rid = ids[1]
+                        else:
+                            rid = ids[0]
+                    else:
+                        rid = ids[0]
+                    if chain.category == "preference":
+                        return PreferenceTopic(
+                            id=rid,
+                            name=chain.topic.name,
+                            description=f"回忆：{chain.topic.description}",
+                        )
+                    return ProceduralTopic(
+                        id=rid,
+                        name=chain.topic.name,
+                        description=f"回忆：{chain.topic.description}",
+                    )
             return None
 
         if trigger_mode == "implicit":

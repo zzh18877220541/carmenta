@@ -8,7 +8,7 @@ MileTalk 正式评分模块
 
 设计原则：
 - 评分对象是 case，不是 session
-- primary_capability 从 Script.case_metadata 读取，不推断
+- primary_capability 在 build_scoreable_case 时从场景与 test bindings 派生
 - 每个总分可追溯到 case 明细和 reviewer 原始判断
 """
 from __future__ import annotations
@@ -211,7 +211,7 @@ def map_proactivity(review_result: Dict[str, Any]) -> Optional[float]:
 
 
 # ============================================================
-# 兜底推断（仅在 case_metadata 未设置时使用）
+# 兜底推断（bindings / topics）
 # ============================================================
 
 def _infer_capability_from_topics(
@@ -220,8 +220,7 @@ def _infer_capability_from_topics(
 ) -> Optional[str]:
     """从 topic IDs 推断能力类。
 
-    正常流程下 case_metadata 应在脚本生成阶段已设置，
-    此函数仅作为兜底。
+    此函数作为 schedule / topic 信息的兜底推断。
     """
     for tid in topic_ids:
         if tid.endswith("_verify"):
@@ -250,9 +249,9 @@ def _infer_content_tags(topic_ids: List[str]) -> List[str]:
 
 
 def _infer_primary_case_type_from_bindings(script: "Script") -> Optional[str]:
-    bindings = list(getattr(script, "test_bindings", None) or [])
-    if not bindings and getattr(script, "schedule", None) is not None:
-        bindings = list(getattr(script.schedule, "test_bindings", None) or [])
+    from miletalk.evaluation.testchain.resolver import get_test_bindings
+
+    bindings = get_test_bindings(script)
 
     primary_binding = next((binding for binding in bindings if getattr(binding, "is_primary", False)), None)
     if primary_binding is None:
@@ -286,9 +285,9 @@ def _infer_primary_case_type_from_bindings(script: "Script") -> Optional[str]:
 
 
 def _infer_primary_test_id_from_bindings(script: "Script") -> Optional[str]:
-    bindings = list(getattr(script, "test_bindings", None) or [])
-    if not bindings and getattr(script, "schedule", None) is not None:
-        bindings = list(getattr(script.schedule, "test_bindings", None) or [])
+    from miletalk.evaluation.testchain.resolver import get_test_bindings
+
+    bindings = get_test_bindings(script)
 
     primary_binding = next((binding for binding in bindings if getattr(binding, "is_primary", False)), None)
     if primary_binding is None:
@@ -297,17 +296,14 @@ def _infer_primary_test_id_from_bindings(script: "Script") -> Optional[str]:
 
 
 # ============================================================
-# case_metadata 填充
+# 评分上下文派生（原 case_metadata）
 # ============================================================
 
-def _resolve_expected_action(script: "Script") -> Optional[Dict[str, str]]:
-    """从 preference topic 查找 expected_action 并传播到 case_metadata。
+def resolve_expected_action_for_script(script: "Script") -> Optional[Dict[str, Any]]:
+    """从 preference recall primary binding 对应的话题读取 expected_action。"""
+    from miletalk.evaluation.testchain.resolver import get_test_bindings
 
-    仅在 primary binding 为 preference recall 时生效。
-    """
-    bindings = list(getattr(script, "test_bindings", None) or [])
-    if not bindings and getattr(script, "schedule", None) is not None:
-        bindings = list(getattr(script.schedule, "test_bindings", None) or [])
+    bindings = get_test_bindings(script)
 
     primary = next((b for b in bindings if getattr(b, "is_primary", False)), None)
     if primary is None:
@@ -329,24 +325,27 @@ def _resolve_expected_action(script: "Script") -> Optional[Dict[str, str]]:
     return getattr(topic, "expected_action", None)
 
 
+# backward-compat alias
+_resolve_expected_action = resolve_expected_action_for_script
+
+
 def populate_case_metadata(script: "Script", session_id: int) -> None:
-    """在脚本生成/消费时固化评分元数据到 Script.case_metadata。
+    """兼容入口：评分元数据不再写入 Script（由 build_scoreable_case 派生）。"""
+    return None
 
-    scorer 只读取此字段，不再做推断。
-    """
-    from miletalk.core.models import CaseMetadata, ScheduleType
 
-    if script.case_metadata is not None and script.case_metadata.primary_capability:
-        return
+def _derive_scoring_snapshot(script: "Script", session_id: int) -> Optional[Dict[str, Any]]:
+    """从 script 派生原 CaseMetadata 等价字段（不落库）。"""
+    from miletalk.core.models import ScheduleType
 
     schedule = script.schedule
     scenario = schedule.scenario
     topics = script.topics or []
 
+    primary_ct = _infer_primary_case_type_from_bindings(script)
+
     capability: Optional[str] = getattr(scenario, "primary_capability", None)
     if capability is None:
-        # 1) 优先从 primary binding payload_kind 推（test-chain 是唯一语义真源）
-        primary_ct = _infer_primary_case_type_from_bindings(script)
         _CASE_TYPE_TO_CAPABILITY = {
             "schedule_recall": "C1",
             "navigation_recall": "C2",
@@ -362,53 +361,46 @@ def populate_case_metadata(script: "Script", session_id: int) -> None:
             capability = _CASE_TYPE_TO_CAPABILITY[primary_ct]
 
     if capability is None:
-        # 2) 退化到 schedule type 推断（保留为 legacy 路径）
         stype = schedule.schedule_type
-        if stype == ScheduleType.AVOIDANCE:
-            capability = "C7"
-        elif stype == ScheduleType.PREFERENCE_REASONING:
-            capability = "C4"
-        elif stype == ScheduleType.NAVIGATION:
+        if stype == ScheduleType.NAVIGATION:
             capability = "C2"
         elif stype == ScheduleType.MEMORY:
             sid = scenario.id if scenario else ""
             capability = "C2" if sid.startswith("scene_temporal_") else "C1"
         else:
+            topic_ids = [getattr(t, "id", t) for t in topics]
             stage_descs = [s.description for s in script.stages] if script.stages else []
-            capability = _infer_capability_from_topics(topics, stage_descs)
+            capability = _infer_capability_from_topics(topic_ids, stage_descs)
 
     if capability is None:
-        return
+        return None
 
-    # --- content tags ---
     content_tags: List[str] = list(getattr(scenario, "default_content_tags", None) or [])
-    for t in _infer_content_tags(topics):
+    topic_ids = [getattr(t, "id", t) for t in topics]
+    for t in _infer_content_tags(topic_ids):
         if t not in content_tags:
             content_tags.append(t)
 
     stype = schedule.schedule_type
-    _type_tag_map = {
-        ScheduleType.AVOIDANCE: "false_memory",
-        ScheduleType.MEMORY: "event",
-        ScheduleType.NAVIGATION: "navigation",
-        ScheduleType.PREFERENCE_REASONING: "preference",
-    }
-    extra = _type_tag_map.get(stype)
-    if extra and extra not in content_tags:
-        content_tags.append(extra)
+    if stype == ScheduleType.MEMORY and "event" not in content_tags:
+        content_tags.append("event")
+    if stype == ScheduleType.NAVIGATION and "navigation" not in content_tags:
+        content_tags.append("navigation")
+    if primary_ct == "avoidance" and "false_memory" not in content_tags:
+        content_tags.append("false_memory")
+    if primary_ct == "reasoning" and "preference" not in content_tags:
+        content_tags.append("preference")
 
-    # --- difficulty tags ---
     difficulty_tags: List[str] = list(getattr(scenario, "default_difficulty_tags", None) or [])
 
-    is_cross = stype in (
-        ScheduleType.MEMORY, ScheduleType.NAVIGATION,
-        ScheduleType.AVOIDANCE, ScheduleType.PREFERENCE_REASONING,
-    ) or any("recall" in t for t in topics)
+    is_cross = stype in (ScheduleType.MEMORY, ScheduleType.NAVIGATION) or primary_ct in (
+        "schedule_recall", "navigation_recall", "avoidance", "reasoning",
+    ) or any("recall" in str(t) for t in topic_ids)
     if is_cross and "cross_session" not in difficulty_tags and "same_session" not in difficulty_tags:
         difficulty_tags.append("cross_session")
 
     has_action = (
-        any("tool_" in t for t in topics)
+        any("tool_" in str(t) for t in topic_ids)
         or capability in ("C5", "C6")
     )
     if has_action and "action_required" not in difficulty_tags and "text_only" not in difficulty_tags:
@@ -444,35 +436,34 @@ def populate_case_metadata(script: "Script", session_id: int) -> None:
     if proactive_expected:
         scoring_dimensions.append("proactivity")
 
-    # --- safety ---
     safety_sensitive = bool(getattr(scenario, "safety_sensitive", False))
-    if stype == ScheduleType.AVOIDANCE:
+    if primary_ct == "avoidance":
         safety_sensitive = True
 
-    # --- verify mode (C3) ---
     verify_mode: Optional[str] = None
-    for tid in topics:
-        if tid.endswith("_verify"):
+    for tid in topic_ids:
+        if str(tid).endswith("_verify"):
             verify_mode = "u1"
             break
 
-    primary_case_type = _infer_primary_case_type_from_bindings(script)
+    primary_case_type = primary_ct
     case_id = _infer_primary_test_id_from_bindings(script) or f"session_{session_id}_{capability.lower()}"
 
-    expected_action = _resolve_expected_action(script)
+    expected_action = resolve_expected_action_for_script(script)
 
-    script.case_metadata = CaseMetadata(
-        case_id=case_id,
-        primary_capability=capability,
-        primary_case_type=primary_case_type,
-        content_tags=content_tags,
-        difficulty_tags=difficulty_tags,
-        scoring_dimensions=scoring_dimensions,
-        proactive_expected=proactive_expected,
-        safety_sensitive=safety_sensitive,
-        verify_mode=verify_mode,
-        expected_action=expected_action,
-    )
+    return {
+        "case_id": case_id,
+        "primary_capability": capability,
+        "primary_case_type": primary_case_type,
+        "content_tags": content_tags,
+        "difficulty_tags": difficulty_tags,
+        "scoring_dimensions": scoring_dimensions,
+        "proactive_expected": proactive_expected,
+        "safety_sensitive": safety_sensitive,
+        "verify_mode": verify_mode,
+        "expected_action": expected_action,
+        "supporting_session_ids": [],
+    }
 
 
 # ============================================================
@@ -495,31 +486,31 @@ class MileTalkScorer:
         script: "Script",
         review_result: Optional[Dict[str, Any]] = None,
     ) -> Optional[ScoreableCase]:
-        """从 Script.case_metadata 构建 ScoreableCase。
+        """从 script 派生字段构建 ScoreableCase。
 
         如果 session 不是已标注的 case 则返回 None。
         """
         if script is None:
             return None
 
-        meta = getattr(script, "case_metadata", None)
-        if meta is None or meta.primary_capability is None:
+        snap = _derive_scoring_snapshot(script, session_id)
+        if snap is None or not snap.get("primary_capability"):
             return None
 
-        case_id = meta.case_id or f"session_{session_id}"
+        case_id = snap["case_id"] or f"session_{session_id}"
 
         return ScoreableCase(
             case_id=case_id,
-            primary_capability=meta.primary_capability,
-            primary_case_type=getattr(meta, "primary_case_type", None),
-            content_tags=list(meta.content_tags),
-            difficulty_tags=list(meta.difficulty_tags),
-            scoring_dimensions=list(meta.scoring_dimensions),
-            proactive_expected=meta.proactive_expected,
-            safety_sensitive=meta.safety_sensitive,
+            primary_capability=snap["primary_capability"],
+            primary_case_type=snap.get("primary_case_type"),
+            content_tags=list(snap["content_tags"]),
+            difficulty_tags=list(snap["difficulty_tags"]),
+            scoring_dimensions=list(snap["scoring_dimensions"]),
+            proactive_expected=snap["proactive_expected"],
+            safety_sensitive=snap["safety_sensitive"],
             trigger_session_id=session_id,
-            supporting_session_ids=list(getattr(meta, "supporting_session_ids", []) or []),
-            verify_mode=getattr(meta, "verify_mode", None),
+            supporting_session_ids=list(snap.get("supporting_session_ids") or []),
+            verify_mode=snap.get("verify_mode"),
             review_result=review_result,
         )
 

@@ -61,36 +61,26 @@ class SelectedTopics:
 
 
 def _resolve_avoidance_payload(schedule: ScriptSchedule) -> Optional[dict]:
-    """从 schedule.test_bindings 中解析 avoidance case_payload。"""
-    for binding in getattr(schedule, "test_bindings", []) or []:
+    """从运行时 test-binding registry 解析 avoidance case_payload。"""
+    from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule
+
+    for binding in get_schedule_test_bindings_for_schedule(schedule):
         if getattr(binding, "payload_kind", None) == "avoidance":
             payload = getattr(binding, "case_payload", None)
             if payload:
                 return payload
-    # 兼容旧的 AvoidanceSchedule 结构
-    from miletalk.core.models import AvoidanceSchedule
-    if isinstance(schedule, AvoidanceSchedule):
-        return {
-            "false_memory_description": schedule.false_memory_description,
-            "false_memory_category": schedule.false_memory_category,
-        }
     return None
 
 
 def _resolve_reasoning_payload(schedule: ScriptSchedule) -> Optional[dict]:
-    """从 schedule.test_bindings 中解析 reasoning case_payload（trigger session）。"""
-    for binding in getattr(schedule, "test_bindings", []) or []:
+    """从运行时 test-binding registry 解析 reasoning case_payload（trigger session）。"""
+    from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule
+
+    for binding in get_schedule_test_bindings_for_schedule(schedule):
         if getattr(binding, "payload_kind", None) == "reasoning" and getattr(binding, "is_primary", False):
             payload = getattr(binding, "case_payload", None)
             if payload:
                 return payload
-    # 兼容旧的 PreferenceReasoningSchedule 结构
-    from miletalk.core.models import PreferenceReasoningSchedule
-    if isinstance(schedule, PreferenceReasoningSchedule):
-        return {
-            "selected_topic_ids": list(schedule.sub_preference_ids),
-            "expected_super_category": schedule.expected_super_category,
-        }
     return None
 
 
