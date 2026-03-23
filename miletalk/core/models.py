@@ -5,7 +5,7 @@ from enum import Enum
 from pydantic import BaseModel, Field, ConfigDict
 import uuid
 
-from miletalk.evaluation.testchain.models import (
+from miletalk.core.testchain_types import (
     TestCaseType,
     TestSessionRole,
     SessionTestBinding,
@@ -297,7 +297,8 @@ class Scenario(BaseModel):
     min_sessions_before: int = Field(default=0, description="最少需要多少个会话后才能被选取")
     min_days_before: int = Field(default=0, description="benchmark-build 下最少需要多少个自然日后才能被选取")
     is_first_session: bool = Field(default=False, description="是否为首次对话专属场景（强制 Session 1）")
-    origin_type: Optional[str] = Field(default=None, description="固定起点类型（跳过 LocationPlanner）: home | work | hometown | random | nearby_4s")
+    origin: Optional[str] = Field(default=None, description="起点语义: home | work | hometown | random | nearby_4s")
+    destination: Optional[str] = Field(default=None, description="终点语义: home | work | school | hometown | 药店 | 加油站 | historical_poi | ...")
     primary_capability: Optional[str] = Field(default=None, description="主能力归属: C1-C7")
     default_content_tags: List[str] = Field(default_factory=list, description="默认内容标签")
     default_difficulty_tags: List[str] = Field(default_factory=list, description="默认难度标签")
@@ -306,6 +307,18 @@ class Scenario(BaseModel):
     benchmark_day_types: List[str] = Field(default_factory=list, description="benchmark-build 模板调度下允许进入的 day types")
     benchmark_time_buckets: List[str] = Field(default_factory=list, description="benchmark-build 模板调度下允许进入的时间桶")
     model_config = ConfigDict(extra="forbid")
+
+class Condition(BaseModel):
+    """附加语境层 — 天气/路况/车况/乘员状态等，不改变主终点"""
+    id: str
+    name: str
+    description: str
+    category: str = Field(description="weather | traffic | vehicle | occupant | urgency")
+    benchmark_slot_tags: List[str] = Field(default_factory=list)
+    benchmark_day_types: List[str] = Field(default_factory=list)
+    benchmark_time_buckets: List[str] = Field(default_factory=list)
+    model_config = ConfigDict(extra="forbid")
+
 
 class ToolCall(BaseModel):
     name: str
@@ -334,6 +347,7 @@ class ScriptSchedule(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     schedule_type: ScheduleType
     scenario: Scenario
+    conditions: List[Condition] = Field(default_factory=list, description="附加语境 conditions")
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     template_context: Optional[Dict[str, Any]] = Field(default=None, description="benchmark-build 按天模板调度上下文")
