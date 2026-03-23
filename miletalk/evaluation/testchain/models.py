@@ -9,4 +9,6 @@ from miletalk.core.testchain_types import (  # noqa: F401
     TestSessionRole,
     SessionTestBinding,
     TestCaseDefinition,
+    TestNode,
+    TestChain,
 )

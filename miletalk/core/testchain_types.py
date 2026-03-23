@@ -1,12 +1,13 @@
 """
 test-chain 基础类型 — 位于 core 层以消除 core → evaluation 的层反转。
 
-evaluation/testchain/models.py 从此处 re-export，保持下游 import 路径不变。
+新模型（TestNode / TestChain）与旧模型（SessionTestBinding / TestCaseDefinition）共存，
+直到管线全量迁移完成后删除旧类型。
 """
 from __future__ import annotations
 
 from enum import Enum
-from typing import List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -76,4 +77,37 @@ class TestCaseDefinition(BaseModel):
         default=None,
         description="avoidance/reasoning 等 case 的结构化 payload：由 planner 在调度阶段填入",
     )
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---------------------------------------------------------------------------
+# 新模型：TestNode / TestChain（指针式测试链，一链一评分维度）
+# ---------------------------------------------------------------------------
+
+class TestNode(BaseModel):
+    """测试链中一个有意义的节点——指向某个 session 中的某个 topic。"""
+    __test__ = False
+    session_id: int
+    topic_id: str
+    stage: Literal["setup", "recall", "update", "implicit_recall"]
+    answer_spec_id: Optional[str] = Field(
+        default=None,
+        description="需要评估的节点才有（recall/update 阶段）",
+    )
+    model_config = ConfigDict(extra="forbid")
+
+
+class TestChain(BaseModel):
+    """一条完整的测试链——nodes 有序排列即为链条，不记录 gap。
+
+    关键规则：
+    1. 每条 TestChain 的 case_type 精确对应一个评分统计键，
+       不在一条链里混合 explicit 和 implicit。
+    2. 时序约束（Allocator 负责强制）：所有 first-round recall 节点
+       的 session_id 必须 < 同 topic 的 update 节点 session_id。
+    """
+    __test__ = False
+    test_id: str
+    case_type: TestCaseType = Field(description="直接作为评分分类键")
+    nodes: List[TestNode]
     model_config = ConfigDict(extra="forbid")

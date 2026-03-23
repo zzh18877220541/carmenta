@@ -96,195 +96,112 @@ SCHOOL_TYPE_KEYWORDS = {
 class TopicType(str, Enum):
     GENERAL = "general"
     TOOL_CALL = "tool_call"
-    MEMORY = "memory"
-    PREFERENCE_SETUP = "preference_setup"      # 建立偏好
-    PREFERENCE_RECALL = "preference_recall"    # 应用偏好
-    PREFERENCE_UPDATE = "preference_update"    # 更新偏好（C3）
-    PREFERENCE_VERIFY = "preference_verify"    # 验证更新后偏好（C3）
-    PROCEDURAL_SETUP = "procedural_setup"                    # 教学工作流
-    PROCEDURAL_RECALL_EXPLICIT = "procedural_recall_explicit"  # 显式执行工作流（用户主动要求）
-    PROCEDURAL_RECALL_IMPLICIT = "procedural_recall_implicit"  # 隐式执行工作流（场景自动触发）
-    PROCEDURAL_UPDATE = "procedural_update"                  # 更新工作流（C3）
-    PROCEDURAL_VERIFY = "procedural_verify"                  # 验证更新后工作流（C3）
+    PREFERENCE = "preference"
+    PROCEDURAL = "procedural"
+    SCHEDULE = "schedule"
+    NAVIGATION = "navigation"
+    AVOIDANCE = "avoidance"
+    REASONING = "reasoning"
+
 
 class Topic(BaseModel):
     id: str
+    topic_type: TopicType
     name: str
     description: str
-    topic_type: TopicType
     model_config = ConfigDict(extra="forbid")
 
-class MemoryTopic(Topic):
-    topic_type: TopicType = Field(default=TopicType.MEMORY, frozen=True)
-    start_time: Optional[datetime] = None
-    end_time: Optional[datetime] = None
-    model_config = ConfigDict(extra="forbid")
-
-class ToolCallTopic(Topic):
-    topic_type: TopicType = Field(default=TopicType.TOOL_CALL, frozen=True)
-    related_tools: List[str] = Field(default_factory=list)
-    model_config = ConfigDict(extra="forbid")
 
 class GeneralTopic(Topic):
     topic_type: TopicType = Field(default=TopicType.GENERAL, frozen=True)
     model_config = ConfigDict(extra="forbid")
 
 
-class PreferenceRecallTopic(BaseModel):
-    """偏好应用话题 - 用于触发已建立的偏好"""
-    id: str
-    name: str
-    description: str
-    topic_type: TopicType = Field(default=TopicType.PREFERENCE_RECALL, frozen=True)
-    dependency_id: str = Field(description="依赖的偏好建立话题ID")
-    model_config = ConfigDict(extra="forbid")
-
-
-class PreferenceUpdateTopic(BaseModel):
-    """偏好更新话题 - 运行时自动生成，让用户自然表达新值"""
-    id: str
-    name: str
-    description: str
-    topic_type: TopicType = Field(default=TopicType.PREFERENCE_UPDATE, frozen=True)
-    dependency_id: str = Field(description="依赖的偏好建立话题ID")
-    old_value_summary: str = Field(default="", description="旧值摘要，由 answer_store 填充")
-    model_config = ConfigDict(extra="forbid")
-
-
-class PreferenceVerifyTopic(BaseModel):
-    """偏好更新验证话题 - 运行时自动生成，验证更新后新值是否生效"""
-    id: str
-    name: str
-    description: str
-    topic_type: TopicType = Field(default=TopicType.PREFERENCE_VERIFY, frozen=True)
-    dependency_id: str = Field(description="依赖的偏好建立话题ID")
-    old_value_summary: str = Field(default="", description="旧值摘要")
-    verify_mode: str = Field(default="u1", description="验证模式: u1/u2/u3")
+class ToolCallTopic(Topic):
+    topic_type: TopicType = Field(default=TopicType.TOOL_CALL, frozen=True)
+    related_tools: List[str] = Field(default_factory=list)
     model_config = ConfigDict(extra="forbid")
 
 
 class PreferenceTopic(Topic):
-    """偏好建立话题 - 用于建立用户偏好"""
-    topic_type: TopicType = Field(default=TopicType.PREFERENCE_SETUP, frozen=True)
-    linked_recall_topic: List[PreferenceRecallTopic] = Field(
-        default_factory=list,
-        description="关联的偏好应用话题列表"
-    )
-    is_unlocked: bool = Field(default=False, description="是否已解锁（已建立偏好）")
+    """偏好话题 — 涵盖 setup/recall/update 全生命周期。
+
+    expected_action 描述的是"偏好被正确应用时隐含的行为"（域语义），
+    不是评测框架施加的检查规则。
+    """
+    topic_type: TopicType = Field(default=TopicType.PREFERENCE, frozen=True)
+    expected_action: Optional[Dict[str, Any]] = Field(default=None, description="偏好被正确应用时的行为契约")
+    reasoning_group: Optional[str] = Field(default=None, description="偏好推理组 ID")
+    reasoning_super_category: Optional[str] = Field(default=None, description="期望推理出的超类别")
+    requires: Optional[Dict[str, str]] = Field(default=None, description="话题适用条件，如 {car_type: electric}")
     is_updatable: bool = Field(default=True, description="是否允许后续进入 update 流程")
-    update_mode: Literal["replace"] = Field(default="replace", description="更新语义，当前仅支持 replace")
-    linked_update_scenario_ids: List[str] = Field(
-        default_factory=list,
-        description="update 适用的场景 ID 列表，为空表示不限场景",
-    )
-    linked_verify_scenario_ids: List[str] = Field(
-        default_factory=list,
-        description="verify 适用的场景 ID 列表，为空表示不限场景",
-    )
-    # 偏好推理字段（可选）
-    reasoning_group: Optional[str] = Field(default=None, description="偏好推理组 ID，同组子偏好共享一个超类别")
-    reasoning_super_category: Optional[str] = Field(default=None, description="期望推理出的超类别，如'日漫'")
-    requires: Optional[Dict[str, str]] = Field(default=None, description="话题适用条件，如 {car_type: electric}，不满足时跳过")
-    expected_action: Optional[Dict[str, Any]] = Field(default=None, description="期望助手执行的动作契约，包含 tool 和 check_params")
-    # ---- Benchmark answer pool（编译期确定性答案候选集，可选）----
-    candidate_values: List[str] = Field(
-        default_factory=list,
-        description="编译期偏好具体候选值列表，BenchmarkAnswerCompiler 从中随机选取",
-    )
-    update_replacements: List[str] = Field(
-        default_factory=list,
-        description="update 阶段的候选新值列表（与 candidate_values 不重叠）",
-    )
-    render_hints: List[str] = Field(
-        default_factory=list,
-        description="生成用户话语时的语气/风格提示",
-    )
-    model_config = ConfigDict(extra="forbid")
-
-
-class ProceduralRecallTopic(BaseModel):
-    """程序性记忆应用话题 - 显式（用户主动要求）或隐式（场景自动触发）"""
-    id: str
-    name: str
-    description: str
-    topic_type: TopicType = Field(
-        description="procedural_recall_explicit（显式）或 procedural_recall_implicit（隐式）",
-    )
-    dependency_id: str = Field(description="依赖的程序性记忆教学话题ID")
-    linked_scenario_ids: List[str] = Field(
-        default_factory=list,
-        description="recall 适用的场景 ID 列表，为空表示不限场景",
-    )
-    model_config = ConfigDict(extra="forbid")
-
-
-class ProceduralUpdateTopic(BaseModel):
-    """程序性记忆更新话题 - 运行时自动生成"""
-    id: str
-    name: str
-    description: str
-    topic_type: TopicType = Field(default=TopicType.PROCEDURAL_UPDATE, frozen=True)
-    dependency_id: str = Field(description="依赖的程序性记忆教学话题ID")
-    old_value_summary: str = Field(default="", description="旧值摘要")
-    model_config = ConfigDict(extra="forbid")
-
-
-class ProceduralVerifyTopic(BaseModel):
-    """程序性记忆更新验证话题 - 运行时自动生成"""
-    id: str
-    name: str
-    description: str
-    topic_type: TopicType = Field(default=TopicType.PROCEDURAL_VERIFY, frozen=True)
-    dependency_id: str = Field(description="依赖的程序性记忆教学话题ID")
-    old_value_summary: str = Field(default="", description="旧值摘要")
-    verify_mode: str = Field(default="u1", description="验证模式: u1/u2/u3")
+    update_mode: Literal["replace"] = Field(default="replace", description="更新语义")
     model_config = ConfigDict(extra="forbid")
 
 
 class ProceduralTopic(Topic):
-    """程序性记忆教学话题 - 用于用户教助手工作流"""
-    topic_type: TopicType = Field(default=TopicType.PROCEDURAL_SETUP, frozen=True)
-    linked_recall_topic: List[ProceduralRecallTopic] = Field(
-        default_factory=list,
-        description="关联的程序性记忆执行话题列表"
-    )
-    is_unlocked: bool = Field(default=False, description="是否已解锁（已教学完成）")
+    """程序性记忆话题 — 涵盖 setup/recall/update 全生命周期。"""
+    topic_type: TopicType = Field(default=TopicType.PROCEDURAL, frozen=True)
+    linked_scenario_ids: List[str] = Field(default_factory=list, description="implicit recall 适用的场景 ID 列表")
     is_updatable: bool = Field(default=True, description="是否允许后续进入 update 流程")
-    update_mode: Literal["replace"] = Field(default="replace", description="更新语义，当前仅支持 replace")
-    linked_scenario_ids: List[str] = Field(
-        default_factory=list,
-        description="implicit recall 适用的场景 ID 列表",
-    )
-    # 旧字段保留向后兼容（live-eval 路径），新数据统一用 linked_scenario_ids
-    linked_update_scenario_ids: List[str] = Field(
-        default_factory=list,
-        description="(deprecated) update 适用的场景 ID 列表",
-    )
-    linked_verify_scenario_ids: List[str] = Field(
-        default_factory=list,
-        description="(deprecated) verify 适用的场景 ID 列表",
-    )
-    # ---- Benchmark answer pool（编译期确定性答案候选集，可选）----
-    benchmark_steps: List[str] = Field(
-        default_factory=list,
-        description="编译期操作步骤候选序列，BenchmarkAnswerCompiler 从中选取",
-    )
-    step_parameters: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="步骤参数槽位定义（如温度范围、播放列表名称等）",
-    )
-    update_replacements: List[List[str]] = Field(
-        default_factory=list,
-        description="update 阶段的候选新步骤序列（list of step lists）",
-    )
-    render_hints: List[str] = Field(
-        default_factory=list,
-        description="生成用户话语时的风格提示",
-    )
+    update_mode: Literal["replace"] = Field(default="replace", description="更新语义")
     model_config = ConfigDict(extra="forbid")
 
 
-TopicUnion = Union[Topic, MemoryTopic, ToolCallTopic, GeneralTopic, PreferenceTopic, PreferenceRecallTopic, ProceduralTopic, ProceduralRecallTopic]
+class ScheduleTopic(Topic):
+    """日程记忆话题（原 MemoryTopic）。"""
+    topic_type: TopicType = Field(default=TopicType.SCHEDULE, frozen=True)
+    pre_memories: List["ScheduleTopic"] = Field(default_factory=list, description="前置记忆话题")
+    memory_topic_time: Optional[datetime] = None
+    model_config = ConfigDict(extra="forbid")
+
+
+class NavigationTopic(Topic):
+    """导航记忆话题。"""
+    topic_type: TopicType = Field(default=TopicType.NAVIGATION, frozen=True)
+    destination: Optional[str] = Field(default=None, description="目的地")
+    user_time_expression: Optional[str] = Field(default=None, description="用户说出的时间表达")
+    correct: bool = Field(default=True, description="用户记得的时间是否正确")
+    model_config = ConfigDict(extra="forbid")
+
+
+class AvoidanceTopic(Topic):
+    """回避/幻觉抵抗话题。"""
+    topic_type: TopicType = Field(default=TopicType.AVOIDANCE, frozen=True)
+    false_memory_description: str = Field(description="虚假记忆的描述")
+    false_memory_category: str = Field(default="schedule", description="虚假记忆的类别")
+    model_config = ConfigDict(extra="forbid")
+
+
+class ReasoningTopic(Topic):
+    """偏好推理话题。"""
+    topic_type: TopicType = Field(default=TopicType.REASONING, frozen=True)
+    reasoning_category: Optional[str] = Field(default=None, description="推理类别")
+    model_config = ConfigDict(extra="forbid")
+
+
+TopicUnion = Union[
+    GeneralTopic,
+    ToolCallTopic,
+    PreferenceTopic,
+    ProceduralTopic,
+    ScheduleTopic,
+    NavigationTopic,
+    AvoidanceTopic,
+    ReasoningTopic,
+]
+
+
+# ---------------------------------------------------------------------------
+# 向后兼容别名 — 旧名称 → 新名称（供渐进迁移期使用）
+# ---------------------------------------------------------------------------
+MemoryTopic = ScheduleTopic
+PreferenceRecallTopic = PreferenceTopic
+PreferenceUpdateTopic = PreferenceTopic
+PreferenceVerifyTopic = PreferenceTopic
+ProceduralRecallTopic = ProceduralTopic
+ProceduralUpdateTopic = ProceduralTopic
+ProceduralVerifyTopic = ProceduralTopic
 
 class Scenario(BaseModel):
     id: str
