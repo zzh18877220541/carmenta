@@ -72,7 +72,7 @@ class PreferenceTopicManager:
             linked = getattr(topic, "linked_recall_topic", None) or []
             if linked:
                 return linked[0]
-            from miletalk.resgistry import PREFERENCE_CHAIN_BLUEPRINTS
+            from miletalk.registry import PREFERENCE_CHAIN_BLUEPRINTS
 
             for bp in PREFERENCE_CHAIN_BLUEPRINTS:
                 if bp.topic_id == topic_id and bp.recall_topic_ids:
@@ -181,7 +181,7 @@ class ProceduralTopicManager:
             linked = getattr(topic, "linked_recall_topic", None) or []
             if linked:
                 return linked[0]
-            from miletalk.resgistry import PROCEDURAL_CHAIN_BLUEPRINTS
+            from miletalk.registry import PROCEDURAL_CHAIN_BLUEPRINTS
 
             for bp in PROCEDURAL_CHAIN_BLUEPRINTS:
                 if bp.topic_id == topic_id and bp.recall_topic_ids:
@@ -249,7 +249,7 @@ _procedural_topic_manager: Optional[ProceduralTopicManager] = None
 def get_preference_topic_manager() -> PreferenceTopicManager:
     global _preference_topic_manager
     if _preference_topic_manager is None:
-        from miletalk.resgistry import PREFERENCE_TOPICS
+        from miletalk.registry import PREFERENCE_TOPICS
         _preference_topic_manager = PreferenceTopicManager(PREFERENCE_TOPICS)
     return _preference_topic_manager
 
@@ -263,7 +263,7 @@ def reset_preference_topic_manager() -> None:
 def get_procedural_topic_manager() -> ProceduralTopicManager:
     global _procedural_topic_manager
     if _procedural_topic_manager is None:
-        from miletalk.resgistry import PROCEDURAL_TOPICS
+        from miletalk.registry import PROCEDURAL_TOPICS
         _procedural_topic_manager = ProceduralTopicManager(PROCEDURAL_TOPICS)
     return _procedural_topic_manager
 

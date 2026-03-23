@@ -119,7 +119,7 @@ class TestProceduralImplicitAllocation:
         assert len(setup_topics) >= 1
 
     def test_procedural_update_waits_for_both_explicit_and_implicit_recalls(self):
-        from miletalk.resgistry import PROCEDURAL_TOPICS
+        from miletalk.registry import PROCEDURAL_TOPICS
 
         skeletons = _make_skeletons(
             "scene_commute_to_work",
@@ -233,7 +233,7 @@ def _build_scenario_to_procedural_map(topics):
 
 class TestScenarioToProceduralMap:
     def test_mapping_from_registry(self):
-        from miletalk.resgistry import PROCEDURAL_TOPICS
+        from miletalk.registry import PROCEDURAL_TOPICS
         mapping = _build_scenario_to_procedural_map(PROCEDURAL_TOPICS)
         assert "scene_commute_to_home" in mapping
         assert "scene_commute_to_work" in mapping

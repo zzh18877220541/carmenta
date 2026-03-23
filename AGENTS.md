@@ -23,7 +23,7 @@ agent_memory_evaluation/
 │   ├── assistants/       # 被评估助手与协议适配层
 │   ├── presentation/     # CLI / HTML / 报告输出
 │   ├── configs/          # 配置与语言路由
-│   └── utils/            # checkpoint / rewind / profiler 等
+│   └── utils/            # profiler / token tracker 等
 ├── prompts/              # `zh/` 与 `en/` 双语提示词
 ├── data/                 # 场景、话题、benchmark、runtime 数据
 ├── tests/                # 回归测试与行为验证
@@ -52,7 +52,7 @@ agent_memory_evaluation/
 - 默认分层是 `core/` → `evaluation/` → `presentation/`，不要制造反向依赖。
 - 任何影响 LLM 行为的改动，都要同步检查 `prompts/zh/`、`prompts/en/` 与 `miletalk/i18n.py`。
 - 任何影响 CLI、HTML、report 输出的改动，都要同步检查 `miletalk/presentation/`。
-- 任何影响 workload、binding、`test_cases`、checkpoint 或序列化结构的改动，都要检查回放与 round-trip 兼容。
+- 任何影响 workload、`test_chains` 或序列化结构的改动，都要检查 round-trip 兼容。
 - 修改行为前，优先读最近的相关测试，尤其是 `tests/evaluation/` 与 `tests/generateScript/`。
 - 重要输出和日志沿用项目机制，不要随手 `print()` 或绕过既有输出路径。
 - 如果功能、架构或行为发生变化，要同步更新对应 `docs/`。

@@ -25,7 +25,7 @@ from miletalk.evaluation.testchain.resolver import (
     get_schedule_test_bindings_for_schedule,
     set_schedule_test_bindings,
 )
-from miletalk.resgistry import SCENARIOS
+from miletalk.registry import SCENARIOS
 
 
 screenwriter_module = import_module("miletalk.evaluation.agents.screenwriter")

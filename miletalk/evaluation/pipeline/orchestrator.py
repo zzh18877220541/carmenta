@@ -635,7 +635,7 @@ def generate_pipeline(
 
     assistant = create_assistant(assistant_type, **assistant_config)
 
-    from miletalk.config import ANSWER_STORE_DIR, ENABLE_ANSWER_STORE
+    from miletalk.configs import ANSWER_STORE_DIR, ENABLE_ANSWER_STORE
 
     answer_store_instance = None
     if ENABLE_ANSWER_STORE:

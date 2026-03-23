@@ -20,7 +20,7 @@ from langchain_core.output_parsers import JsonOutputParser
 
 import random
 
-from miletalk.config import get_prompts_dir
+from miletalk.configs import get_prompts_dir
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.i18n import t
 from miletalk.core.models import UserProfile, get_school_type_by_age, SCHOOL_TYPE_KEYWORDS
@@ -321,6 +321,6 @@ class ProfileGeneratorAgent:
 
 
 # 创建全局实例
-from miletalk.config import get_agent_model, get_agent_temperature
+from miletalk.configs import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("profile"), temperature=get_agent_temperature("profile"))
 profile_generator = ProfileGeneratorAgent(llm, use_real_addresses=True)

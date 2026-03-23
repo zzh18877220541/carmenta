@@ -1,5 +1,38 @@
 # 更新记录
 
+## 2026-03-23（模型重设计 V2：Topic 纯域化 + TestChain 指针式测试链）
+
+**重大重构**：重新设计核心数据模型，分离域模型与测试/评估关注点。
+
+**核心变更**：
+- **Topic 纯域化**：合并 13 个 Topic 子类为 8 个纯域模型（GeneralTopic / ToolCallTopic / PreferenceTopic / ProceduralTopic / ScheduleTopic / NavigationTopic / AvoidanceTopic / ReasoningTopic），编译字段（candidate_values / benchmark_steps 等）移入 TopicCompilationSpec
+- **TestChain 指针式测试链**：新增 TestNode / TestChain 模型，每条链精确对应一个评分维度（case_type），不在一条链中混合 explicit 和 implicit recall
+- **TopicType 简化**：从 ~20 个枚举值精简为 8 个纯内容值（去掉 _SETUP/_RECALL/_UPDATE/_VERIFY 后缀）
+- **ScheduleType 精简**：移除 AVOIDANCE 和 PREFERENCE_REASONING，保留 STANDARD / PRE / MEMORY / NAVIGATION
+- **Script 瘦身**：移除 test_bindings、case_metadata 字段，topics 从 List[str] 变为 List[TopicUnion]
+- **WorkloadBundle 更新**：test_cases 替换为 test_chains；compilation_specs 不进入 bundle
+
+**删除 live 模式**：
+- 移除 live-eval / resume / replay CLI 子命令
+- 删除 checkpoint.py / pipeline_controller.py / rewind.py / memory_tracker.py
+- Pipeline 简化为纯 workload 驱动的顺序执行
+
+**清理**：
+- 修复 resgistry.py → registry.py 拼写
+- 迁移 `from miletalk.config import` → `from miletalk.configs import`，删除 config.py shim
+- 切断 core/models.py → evaluation/testchain/models.py 层反转，新建 core/testchain_types.py
+- 新建 evaluation/benchmark/compilation_spec.py（TopicCompilationSpec + TopicChainBlueprint）
+
+**新增文件**：
+- `miletalk/core/testchain_types.py`: TestCaseType / TestNode / TestChain 等核心类型
+- `miletalk/evaluation/benchmark/compilation_spec.py`: 编译期规格与链蓝图
+
+**删除文件**：
+- `miletalk/config.py`（兼容 shim）
+- `miletalk/utils/checkpoint.py`、`pipeline_controller.py`、`rewind.py`、`memory_tracker.py`
+
+---
+
 ## 2026-02-06（答案预存评估系统 & 新记忆功能）
 
 **答案预存评估系统**：实现"两段式触发 + 答案预存"的统一记忆评估架构。

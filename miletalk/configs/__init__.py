@@ -2,7 +2,6 @@
 配置包 - 统一导出入口
 
 所有子模块的配置项在此重新导出，确保 `from miletalk.configs import XXX` 可用。
-旧的 `from miletalk.config import XXX` 通过 config.py 的 re-export shim 保持兼容。
 """
 
 # 路径配置

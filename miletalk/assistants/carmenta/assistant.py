@@ -22,7 +22,7 @@ from miletalk.assistants.interface import (
     AssistantContext,
     AssistantResponse,
 )
-from miletalk.config import get_prompts_dir, get_agent_model, get_agent_temperature
+from miletalk.configs import get_prompts_dir, get_agent_model, get_agent_temperature
 from miletalk.llm import get_llm
 from miletalk.core.models import Turn, ToolCall
 from miletalk.core.output_patches import fix_json_output

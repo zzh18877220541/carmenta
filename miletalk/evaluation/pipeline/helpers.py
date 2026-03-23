@@ -129,7 +129,7 @@ def _extract_canonical_nav_fact(script, session_id: int):
         NavigationRecord 对象，或 None（不满足条件时）。
     """
     from miletalk.core.models import NavigationRecord
-    from miletalk.config import FIXED_DESTINATIONS
+    from miletalk.configs import FIXED_DESTINATIONS
 
     resolved = getattr(script, "resolved_destination", None)
     if resolved is None:

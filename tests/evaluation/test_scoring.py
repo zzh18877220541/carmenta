@@ -147,7 +147,7 @@ class TestScenarioMetadata:
         assert s.safety_sensitive is False
 
     def test_yaml_scenarios_load_with_new_fields(self):
-        from miletalk.resgistry import SCENARIOS
+        from miletalk.registry import SCENARIOS
         temporal = next(s for s in SCENARIOS if s.id == "scene_temporal_conflict_appointment")
         assert temporal.primary_capability == "C2"
         assert "event" in temporal.default_content_tags

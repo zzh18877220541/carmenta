@@ -253,7 +253,7 @@ class BenchmarkAuditor:
             topic_id = getattr(spec, "topic_id", None)
             if not topic_id:
                 continue
-            topic = PREFERENCE_TOPICS.get(topic_id)
+            topic = next((t for t in PREFERENCE_TOPICS if t.id == topic_id), None)
             if topic is None:
                 continue
             requires = getattr(topic, "requires", None)
@@ -419,7 +419,7 @@ class BenchmarkAuditor:
         """返回在 catalog 中定义但 benchmark 未覆盖的 topic_id 列表。"""
         try:
             from miletalk.registry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS
-            all_ids = set(PREFERENCE_TOPICS.keys()) | set(PROCEDURAL_TOPICS.keys())
+            all_ids = {t.id for t in PREFERENCE_TOPICS} | {t.id for t in PROCEDURAL_TOPICS}
             return sorted(all_ids - covered)
         except ImportError:
             return []

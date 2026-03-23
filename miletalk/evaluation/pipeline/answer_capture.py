@@ -76,7 +76,7 @@ class AnswerCaptureMixin:
         if not self.answer_store or self._workload_path:
             return
         
-        from miletalk.resgistry import PREFERENCE_TOPICS
+        from miletalk.registry import PREFERENCE_TOPICS
         topic = next((t for t in PREFERENCE_TOPICS if t.id == topic_id), None)
         
         answer = PreferenceAnswer(

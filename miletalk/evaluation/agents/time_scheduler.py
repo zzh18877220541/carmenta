@@ -9,7 +9,7 @@ import json
 
 from langchain_core.output_parsers import JsonOutputParser
 
-from miletalk.config import get_prompts_dir, colorize, get_verbose_scheduler
+from miletalk.configs import get_prompts_dir, colorize, get_verbose_scheduler
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import Scenario
 from miletalk.core.output_patches import fix_json_output
@@ -186,6 +186,6 @@ other_kwargs = {
     },
 }
 
-from miletalk.config import get_agent_model, get_agent_temperature
+from miletalk.configs import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("time_scheduler"), temperature=get_agent_temperature("time_scheduler"), other_kwargs=other_kwargs)
 time_scheduler = TimeSchedulerAgent(llm)

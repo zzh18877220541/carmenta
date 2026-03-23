@@ -81,7 +81,7 @@ def build_preference_lookup() -> Tuple[Dict[str, Any], Dict[str, str]]:
     if _preference_lookup_cache is not None:
         return _preference_lookup_cache
 
-    from miletalk.resgistry import PREFERENCE_TOPICS, PREFERENCE_CHAIN_BLUEPRINTS
+    from miletalk.registry import PREFERENCE_TOPICS, PREFERENCE_CHAIN_BLUEPRINTS
 
     setup_ids: Dict[str, Any] = {}
     recall_to_setup: Dict[str, str] = {}
@@ -127,7 +127,7 @@ def build_procedural_lookup() -> Tuple[Dict[str, Any], Dict[str, str]]:
     if _procedural_lookup_cache is not None:
         return _procedural_lookup_cache
 
-    from miletalk.resgistry import PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
+    from miletalk.registry import PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
 
     setup_ids: Dict[str, Any] = {}
     recall_to_setup: Dict[str, str] = {}

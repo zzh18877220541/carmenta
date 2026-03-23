@@ -22,7 +22,7 @@ class NavigationTools:
             navigation_file_path: 导航记录文件路径，默认为 data/runtime/navigation.json
         """
         if navigation_file_path is None:
-            from miletalk.config import NAVIGATION_FILE
+            from miletalk.configs import NAVIGATION_FILE
             self.navigation_file = Path(NAVIGATION_FILE)
         else:
             self.navigation_file = Path(navigation_file_path)

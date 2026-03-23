@@ -98,7 +98,7 @@ def get_llm(
         other_kwargs: 其他参数
         max_retries: 网络错误时的最大重试次数，默认从配置读取
     """
-    from miletalk.config import (
+    from miletalk.configs import (
         DEFAULT_PROVIDER, DEFAULT_TEMPERATURE,
         DEFAULT_MAX_TOKENS, DEFAULT_MAX_RETRIES, DEFAULT_LLM_TIMEOUT,
     )

@@ -13,7 +13,7 @@ import json
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.config import get_agent_model, get_agent_temperature, get_prompts_dir, colorize
+from miletalk.configs import get_agent_model, get_agent_temperature, get_prompts_dir, colorize
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.output_patches import fix_json_output
 from miletalk.i18n import t

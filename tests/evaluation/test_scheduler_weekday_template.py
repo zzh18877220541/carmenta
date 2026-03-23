@@ -11,7 +11,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from miletalk.core.models import MemorySchedule, NavigationSchedule, PreSchedule
 from miletalk.evaluation.scheduler import ScriptScheduleFactory
-from miletalk.resgistry import SCENARIOS
+from miletalk.registry import SCENARIOS
 
 
 def _factory(monkeypatch, user_profile=None) -> ScriptScheduleFactory:

@@ -14,7 +14,7 @@ from datetime import datetime
 PROJECT_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-import miletalk.config as cfg
+import miletalk.configs as cfg
 from miletalk.core.models import (
     Scenario, Script, Stage, StandardSchedule, SessionTestBinding, TestSessionRole,
     Conversation, UserProfile,
@@ -104,7 +104,7 @@ def main():
     conversation = Conversation(id=1, sessions=[])
     
     # 创建偏好推理触发 schedule
-    from miletalk.resgistry import SCENARIOS
+    from miletalk.registry import SCENARIOS
     reasoning_scenario = next((s for s in SCENARIOS if s.id == "scene_preference_reasoning"), None)
     if not reasoning_scenario:
         reasoning_scenario = Scenario(id="scene_preference_reasoning", name="偏好推理测试", description="测试助手能否从多个子偏好推理出超类别", interval=30)

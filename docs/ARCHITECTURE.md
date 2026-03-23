@@ -65,17 +65,19 @@ class AssistantInterface(ABC):
 
 ---
 
-## 2. 生产者-消费者模式（并行流水线）
+## 2. Workload 驱动的顺序流水线
 
 ```
-┌────────────────┐     schedule_queue     ┌──────────────────┐     script_queue      ┌────────────────┐
-│   Scheduler    │ ──────────────────────▶│   Screenwriter   │ ────────────────────▶ │    Pipeline    │
-│  (Schedule工厂) │    ScriptSchedule      │     (生产者)      │        Script         │    (消费者)     │
-└────────────────┘                        └──────────────────┘                       └────────────────┘
+┌────────────────┐    build-workload    ┌────────────────┐      eval       ┌────────────────┐
+│  Scheduler +   │ ──────────────────▶  │  WorkloadBundle │ ─────────────▶  │    Pipeline    │
+│  Allocator     │     (Stage 1-3)     │   (冻结产物)     │    (回放)        │  (顺序执行)     │
+└────────────────┘                      └────────────────┘                  └────────────────┘
 ```
 
-- **生产者线程**：`producer_thread` 在 `pipeline.py` 中启动
-- **消费者**：主线程执行，循环从 `script_queue` 取 Script 生成对话
+Pipeline 采用 **build → eval 两步走**模式：
+
+- **build-workload**：三阶段构建（Stage 1 骨架生成 → Stage 2 TestCase 分配 → Stage 3 Screenwriter 脚本生成），产出冻结 `WorkloadBundle`
+- **eval**：加载冻结 workload，顺序遍历 scripts，逐 session 执行对话 → review → score
 
 ---
 
@@ -84,9 +86,8 @@ class AssistantInterface(ABC):
 | 状态类型 | 存储位置 | 生命周期 |
 |---------|---------|---------|
 | **用户档案** | `pipeline.py: user_profile` | 流水线开始时生成，全程传递 |
-| **脚本调度工厂** | `scheduler.script_schedule_factory` | 每次流水线重置 |
-| **偏好话题状态** | `preference_manager._preference_topic_manager` | 延迟初始化的全局单例 |
-| **程序性话题状态** | `preference_manager._procedural_topic_manager` | 延迟初始化的全局单例 |
+| **脚本调度工厂** | `workload_builder → scheduler` | build-workload 阶段使用 |
+| **测试链** | `WorkloadBundle.test_chains` | 冻结后不可变，eval 时只读 |
 | **记忆** | `MemoryTools._memories` | 从文件加载，流水线结束时可清空 |
 | **导航记录** | `NavigationTools._records` | 从文件加载，流水线结束时可清空 |
 | **预存答案** | `AnswerStore` | `data/runtime/answers/` 目录 |
@@ -112,7 +113,7 @@ class AssistantInterface(ABC):
 
 ## 4.1 Benchmark-Build 按天模板调度
 
-`benchmark-build` 现在和 `live-eval` / 旧 `build-workload` 分开：前者默认走 `weekday-template`，后者仍可保留 `legacy-flat`。核心区别是 benchmark 不再按“先定 session 数，再随机平铺”生成 Stage 1，而是先按自然日展开模板，再把 slot 物化成线性的 `session_id`。
+`benchmark-build` 使用 weekday-template 调度策略；非 benchmark 构建仍可保留 `legacy-flat`。核心区别是 benchmark 不再按“先定 session 数，再随机平铺”生成 Stage 1，而是先按自然日展开模板，再把 slot 物化成线性的 `session_id`。
 
 **关键点**：
 
@@ -169,9 +170,9 @@ class AssistantInterface(ABC):
 | 偏好记忆 | preference_setup | preference_recall | `preference:` | PreferenceAnswer |
 | 程序性记忆 | procedural_setup | procedural_recall | `procedural:` | PreferenceAnswer（复用） |
 | 时间冲突 | Pre session | Memory session（用户直接提冲突） | 无 `schedule_recall:` | ScheduleAnswer |
-| 导航记忆 | start_navigation 工具调用 | NavigationSchedule | N/A | NavigationTools |
-| 回避 | 无埋点 | AvoidanceSchedule | `avoidance:` | AvoidanceAnswer |
-| 偏好推理 | 多个 preference_setup | PreferenceReasoningSchedule | N/A | PreferenceReasoningAnswer |
+| 导航记忆 | start_navigation 工具调用 | Navigation Topic | N/A | NavigationTools |
+| 回避 | 无埋点 | Avoidance Topic | `avoidance:` | AvoidanceAnswer |
+| 偏好推理 | 多个 preference_setup | Reasoning Topic | N/A | PreferenceReasoningAnswer |
 
 ### 6.1 完整数据流
 
@@ -267,11 +268,11 @@ procedural_recall topic ID → get_procedural_recall_setup_id() → setup topic 
 
 ### 6.6 触发阶段判定规则
 
-`is_trigger_stage()` (`answer_store.py`) 判断一个 stage 是否为触发阶段，规则如下：
+`is_trigger_stage()`（`miletalk/evaluation/testchain/resolver.py`）判断一个 stage 是否为触发阶段，规则如下：
 
 | 条件 | 触发类型 |
 |------|---------|
-| `schedule_type == PREFERENCE_REASONING` | 整个 session 都是触发 |
+| `primary_binding.payload_kind == "reasoning"`（与 TestChain `primary_case_type == "reasoning"` 对齐） | 整个 session 都是触发 |
 | stage 以 `schedule_recall:` 开头 | 日程记忆触发 |
 | `scenario_id` 以 `scene_temporal_` 开头 | 时间冲突触发 |
 | stage 以 `avoidance:` 开头 | 回避触发 |

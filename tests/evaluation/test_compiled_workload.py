@@ -181,7 +181,7 @@ class TestWorkloadReplayUsageOfFrozenData:
 class TestPlannerDrivenAvoidanceReasoning:
     def _make_factory(self, **pkg_targets):
         from miletalk.evaluation.scheduler import ScriptScheduleFactory
-        from miletalk.resgistry import SCENARIOS
+        from miletalk.registry import SCENARIOS
         factory = ScriptScheduleFactory(SCENARIOS)
         factory.reset(
             memory_ratio=0.0,

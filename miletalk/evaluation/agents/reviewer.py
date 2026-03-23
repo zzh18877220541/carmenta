@@ -23,7 +23,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.config import get_prompts_dir
+from miletalk.configs import get_prompts_dir
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.evaluation.conflict_builder import build_conflict_spec, render_conflict_ground_truth
 from miletalk.evaluation.stage_prefixes import (
@@ -772,7 +772,7 @@ other_kwargs = {
     },
 }
 
-from miletalk.config import get_agent_model, get_agent_temperature
+from miletalk.configs import get_agent_model, get_agent_temperature
 # Reviewer 需要更大的 max_tokens，因为推理模型会消耗大量 reasoning_tokens
 llm = get_llm(get_agent_model("reviewer"), temperature=get_agent_temperature("reviewer"), max_tokens=65536, other_kwargs=other_kwargs)
 reviewer = ReviewerAgent(llm)

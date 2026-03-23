@@ -138,7 +138,7 @@ class TestCaseAllocator:  # noqa: N801
         self._load_topic_catalogs()
 
     def _load_topic_catalogs(self) -> None:
-        from miletalk.resgistry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
+        from miletalk.registry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
 
         recall_setup_ids = {bp.topic_id for bp in PROCEDURAL_CHAIN_BLUEPRINTS if bp.recall_topic_ids}
 
@@ -791,7 +791,7 @@ class TestCaseAllocator:  # noqa: N801
         """获取话题链的关联回忆话题（主要用于流程话题）。"""
         recall_topics = list(getattr(chain.topic, "linked_recall_topic", None) or [])
         if not recall_topics:
-            from miletalk.resgistry import PREFERENCE_CHAIN_BLUEPRINTS, PROCEDURAL_CHAIN_BLUEPRINTS
+            from miletalk.registry import PREFERENCE_CHAIN_BLUEPRINTS, PROCEDURAL_CHAIN_BLUEPRINTS
             from miletalk.core.models import PreferenceTopic, ProceduralTopic
 
             bps = PREFERENCE_CHAIN_BLUEPRINTS if chain.category == "preference" else PROCEDURAL_CHAIN_BLUEPRINTS

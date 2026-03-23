@@ -11,7 +11,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.exceptions import OutputParserException
 
-from miletalk.config import get_prompts_dir, colorize
+from miletalk.configs import get_prompts_dir, colorize
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import Script, Turn, Session
 from miletalk.core.output_patches import fix_json_output
@@ -233,7 +233,7 @@ other_kwargs = {
         "type": "json_object"
     },
 }
-from miletalk.config import get_agent_model, get_agent_temperature
+from miletalk.configs import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("director"), temperature=get_agent_temperature("director"), other_kwargs=other_kwargs)
 director = DirectorAgent(llm)
 

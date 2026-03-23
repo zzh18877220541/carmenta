@@ -231,7 +231,7 @@ warning：
 - `miletalk/presentation/html_report.py` | 1281 行 | HTML 报告渲染。
 - `miletalk/presentation/output_manager.py` | 980 行 | 输出文件与报告管理器。
 - `miletalk/presentation/workload_report.py` | 482 行 | workload 报告生成。
-- `miletalk/resgistry.py` | 105 行 | 场景/话题注册表加载入口。
+- `miletalk/registry.py` | 105 行 | 场景/话题注册表加载入口。
 - `miletalk/utils/__init__.py` | 35 行 | utils 包导出。
 - `miletalk/utils/checkpoint.py` | 518 行 | checkpoint 快照与恢复。
 - `miletalk/utils/memory_tracker.py` | 159 行 | 记忆统计追踪。

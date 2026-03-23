@@ -18,7 +18,6 @@
 - user: 用户模拟
 - profile_generator: 用户画像生成
 - scenario_validator: 场景验证
-- answer_checker: 答案检查
 - reviewer: 质量审核
 """
 

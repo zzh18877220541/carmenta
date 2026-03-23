@@ -10,12 +10,12 @@ from miletalk.core.models import (
     ScheduleUnion, StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule,
     SessionTestBinding, TestCaseDefinition, TestSessionRole, TestCaseType,
 )
-from miletalk.resgistry import CONDITIONS, SCENARIOS
+from miletalk.registry import CONDITIONS, SCENARIOS
 from miletalk.i18n import t
 
 
 # 从配置读取场景验证最大重试次数
-from miletalk.config import MAX_SCENARIO_VALIDATION_RETRIES
+from miletalk.configs import MAX_SCENARIO_VALIDATION_RETRIES
 
 
 class GuaranteePlanningError(ValueError):
@@ -456,7 +456,7 @@ class ScriptScheduleFactory:
         
         这样确保生成导航调度时，已经有足够的历史会话可以被查询。
         """
-        from miletalk.config import get_verbose_scheduler
+        from miletalk.configs import get_verbose_scheduler
         
         if self.navigation_scenario is None:
             if get_verbose_scheduler():
@@ -687,7 +687,7 @@ class ScriptScheduleFactory:
         3. 如果可用，各类型共享 100% 概率
         4. 如果不可用，memory 和 standard 共享 100% 概率
         """
-        from miletalk.config import get_verbose_scheduler
+        from miletalk.configs import get_verbose_scheduler
         
         # ===== 首次对话强制场景 =====
         if self.schedule_count == 0 and self.first_session_scenario is not None:
@@ -1194,7 +1194,7 @@ class ScriptScheduleFactory:
         return context
 
     def _create_benchmark_navigation_schedule(self, slot: TemplateSlot) -> NavigationSchedule:
-        from miletalk.config import NAVIGATION_LINK_RANGE
+        from miletalk.configs import NAVIGATION_LINK_RANGE
 
         max_link = min(NAVIGATION_LINK_RANGE[1], slot.day_index - 1)
         if max_link < NAVIGATION_LINK_RANGE[0]:
@@ -1477,7 +1477,7 @@ class ScriptScheduleFactory:
 
     @staticmethod
     def _setup_topic_has_recall_chain(topic_id: str, *, preference: bool) -> bool:
-        from miletalk.resgistry import PREFERENCE_CHAIN_BLUEPRINTS, PROCEDURAL_CHAIN_BLUEPRINTS
+        from miletalk.registry import PREFERENCE_CHAIN_BLUEPRINTS, PROCEDURAL_CHAIN_BLUEPRINTS
 
         blueprints = PREFERENCE_CHAIN_BLUEPRINTS if preference else PROCEDURAL_CHAIN_BLUEPRINTS
         for bp in blueprints:
@@ -1725,7 +1725,7 @@ class ScriptScheduleFactory:
     
     def _get_reasoning_groups(self) -> Dict[str, list]:
         """获取所有偏好推理组，返回 {group_id: [PreferenceTopic, ...]}"""
-        from miletalk.resgistry import PREFERENCE_TOPICS
+        from miletalk.registry import PREFERENCE_TOPICS
         groups: Dict[str, list] = {}
         for topic in PREFERENCE_TOPICS:
             group_id = getattr(topic, 'reasoning_group', None)
@@ -1758,7 +1758,7 @@ class ScriptScheduleFactory:
         group_id = random.choice(list(groups.keys()))
         topics_in_group = groups[group_id]
         
-        from miletalk.config import REASONING_SUB_PREF_RANGE
+        from miletalk.configs import REASONING_SUB_PREF_RANGE
         if sub_pref_count is None:
             n = random.randint(REASONING_SUB_PREF_RANGE[0], min(len(topics_in_group), REASONING_SUB_PREF_RANGE[1]))
         else:
@@ -1984,7 +1984,7 @@ class ScriptScheduleFactory:
         group_id = random.choice(list(groups.keys()))
         topics_in_group = groups[group_id]
 
-        from miletalk.config import REASONING_SUB_PREF_RANGE
+        from miletalk.configs import REASONING_SUB_PREF_RANGE
         if sub_pref_count is None:
             n = random.randint(REASONING_SUB_PREF_RANGE[0], min(len(topics_in_group), REASONING_SUB_PREF_RANGE[1]))
         else:
@@ -2077,7 +2077,7 @@ class ScriptScheduleFactory:
             NavigationSchedule 对象（is_ready=False，需要阻塞等待填充）
         """
         # 随机选择 pre_link_number
-        from miletalk.config import NAVIGATION_LINK_RANGE
+        from miletalk.configs import NAVIGATION_LINK_RANGE
         pre_link_number = random.randint(NAVIGATION_LINK_RANGE[0], NAVIGATION_LINK_RANGE[1])
         
         # 随机决定 correct

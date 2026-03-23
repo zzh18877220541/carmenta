@@ -69,7 +69,7 @@ Start with this routing table, then verify by reading code:
 | Reviewer / scoring / truth resolution | `miletalk/evaluation/agents/reviewer.py`, `miletalk/evaluation/scoring.py`, `miletalk/core/answer_store.py`, `miletalk/evaluation/testchain/resolver.py` |
 | Benchmark | `miletalk/evaluation/benchmark/`, `data/benchmark/` |
 | Assistants / adapters | `miletalk/assistants/`, `miletalk/assistants/interface.py`, `miletalk/assistants/server_launcher.py` |
-| Core models / registry / static data | `miletalk/core/models.py`, `miletalk/resgistry.py`, `data/*.yaml` |
+| Core models / registry / static data | `miletalk/core/models.py`, `miletalk/registry.py`, `data/*.yaml` |
 | Reports / CLI / HTML output | `miletalk/presentation/output_manager.py`, `miletalk/presentation/html_report.py`, `miletalk/presentation/workload_report.py`, `miletalk/presentation/formatters/console.py` |
 | Prompts / i18n | `prompts/zh/`, `prompts/en/`, `miletalk/configs/paths.py`, `miletalk/i18n.py` |
 | Replay / checkpoints | `miletalk/utils/checkpoint.py`, `miletalk/utils/memory_tracker.py`, `miletalk/utils/rewind.py`, `miletalk/utils/pipeline_controller.py` |

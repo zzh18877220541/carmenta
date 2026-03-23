@@ -18,7 +18,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
 # 导入配置和模型
-from miletalk.config import (
+from miletalk.configs import (
     get_prompts_dir, LOGS_DIR, colorize, get_verbose_scheduler
 )
 from miletalk.llm import get_llm, load_prompt_with_kvcache
@@ -360,7 +360,7 @@ class ScreenwriterAgent:
         ``expected_action``, etc.  The screenwriter prompt handles each
         lifecycle stage differently.
         """
-        from miletalk.resgistry import TOPICS, TOOL_TOPICS
+        from miletalk.registry import TOPICS, TOOL_TOPICS
         from miletalk.evaluation.agents.time_scheduler import time_scheduler
         from miletalk.evaluation.benchmark.time_planner import benchmark_time_planner
 
@@ -644,6 +644,6 @@ other_kwargs = {
         "type": "json_object"
     },
 }
-from miletalk.config import get_agent_model, get_agent_temperature
+from miletalk.configs import get_agent_model, get_agent_temperature
 llm = get_llm(get_agent_model("screenwriter"), temperature=get_agent_temperature("screenwriter"), other_kwargs=other_kwargs)
 screenwriter = ScreenwriterAgent(llm)

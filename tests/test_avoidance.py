@@ -12,7 +12,7 @@ from datetime import datetime
 PROJECT_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-import miletalk.config as cfg
+import miletalk.configs as cfg
 from miletalk.core.models import (
     Scenario, Script, Stage, StandardSchedule, SessionTestBinding, TestSessionRole,
     Conversation, UserProfile,
@@ -69,7 +69,7 @@ def main():
         output_manager.save_user_profile(user_profile)
     
     # 先跑 2 个标准 session 积累一些记忆（让助手有记忆库，回避才有意义）
-    from miletalk.resgistry import SCENARIOS
+    from miletalk.registry import SCENARIOS
     from miletalk.evaluation.agents import screenwriter
     from miletalk.core.tools import set_navigation_tools
     set_navigation_tools(navigation_tools)

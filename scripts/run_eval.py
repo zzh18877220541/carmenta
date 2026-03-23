@@ -47,7 +47,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 # ============================================================
 
 def _setup_isolated_runtime(assistant_type_str: str):
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
     import miletalk.configs.paths as paths_mod
     isolated_dir = cfg.RUNTIME_DIR / assistant_type_str
     isolated_dir.mkdir(parents=True, exist_ok=True)
@@ -61,7 +61,7 @@ def _setup_isolated_runtime(assistant_type_str: str):
 
 
 def _resolve_assistant(args):
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
     from miletalk.assistants import AssistantType
     assistant_type_str = getattr(args, "assistant_type", None) or cfg.ASSISTANT_TYPE
     assistant_type = AssistantType(assistant_type_str)
@@ -129,7 +129,7 @@ def _run_pipeline(*, assistant_type, assistant_config, output_manager,
                   workload_only=False, benchmark_profile_id=None,
                   run_mode=None, answer_bank_version=None):
     """Core pipeline execution shared by eval, batch-eval, and benchmark-replay."""
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
     from miletalk.evaluation import generate_pipeline
 
     cfg.set_verbose_scheduler(False)
@@ -192,7 +192,7 @@ def _build_workload_three_stage(
     schedule_layout=None,
 ):
     """Shared three-stage workload builder for build-workload and benchmark-build."""
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
 
     user_profile = _load_user_profile(benchmark_profile_id)
 
@@ -244,7 +244,7 @@ def _load_user_profile(benchmark_profile_id=None):
 
 def cmd_build_workload(args):
     """只生成冻结 workload，不跑助手（三阶段流水线）。"""
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
     from miletalk.presentation.output_manager import OutputManager
 
     if args.profile:
@@ -291,7 +291,7 @@ def cmd_build_workload(args):
 
 def cmd_eval(args):
     """基于现成 workload 跑某个 assistant。"""
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
     from miletalk.presentation.output_manager import OutputManager
 
     workload_path = _resolve_workload_path(args.workload)
@@ -325,7 +325,7 @@ def cmd_eval(args):
 
 def cmd_batch_eval(args):
     """同一 workload 跑多个助手。"""
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
     from miletalk.presentation.output_manager import OutputManager
 
     workload_path = _resolve_workload_path(args.workload)
@@ -433,7 +433,7 @@ def cmd_compare(args):
 def _resolve_workload_path(path_str):
     """Resolve a workload.json path from a file, directory, or auto-discover latest."""
     if path_str is None:
-        import miletalk.config as cfg
+        import miletalk.configs as cfg
         output_base = Path(cfg.OUTPUT_BASE_DIR)
         candidates = sorted(
             list(output_base.glob("workloads/*/workload.json")) + list(output_base.glob("*/workload.json")),
@@ -455,7 +455,7 @@ def _resolve_workload_path(path_str):
 
 def _apply_profile(profile_name: str):
     """Override the workload profile at runtime."""
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
 
     profiles = getattr(cfg, "WORKLOAD_PROFILES", None)
     if profiles is None:
@@ -500,7 +500,7 @@ def _next_benchmark_profile_index(output_path: Path) -> int:
 
 def cmd_benchmark_generate_profiles(args):
     """[Benchmark] 调用 LLM profile 生成器，批量生成冻结 benchmark profiles 并写入 YAML。"""
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
     from pathlib import Path as _Path
 
     count: int = args.count
@@ -640,7 +640,7 @@ def cmd_benchmark_generate_profiles(args):
 
 def cmd_benchmark_build(args):
     """[Benchmark] 指定固定 profile 构建可复现 workload（三阶段流水线），可选自动审计。"""
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
     from miletalk.presentation.output_manager import OutputManager
 
     if args.profile:
@@ -690,7 +690,7 @@ def cmd_benchmark_build(args):
 
 def cmd_benchmark_replay(args):
     """[Benchmark] 基于冻结 workload 回放，不依赖 answer bank。"""
-    import miletalk.config as cfg
+    import miletalk.configs as cfg
     from miletalk.presentation.output_manager import OutputManager
 
     workload_path = _resolve_workload_path(args.workload)

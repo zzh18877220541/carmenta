@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 import requests
 
-from miletalk.config import DATA_DIR
+from miletalk.configs import DATA_DIR
 
 
 logger = logging.getLogger(__name__)

@@ -10,7 +10,7 @@ from difflib import SequenceMatcher
 
 from miletalk.core.models import Turn
 
-from miletalk.config import (
+from miletalk.configs import (
     REPETITION_THRESHOLD,
     CONSECUTIVE_REPETITIONS,
     MIN_TURNS_FOR_CHECK,

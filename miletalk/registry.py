@@ -1,4 +1,4 @@
-# miletalk/resgistry.py
+# miletalk/registry.py
 """
 数据注册表
 
