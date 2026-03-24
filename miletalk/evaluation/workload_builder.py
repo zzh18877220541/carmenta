@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -26,13 +27,9 @@ from miletalk.evaluation.workload import (
     NavigationFact,
 )
 from miletalk.presentation.output_manager import OutputManager
+from miletalk.presentation._console import console
 
 logger = logging.getLogger(__name__)
-
-
-def _c(text: str, tone: str) -> str:
-    from miletalk.configs.display import colorize
-    return colorize(text, tone)
 
 
 def build_workload(
@@ -69,22 +66,15 @@ def build_workload(
     test_chains: list = []
     allocations: dict = {}
     scripts_done = 0
-
-    def _print(msg: str, tone: str = "info"):
-        if enable_console:
-            print(_c(msg, tone))
-
-    def _print_raw(msg: str):
-        if enable_console:
-            print(msg)
+    _progress = None
 
     try:
         # ================================================================
         # Stage 1: Session Scheduler
         # ================================================================
-        _print(f"\n{'='*60}", "banner")
-        _print(f"  Stage 1: Session Scheduler", "title")
-        _print(f"{'='*60}", "banner")
+        if enable_console:
+            console.print()
+            console.rule("[bold]Stage 1: Session Scheduler[/]", style="blue")
 
         from miletalk.evaluation.scheduler import script_schedule_factory
         skeletons = script_schedule_factory.generate_all_skeletons(
@@ -101,87 +91,14 @@ def build_workload(
         )
 
         if enable_console:
-            template_days = sorted(
-                {
-                    (getattr(sched, "template_context", None) or {}).get("day_index")
-                    for _, sched in skeletons
-                    if (getattr(sched, "template_context", None) or {}).get("layout") == "weekday_template"
-                }
-            )
-            if template_days:
-                total_days = day_count or len(template_days)
-                _print(f"  → {total_days} days expanded into {len(skeletons)} session skeletons", "success")
-            else:
-                _print(f"  → {len(skeletons)} session skeletons generated", "success")
-            from miletalk.core.models import PreSchedule, MemorySchedule, NavigationSchedule
-            mem_id_to_sid = {getattr(s, "id", ""): sid for sid, s in skeletons}
-            TYPE_COLORS = {"standard": "info", "pre": "warning", "memory": "banner", "navigation": "success"}
-            SLOT_LABELS = {
-                "first_session": "首次对话",
-                "workday_school_dropoff": "送孩子上学",
-                "workday_commute_outbound": "上班通勤",
-                "workday_optional_day": "工作日白天",
-                "workday_school_pickup": "接孩子放学",
-                "workday_commute_return": "下班回家",
-                "workday_optional_night": "工作日晚间",
-                "weekend_optional_day": "周末白天",
-                "weekend_optional_evening": "周末晚上",
-            }
-            grouped: Dict[int, List[tuple]] = {}
-            for sid, sched in skeletons:
-                day_index = (getattr(sched, "template_context", None) or {}).get("day_index")
-                if day_index is None:
-                    day_index = -1
-                grouped.setdefault(day_index, []).append((sid, sched))
-            for day_index in sorted(grouped):
-                day_entries = grouped[day_index]
-                first_ctx = (getattr(day_entries[0][1], "template_context", None) or {})
-                if day_index > 0:
-                    calendar_date = first_ctx.get("calendar_date", "")
-                    day_type = str(first_ctx.get("day_type", "")).title()
-                    weekday = ""
-                    try:
-                        weekday = datetime.strptime(calendar_date, "%Y-%m-%d").strftime("%a")
-                    except Exception:
-                        weekday = ""
-                    _print_raw(f"     Day {day_index:02d} | {day_type} | {calendar_date} ({weekday})")
-                for idx, (sid, sched) in enumerate(day_entries):
-                    branch = "└─" if idx == len(day_entries) - 1 else "├─"
-                    stype = sched.schedule_type.value if hasattr(sched.schedule_type, "value") else str(sched.schedule_type)
-                    sname = sched.scenario.name if sched.scenario else "?"
-                    ctx = getattr(sched, "template_context", None) or {}
-                    slot_tag = ctx.get("slot_tag", "")
-                    slot_label = SLOT_LABELS.get(slot_tag, slot_tag)
-                    link = ""
-                    if isinstance(sched, PreSchedule):
-                        mem_sid = mem_id_to_sid.get(sched.related_memory_schedule_id, "?")
-                        mem_sched = next((target for _, target in skeletons if getattr(target, "id", None) == sched.related_memory_schedule_id), None)
-                        mem_ctx = getattr(mem_sched, "template_context", None) or {}
-                        memory_day = mem_ctx.get("day_index")
-                        gap_days = getattr(sched, "gap_days", None)
-                        if gap_days is not None:
-                            link = _c(f"  → memory=Day {memory_day} s{mem_sid} (gap_days={gap_days})", "detail")
-                        else:
-                            link = _c(f"  → memory=s{mem_sid} (gap={sched.insert_number})", "detail")
-                    elif isinstance(sched, MemorySchedule):
-                        pre_sid = mem_id_to_sid.get(sched.related_pre_schedule_id, "?")
-                        pre_sched = next((target for _, target in skeletons if getattr(target, "id", None) == sched.related_pre_schedule_id), None)
-                        pre_ctx = getattr(pre_sched, "template_context", None) or {}
-                        pre_day = pre_ctx.get("day_index")
-                        link = _c(f"  ← pre=Day {pre_day} s{pre_sid}", "detail")
-                    elif isinstance(sched, NavigationSchedule):
-                        min_days = getattr(sched.scenario, "min_days_before", 0)
-                        link = _c(f"  (link={sched.pre_link_number}, min_days_before={min_days}, correct={sched.correct})", "detail")
-                    tc = TYPE_COLORS.get(stype, "info")
-                    slot_hint = f"[{slot_label}]" if slot_label else ""
-                    _print_raw(f"       {branch} s{sid:<3d} {_c(f'{stype:<12s}', tc)} {sname} {slot_hint}{link}")
+            _print_skeleton_tree(skeletons, day_count)
 
         # ================================================================
         # Stage 2: TestCase Allocator
         # ================================================================
-        _print(f"\n{'='*60}", "banner")
-        _print(f"  Stage 2: TestCase Allocator", "title")
-        _print(f"{'='*60}", "banner")
+        if enable_console:
+            console.print()
+            console.rule("[bold]Stage 2: TestCase Allocator[/]", style="blue")
 
         allocator = TestCaseAllocator(
             skeletons=skeletons,
@@ -198,53 +115,32 @@ def build_workload(
 
         total_topics = sum(len(v) for v in allocations.values())
         if enable_console:
-            _print(f"  → {len(test_chains)} test chains, {total_topics} topic assignments", "success")
-
-            if hasattr(allocator, '_chains') and allocator._chains:
-                _print(f"  → {len(allocator._chains)} topic chains:", "info")
-                for c in allocator._chains:
-                    cat_color = "banner" if c.category == "preference" else "info"
-                    chain_str = _c(f"setup=s{c.setup_session}", "detail")
-                    if c.recall_session:
-                        chain_str += _c(" → ", "detail") + _c(f"recall=s{c.recall_session}", "success")
-                    if c.update_session:
-                        chain_str += _c(" → ", "detail") + _c(f"update=s{c.update_session}", "warning")
-                    if c.post_update_recall_session:
-                        chain_str += _c(" → ", "detail") + _c(f"recall=s{c.post_update_recall_session}", "success")
-                    if c.in_second_round:
-                        if c.update2_session:
-                            chain_str += _c(" → ", "detail") + _c(f"u2=s{c.update2_session}", "warning")
-                        if c.post_update2_recall_session:
-                            chain_str += _c(" → ", "detail") + _c(f"r2=s{c.post_update2_recall_session}", "success")
-                    _print_raw(f"     {_c(f'[{c.category:12s}]', cat_color)} {c.topic_id[:30]:<30s} {chain_str}")
-
-            non_chain = [
-                chain for chain in test_chains
-                if chain.case_type.value in ("schedule_recall", "navigation_recall", "avoidance", "reasoning")
-            ]
-            if non_chain:
-                _print(f"  → {len(non_chain)} session-native test chains:", "info")
-                for chain in non_chain:
-                    trigger_session = next(
-                        (
-                            node.session_id
-                            for node in chain.nodes
-                            if node.stage in ("recall", "implicit_recall", "verify")
-                        ),
-                        None,
-                    )
-                    _print_raw(
-                        f"     {_c(f'[{chain.case_type.value:20s}]', 'detail')} trigger=s{trigger_session}"
-                    )
+            _print_allocator_results(allocator, test_chains, total_topics)
 
         # ================================================================
         # Stage 3: Screenwriter
         # ================================================================
-        _print(f"\n{'='*60}", "banner")
-        _print(f"  Stage 3: Screenwriter", "title")
-        _print(f"{'='*60}", "banner")
+        if enable_console:
+            console.print()
+            console.rule("[bold]Stage 3: Screenwriter[/]", style="blue")
 
         from miletalk.evaluation.agents.screenwriter import screenwriter
+
+        if enable_console:
+            from rich.progress import (
+                Progress, SpinnerColumn, TextColumn, BarColumn,
+                MofNCompleteColumn, TimeElapsedColumn,
+            )
+            _progress = Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                BarColumn(),
+                MofNCompleteColumn(),
+                TimeElapsedColumn(),
+                console=console,
+            )
+            _task_id = _progress.add_task("Generating scripts…", total=len(skeletons))
+            _progress.start()
 
         for session_id, schedule in skeletons:
             topics = allocations.get(session_id, [])
@@ -259,7 +155,10 @@ def build_workload(
             )
 
             bindings = allocator.build_test_bindings_for_session(session_id)
-            from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+            from miletalk.evaluation.testchain.resolver import (
+                get_schedule_test_bindings_for_schedule,
+                set_schedule_test_bindings,
+            )
             set_schedule_test_bindings(script.schedule.id, bindings)
 
             from miletalk.evaluation.agents.location_planner import get_location_planner
@@ -278,7 +177,10 @@ def build_workload(
 
             compiler = get_benchmark_compiler(seed=seed)
             new_specs = compiler.compile_for_script(script, session_id, user_profile=user_profile)
-            allocator.sync_answer_spec_ids_for_session(session_id, bindings)
+            allocator.sync_answer_spec_ids_for_session(
+                session_id,
+                get_schedule_test_bindings_for_schedule(script.schedule),
+            )
             compiled_specs.extend(new_specs)
 
             scripts_archive[str(session_id)] = script.model_dump(
@@ -289,54 +191,88 @@ def build_workload(
             scripts_done += 1
 
             if enable_console:
-                from miletalk.presentation.formatters.console import ConsoleOutputFormatter
-                _console = ConsoleOutputFormatter()
+                from rich.markup import escape as rich_escape
                 sname = script.schedule.scenario.name if script.schedule.scenario else "?"
-                _console.session_start(
-                    session_id=session_id,
-                    total_sessions=len(skeletons),
-                    scenario_name=sname,
-                    start_time=script.schedule.start_time,
-                    end_time=script.schedule.end_time,
-                    memory_topic_time=getattr(script.schedule, "memory_topic_time", None),
+                stype_val = (
+                    script.schedule.schedule_type.value
+                    if hasattr(script.schedule.schedule_type, "value")
+                    else str(script.schedule.schedule_type)
                 )
-                for i, stage in enumerate(script.stages):
-                    desc = stage.description[:90]
-                    _print_raw(f"  {_c(f'{i+1:2d}.', 'detail')} {desc}")
+                type_style = _TYPE_STYLES.get(stype_val, "")
+
+                hdr_parts = [f"[bold]s{session_id}[/]"]
+                hdr_parts.append(
+                    f"[{type_style}]{stype_val}[/]" if type_style else stype_val
+                )
+                hdr_parts.append(rich_escape(sname))
+                if script.schedule.start_time:
+                    _tfmt = lambda t: (
+                        t.strftime("%H:%M") if hasattr(t, "strftime") else str(t)[:5]
+                    )
+                    time_str = _tfmt(script.schedule.start_time)
+                    if script.schedule.end_time:
+                        time_str += f"→{_tfmt(script.schedule.end_time)}"
+                    hdr_parts.append(f"[dim]{time_str}[/]")
+                mem_time = getattr(script.schedule, "memory_topic_time", None)
+                if mem_time:
+                    _mfmt = (
+                        mem_time.strftime("%m-%d %H:%M")
+                        if hasattr(mem_time, "strftime")
+                        else str(mem_time)[:16]
+                    )
+                    hdr_parts.append(f"[dim]记忆:{_mfmt}[/]")
+
+                _progress.update(_task_id, advance=1, description=f"s{session_id} {sname}")
+                console.print(f"\n  {'  '.join(hdr_parts)}")
+                stage_lines = "\n".join(
+                    f"    [dim]{i+1:2d}.[/] {_highlight_stage_desc(stage.description[:90])}"
+                    for i, stage in enumerate(script.stages)
+                )
+                if stage_lines:
+                    console.print(stage_lines)
 
             if output_manager:
                 output_manager.log_script(script, script_id=session_id)
 
     except KeyboardInterrupt:
-        _print(f"\n  ⚠ 中断！已完成 {scripts_done}/{len(skeletons)} scripts", "warning")
+        if enable_console:
+            console.print(f"\n  [yellow]⚠ 中断！已完成 {scripts_done}/{len(skeletons)} scripts[/]")
+    finally:
+        if _progress is not None:
+            _progress.stop()
+            _progress = None
 
     # ================================================================
     # Summary & Export (always runs, even after interrupt)
     # ================================================================
     elapsed = time.time() - t0
-    _print(f"\n{'='*60}", "banner")
-    _print(f"  Summary", "title")
-    _print(f"{'='*60}", "banner")
-    template_days = {
-        (getattr(sched, "template_context", None) or {}).get("day_index")
-        for _, sched in skeletons
-        if (getattr(sched, "template_context", None) or {}).get("layout") == "weekday_template"
-    }
-    if template_days:
-        _print(
-            f"  耗时: {elapsed:.1f}s | Days: {day_count or len(template_days)} | Sessions: {len(skeletons)} | "
-            f"Scripts: {scripts_done}/{len(skeletons)} | Test Chains: {len(test_chains)}",
-            "info",
+
+    if enable_console:
+        from rich.panel import Panel
+
+        template_days = {
+            (getattr(sched, "template_context", None) or {}).get("day_index")
+            for _, sched in skeletons
+            if (getattr(sched, "template_context", None) or {}).get("layout") == "weekday_template"
+        }
+        line1 = f"[dim]耗时:[/] [bold]{elapsed:.1f}s[/]"
+        if template_days:
+            line1 += f"  [dim]Days:[/] [bold]{day_count or len(template_days)}[/]"
+        line1 += (
+            f"  [dim]Sessions:[/] [bold]{len(skeletons)}[/]"
+            f"  [dim]Scripts:[/] [bold]{scripts_done}/{len(skeletons)}[/]"
         )
-    else:
-        _print(
-            f"  耗时: {elapsed:.1f}s | Sessions: {len(skeletons)} | Scripts: {scripts_done}/{len(skeletons)} | Test Chains: {len(test_chains)}",
-            "info",
+        line2 = (
+            f"[dim]Test Chains:[/] [bold]{len(test_chains)}[/]"
+            f"  [dim]Answer Specs:[/] [bold]{len(compiled_specs)}[/]"
+            f"  [dim]Nav Facts:[/] [bold]{len(nav_facts)}[/]"
         )
-    _print(f"  Answer Specs: {len(compiled_specs)} | Nav Facts: {len(nav_facts)}", "info")
+        console.print()
+        console.print(Panel(f"{line1}\n{line2}", title="[bold]Summary[/]", border_style="green"))
 
     if not scripts_archive:
-        _print("  没有生成任何 script，跳过导出", "warning")
+        if enable_console:
+            console.print("  [yellow]没有生成任何 script，跳过导出[/]")
         return None
 
     answer_bank_version = None
@@ -379,9 +315,221 @@ def build_workload(
     )
 
     workload_file = output_manager.save_workload(bundle)
-    _print(f"  → {workload_file}", "success")
+    if enable_console:
+        console.print(f"  [green]→ {workload_file}[/]")
 
     return bundle
+
+
+# ────────────────────────────────────────────────────────────────
+# Console helpers (extracted from build_workload for readability)
+# ────────────────────────────────────────────────────────────────
+
+_SLOT_LABELS = {
+    "first_session": "首次对话",
+    "workday_school_dropoff": "送孩子上学",
+    "workday_commute_outbound": "上班通勤",
+    "workday_optional_day": "工作日白天",
+    "workday_school_pickup": "接孩子放学",
+    "workday_commute_return": "下班回家",
+    "workday_optional_night": "工作日晚间",
+    "weekend_optional_day": "周末白天",
+    "weekend_optional_evening": "周末晚上",
+}
+
+_TYPE_STYLES = {
+    "standard": "cyan",
+    "pre": "yellow",
+    "memory": "magenta",
+    "navigation": "green",
+}
+
+_STAGE_PREFIX_RE = re.compile(
+    r"^((?:preference|procedural|avoidance|reasoning|navigation|schedule)_\w+):\s*"
+)
+_PREFIX_STYLES = {
+    "preference": "bright_magenta",
+    "procedural": "bright_cyan",
+    "avoidance": "bright_red",
+    "reasoning": "magenta",
+    "navigation": "bright_green",
+    "schedule": "bright_blue",
+}
+
+
+def _highlight_stage_desc(desc: str) -> str:
+    """Highlight known test-chain prefixes in stage descriptions."""
+    from rich.markup import escape as rich_escape
+    m = _STAGE_PREFIX_RE.match(desc)
+    if m:
+        prefix = m.group(1)
+        category = prefix.split("_")[0]
+        style = _PREFIX_STYLES.get(category, "bold")
+        rest = desc[m.end():]
+        return f"[{style} bold]{rich_escape(prefix)}:[/] {rich_escape(rest)}"
+    return rich_escape(desc)
+
+
+def _print_skeleton_tree(skeletons: list, day_count: Optional[int]) -> None:
+    """Render session skeletons as a Rich Tree."""
+    from rich.tree import Tree
+    from rich.markup import escape as rich_escape
+    from miletalk.core.models import PreSchedule, MemorySchedule, NavigationSchedule
+
+    template_days = sorted(
+        {
+            (getattr(sched, "template_context", None) or {}).get("day_index")
+            for _, sched in skeletons
+            if (getattr(sched, "template_context", None) or {}).get("layout") == "weekday_template"
+        }
+    )
+    if template_days:
+        total_days = day_count or len(template_days)
+        console.print(f"  [green]→ {total_days} days → {len(skeletons)} session skeletons[/]")
+    else:
+        console.print(f"  [green]→ {len(skeletons)} session skeletons generated[/]")
+
+    mem_id_to_sid = {getattr(s, "id", ""): sid for sid, s in skeletons}
+
+    grouped: Dict[int, List[tuple]] = {}
+    for sid, sched in skeletons:
+        day_index = (getattr(sched, "template_context", None) or {}).get("day_index")
+        if day_index is None:
+            day_index = -1
+        grouped.setdefault(day_index, []).append((sid, sched))
+
+    skel_tree = Tree("[bold]Session Skeletons[/]")
+    for day_index in sorted(grouped):
+        day_entries = grouped[day_index]
+        first_ctx = (getattr(day_entries[0][1], "template_context", None) or {})
+        if day_index > 0:
+            calendar_date = first_ctx.get("calendar_date", "")
+            day_type = str(first_ctx.get("day_type", "")).title()
+            weekday = ""
+            try:
+                weekday = datetime.strptime(calendar_date, "%Y-%m-%d").strftime("%a")
+            except Exception:
+                pass
+            day_branch = skel_tree.add(
+                f"[bold]Day {day_index:02d}[/] | {day_type} | {calendar_date} ({weekday})"
+            )
+        else:
+            day_branch = skel_tree
+
+        for sid, sched in day_entries:
+            stype = sched.schedule_type.value if hasattr(sched.schedule_type, "value") else str(sched.schedule_type)
+            sname = sched.scenario.name if sched.scenario else "?"
+            ctx = getattr(sched, "template_context", None) or {}
+            slot_tag = ctx.get("slot_tag", "")
+            slot_label = _SLOT_LABELS.get(slot_tag, slot_tag)
+            type_style = _TYPE_STYLES.get(stype, "")
+
+            link = ""
+            if isinstance(sched, PreSchedule):
+                mem_sid = mem_id_to_sid.get(sched.related_memory_schedule_id, "?")
+                mem_sched = next(
+                    (target for _, target in skeletons
+                     if getattr(target, "id", None) == sched.related_memory_schedule_id),
+                    None,
+                )
+                mem_ctx = getattr(mem_sched, "template_context", None) or {}
+                memory_day = mem_ctx.get("day_index")
+                gap_days = getattr(sched, "gap_days", None)
+                if gap_days is not None:
+                    link = f"  [dim]→ memory=Day {memory_day} s{mem_sid} (gap_days={gap_days})[/]"
+                else:
+                    link = f"  [dim]→ memory=s{mem_sid} (gap={sched.insert_number})[/]"
+            elif isinstance(sched, MemorySchedule):
+                pre_sid = mem_id_to_sid.get(sched.related_pre_schedule_id, "?")
+                pre_sched = next(
+                    (target for _, target in skeletons
+                     if getattr(target, "id", None) == sched.related_pre_schedule_id),
+                    None,
+                )
+                pre_ctx = getattr(pre_sched, "template_context", None) or {}
+                pre_day = pre_ctx.get("day_index")
+                link = f"  [dim]← pre=Day {pre_day} s{pre_sid}[/]"
+            elif isinstance(sched, NavigationSchedule):
+                min_days = getattr(sched.scenario, "min_days_before", 0)
+                link = f"  [dim](link={sched.pre_link_number}, min_days_before={min_days}, correct={sched.correct})[/]"
+
+            type_markup = f"[{type_style}]{stype:<10s}[/]" if type_style else f"{stype:<10s}"
+            slot_hint = f" \\[{slot_label}]" if slot_label else ""
+            day_branch.add(f"s{sid:<3d} {type_markup} {rich_escape(sname)}{slot_hint}{link}")
+
+    console.print(skel_tree)
+
+
+def _print_allocator_results(
+    allocator: TestCaseAllocator,
+    test_chains: list,
+    total_topics: int,
+) -> None:
+    """Render allocator results (topic chains + session-native chains) as Rich Tables."""
+    from rich.table import Table as RichTable
+    from rich.markup import escape as rich_escape
+
+    console.print(f"  [green]→ {len(test_chains)} test chains, {total_topics} topic assignments[/]")
+
+    if hasattr(allocator, '_chains') and allocator._chains:
+        chain_table = RichTable(
+            title=f"{len(allocator._chains)} Topic Chains",
+            title_style="bold",
+            show_edge=False,
+            pad_edge=False,
+        )
+        chain_table.add_column("类型", min_width=12, style="bold")
+        chain_table.add_column("Topic ID", min_width=28)
+        chain_table.add_column("链路", min_width=40)
+
+        for c in allocator._chains:
+            cat_style = "magenta" if c.category == "preference" else "cyan"
+            parts = [f"[yellow]setup=s{c.setup_session}[/]"]
+            if c.recall_session:
+                parts.append(f"[green]recall=s{c.recall_session}[/]")
+            if c.update_session:
+                parts.append(f"[bright_magenta]update=s{c.update_session}[/]")
+            if c.post_update_recall_session:
+                parts.append(f"[green]recall=s{c.post_update_recall_session}[/]")
+            if c.in_second_round:
+                if c.update2_session:
+                    parts.append(f"[bright_magenta]u2=s{c.update2_session}[/]")
+                if c.post_update2_recall_session:
+                    parts.append(f"[green]r2=s{c.post_update2_recall_session}[/]")
+            chain_table.add_row(
+                f"[{cat_style}]{c.category}[/]",
+                rich_escape(c.topic_id[:30]),
+                " → ".join(parts),
+            )
+        console.print(chain_table)
+
+    non_chain = [
+        chain for chain in test_chains
+        if chain.case_type.value in ("schedule_recall", "navigation_recall", "avoidance", "reasoning")
+    ]
+    if non_chain:
+        nc_table = RichTable(
+            title=f"{len(non_chain)} Session-native Chains",
+            title_style="bold",
+            show_edge=False,
+            pad_edge=False,
+        )
+        nc_table.add_column("类型", min_width=20)
+        nc_table.add_column("Trigger", justify="right", min_width=8)
+        for chain in non_chain:
+            trigger_session = next(
+                (
+                    node.session_id
+                    for node in chain.nodes
+                    if node.stage in ("recall", "implicit_recall", "verify")
+                ),
+                None,
+            )
+            nc_table.add_row(
+                f"[dim]{chain.case_type.value}[/]",
+                f"s{trigger_session}" if trigger_session is not None else "?",
+            )
+        console.print(nc_table)
 
 
 def _extract_nav_fact(script: Script, session_id: int, nav_facts: list) -> None:

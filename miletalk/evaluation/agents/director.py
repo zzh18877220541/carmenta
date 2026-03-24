@@ -40,9 +40,8 @@ class DirectorAgent:
         # 阶段状态管理（按 script.id 存储）
         self._stage_states: Dict[str, Dict[str, Any]] = {}
         
-        print(colorize("=" * 60, "banner"))
-        print(colorize(" 导演智能体初始化完成 ", "title"))
-        print(colorize("=" * 60, "banner"))
+        from miletalk.presentation._console import console
+        console.print("  [dim]✓ 导演智能体初始化完成[/]")
 
     def _load_prompt_from_file(self, filename: str) -> str:
         """从 markdown 文件加载提示词"""

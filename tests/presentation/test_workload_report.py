@@ -237,7 +237,8 @@ def test_cli_summary_includes_template_day_statistics(capsys):
     cli_summary(_template_bundle_data(), "workload.json")
     out = capsys.readouterr().out
 
-    assert "Days:" in out
-    assert "Workdays:" in out
+    assert "Days" in out
+    assert "Workdays" in out
     assert "模板调度分布" in out
-    assert "D01 / Workday / 白天可选" in out
+    assert "D01" in out
+    assert "白天可选" in out

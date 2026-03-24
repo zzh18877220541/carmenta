@@ -857,7 +857,14 @@ _CLI_SPEC_KIND_LABELS = {
 
 
 def cli_summary(data: Dict[str, Any], path: str) -> None:
-    """在终端输出 workload 结构化摘要。"""
+    """在终端输出 workload 结构化摘要（Rich 版）。"""
+    from rich.panel import Panel
+    from rich.table import Table
+    from rich.columns import Columns
+    from rich.text import Text
+    from rich.markup import escape as rich_escape
+    from miletalk.presentation._console import console
+
     meta = data.get("metadata", {})
     config = meta.get("config", {})
     profile = data.get("user_profile", {})
@@ -885,46 +892,53 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         if day_type:
             day_type_counts[day_type] = day_type_counts.get(day_type, 0) + 1
 
-    print(f"\n{'='*60}")
-    print(f"  WORKLOAD SUMMARY")
-    print(f"{'='*60}")
-    print(f"  文件: {path}")
-    print(f"  版本: {meta.get('format_version', '?')}  |  创建: {meta.get('created_at', '?')[:19]}")
-    print(f"  描述: {meta.get('description', '-')}")
-    print(f"{'─'*60}")
-
+    # ── 2a. 概览 Panel ──────────────────────────────────────────
     name = profile.get("name", "?")
     gender = profile.get("gender", "")
     age = profile.get("age", "")
     city = profile.get("city", "")
     car = profile.get("car_model", "")
-    print(f"  用户: {name} ({gender}, {age}岁)  城市: {city}  车型: {car}")
-    print(f"{'─'*60}")
 
-    print(
-        f"  Scripts: {len(scripts)}  |  Test Chains: {len(test_chains)}  |  "
-        f"Answer Specs: {len(answer_specs)}  |  "
-        f"Nav Facts: {len(nav_facts)}  |  Fixtures: {total_fixtures}"
-    )
+    overview_lines = [
+        f"[dim]文件:[/] {rich_escape(str(path))}",
+        f"[dim]版本:[/] {meta.get('format_version', '?')}  [dim]创建:[/] {meta.get('created_at', '?')[:19]}",
+        f"[dim]描述:[/] {rich_escape(str(meta.get('description', '-')))}",
+        "",
+        f"[bold]用户:[/] {rich_escape(name)} ({rich_escape(gender)}, {age}岁)  "
+        f"[dim]城市:[/] {rich_escape(city)}  [dim]车型:[/] {rich_escape(car)}",
+    ]
+    # ── 2b. 数量统计 (嵌入 Panel) ────────────────────────────────
+    stats_table = Table(show_header=False, show_edge=False, pad_edge=False, box=None)
+    stat_pairs = [
+        ("Scripts", str(len(scripts))),
+        ("Test Chains", str(len(test_chains))),
+        ("Answer Specs", str(len(answer_specs))),
+        ("Nav Facts", str(len(nav_facts))),
+        ("Fixtures", str(total_fixtures)),
+    ]
     if day_groups:
-        print(
-            f"  Days: {config.get('day_count', len(day_groups))}  |  "
-            f"Workdays: {day_type_counts.get('workday', 0)}  |  "
-            f"Weekends: {day_type_counts.get('weekend', 0)}"
-        )
-    print()
+        stat_pairs.insert(0, ("Days", str(config.get("day_count", len(day_groups)))))
+        stat_pairs.append(("Workdays", str(day_type_counts.get("workday", 0))))
+        stat_pairs.append(("Weekends", str(day_type_counts.get("weekend", 0))))
 
+    for _ in stat_pairs:
+        stats_table.add_column(justify="center")
+    stats_table.add_row(*[f"[bold cyan]{v}[/]\n[dim]{k}[/]" for k, v in stat_pairs])
+
+    from rich.console import Group
+    panel_content = Group(
+        "\n".join(overview_lines) + "\n",
+        stats_table,
+    )
+    console.print()
+    console.print(Panel(panel_content, title="[bold]WORKLOAD SUMMARY[/]", border_style="blue"))
+    console.print()
+
+    # ── 2c. Schedule 类型分布 + 能力维度分布 ──────────────────
     type_counts: Dict[str, int] = {}
     for entry in scripts:
         st = entry.get("script_json", {}).get("schedule", {}).get("schedule_type", "?")
         type_counts[st] = type_counts.get(st, 0) + 1
-
-    print("  Schedule 类型分布:")
-    for st in sorted(type_counts, key=lambda x: type_counts[x], reverse=True):
-        label = _CLI_SCHEDULE_LABELS.get(st, st)
-        bar_len = int(type_counts[st] / len(scripts) * 30) if scripts else 0
-        pct = f"{type_counts[st] / len(scripts) * 100:.0f}%" if scripts else "0%"
-        print(f"    {label:<20s} {'█' * bar_len}{'░' * (30 - bar_len)} {type_counts[st]:>3d} ({pct})")
 
     cap_counts: Dict[str, int] = {}
     for entry in scripts:
@@ -933,44 +947,97 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         if cap:
             cap_counts[cap] = cap_counts.get(cap, 0) + 1
 
-    if cap_counts:
-        print()
-        print("  能力维度分布:")
-        for cap in sorted(cap_counts):
-            label = _CLI_CAPABILITY_LABELS.get(cap, cap)
-            print(f"    {cap} {label:<16s} {cap_counts[cap]:>3d}")
+    sched_table = Table(title="Schedule 类型分布", title_style="bold", expand=False)
+    sched_table.add_column("类型", min_width=16)
+    sched_table.add_column("分布", min_width=24)
+    sched_table.add_column("数量", justify="right")
+    sched_table.add_column("%", justify="right")
+    max_type_count = max(type_counts.values()) if type_counts else 1
+    for st in sorted(type_counts, key=lambda x: type_counts[x], reverse=True):
+        label = _CLI_SCHEDULE_LABELS.get(st, st)
+        cnt = type_counts[st]
+        pct = f"{cnt / len(scripts) * 100:.0f}%" if scripts else "0%"
+        bar_len = int(cnt / max_type_count * 20)
+        bar = "[cyan]" + "█" * bar_len + "[/][dim]" + "░" * (20 - bar_len) + "[/]"
+        sched_table.add_row(label, bar, str(cnt), pct)
 
-    if day_groups:
-        print()
-        print("  模板调度分布:")
+    tables_to_show = [sched_table]
+
+    if cap_counts:
+        cap_table = Table(title="能力维度分布", title_style="bold", expand=False)
+        cap_table.add_column("能力", style="bold")
+        cap_table.add_column("名称")
+        cap_table.add_column("数量", justify="right")
+        for cap in sorted(cap_counts):
+            cap_table.add_row(cap, _CLI_CAPABILITY_LABELS.get(cap, ""), str(cap_counts[cap]))
+        tables_to_show.append(cap_table)
+
+    console.print(Columns(tables_to_show, padding=(0, 4)))
+    console.print()
+
+    # ── 模板调度分布 ──────────────────────────────────────────
+    if day_groups and slot_counts:
+        slot_table = Table(title="模板调度分布", title_style="bold", expand=False)
+        slot_table.add_column("Slot")
+        slot_table.add_column("数量", justify="right")
         if day_type_counts:
             day_summary = "  ".join(
                 f"{DAY_TYPE_LABELS.get(k, k)}={v}" for k, v in sorted(day_type_counts.items())
             )
-            print(f"    Day Types: {day_summary}")
-        if slot_counts:
-            for slot_tag in sorted(slot_counts):
-                print(f"    {SLOT_TAG_LABELS.get(slot_tag, slot_tag):<20s} {slot_counts[slot_tag]:>3d}")
+            slot_table.add_row(f"[dim]Day Types: {rich_escape(day_summary)}[/]", "")
+            slot_table.add_section()
+        for slot_tag in sorted(slot_counts):
+            slot_table.add_row(
+                SLOT_TAG_LABELS.get(slot_tag, slot_tag),
+                str(slot_counts[slot_tag]),
+            )
+        console.print(slot_table)
+        console.print()
 
-    # Build session index for chain view
+    # ── 2d. Test Chain 链路视图 ──────────────────────────────
     session_index_cli: Dict[int, Dict] = {
         entry.get("session_id"): entry.get("script_json", {})
         for entry in scripts
+    }
+
+    _STAGE_STYLES = {
+        "setup": "yellow",
+        "recall": "green",
+        "implicit_recall": "green",
+        "update": "magenta",
+        "verify": "cyan",
+    }
+    _STAGE_LABELS = {
+        "setup": "Setup",
+        "recall": "Recall",
+        "implicit_recall": "Impl. Recall",
+        "update": "Update",
+        "verify": "Verify",
+    }
+    _CASE_TYPE_STYLES = {
+        "preference_recall": "bright_magenta",
+        "preference_update": "magenta",
+        "procedural_recall_explicit": "bright_cyan",
+        "procedural_recall_implicit": "cyan",
+        "procedural_update": "cyan",
+        "schedule_recall": "bright_blue",
+        "navigation_recall": "bright_green",
+        "avoidance": "bright_red",
+        "reasoning": "bright_magenta",
     }
 
     def _cli_script_label(sid: int) -> str:
         sj = session_index_cli.get(sid, {})
         sched = sj.get("schedule", {})
         st = sched.get("schedule_type", "?")
-        name = sched.get("scenario", {}).get("name", "?")
-        short = name[:20] + ".." if len(str(name)) > 22 else name
+        sname = sched.get("scenario", {}).get("name", "?")
+        short = sname[:20] + ".." if len(str(sname)) > 22 else sname
         type_label = _CLI_SCHEDULE_LABELS.get(st, st)
-        template_label = _template_brief(_template_context(sj))
-        if template_label:
-            return f"#{sid} {type_label}/{short} [{template_label}]"
-        return f"#{sid} {type_label}/{short}"
+        tmpl = _template_brief(_template_context(sj))
+        if tmpl:
+            return f"{type_label} · {short} · {tmpl}"
+        return f"{type_label} · {short}"
 
-    # 构建 test_id -> spec 查找表（供 chain 视图内联展示）
     spec_by_test_id: Dict[str, dict] = {}
     for _spec in answer_specs:
         _tid = _spec.get("test_id", "")
@@ -978,52 +1045,74 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
             spec_by_test_id[_tid] = _spec
 
     if test_chains:
-        print()
-        print("  Test Chain 链路视图:")
-        print(f"  {'─'*60}")
+        from rich import box as rich_box
+        from rich.console import Group
+
+        console.rule("[bold]Test Chain 链路视图[/]", style="dim")
+
         for chain in test_chains:
             test_id = chain.get("test_id", "")
             primary_case = chain.get("case_type", "")
             nodes = _chain_nodes(chain)
             topic_refs = _chain_topic_ids(chain)
+            case_style = _CASE_TYPE_STYLES.get(primary_case, "")
 
-            refs_str = ", ".join(topic_refs[:2])
-            if len(topic_refs) > 2:
-                refs_str += f" +{len(topic_refs)-2}"
+            ct = Table(
+                show_header=True,
+                box=rich_box.SIMPLE,
+                expand=True,
+                padding=(0, 1),
+            )
+            ct.add_column("Stage", style="bold", min_width=14)
+            ct.add_column("#", justify="right", min_width=4)
+            ct.add_column("Script", ratio=2, no_wrap=False)
+            ct.add_column("Topic", style="dim", ratio=1, no_wrap=False)
 
-            short_id = test_id[:26] + ".." if len(test_id) > 28 else test_id
-            print(f"  [{short_id}] {primary_case}")
-            if refs_str:
-                print(f"    话题: {refs_str}")
             for node in nodes:
                 sid = node.get("session_id")
                 stage = node.get("stage", "")
-                role = {
-                    "setup": "Setup",
-                    "recall": "Recall",
-                    "implicit_recall": "ImplRecall",
-                    "update": "Update",
-                    "verify": "Verify",
-                }.get(stage, stage)
+                stage_label = _STAGE_LABELS.get(stage, stage)
+                stage_style = _STAGE_STYLES.get(stage, "")
                 topic_id = node.get("topic_id", "")
-                spec_id = node.get("answer_spec_id")
-                extra = f"topic={topic_id}" if topic_id else ""
-                if spec_id:
-                    extra = f"{extra} spec={spec_id}".strip()
-                suffix = f" [{extra}]" if extra else ""
-                print(f"    {role:<10}: {_cli_script_label(sid)}{suffix}")
+                ct.add_row(
+                    f"[{stage_style}]{stage_label}[/]" if stage_style else stage_label,
+                    f"#{sid}" if sid is not None else "?",
+                    rich_escape(_cli_script_label(sid)),
+                    rich_escape(topic_id) if topic_id else "",
+                )
 
-            # 内联展示对应的 compiled answer spec 预览
             spec = spec_by_test_id.get(test_id)
             if spec:
                 preview = _render_spec_preview_cli(spec)
                 kind = spec.get("kind", "")
                 kind_label = _CLI_SPEC_KIND_LABELS.get(kind, kind)
-                print(f"    预存答案   : [{kind_label}] {preview}")
+                answer_line = f"[dim]预存答案:[/] \\[{rich_escape(kind_label)}] {rich_escape(preview)}"
             else:
-                print(f"    预存答案   : (未编译)")
+                answer_line = "[dim]预存答案: (未编译)[/]"
 
-    # 构建 session -> bindings 的查找表
+            topics_line = ""
+            if topic_refs:
+                topics_line = "[dim]话题:[/] " + ", ".join(rich_escape(t) for t in topic_refs)
+
+            inner_parts = []
+            if topics_line:
+                inner_parts.append(topics_line)
+            inner_parts.append(ct)
+            inner_parts.append(answer_line)
+
+            panel_content = Group(*inner_parts)
+
+            short_id = test_id[:36] + ".." if len(test_id) > 38 else test_id
+            console.print()
+            console.print(Panel(
+                panel_content,
+                title=f"[{case_style} bold]{rich_escape(primary_case)}[/] [dim]{rich_escape(short_id)}[/]",
+                border_style=case_style or "dim",
+                expand=True,
+                padding=(1, 2),
+            ))
+
+    # ── 2e. Script 列表 ──────────────────────────────────────
     session_bindings_index: Dict[int, list] = {}
     for entry in scripts:
         sid = entry.get("session_id")
@@ -1032,10 +1121,19 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         if sid is not None and bindings:
             session_bindings_index[sid] = bindings
 
-    print()
-    print(f"  {'─'*60}")
-    print(f"  {'#':<4s} {'Type':<18s} {'Scenario':<22s} {'Cap':<4s} {'Stages':<7s} {'Topics / Bindings'}")
-    print(f"  {'─'*60}")
+    console.print()
+    console.rule("[bold]Scripts[/]", style="dim")
+    console.print()
+
+    script_table = Table(show_header=True, expand=True)
+    script_table.add_column("#", justify="right", style="bold", min_width=3)
+    script_table.add_column("Type", min_width=10)
+    script_table.add_column("Scenario", min_width=14)
+    script_table.add_column("Cap", justify="center", min_width=3)
+    script_table.add_column("Stg", justify="right", min_width=3)
+    script_table.add_column("Day / Slot")
+    script_table.add_column("Topics")
+
     _current_day: Optional[int] = None
     for entry in scripts:
         sid = entry.get("session_id", "?")
@@ -1051,35 +1149,62 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         ctx = _template_context(sj)
         template_label = _template_brief(ctx)
 
-        # day 切换时插入空行
         day_index = int(ctx.get("day_index", 0) or 0) if ctx else 0
         if day_index and day_index != _current_day:
             if _current_day is not None:
-                print()
+                script_table.add_section()
             _current_day = day_index
+            cal_date = ctx.get("calendar_date", "")
+            day_type = DAY_TYPE_LABELS.get(ctx.get("day_type", ""), ctx.get("day_type", ""))
+            script_table.add_row(
+                "", "", f"[bold]D{day_index:02d} {day_type} {cal_date}[/]",
+                "", "", "", "",
+                style="dim on default",
+            )
 
-        scenario_short = scenario[:20] + ".." if len(str(scenario)) > 22 else scenario
+        scenario_short = scenario[:22] + ".." if len(str(scenario)) > 24 else scenario
         topic_ids = [t["id"] if isinstance(t, dict) else str(t) for t in topics]
         topics_str = ", ".join(topic_ids[:3])
         if len(topic_ids) > 3:
-            topics_str += f" +{len(topic_ids)-3}"
-        if template_label:
-            topics_str = f"[{template_label}] {topics_str}".strip()
+            topics_str += f" +{len(topic_ids) - 3}"
 
-        print(f"  {sid:<4} {label:<18s} {scenario_short:<22s} {cap:<4s} {len(stages):<7d} {topics_str}")
+        type_style = {
+            "standard": "", "memory": "magenta", "pre": "yellow",
+            "navigation": "green", "avoidance": "red", "preference_reasoning": "bright_magenta",
+        }.get(st, "")
+        type_cell = f"[{type_style}]{rich_escape(label)}[/]" if type_style else rich_escape(label)
+        cap_cell = f"[bold]{cap}[/]" if cap else ""
 
-        # 每个脚本的 binding 角色摘要（缩进展示）
+        script_table.add_row(
+            str(sid),
+            type_cell,
+            rich_escape(scenario_short),
+            cap_cell,
+            str(len(stages)),
+            rich_escape(template_label),
+            rich_escape(topics_str),
+        )
+
         bindings = session_bindings_index.get(int(sid) if isinstance(sid, int) else sid, [])
         for b in bindings:
             role = b.get("role", "")
             pk = b.get("payload_kind", "") or ""
-            stage = b.get("lifecycle_stage", "") or ""
+            lc_stage = b.get("lifecycle_stage", "") or ""
             is_primary = b.get("is_primary", False)
             tid = b.get("test_id", "")
-            stage_str = f":{stage}" if stage else ""
-            primary_str = " [主]" if is_primary else ""
-            tid_short = tid[-20:] if len(tid) > 20 else tid
-            print(f"       {role:<8} {pk}{stage_str}{primary_str:<6}  …{tid_short}")
+            tid_short = tid[-24:] if len(tid) > 24 else tid
+            primary_mark = "★" if is_primary else ""
+            stage_suffix = f":{lc_stage}" if lc_stage else ""
+            script_table.add_row(
+                "",
+                f"[dim]└ {rich_escape(role)}[/]",
+                f"[dim]{rich_escape(pk)}{rich_escape(stage_suffix)}[/]",
+                f"[dim]{primary_mark}[/]",
+                "",
+                "",
+                f"[dim]…{rich_escape(tid_short)}[/]",
+                style="dim",
+            )
 
-    print(f"  {'─'*60}")
-    print()
+    console.print(script_table)
+    console.print()

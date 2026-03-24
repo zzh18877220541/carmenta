@@ -38,8 +38,12 @@ import sys
 import webbrowser
 from pathlib import Path
 
+from rich.panel import Panel
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
+
+from miletalk.presentation._console import console
 
 
 # ============================================================
@@ -240,13 +244,11 @@ def cmd_build_workload(args):
     benchmark_profile_id = getattr(args, "benchmark_profile", None)
     output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="workload")
 
-    print(f"\n[build-workload] 三阶段冻结 workload 生成")
-    print(f"   profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}")
+    body = f"profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}"
     if benchmark_profile_id:
-        print(f"   benchmark profile: {benchmark_profile_id}")
-    print(f"   天数: {cfg.DAY_COUNT}")
-    print(f"   输出目录: {output_manager.output_dir}")
-    print()
+        body += f"\nbenchmark profile: {benchmark_profile_id}"
+    body += f"\n天数: {cfg.DAY_COUNT}\n输出: {output_manager.output_dir}"
+    console.print(Panel(body, title="[bold]build-workload[/]", subtitle="三阶段冻结 workload 生成", border_style="blue"))
 
     _build_workload_three_stage(
         output_manager=output_manager,
@@ -289,13 +291,11 @@ def cmd_eval(args):
     assistant_type, assistant_config, isolated_dir = _resolve_assistant(args)
     output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="run")
 
-    print(f"\n[eval] 基于 workload 评测")
-    print(f"   workload: {workload_path}")
-    print(f"   assistant: {assistant_type.value}")
+    body = f"workload: {workload_path}\nassistant: {assistant_type.value}"
     if isolated_dir:
-        print(f"   隔离运行时: {isolated_dir}")
-    print(f"   输出目录: {output_manager.output_dir}")
-    print()
+        body += f"\n隔离运行时: {isolated_dir}"
+    body += f"\n输出: {output_manager.output_dir}"
+    console.print(Panel(body, title="[bold]eval[/]", subtitle="基于 workload 评测", border_style="green"))
 
     _run_pipeline(
         assistant_type=assistant_type,
@@ -327,10 +327,10 @@ def cmd_batch_eval(args):
 
     from miletalk.assistants import AssistantType
 
-    print(f"\n[batch-eval] 批量评测")
-    print(f"   workload: {workload_path}")
-    print(f"   assistants: {', '.join(assistant_names)}")
-    print()
+    console.print(Panel(
+        f"workload: {workload_path}\nassistants: {', '.join(assistant_names)}",
+        title="[bold]batch-eval[/]", subtitle="批量评测", border_style="green",
+    ))
 
     for i, name in enumerate(assistant_names, 1):
         print(f"\n{'='*50}")
@@ -495,9 +495,10 @@ def cmd_benchmark_generate_profiles(args):
         _Path(__file__).resolve().parent.parent / "data" / "benchmark" / "profiles.yaml"
     )
 
-    print(f"\n[benchmark-generate-profiles] 生成 {count} 个高质量 benchmark profiles")
-    print(f"   输出文件: {output_path}")
-    print()
+    console.print(Panel(
+        f"数量: {count}\n输出: {output_path}",
+        title="[bold]benchmark-generate-profiles[/]", subtitle="批量生成冻结 benchmark profiles", border_style="magenta",
+    ))
 
     # 按需导入（避免模块顶层循环 import）
     from miletalk.evaluation.agents.profile_generator import profile_generator
@@ -636,13 +637,14 @@ def cmd_benchmark_build(args):
     benchmark_profile_id = args.benchmark_profile
     output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="workload")
 
-    print(f"\n[benchmark-build] 构建可复现 benchmark workload")
-    print(f"   benchmark profile: {benchmark_profile_id}")
-    print(f"   scale profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}")
-    print(f"   天数: {cfg.DAY_COUNT}")
-    print(f"   schedule layout: {args.schedule_layout}")
-    print(f"   输出目录: {output_manager.output_dir}")
-    print()
+    console.print(Panel(
+        f"benchmark profile: {benchmark_profile_id}\n"
+        f"scale profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}\n"
+        f"天数: {cfg.DAY_COUNT}\n"
+        f"schedule layout: {args.schedule_layout}\n"
+        f"输出: {output_manager.output_dir}",
+        title="[bold]benchmark-build[/]", subtitle="构建可复现 benchmark workload", border_style="magenta",
+    ))
 
     _build_workload_three_stage(
         output_manager=output_manager,
@@ -692,12 +694,13 @@ def cmd_benchmark_replay(args):
     data = json.loads(Path(workload_path).read_text(encoding="utf-8"))
     bp_id = data.get("metadata", {}).get("benchmark_profile_id", "N/A")
 
-    print(f"\n[benchmark-replay] 回放 benchmark workload")
-    print(f"   workload: {workload_path}")
-    print(f"   benchmark profile: {bp_id}")
-    print(f"   assistant: {assistant_type.value}")
-    print(f"   输出目录: {output_manager.output_dir}")
-    print()
+    console.print(Panel(
+        f"workload: {workload_path}\n"
+        f"benchmark profile: {bp_id}\n"
+        f"assistant: {assistant_type.value}\n"
+        f"输出: {output_manager.output_dir}",
+        title="[bold]benchmark-replay[/]", subtitle="回放 benchmark workload", border_style="cyan",
+    ))
 
     _run_pipeline(
         assistant_type=assistant_type,
