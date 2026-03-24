@@ -1045,6 +1045,7 @@ class TestCaseAllocator:  # noqa: N801
                 getattr(binding, "lifecycle_stage", None),
             )
             topic_id = getattr(binding, "topic_id", None)
+            matched = False
             for node in chain.nodes:
                 if (
                     node.session_id == session_id
@@ -1052,7 +1053,20 @@ class TestCaseAllocator:  # noqa: N801
                     and node.stage == stage
                 ):
                     node.answer_spec_id = spec_id
+                    matched = True
                     break
+            if matched:
+                continue
+
+            # 某些 case（如 reasoning primary）在 binding/topic 物化链路上可能发生 topic_id 变体。
+            # 当同一链在该 session + stage 下只有唯一节点时，安全地退化到按时序节点回填。
+            fallback_nodes = [
+                node
+                for node in chain.nodes
+                if node.session_id == session_id and node.stage == stage
+            ]
+            if len(fallback_nodes) == 1:
+                fallback_nodes[0].answer_spec_id = spec_id
 
     # ============================================================
     # 桥接方法：生成用于记录的 test_bindings

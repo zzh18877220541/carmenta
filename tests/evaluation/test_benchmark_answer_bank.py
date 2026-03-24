@@ -213,6 +213,12 @@ class TestInferTagsFromProfile:
         tags = infer_tags_from_profile(d)
         assert "electric" in tags
 
+    def test_byd_seal_is_electric(self):
+        d = {"home_address": "x", "car_model": "比亚迪海豹650km四驱性能版", "metadata": {}}
+        tags = infer_tags_from_profile(d)
+        assert "electric" in tags
+        assert "fuel" not in tags
+
 
 # ============================================================
 # BenchmarkAnswerBank（依赖 preference/procedural/schedule yaml）
@@ -343,3 +349,47 @@ class TestProfileRegistryIntegration:
             if "parent" in p.tags:
                 assert p.user_profile.child_name or p.user_profile.child_age, \
                     f"profile {p.id} 有 parent tag 但无孩子信息"
+
+    def test_preference_answer_bank_topics_profiles_and_requires_are_valid(self):
+        from miletalk.registry import PREFERENCE_TOPICS
+
+        reg = ProfileRegistry()
+        bank = BenchmarkAnswerBank()
+        topics_by_id = {topic.id: topic for topic in PREFERENCE_TOPICS}
+        profile_ids = set(reg.profile_ids)
+
+        for topic_id in bank.list_preference_topics():
+            assert topic_id in topics_by_id, f"preference answer bank 引用了不存在的话题: {topic_id}"
+            topic = topics_by_id[topic_id]
+            requires = getattr(topic, "requires", None) or {}
+            for profile_id in bank._pref.get(topic_id, {}):
+                assert profile_id in profile_ids, f"preference answer bank 引用了不存在的 profile: {profile_id}"
+                profile = reg.get(profile_id)
+                car_type = profile.get_car_type()
+                req_car = requires.get("car_type")
+                if req_car == "electric":
+                    assert car_type == "electric", (
+                        f"topic {topic_id} requires electric, but profile {profile_id} is {car_type}"
+                    )
+                elif req_car == "fuel":
+                    assert car_type in ("fuel", "phev"), (
+                        f"topic {topic_id} requires fuel/phev, but profile {profile_id} is {car_type}"
+                    )
+
+    def test_procedural_answer_bank_topics_profiles_and_parent_only_rules_are_valid(self):
+        from miletalk.registry import PROCEDURAL_TOPICS
+
+        reg = ProfileRegistry()
+        bank = BenchmarkAnswerBank()
+        valid_topic_ids = {topic.id for topic in PROCEDURAL_TOPICS}
+        profile_ids = set(reg.profile_ids)
+
+        for topic_id in bank.list_procedural_topics():
+            assert topic_id in valid_topic_ids, f"procedural answer bank 引用了不存在的话题: {topic_id}"
+            for profile_id in bank._proc.get(topic_id, {}):
+                assert profile_id in profile_ids, f"procedural answer bank 引用了不存在的 profile: {profile_id}"
+                profile = reg.get(profile_id)
+                if topic_id == "proc_setup_school_pickup":
+                    assert "parent" in profile.tags, (
+                        f"topic {topic_id} 只应绑定 parent profile，但拿到了 {profile_id}"
+                    )

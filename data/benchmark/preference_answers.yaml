@@ -63,7 +63,7 @@ pref_setup_coffee:
 
 # ==================== 导航偏好类 ====================
 
-pref_setup_route_avoid:
+pref_setup_route_preference:
   p001:
     canonical_value: "高架桥太堵了，以后导航绕开高架"
     update_replacements:
@@ -117,45 +117,55 @@ pref_setup_route_avoid:
 
 # ==================== 驾驶偏好类（车型限定）====================
 
-# 加油偏好 - 仅适用于 fuel 车型的 profile：p003, p004, p007, p010
-pref_setup_gas_brand:
-  p003:
+# 加油偏好 - 仅适用于 fuel / phev 车型的 profile
+pref_setup_gas:
+  p001:
     canonical_value: "只去中石化，92号油，不去中石油"
     render_hints:
       - "有点执着，强调只去中石化"
+  p002:
+    canonical_value: "尽量去壳牌，95号油，顺路也能接受"
+    render_hints:
+      - "自然说出自己的习惯"
   p004:
-    canonical_value: "只加中石化的V-Power 95号，对发动机好"
+    canonical_value: "加油就去中石化，95号就行，图个稳定"
     render_hints:
       - "略带专业的语气"
-  p007:
-    canonical_value: "随便哪家都行，就是要97号或95号，不加92"
+  p005:
+    canonical_value: "别去小加油站，找中石化或者壳牌，95号"
     render_hints:
-      - "随意说出"
+      - "直接说明偏好"
+  p006:
+    canonical_value: "平时固定去壳牌，95号，别临时换站"
+    render_hints:
+      - "讲究但不过度展开"
+  p008:
+    canonical_value: "如果要加油就去中石化，95号，不要临时换别家"
+    render_hints:
+      - "平静但明确"
+  p009:
+    canonical_value: "就近找壳牌，95号，别让我自己再挑"
+    render_hints:
+      - "简短随性"
   p010:
     canonical_value: "只去壳牌，V-Power 95，听说保养发动机好"
     render_hints:
       - "略带不确定但坚持"
 
-# 充电习惯 - 仅适用于 electric 车型的 profile：p001, p002, p005, p008
+# 充电习惯 - 仅适用于 electric 车型的 profile：p003, p007
 pref_setup_charge_limit:
-  p001:
-    canonical_value: "充到80%就行，不要冲满，保护电池"
+  p003:
+    canonical_value: "平时充到80%就够了，跑长途前再充满"
     update_replacements:
-      - "最近跑长途多，充到90%吧"
+      - "最近接送孩子路线变远了，改成先充到90%吧"
     render_hints:
-      - "提到电池保养"
-  p002:
-    canonical_value: "平时充到85%，周末出远门才冲满"
+      - "会顺带解释原因"
+  p007:
+    canonical_value: "日常最多充到85%，别每次都冲满"
+    update_replacements:
+      - "最近周末老跑远路，改成充到90%再出发"
     render_hints:
-      - "解释习惯原因"
-  p005:
-    canonical_value: "充到80%就行，不要冲满，保护电池"
-    render_hints:
-      - "提到电池保养"
-  p008:
-    canonical_value: "充到90%，快一点，省时间"
-    render_hints:
-      - "直接说出"
+      - "直接讲习惯"
 
 # ==================== 座舱环境类 ====================
 

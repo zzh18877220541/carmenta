@@ -85,6 +85,12 @@ python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile sm
 - 验证 `weekday-template` 或其他 schedule layout 的展开
 - 验证 build 后自动 audit
 
+补充：
+
+- 当前 `smoke` profile 是快速反馈档，优先覆盖 `preference` / `procedural` / `reasoning` 主链路。
+- `smoke` 下出现 `coverage gaps` 不一定代表 build 失败；先看 `validation errors` 是否为 0。
+- 如果你需要更广 coverage，而不是更快反馈，改用 `--profile test` 或 `--profile production`。
+
 ### 1.7 回放 benchmark workload
 
 ```bash

@@ -24,21 +24,23 @@ WORKLOAD_PROFILE = "production"  # "smoke" | "test" | "production"
 
 WORKLOAD_PROFILES = {
     "smoke": {
-        "DAY_COUNT": 10,
+        # 快速反馈路径：保留 preference/procedural/reasoning 主链路，
+        # 但刻意压缩天数和可选 slot，不追求 coverage-complete。
+        "DAY_COUNT": 3,
         "SCHEDULE_LAYOUT": "weekday-template",
         # Stage 1: 调度
-        "MEMORY_COUNT": 2,
-        "NAVIGATION_COUNT": 2,
-        "MEMORY_GAP_DAY_RANGE": (0, 5),
-        "WORKDAY_OPTIONAL_RANGE": (0, 2),
-        "WEEKEND_OPTIONAL_RANGE": (0, 2),
+        "MEMORY_COUNT": 0,
+        "NAVIGATION_COUNT": 0,
+        "MEMORY_GAP_DAY_RANGE": (0, 0),
+        "WORKDAY_OPTIONAL_RANGE": (0, 0),
+        "WEEKEND_OPTIONAL_RANGE": (0, 0),
         "CALENDAR_ANCHOR_DATE": "2024-06-17",
         # Stage 2: 测试分配
-        "PREFERENCE_COUNT": -1,
-        "PROCEDURAL_COUNT": -1,
-        "AVOIDANCE_COUNT": 5,
-        "SECOND_ROUND_PREFERENCE": 3,
-        "SECOND_ROUND_PROCEDURAL": 1,
+        "PREFERENCE_COUNT": 1,
+        "PROCEDURAL_COUNT": 1,
+        "AVOIDANCE_COUNT": 0,
+        "SECOND_ROUND_PREFERENCE": 0,
+        "SECOND_ROUND_PROCEDURAL": 0,
     },
     "test": {
         "DAY_COUNT": 30,

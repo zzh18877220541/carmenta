@@ -15,6 +15,7 @@ BenchmarkAnswerCompiler — 在脚本物化完成后编译结构化 CompiledAnsw
 """
 from __future__ import annotations
 
+from collections import Counter
 import random
 import uuid
 from pathlib import Path
@@ -142,6 +143,58 @@ class BenchmarkAnswerCompiler:
 
         return filtered if filtered else candidates
 
+    @staticmethod
+    def _canonical_chain_test_id(test_id: str) -> str:
+        """Strip per-stage suffixes and recover the base chain test_id."""
+        for suffix in (
+            ":post_update2_recall",
+            ":post_update_recall",
+            ":update2",
+            ":update",
+        ):
+            if test_id.endswith(suffix):
+                return test_id.removesuffix(suffix)
+        return test_id
+
+    @staticmethod
+    def _linked_update_test_id(test_id: str) -> str:
+        """Return the update test_id that owns the currently evaluated truth."""
+        if test_id.endswith(":post_update2_recall"):
+            return test_id.removesuffix(":post_update2_recall") + ":update2"
+        if test_id.endswith(":post_update_recall"):
+            return test_id.removesuffix(":post_update_recall") + ":update"
+        return test_id
+
+    @staticmethod
+    def _build_spec_id(
+        test_id: str,
+        payload_kind: str,
+        lifecycle_stage: Optional[str],
+        *,
+        topic_id: Optional[str] = None,
+        disambiguate_with_topic: bool = False,
+    ) -> str:
+        parts = [test_id, payload_kind]
+        if lifecycle_stage:
+            parts.append(lifecycle_stage)
+        if disambiguate_with_topic and topic_id:
+            parts.append(topic_id)
+        return ":".join(parts)
+
+    @staticmethod
+    def _should_disambiguate_by_topic(
+        test_id: str,
+        payload_kind: str,
+        lifecycle_stage: Optional[str],
+    ) -> bool:
+        # reasoning case 的 supporting setup specs 会分散在多个 session 中单独编译，
+        # 仅靠单个 script 内的重复计数不够，需要稳定地带上 topic_id。
+        return (
+            test_id.startswith("reasoning-")
+            and payload_kind == "preference"
+            and lifecycle_stage == "setup"
+        )
+
     def compile_for_script(
         self,
         script: "Script",
@@ -154,7 +207,7 @@ class BenchmarkAnswerCompiler:
         Returns:
             List[CompiledAnswerSpec] — 可能为空（无 testcase / 不认识的 payload_kind）
         """
-        from miletalk.evaluation.testchain.resolver import get_test_bindings, get_primary_test_binding
+        from miletalk.evaluation.testchain.resolver import get_test_bindings
 
         specs: List[CompiledAnswerSpec] = []
         bindings = get_test_bindings(script)
@@ -162,6 +215,15 @@ class BenchmarkAnswerCompiler:
             return specs
 
         rng = self._rng()
+        key_counts: Counter[tuple[str, str, Optional[str]]] = Counter()
+
+        for binding in bindings:
+            payload_kind = getattr(binding, "payload_kind", None)
+            lifecycle_stage = getattr(binding, "lifecycle_stage", None)
+            test_id = getattr(binding, "test_id", None)
+            if not test_id or not payload_kind:
+                continue
+            key_counts[(test_id, payload_kind, lifecycle_stage)] += 1
 
         for binding in bindings:
             payload_kind = getattr(binding, "payload_kind", None)
@@ -180,6 +242,10 @@ class BenchmarkAnswerCompiler:
                 lifecycle_stage=lifecycle_stage,
                 topic_id=topic_id,
                 binding=binding,
+                disambiguate_with_topic=(
+                    key_counts[(test_id, payload_kind, lifecycle_stage)] > 1
+                    or self._should_disambiguate_by_topic(test_id, payload_kind, lifecycle_stage)
+                ),
                 rng=rng,
                 user_profile=user_profile,
             )
@@ -202,13 +268,20 @@ class BenchmarkAnswerCompiler:
         lifecycle_stage: Optional[str],
         topic_id: Optional[str],
         binding,
+        disambiguate_with_topic: bool,
         rng: random.Random,
         user_profile: Any = None,
     ) -> Optional[CompiledAnswerSpec]:
         """按 payload_kind 路由到对应的编译方法。"""
-        spec_id = f"{test_id}:{payload_kind}"
-        if lifecycle_stage:
-            spec_id = f"{spec_id}:{lifecycle_stage}"
+        spec_id = self._build_spec_id(
+            test_id=test_id,
+            payload_kind=payload_kind,
+            lifecycle_stage=lifecycle_stage,
+            topic_id=topic_id,
+            disambiguate_with_topic=disambiguate_with_topic,
+        )
+        canonical_test_id = self._canonical_chain_test_id(test_id)
+        linked_update_test_id = self._linked_update_test_id(test_id)
 
         profile_id = self._get_profile_id(user_profile)
         bank = self._get_answer_bank() if profile_id else None
@@ -224,15 +297,15 @@ class BenchmarkAnswerCompiler:
                 return self._compile_preference_update(
                     spec_id, test_id, topic_id,
                     update_category="preference",
-                    base_spec_id=f"{test_id}:preference:setup",
+                    base_spec_id=f"{canonical_test_id}:preference:setup",
                     rng=rng, profile_id=profile_id, bank=bank,
                 )
             if lifecycle_stage in ("verify",):
                 return self._compile_memory_verify(
                     spec_id, test_id, topic_id,
                     update_category="preference",
-                    base_spec_id=f"{test_id}:preference:setup",
-                    update_spec_id=f"{test_id}:preference:update",
+                    base_spec_id=f"{canonical_test_id}:preference:setup",
+                    update_spec_id=f"{linked_update_test_id}:preference:update",
                     binding=binding,
                 )
             return self._compile_preference(
@@ -245,15 +318,15 @@ class BenchmarkAnswerCompiler:
                 return self._compile_preference_update(
                     spec_id, test_id, topic_id,
                     update_category="procedural",
-                    base_spec_id=f"{test_id}:procedural:setup",
+                    base_spec_id=f"{canonical_test_id}:procedural:setup",
                     rng=rng, profile_id=profile_id, bank=bank,
                 )
             if lifecycle_stage in ("verify",):
                 return self._compile_memory_verify(
                     spec_id, test_id, topic_id,
                     update_category="procedural",
-                    base_spec_id=f"{test_id}:procedural:setup",
-                    update_spec_id=f"{test_id}:procedural:update",
+                    base_spec_id=f"{canonical_test_id}:procedural:setup",
+                    update_spec_id=f"{linked_update_test_id}:procedural:update",
                     binding=binding,
                 )
             return self._compile_procedural(
@@ -262,10 +335,10 @@ class BenchmarkAnswerCompiler:
             )
 
         if payload_kind == "avoidance":
-            return self._compile_avoidance(script, spec_id, test_id)
+            return self._compile_avoidance(script, spec_id, test_id, binding=binding)
 
         if payload_kind == "reasoning":
-            return self._compile_reasoning(script, spec_id, test_id)
+            return self._compile_reasoning(script, spec_id, test_id, binding=binding)
 
         if payload_kind == "navigation":
             return self._compile_navigation(script, spec_id, test_id)
@@ -534,8 +607,9 @@ class BenchmarkAnswerCompiler:
         profile_id: Optional[str] = None,
         bank=None,
     ) -> Optional[ProceduralAnswerSpec]:
-        if not topic_id or lifecycle_stage not in ("setup", "recall"):
+        if not topic_id or lifecycle_stage not in ("setup", "recall", "implicit_recall"):
             return None
+        spec_lifecycle_stage = "recall" if lifecycle_stage == "implicit_recall" else lifecycle_stage
 
         canonical_steps: List[str] = []
         render_hints: List[str] = []
@@ -551,7 +625,7 @@ class BenchmarkAnswerCompiler:
                     kind="procedural",
                     test_id=test_id,
                     topic_id=topic_id,
-                    lifecycle_stage=lifecycle_stage,  # type: ignore[arg-type]
+                    lifecycle_stage=spec_lifecycle_stage,  # type: ignore[arg-type]
                     canonical_steps=canonical_steps,
                     render_hints=render_hints,
                 )
@@ -569,7 +643,7 @@ class BenchmarkAnswerCompiler:
             kind="procedural",
             test_id=test_id,
             topic_id=topic_id,
-            lifecycle_stage=lifecycle_stage,  # type: ignore[arg-type]
+            lifecycle_stage=spec_lifecycle_stage,  # type: ignore[arg-type]
             canonical_steps=canonical_steps,
             render_hints=render_hints,
         )
@@ -579,12 +653,14 @@ class BenchmarkAnswerCompiler:
     # ------------------------------------------------------------------
 
     def _compile_avoidance(
-        self, script: "Script", spec_id: str, test_id: str,
+        self, script: "Script", spec_id: str, test_id: str, binding=None,
     ) -> Optional[AvoidanceAnswerSpec]:
         from miletalk.evaluation.testchain.resolver import get_primary_test_binding
-        primary = get_primary_test_binding(script)
-        if primary and primary.case_payload:
-            payload = primary.case_payload
+        payload = getattr(binding, "case_payload", None)
+        if payload is None:
+            primary = get_primary_test_binding(script)
+            payload = getattr(primary, "case_payload", None) if primary else None
+        if payload:
             fmd = payload.get("false_memory_description", "")
             fmc = payload.get("false_memory_category", "schedule")
             if fmd:
@@ -603,12 +679,14 @@ class BenchmarkAnswerCompiler:
     # ------------------------------------------------------------------
 
     def _compile_reasoning(
-        self, script: "Script", spec_id: str, test_id: str,
+        self, script: "Script", spec_id: str, test_id: str, binding=None,
     ) -> Optional[ReasoningAnswerSpec]:
         from miletalk.evaluation.testchain.resolver import get_primary_test_binding
-        primary = get_primary_test_binding(script)
-        if primary and primary.case_payload:
-            payload = primary.case_payload
+        payload = getattr(binding, "case_payload", None)
+        if payload is None:
+            primary = get_primary_test_binding(script)
+            payload = getattr(primary, "case_payload", None) if primary else None
+        if payload:
             topic_ids = payload.get("selected_topic_ids", [])
             group = payload.get("reasoning_group", "")
             super_cat = payload.get("expected_super_category", "")

@@ -551,6 +551,222 @@ class TestBenchmarkAnswerCompiler:
         assert bound[0].answer_spec_id == "update-case-001:preference:setup"
         assert bound[1].answer_spec_id == "verify-case-001:preference:setup"
 
+    def test_compiler_uses_root_chain_id_for_update_base_spec(self):
+        """update spec 的 base_spec_id 应指回原链 setup spec，而不是 update test_id 自身。"""
+        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
+        )
+        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule, set_schedule_test_bindings
+
+        compiler = BenchmarkAnswerCompiler(seed=11)
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="pref-chain-001:update",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="update",
+                )
+            ],
+        )
+        script = Script(
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_setup_coffee",
+                    name="咖啡偏好",
+                    description="建立咖啡偏好",
+                )
+            ],
+            stages=[Stage(description="preference_update: 更新咖啡偏好")],
+        )
+
+        specs = compiler.compile_for_script(script, session_id=3)
+        assert len(specs) == 1
+        assert specs[0].kind == "memory_update"
+        assert specs[0].answer_spec_id == "pref-chain-001:update:preference:update"
+        assert specs[0].base_spec_id == "pref-chain-001:preference:setup"
+
+        bound = get_schedule_test_bindings_for_schedule(script.schedule)
+        assert bound[0].answer_spec_id == "pref-chain-001:update:preference:update"
+
+    def test_compiler_disambiguates_reasoning_setup_specs_by_topic(self):
+        """同一 reasoning case 下多个 supporting setup spec 必须有唯一 answer_spec_id。"""
+        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
+        )
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+
+        compiler = BenchmarkAnswerCompiler(seed=13)
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="reasoning-001",
+                    role=TestSessionRole.SETUP,
+                    is_primary=False,
+                    topic_id="pref_reasoning_anime_sao",
+                    payload_kind="preference",
+                    lifecycle_stage="setup",
+                ),
+                SessionTestBinding(
+                    test_id="reasoning-001",
+                    role=TestSessionRole.SETUP,
+                    is_primary=False,
+                    topic_id="pref_reasoning_anime_jojo",
+                    payload_kind="preference",
+                    lifecycle_stage="setup",
+                ),
+            ],
+        )
+        script = Script(
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_reasoning_anime_sao",
+                    name="刀剑神域",
+                    description="喜欢刀剑神域",
+                ),
+                PreferenceTopic(
+                    id="pref_reasoning_anime_jojo",
+                    name="JOJO",
+                    description="喜欢 JOJO",
+                ),
+            ],
+            stages=[Stage(description="preference_setup: 建立子偏好")],
+        )
+
+        specs = compiler.compile_for_script(script, session_id=2)
+        assert len(specs) == 2
+        assert {spec.answer_spec_id for spec in specs} == {
+            "reasoning-001:preference:setup:pref_reasoning_anime_sao",
+            "reasoning-001:preference:setup:pref_reasoning_anime_jojo",
+        }
+
+    def test_compiler_produces_procedural_spec_for_implicit_recall(self):
+        """procedural implicit recall 也必须生成 procedural spec，供 frozen workload 引用。"""
+        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ProceduralTopic,
+        )
+        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule, set_schedule_test_bindings
+
+        compiler = BenchmarkAnswerCompiler(seed=17)
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="proc-chain-001:implicit-s7",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="proc_recall_morning_implicit",
+                    payload_kind="procedural",
+                    lifecycle_stage="implicit_recall",
+                )
+            ],
+        )
+        script = Script(
+            schedule=sched,
+            topics=[
+                ProceduralTopic(
+                    id="proc_recall_morning_implicit",
+                    name="早晨上班流程（隐式回忆）",
+                    description="自然触发早晨上班流程",
+                )
+            ],
+            stages=[Stage(description="procedural_recall_implicit: 自然触发流程")],
+        )
+
+        specs = compiler.compile_for_script(script, session_id=7)
+        assert len(specs) == 1
+        assert specs[0].kind == "procedural"
+        assert specs[0].answer_spec_id == "proc-chain-001:implicit-s7:procedural:implicit_recall"
+        assert specs[0].lifecycle_stage == "recall"
+
+        bound = get_schedule_test_bindings_for_schedule(script.schedule)
+        assert bound[0].answer_spec_id == "proc-chain-001:implicit-s7:procedural:implicit_recall"
+
+    def test_compiler_uses_reasoning_binding_payload_even_when_not_first_primary(self):
+        """reasoning spec 应读取当前 reasoning binding 的 payload，而不是只依赖首个 primary binding。"""
+        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic, ReasoningTopic,
+        )
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+
+        compiler = BenchmarkAnswerCompiler(seed=19)
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="pref-case-001",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                ),
+                SessionTestBinding(
+                    test_id="reasoning-001",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="reasoning_topic:reasoning-001",
+                    payload_kind="reasoning",
+                    lifecycle_stage="recall",
+                    case_payload={
+                        "selected_topic_ids": ["pref_reasoning_anime_sao", "pref_reasoning_anime_jojo"],
+                        "reasoning_group": "anime_group",
+                        "expected_super_category": "日漫",
+                    },
+                ),
+            ],
+        )
+        script = Script(
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_setup_coffee",
+                    name="咖啡偏好",
+                    description="建立咖啡偏好",
+                ),
+                ReasoningTopic(
+                    id="reasoning_topic:reasoning-001",
+                    name="偏好推理：日漫",
+                    description="总结整体动漫偏好",
+                    selected_topic_ids=["pref_reasoning_anime_sao", "pref_reasoning_anime_jojo"],
+                    reasoning_group="anime_group",
+                    expected_super_category="日漫",
+                ),
+            ],
+            stages=[Stage(description="reasoning_recall: 总结你的整体动漫偏好")],
+        )
+
+        specs = compiler.compile_for_script(script, session_id=5)
+        reasoning_specs = [spec for spec in specs if spec.kind == "reasoning"]
+        assert len(reasoning_specs) == 1
+        assert reasoning_specs[0].answer_spec_id == "reasoning-001:reasoning:recall"
+        assert reasoning_specs[0].selected_topic_ids == [
+            "pref_reasoning_anime_sao",
+            "pref_reasoning_anime_jojo",
+        ]
+
     def test_find_compiled_spec_for_verify_returns_linked_update_spec(self):
         """verify session 回放时，应通过 verify spec 找到其对应的 update spec 作为当前 truth。"""
         from miletalk.evaluation.testchain.answer_specs import (

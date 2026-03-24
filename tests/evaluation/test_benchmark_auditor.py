@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pytest
 
+from miletalk.core.testchain_types import TestCaseType, TestChain, TestNode
 from miletalk.evaluation.benchmark.auditor import BenchmarkAuditor
 from miletalk.evaluation.benchmark.schema import AuditorReport, CoverageTargets
 
@@ -26,6 +27,18 @@ class _MinimalBundle:
         self.answer_specs = answer_specs or []
         self.test_chains = test_chains or []
         self.scripts = scripts or []
+
+
+def _pref_spec(*, spec_id="tc-pref-1:preference:recall", test_id="tc-pref-1", topic_id="pref_setup_coffee"):
+    return {
+        "answer_spec_id": spec_id,
+        "kind": "preference",
+        "test_id": test_id,
+        "topic_id": topic_id,
+        "lifecycle_stage": "recall",
+        "canonical_value": "只喝冰美式",
+        "render_hints": [],
+    }
 
 
 class TestBenchmarkAuditorInstantiation:
@@ -120,6 +133,83 @@ class TestBenchmarkAuditorAudit:
         bundle = _MinimalBundle(profile_id=None, build_mode="benchmark_build")
         report = auditor.audit(bundle)
         assert report.passed is False
+
+    def test_duplicate_answer_spec_id_is_reported(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(
+            profile_id="p001",
+            build_mode="live",
+            answer_specs=[
+                _pref_spec(spec_id="dup:preference:recall", test_id="tc-pref-1"),
+                _pref_spec(spec_id="dup:preference:recall", test_id="tc-pref-2", topic_id="pref_setup_breakfast"),
+            ],
+            test_chains=[
+                TestChain(
+                    test_id="tc-pref-1",
+                    case_type=TestCaseType.PREFERENCE_RECALL,
+                    nodes=[
+                        TestNode(
+                            session_id=2,
+                            topic_id="pref_setup_coffee",
+                            stage="recall",
+                            answer_spec_id="dup:preference:recall",
+                        )
+                    ],
+                )
+            ],
+        )
+        report = auditor.audit(bundle)
+        rules = [e.rule for e in report.validation_errors]
+        assert "duplicate_answer_spec_id" in rules
+
+    def test_missing_node_answer_spec_id_is_reported(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(
+            profile_id="p001",
+            build_mode="live",
+            answer_specs=[_pref_spec()],
+            test_chains=[
+                TestChain(
+                    test_id="tc-pref-1",
+                    case_type=TestCaseType.PREFERENCE_RECALL,
+                    nodes=[
+                        TestNode(
+                            session_id=2,
+                            topic_id="pref_setup_coffee",
+                            stage="recall",
+                        )
+                    ],
+                )
+            ],
+        )
+        report = auditor.audit(bundle)
+        rules = [e.rule for e in report.validation_errors]
+        assert "node_missing_answer_spec_id" in rules
+
+    def test_missing_node_answer_spec_reference_is_reported(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(
+            profile_id="p001",
+            build_mode="live",
+            answer_specs=[_pref_spec(spec_id="tc-pref-1:preference:recall")],
+            test_chains=[
+                TestChain(
+                    test_id="tc-pref-1",
+                    case_type=TestCaseType.PREFERENCE_RECALL,
+                    nodes=[
+                        TestNode(
+                            session_id=2,
+                            topic_id="pref_setup_coffee",
+                            stage="recall",
+                            answer_spec_id="missing-spec-id",
+                        )
+                    ],
+                )
+            ],
+        )
+        report = auditor.audit(bundle)
+        rules = [e.rule for e in report.validation_errors]
+        assert "node_answer_spec_not_found" in rules
 
 
 class TestBenchmarkAuditorCoverage:

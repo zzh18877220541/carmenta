@@ -20,6 +20,7 @@ BenchmarkAuditor — 合并 hard validation 和 coverage report 的一次性审�
 """
 from __future__ import annotations
 
+from collections import Counter
 import json
 import logging
 from pathlib import Path
@@ -208,6 +209,17 @@ class BenchmarkAuditor:
         # 每条冻结 test chain 都必须有对应的 CompiledAnswerSpec
         test_chains = getattr(bundle, "test_chains", []) or []
         spec_test_ids = {s.test_id for s in specs}
+        spec_id_counts = Counter(s.answer_spec_id for s in specs)
+        spec_id_set = set(spec_id_counts.keys())
+
+        for spec_id, count in spec_id_counts.items():
+            if count > 1:
+                errors.append(ValidationError(
+                    rule="duplicate_answer_spec_id",
+                    message=f"answer_spec_id='{spec_id}' 重复出现 {count} 次",
+                    context={"answer_spec_id": spec_id, "count": count},
+                ))
+
         for chain in test_chains:
             tc_id = getattr(chain, "test_id", None) or (chain.get("test_id") if isinstance(chain, dict) else None)
             if tc_id and tc_id not in spec_test_ids:
@@ -216,8 +228,43 @@ class BenchmarkAuditor:
                     message=f"TestChain '{tc_id}' 没有对应的 CompiledAnswerSpec",
                     context={"test_id": tc_id},
                 ))
+            nodes = getattr(chain, "nodes", None) or (chain.get("nodes") if isinstance(chain, dict) else None) or []
+            for node in nodes:
+                node_stage = getattr(node, "stage", None) if not isinstance(node, dict) else node.get("stage")
+                node_topic_id = getattr(node, "topic_id", None) if not isinstance(node, dict) else node.get("topic_id")
+                node_session_id = getattr(node, "session_id", None) if not isinstance(node, dict) else node.get("session_id")
+                node_spec_id = getattr(node, "answer_spec_id", None) if not isinstance(node, dict) else node.get("answer_spec_id")
+
+                if node_stage in {"recall", "implicit_recall", "update", "verify"} and not node_spec_id:
+                    errors.append(ValidationError(
+                        rule="node_missing_answer_spec_id",
+                        message=(
+                            f"TestChain '{tc_id}' 的节点缺少 answer_spec_id "
+                            f"(session={node_session_id}, topic='{node_topic_id}', stage='{node_stage}')"
+                        ),
+                        context={
+                            "test_id": tc_id,
+                            "session_id": node_session_id,
+                            "topic_id": node_topic_id,
+                            "stage": node_stage,
+                        },
+                    ))
+                elif node_spec_id and node_spec_id not in spec_id_set:
+                    errors.append(ValidationError(
+                        rule="node_answer_spec_not_found",
+                        message=(
+                            f"TestChain '{tc_id}' 的节点引用了不存在的 answer_spec_id='{node_spec_id}' "
+                            f"(session={node_session_id}, topic='{node_topic_id}', stage='{node_stage}')"
+                        ),
+                        context={
+                            "test_id": tc_id,
+                            "session_id": node_session_id,
+                            "topic_id": node_topic_id,
+                            "stage": node_stage,
+                            "answer_spec_id": node_spec_id,
+                        },
+                    ))
         # update 一定有 base_spec，verify 一定有 update_spec
-        spec_id_set = {s.answer_spec_id for s in specs}
         for spec in specs:
             if isinstance(spec, MemoryUpdateAnswerSpec):
                 if spec.base_spec_id and spec.base_spec_id not in spec_id_set:

@@ -118,6 +118,12 @@ CLI --schedule-layout > miletalk/configs/pipeline.py 中的默认值
 - `test`
 - `production`
 
+建议这样理解：
+
+- `smoke`：3 天游程的快速反馈档，优先覆盖 `preference` / `procedural` / `reasoning` 的 build + audit 主链路；默认不追求 memory / navigation / avoidance 的 coverage-complete。
+- `test`：比 `smoke` 更广的功能验证档，适合需要更多 session 和 case 分布时使用。
+- `production`：正式评测档，保留完整规模。
+
 #### 构建 workload 的关键字段
 
 | 字段 | 作用 |
@@ -344,6 +350,8 @@ python scripts/run_eval.py benchmark-generate-profiles --count 10
 ```bash
 python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile smoke --audit
 ```
+
+如果这次改动需要更广的 case 分布，而不是更短反馈，把 `--profile smoke` 换成 `--profile test` 或 `--profile production`。
 
 ### 8.6 回放 benchmark workload
 

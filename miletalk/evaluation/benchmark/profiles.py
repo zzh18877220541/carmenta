@@ -24,6 +24,7 @@ _registry: Optional["ProfileRegistry"] = None
 _ELECTRIC_KEYWORDS = [
     "特斯拉", "蔚来", "小鹏", "比亚迪EV", "比亚迪 汉EV", "汉EV",
     "Model", "ET", "ES", "EQ", "极氪", "智界", "阿维塔", "仰望", "理想 mega",
+    "比亚迪海豹", "海豹", "Seal",
 ]
 _PHEV_KEYWORDS = ["增程", "问界", "理想l", "理想 l", "赛力斯", "插混", "PHEV", "HEV", "混动"]
 _FUEL_KEYWORDS = []  # 剩余都视作燃油
