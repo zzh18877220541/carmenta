@@ -12,18 +12,25 @@ from miletalk.core.answer_store import (
     SourcedText,
 )
 from miletalk.evaluation.testchain.resolver import (
+    clear_schedule_test_bindings_registry,
+    clear_test_chains_registry,
     determine_trigger_type,
     is_trigger_stage,
     resolve_ground_truth_for_user,
+    set_schedule_test_bindings,
+    set_test_chains_registry,
 )
 from miletalk.core.models import (
     PreferenceTopic,
     Scenario,
     Script,
+    SessionTestBinding,
     Stage,
     StandardSchedule,
     ScheduleType,
+    TestSessionRole,
 )
+from miletalk.core.testchain_types import TestCaseType, TestChain, TestNode
 
 
 def _sourced_text(text: str, session_id: int, turn_id: int = 1) -> SourcedText:
@@ -60,6 +67,31 @@ def _memory_update_answer(
         action="replace",
         session_id=session_id,
         created_at=datetime(2025, 1, 1, 8, 0, 0),
+    )
+
+
+def _register_update_recall_case(schedule, topic_id: str, *, test_id: str = "tc_pref:post_update_recall"):
+    clear_schedule_test_bindings_registry()
+    clear_test_chains_registry()
+    set_test_chains_registry([
+        TestChain(
+            test_id=test_id,
+            case_type=TestCaseType.PREFERENCE_UPDATE,
+            nodes=[TestNode(session_id=1, topic_id=topic_id, stage="recall")],
+        )
+    ])
+    set_schedule_test_bindings(
+        schedule.id,
+        [
+            SessionTestBinding(
+                test_id=test_id,
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id=topic_id,
+                payload_kind="preference",
+                lifecycle_stage="recall",
+            )
+        ],
     )
 
 
@@ -152,24 +184,26 @@ def test_user_ground_truth_summary_prefers_updated_value_for_recall_topics(tmp_p
     assert "以前默认拿铁" not in summary
 
 
-def test_user_ground_truth_summary_supports_topic_level_update_verify(tmp_path):
+def test_user_ground_truth_summary_supports_post_update_recall(tmp_path):
     store = AnswerStore(tmp_path / "answers")
     store.save_preference_answer(_preference_answer("pref_setup_coffee", "以前默认拿铁", session_id=1))
     store.save_memory_update_answer(
         _memory_update_answer("update-1", "pref_setup_coffee", "以前默认拿铁", "现在默认美式", session_id=4)
     )
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_commute_to_work", name="早高峰通勤", interval=30),
+    )
+    _register_update_recall_case(sched, "pref_setup_coffee")
     script = Script(
-        schedule=StandardSchedule(
-            scenario=Scenario(id="scene_commute_to_work", name="早高峰通勤", interval=30),
-        ),
+        schedule=sched,
         topics=[
             PreferenceTopic(
-                id="pref_setup_coffee_verify",
-                name="咖啡偏好验证",
-                description="验证咖啡偏好",
+                id="pref_setup_coffee",
+                name="咖啡偏好",
+                description="记录咖啡偏好",
             )
         ],
-        stages=[Stage(description="memory_update_verify: 按现在偏好推荐")],
+        stages=[Stage(description="preference_recall: 按现在偏好推荐")],
     )
 
     summary = resolve_ground_truth_for_user(store, script)
@@ -179,23 +213,57 @@ def test_user_ground_truth_summary_supports_topic_level_update_verify(tmp_path):
     assert "现在默认美式" in summary
 
 
-def test_memory_update_verify_stage_is_treated_as_trigger():
+def test_post_update_recall_stage_is_treated_as_trigger():
+    binding = SessionTestBinding(
+        test_id="tc_pref:post_update_recall",
+        role=TestSessionRole.TRIGGER,
+        is_primary=True,
+        topic_id="pref_setup_coffee",
+        payload_kind="preference",
+        lifecycle_stage="recall",
+    )
+    clear_test_chains_registry()
+    set_test_chains_registry([
+        TestChain(
+            test_id="tc_pref:post_update_recall",
+            case_type=TestCaseType.PREFERENCE_UPDATE,
+            nodes=[TestNode(session_id=1, topic_id="pref_setup_coffee", stage="recall")],
+        )
+    ])
     assert is_trigger_stage(
-        stage_desc="memory_update_verify: 按现在偏好推荐",
+        stage_desc="preference_recall: 按现在偏好推荐",
         scenario_id="scene_commute_to_work",
-        script_topics=["pref_setup_coffee_verify"],
+        script_topics=["pref_setup_coffee"],
         schedule_type=ScheduleType.STANDARD,
+        primary_binding=binding,
     ) is True
 
 
 def test_determine_trigger_type_for_memory_update():
+    binding = SessionTestBinding(
+        test_id="tc_pref:post_update_recall",
+        role=TestSessionRole.TRIGGER,
+        is_primary=True,
+        topic_id="pref_setup_coffee",
+        payload_kind="preference",
+        lifecycle_stage="recall",
+    )
+    clear_test_chains_registry()
+    set_test_chains_registry([
+        TestChain(
+            test_id="tc_pref:post_update_recall",
+            case_type=TestCaseType.PREFERENCE_UPDATE,
+            nodes=[TestNode(session_id=1, topic_id="pref_setup_coffee", stage="recall")],
+        )
+    ])
     assert determine_trigger_type(
         "memory_update: 用户改了偏好",
         "scene_commute_to_work",
         ScheduleType.STANDARD,
     ) == "memory_update"
     assert determine_trigger_type(
-        "memory_update_verify: 按新偏好推荐",
+        "preference_recall: 按现在偏好推荐",
         "scene_commute_to_work",
         ScheduleType.STANDARD,
-    ) == "memory_update_verify"
+        primary_binding=binding,
+    ) == "memory_update"

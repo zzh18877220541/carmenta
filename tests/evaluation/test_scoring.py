@@ -27,7 +27,13 @@ from miletalk.core.models import (
     StandardSchedule, MemorySchedule, ScheduleType,
     SessionTestBinding, TestSessionRole,
 )
-from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+from miletalk.core.testchain_types import TestCaseType, TestChain, TestNode
+from miletalk.evaluation.testchain.resolver import (
+    clear_schedule_test_bindings_registry,
+    clear_test_chains_registry,
+    set_schedule_test_bindings,
+    set_test_chains_registry,
+)
 from miletalk.evaluation.scoring import (
     Capability, ALL_CAPABILITIES, CAPABILITY_NAMES,
     ScoreableCase, CaseScore, CapabilityResult, ScoringReport,
@@ -121,6 +127,31 @@ def _make_review_result(
     }
 
 
+def _register_update_recall_case(schedule, topic_id: str, *, test_id: str = "tc_pref:post_update_recall"):
+    clear_schedule_test_bindings_registry()
+    clear_test_chains_registry()
+    set_test_chains_registry([
+        TestChain(
+            test_id=test_id,
+            case_type=TestCaseType.PREFERENCE_UPDATE,
+            nodes=[TestNode(session_id=4, topic_id=topic_id, stage="recall")],
+        )
+    ])
+    set_schedule_test_bindings(
+        schedule.id,
+        [
+            SessionTestBinding(
+                test_id=test_id,
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id=topic_id,
+                payload_kind="preference",
+                lifecycle_stage="recall",
+            )
+        ],
+    )
+
+
 # ============================================================
 # Test: Scenario metadata loading
 # ============================================================
@@ -202,15 +233,16 @@ class TestDerivedScoringContext:
         assert case.primary_capability == "C1"
         assert "preference" in case.content_tags
 
-    def test_preference_verify_gets_c3(self):
+    def test_preference_post_update_recall_gets_c3(self):
         script = _make_script(
-            topics=["pref_setup_coffee_verify"],
-            stages=[Stage(description="memory_update_verify: 按现在偏好推荐")],
+            topics=["pref_setup_coffee"],
+            stages=[Stage(description="preference_recall: 按现在偏好推荐")],
         )
+        _register_update_recall_case(script.schedule, "pref_setup_coffee")
         case = MileTalkScorer().build_scoreable_case(4, script, None)
         assert case is not None
         assert case.primary_capability == "C3"
-        assert case.verify_mode is not None
+        assert case.verify_mode == "u1"
 
     def test_procedural_recall_gets_c5(self):
         script = _make_script(

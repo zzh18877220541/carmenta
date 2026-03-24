@@ -1742,7 +1742,7 @@ class ScriptScheduleFactory:
         流程：
         1. 从偏好推理组中随机选择一个 reasoning_group
         2. 随机选取 N 个子偏好（N >= 2）
-        3. 为每个子偏好创建 StandardSchedule（子偏好作为 preference: topic 植入）
+        3. 为每个子偏好创建 StandardSchedule（子偏好作为 preference_setup: topic 植入）
         4. 创建 StandardSchedule 触发会话（reasoning binding + case_payload）
         5. 入队：SubPref_1 → SubPref_2 → ... → ReasoningTrigger
         

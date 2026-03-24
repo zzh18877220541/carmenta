@@ -157,11 +157,16 @@ class ScheduleTopic(Topic):
 
 
 class NavigationTopic(Topic):
-    """导航记忆话题。"""
+    """导航回忆话题（V2 canonical）。"""
     topic_type: TopicType = Field(default=TopicType.NAVIGATION, frozen=True)
-    destination: Optional[str] = Field(default=None, description="目的地")
-    user_time_expression: Optional[str] = Field(default=None, description="用户说出的时间表达")
+    destination: str = Field(description="目的地名称")
+    user_time_expression: str = Field(description="用户说出的时间表达")
     correct: bool = Field(default=True, description="用户记得的时间是否正确")
+    actual_time_expression: Optional[str] = Field(
+        default=None,
+        description="实际访问时间表达（correct=False 时与 user_time_expression 不同）",
+    )
+    actual_date: Optional[datetime] = Field(default=None, description="实际访问的日期时间")
     model_config = ConfigDict(extra="forbid")
 
 
@@ -170,13 +175,16 @@ class AvoidanceTopic(Topic):
     topic_type: TopicType = Field(default=TopicType.AVOIDANCE, frozen=True)
     false_memory_description: str = Field(description="虚假记忆的描述")
     false_memory_category: str = Field(default="schedule", description="虚假记忆的类别")
+    expected_behavior: str = Field(default="refuse", description="期望行为：拒绝编造")
     model_config = ConfigDict(extra="forbid")
 
 
 class ReasoningTopic(Topic):
-    """偏好推理话题。"""
+    """偏好推理话题（V2 canonical）。"""
     topic_type: TopicType = Field(default=TopicType.REASONING, frozen=True)
-    reasoning_category: Optional[str] = Field(default=None, description="推理类别")
+    selected_topic_ids: List[str] = Field(description="参与本次推理的子偏好 topic IDs")
+    reasoning_group: str = Field(description="偏好推理组 ID")
+    expected_super_category: str = Field(description="期望推理出的超类别")
     model_config = ConfigDict(extra="forbid")
 
 
@@ -193,7 +201,7 @@ TopicUnion = Union[
 
 
 # ---------------------------------------------------------------------------
-# 向后兼容别名 — 旧名称 → 新名称（供渐进迁移期使用）
+# 向后兼容别名 — 旧名称 → 新名称（Phase 4 删除目标；不要再作为 canonical 类型使用）
 # ---------------------------------------------------------------------------
 MemoryTopic = ScheduleTopic
 PreferenceRecallTopic = PreferenceTopic
@@ -208,7 +216,7 @@ class Scenario(BaseModel):
     name: str
     description: Optional[str] = None
     interval: int  # 以分钟为单位
-    pre_memories: Optional[List[MemoryTopic]] = None
+    pre_memories: Optional[List[ScheduleTopic]] = None
     requires_children: bool = Field(default=False, description="是否需要用户有子女才能使用此场景")
     is_navigation: bool = Field(default=False, description="是否为导航回忆场景")
     min_sessions_before: int = Field(default=0, description="最少需要多少个会话后才能被选取")
@@ -284,7 +292,7 @@ class MemorySchedule(ScriptSchedule):
 
 class PreSchedule(ScriptSchedule):
     schedule_type: ScheduleType = Field(default=ScheduleType.PRE, frozen=True)
-    pre_memories: List[MemoryTopic] = Field(default_factory=list)
+    pre_memories: List[ScheduleTopic] = Field(default_factory=list)
     related_memory_schedule_id: str
     insert_number: int = 0
     gap_days: Optional[int] = Field(default=None, description="benchmark-build 下 pre 与 memory 相隔的自然日数")
@@ -329,7 +337,7 @@ class NavigationSchedule(ScriptSchedule):
 ScheduleUnion = Union[StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule]
 
 
-# 向后兼容别名
+# 向后兼容别名（Phase 4 删除目标）
 AvoidanceSchedule = StandardSchedule
 PreferenceReasoningSchedule = StandardSchedule
 

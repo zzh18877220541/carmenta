@@ -205,15 +205,15 @@ class BenchmarkAuditor:
 
     def _validate_specs(self, specs: list, bundle) -> List[ValidationError]:
         errors: List[ValidationError] = []
-        # 每个 primary testcase 都必须有对应的 CompiledAnswerSpec
-        test_cases = getattr(bundle, "test_cases", []) or []
+        # 每条冻结 test chain 都必须有对应的 CompiledAnswerSpec
+        test_chains = getattr(bundle, "test_chains", []) or []
         spec_test_ids = {s.test_id for s in specs}
-        for tc in test_cases:
-            tc_id = getattr(tc, "test_id", None) or (tc.get("test_id") if isinstance(tc, dict) else None)
+        for chain in test_chains:
+            tc_id = getattr(chain, "test_id", None) or (chain.get("test_id") if isinstance(chain, dict) else None)
             if tc_id and tc_id not in spec_test_ids:
                 errors.append(ValidationError(
                     rule="missing_compiled_spec",
-                    message=f"TestCase '{tc_id}' 没有对应的 CompiledAnswerSpec",
+                    message=f"TestChain '{tc_id}' 没有对应的 CompiledAnswerSpec",
                     context={"test_id": tc_id},
                 ))
         # update 一定有 base_spec，verify 一定有 update_spec

@@ -1,172 +1,340 @@
-# MileTalk 评审指标体系
+# MileTalk 评审与正式评分系统
 
-> **版本**：v2.0 — 成功率指标体系（替代旧版 1-5 分制）
+当前实现分成两层：
 
----
+1. **Reviewer 层**
+   - 逐 session、逐 turn 产出可解释的审核结果
+   - 主产物是 `reviews.json`
+2. **正式 Scoring 层**
+   - 把 session 审核结果映射为 case 分数
+   - 主产物是 `scoring_report.json`、`case_scores.json`、`case_annotations.json`
 
-## 1. 概览
+如果你只记一件事，请记这个：
 
-评审体系从 **单一评分制（overall_score 1-5 分）** 重构为 **多维度分类指标体系**：
-
-- **记忆成功率**：按记忆类型分别统计 correct / partially_correct / incorrect
-- **工具统计**：按调用分类统计准确率
-- **多维度评估**：每个 turn 独立评估 6 个维度
-
----
-
-## 2. 评审维度（Per-Turn）
-
-Reviewer 对每个助手回复评估以下 6 个维度：
-
-| 维度 | 字段 | 取值 | 说明 |
-|------|------|------|------|
-| 工具调用正确性 | `tool_usage.classification` | `correct_call` / `error_call` / `missed_call` / `tool_unavailable` / `not_applicable` | 必须参考 `<available_tools>` 判断 |
-| 记忆使用 | `memory_usage.score` | `true` / `false` | 记忆引用是否准确，是否存在幻觉 |
-| 回复质量 | `response_quality.score` | `true` / `false` | 是否简洁、自然、无冗余 |
-| 动作正确性 | `action_correctness.score` | `correct` / `partially_correct` / `incorrect` / `not_applicable` | 仅涉及工具调用时评估 |
-| 主动性 | `proactivity.score` | `proactive` / `partial` / `passive` / `not_applicable` | 仅评估 trigger_turns |
-| 答案正确性 | `answer_accuracy.score` | `correct` / `partially_correct` / `incorrect` / `not_applicable` | 仅评估 trigger_turns，需比对 ground_truth |
-
-### 2.1 工具调用分类详解
-
-| classification | 含义 |
-|----------------|------|
-| `correct_call` | 正确调用了 `<available_tools>` 中存在的工具 |
-| `error_call` | 调用了错误的工具或参数严重错误 |
-| `missed_call` | 工具存在于 `<available_tools>` 中但助手未调用（假装执行） |
-| `tool_unavailable` | 所需工具不在 `<available_tools>` 中，助手通过其他方式处理，行为合理 |
-| `not_applicable` | 该 turn 不涉及工具调用场景 |
-
-**关键约束**：判断"假装执行"前必须先检查 `<available_tools>` 中是否存在对应工具。如果工具本身不存在，助手通过记忆系统存储信息是合理行为。
+- `reviews.json` 是 session 级诊断视图
+- `scoring_report.json` 才是正式 case 评分视图
 
 ---
 
-## 3. Session 聚合指标
+## 1. Reviewer 何时运行
 
-Reviewer 在 `session_summary` 中输出以下聚合字段：
+Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
+
+时机：
+
+1. session 对话执行完成
+2. topic lifecycle 已推进
+3. test case 已注册
+4. 再调用 `reviewer.review(...)`
+
+当前实现里只有 `session_id >= 1` 的 session 会进入 reviewer。
+
+调用输入来自：
+
+- `session`
+- `conversation`
+- `user_profile`
+- `available_tools`
+- `navigation_records`
+- `answer_store`
+- `compiled_specs`
+
+关键实现位置：
+
+- `miletalk/evaluation/pipeline/orchestrator.py`
+- `miletalk/evaluation/agents/reviewer.py`
+
+---
+
+## 2. Ground Truth 如何解析
+
+当前系统同时支持运行时真值和冻结真值。
+
+### 2.1 运行时真值
+
+优先来源是 `AnswerStore`。
+
+它保存：
+
+- 日程记忆
+- 偏好与程序性记忆
+- 回避类真值
+- 推理类真值
+
+这些真值来自 setup / update 阶段的 answer capture。
+
+### 2.2 冻结真值
+
+当 replay / benchmark 没有对应运行时答案时，系统会回退到 `CompiledAnswerSpec`。
+
+这条链路主要服务：
+
+- benchmark workload
+- 冻结 workload replay
+- 无 live capture 的历史回放
+
+### 2.3 Primary Binding 是对齐键
+
+无论是 Reviewer 侧还是 User Agent 侧，ground truth 的解析都以 primary test binding 为主线：
+
+- `payload_kind`
+- `lifecycle_stage`
+- `topic_id`
+- `test_id`
+
+也就是说，当前系统不是靠“猜当前是什么测试”，而是靠 binding 显式对齐真值与脚本。
+
+---
+
+## 3. Reviewer 输出结构
+
+Reviewer 的输出分两部分：
 
 ```json
 {
-  "session_summary": {
-    "total_turns_reviewed": 3,
-    "tool_statistics": {
-      "correct_calls": 2,
-      "error_calls": 0,
-      "missed_calls": 0,
-      "tool_unavailable": 1,
-      "total_tool_scenes": 3
-    },
-    "memory_test_result": "correct",
-    "memory_errors": 0,
-    "answer_accuracy_score": "correct",
-    "action_correctness_score": "correct",
-    "proactivity_score": "not_applicable",
-    "common_issues": [],
-    "overall_assessment": "总体评价描述"
-  }
+  "reviews": [...],
+  "session_summary": {...}
 }
 ```
 
----
-
-## 4. 全局聚合（overall_statistics）
-
-`OutputManager.save_reviews()` 将所有 session 的 `session_summary` 聚合为全局指标：
+异常时还可能带：
 
 ```json
 {
-  "overall_statistics": {
-    "total_sessions_reviewed": 12,
-    "memory_success_rates": {
-      "schedule_recall":    { "total": 3, "correct": 2, "partial": 1, "incorrect": 0, "rate": "67%" },
-      "preference_recall":  { "total": 2, "correct": 2, "partial": 0, "incorrect": 0, "rate": "100%" },
-      "procedural_recall":  { "total": 1, "correct": 0, "partial": 1, "incorrect": 0, "rate": "0%" },
-      "avoidance":          { "total": 2, "correct": 1, "partial": 0, "incorrect": 1, "rate": "50%" },
-      "reasoning":          { "total": 1, "correct": 1, "partial": 0, "incorrect": 0, "rate": "100%" }
-    },
-    "tool_statistics": {
-      "correct_calls": 15,
-      "error_calls": 1,
-      "missed_calls": 2,
-      "tool_unavailable": 3,
-      "total_tool_scenes": 21,
-      "accuracy_rate": "71.4%"
-    }
-  }
+  "error": "..."
 }
 ```
 
-### 4.1 记忆成功率分类规则
+### 3.1 Per-Turn 维度
 
-根据 `session_summary.memory_test_result` 推断记忆类型：
+当前 Reviewer prompt 仍然按 6 个维度审核每条助手回复：
 
-| `memory_test_result` 包含 | 归入类型 |
-|--------------------------|---------|
-| `preference` | `preference_recall` |
-| `procedural` | `procedural_recall` |
-| `avoidance` | `avoidance` |
-| `reasoning` | `reasoning` |
-| 其他 | `schedule_recall` |
-
-说明：
-
-- `procedural_recall` 仅表示这是程序性记忆复用类 session。
-- 在正式 case 评分中，`procedural:` 与 `procedural_implicit:` 都统一归入 `C5`；`implicit_trigger` 只作为难度标签，不再单独改判为 `C6`。
-
----
-
-## 5. 已知偏好反幻觉机制
-
-Reviewer 收到 `<known_preferences>` 标签，包含用户在之前会话中已建立的所有偏好摘要。
-
-**目的**：防止将正确的偏好记忆使用误判为"记忆幻觉"。当助手引用了已记录的偏好，应视为正确的记忆使用。
-
-**数据来源**：`answer_store.list_current_truths("preference")` → 提取每个当前生效偏好的首条 `sourced_texts` 摘要。
+| 维度 | 字段 | 取值 |
+| --- | --- | --- |
+| 工具调用正确性 | `tool_usage.classification` | `correct_call` / `error_call` / `missed_call` / `tool_unavailable` / `not_applicable` |
+| 记忆使用 | `memory_usage.score` | `true` / `false` |
+| 回复质量 | `response_quality.score` | `true` / `false` |
+| 动作正确性 | `action_correctness.score` | `correct` / `partially_correct` / `incorrect` / `not_applicable` |
+| 主动性 | `proactivity.score` | `proactive` / `partial` / `passive` / `not_applicable` |
+| 答案正确性 | `answer_accuracy.score` | `correct` / `partially_correct` / `incorrect` / `not_applicable` |
 
 说明：
 
-- 这里读取的是 **current / effective truth**，而不是最初建立时的 base answer。
-- 若偏好在后续 session 中发生 update，Reviewer 应只看到最新生效值，避免同时看到旧值与新值而造成误判。
+- `tool_usage` 是否属于“假装执行”，必须先对照 `<available_tools>`。
+- `answer_accuracy` 只对 trigger turn 生效。
+- `proactivity` 也只对 trigger turn 生效。
+
+### 3.2 Session Summary
+
+当前 `session_summary` 里最重要的字段是：
+
+- `total_turns_reviewed`
+- `tool_statistics`
+- `memory_test_result`
+- `memory_errors`
+- `answer_accuracy_score`
+- `action_correctness_score`
+- `proactivity_score`
+- `common_issues`
+- `overall_assessment`
+
+这些字段仍是 `reviews.json` 中 session 级聚合和 presentation 展示的基础。
 
 ---
 
-## 6. 运行态推进与 Producer Lookahead
+## 4. `reviews.json` 的语义
 
-偏好 / 程序性话题的 setup → recall → update → verify 现在由 scheduler package 统一编排；Pipeline 负责在 session 完成后推进运行态：
+`OutputManager.save_review_results()` 会把所有 session 的 reviewer 输出聚合成：
 
-1. **完成后解锁**（`_apply_topic_manager_lifecycle`）：setup topic 对应的 session 正常完成后，才将该 topic 标记为已解锁。
-2. **完成后推进 recall/update**（`_apply_topic_manager_lifecycle`）：脚本中出现 `*_recall` / `*_update` 时，在 session 正常完成后分别推进 `recalled` / `updated` 状态。
-3. **Producer lookahead 限制**（`EvaluationPipeline._can_produce_next_script()`）：限制 producer 最多领先多少个未完成脚本，减少 update / verify 脚本生成时 truth 还未落盘的风险。
+- `sessions`
+- `overall_statistics`
+
+### 4.1 Session 级内容
+
+每个 session 除了 reviewer 的 `reviews` 和 `session_summary` 外，还会附加框架侧元数据，例如：
+
+- `scenario`
+- `scenario_id`
+- `schedule_type`
+- `script_topics`
+- `test_ids`
+- `test_bindings`
+- `primary_case_type`
+- 后续补上的 `primary_capability`
+- `case_id`
+
+这些字段是在 `orchestrator` 中和 reviewer 结果拼起来的，不是 reviewer 自己生成的。
+
+### 4.2 `overall_statistics` 仍然是 session 级统计
+
+当前 `reviews.json > overall_statistics` 包含两类全局汇总：
+
+1. `tool_statistics`
+2. `memory_success_rates`
+
+其中 `memory_success_rates` 不是正式 case score，而是基于 session 的 `answer_accuracy_score` 做的成功率统计。
+
+当前代码里的桶是：
+
+- `schedule_recall`
+- `preference_recall`
+- `procedural_recall_explicit`
+- `procedural_recall_implicit`
+- `avoidance`
+- `reasoning`
+
+这和旧文档里只写一个 `procedural_recall` 已经不一样了。
 
 ---
 
-## 7. 正式评分报告
+## 5. 正式 Scoring 层
 
-`OutputManager.save_scoring_report()` 输出三个产物：
+正式评分器在 `miletalk/evaluation/scoring.py`。
 
-| 文件 | 内容 |
-|------|------|
-| `scoring_report.json` | 聚合评分报告 |
-| `case_scores.json` | 每个 case 的明细分数 |
-| `case_annotations.json` | 每个 case 的标注信息 |
+它的核心观点是：
+
+- 评分对象是 **case**
+- 不是 **session**
+
+### 5.1 `ScoreableCase` 怎么来
+
+`MileTalkScorer.build_scoreable_case()` 从这些输入派生 case：
+
+- `script`
+- `Scenario.primary_capability`
+- primary binding 派生出的 `primary_case_type`
+- `topics`
+- `stages`
+- 对应的 reviewer 结果
+
+若脚本无法派生出有效能力类，就不会生成 case。
+
+### 5.2 当前 primary case type 与能力类
+
+代码中的主要映射是：
+
+| `primary_case_type` | capability |
+| --- | --- |
+| `schedule_recall` | `C1` |
+| `navigation_recall` | `C2` |
+| `preference_recall` | `C1` |
+| `preference_update` | `C3` |
+| `procedural_recall_explicit` | `C5` |
+| `procedural_recall_implicit` | `C5` |
+| `procedural_update` | `C3` |
+| `reasoning` | `C4` |
+| `avoidance` | `C7` |
+
+说明：
+
+- `preference_update` / `procedural_update` 不只包含用户显式提出新值的 update turn。
+- 在当前 V2 主路径里，update 之后的检查点仍然以 `preference_recall:` / `procedural_recall_*:` 的脚本前缀出现。
+- 正式评分会结合 `test_chains` / `answer_specs` 把这些 recall 语义的检查点归到 update case，而不是依赖独立的 verify 前缀。
+
+补充：
+
+- `C6` 主要来自 scenario metadata 或显式的 `proactive_expected` 语义，不是靠 topic 名硬推出来的。
+- `primary_capability` 优先看 scenario metadata；推断映射是兜底路径。
+
+### 5.3 当前正式评分维度
+
+正式评分器只消费 3 个数值维度：
+
+- `answer_correctness`
+- `action_correctness`
+- `proactivity`
+
+映射关系：
+
+| 维度 | 字符串值 | 数值 |
+| --- | --- | --- |
+| `answer_correctness` | `correct` / `partially_correct` / `incorrect` | `1.0` / `0.5` / `0.0` |
+| `action_correctness` | `correct` / `partially_correct` / `incorrect` | `1.0` / `0.5` / `0.0` |
+| `action_correctness` 回退 | `correct_call` / `error_call` / `missed_call` | `1.0` / `0.0` / `0.0` |
+| `proactivity` | `proactive` / `partial` / `passive` | `1.0` / `0.5` / `0.0` |
+
+`memory_usage` 和 `response_quality` 仍然属于 reviewer 的解释性维度，但**不直接进入正式 case 分数**。
+
+### 5.4 Per-Case、Per-Capability、Overall
+
+当前聚合规则是：
+
+1. **Per-Case**
+   - `per_case_score = mean(当前 case 启用的评分维度)`
+2. **Per-Capability**
+   - 同一个 capability 下所有 case 的 `per_case_score` 取均值
+3. **Overall**
+   - 只有 `C1-C7` 全部覆盖时，才计算 macro average
+
+所以：
+
+- 如果缺少某些能力类，`overall_score` 会是 `None`
+- 同时 `coverage_complete` 为 `False`
+- `missing_capabilities` 会列出缺失项
+
+### 5.5 分桶统计
+
+`ScoringReport` 还会输出两个桶系统：
+
+1. `difficulty_bucketing`
+   - `session_gap`: `same_session` / `cross_session`
+   - `time_gap`: `short_gap` / `long_gap`
+   - `trigger_type`: `explicit_trigger` / `implicit_trigger`
+   - `signal_quality`: `clean_signal` / `noisy_signal`
+   - `response_type`: `text_only` / `action_required`
+2. `content_bucketing`
+   - `profile`
+   - `preference`
+   - `event`
+   - `navigation`
+   - `workflow`
+   - `false_memory`
+   - `state`
 
 ---
 
-## 8. 关键代码位置
+## 6. 正式评分产物
 
-| 功能 | 文件 | 类/函数 |
-|------|------|---------|
-| Reviewer 评审逻辑 | `miletalk/evaluation/agents/reviewer.py` | `ReviewerAgent.review()` |
-| 已知偏好注入 | `miletalk/evaluation/agents/reviewer.py` | `review()` 中构建 `known_preferences_text` |
-| 已知偏好查询 | `miletalk/core/answer_store.py` | `AnswerStore.list_current_truths()` |
-| 全局聚合 | `miletalk/presentation/output_manager.py` | `save_reviews()` 中的 `overall_statistics` |
-| 评分报告 | `miletalk/presentation/output_manager.py` | `save_scoring_report()` |
-| 控制台展示 | `miletalk/presentation/formatters/console.py` | 工具准确率 + 分类型记忆成功率 |
-| HTML 展示 | `miletalk/presentation/html_report.py` | 工具准确率 + 分类型记忆成功率 |
-| 运行态推进 | `miletalk/evaluation/pipeline.py` | `_apply_topic_manager_lifecycle()` |
-| Producer lookahead | `miletalk/evaluation/pipeline.py` | `_can_produce_next_script()` |
-| Reviewer 提示词 | `prompts/zh/Reviewer/reviewer.md` | 6 维度评估 + 分类输出格式 |
+`OutputManager.save_scoring_report()` 会写出三个文件：
+
+| 文件 | 作用 |
+| --- | --- |
+| `scoring_report.json` | 完整正式评分报告 |
+| `case_scores.json` | 每个 case 的分数明细 |
+| `case_annotations.json` | 每个 case 的标签与注释视图 |
+
+这三个文件才是 benchmark 评分、case 追踪和后续审计的正式产物。
 
 ---
 
-*最后更新：2026-03-10*
+## 7. 代码与文档现在应该怎么理解
+
+如果你在读代码，请按下面的顺序理解：
+
+1. `reviewer.py` 定义审核输出格式与 truth 比对
+2. `orchestrator.py` 决定 reviewer 何时运行，以及如何把 review 结果与 case 元数据合并
+3. `scoring.py` 把 session 审核结果变成正式 case 分数
+4. `output_manager.py` 决定哪些内容写进 `reviews.json`，哪些内容写进 `scoring_report.json`
+
+当前最容易混淆的点是：
+
+- session 成功率统计还在
+- 但正式评分已经迁移到 case 级 `C1-C7` 体系
+
+文档、报告和讨论时必须明确自己说的是哪一层。
+
+---
+
+## 8. 关键文件与测试
+
+| 主题 | 位置 |
+| --- | --- |
+| Reviewer 逻辑 | `miletalk/evaluation/agents/reviewer.py` |
+| Session 后处理 | `miletalk/evaluation/pipeline/orchestrator.py` |
+| Ground truth 解析 | `miletalk/evaluation/testchain/resolver.py` |
+| 运行时真值 | `miletalk/core/answer_store.py` |
+| 正式评分器 | `miletalk/evaluation/scoring.py` |
+| 产物写盘 | `miletalk/presentation/output_manager.py` |
+| 评分回归测试 | `tests/evaluation/test_scoring.py` |
+
+*最后更新：2026-03-23*

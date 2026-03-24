@@ -170,3 +170,51 @@ class TestBenchmarkGenerateProfilesCommand:
         assert genders, "diversity_hint 里应包含性别约束"
         assert cities, "diversity_hint 里应包含城市约束"
         assert len(set(cities)) > 1, "3 个 profile 的城市约束应该不同"
+
+
+class TestBuildWorkloadThreeStage:
+    def test_build_path_creates_prompt_callback_factory_by_default(self, tmp_path, monkeypatch):
+        run_eval = _load_run_eval_module()
+
+        import miletalk.configs as cfg
+        import miletalk.evaluation.workload_builder as workload_builder_mod
+        from miletalk.presentation.output_manager import PromptLoggingCallbackFactory
+
+        monkeypatch.setattr(run_eval, "_load_user_profile", lambda benchmark_profile_id=None: object())
+        monkeypatch.setattr(run_eval, "_init_profiling", lambda output_dir: None)
+
+        monkeypatch.setattr(cfg, "DAY_COUNT", 1, raising=False)
+        monkeypatch.setattr(cfg, "MEMORY_COUNT", 0, raising=False)
+        monkeypatch.setattr(cfg, "NAVIGATION_COUNT", 0, raising=False)
+        monkeypatch.setattr(cfg, "GAP_RANGE", (0, 1), raising=False)
+        monkeypatch.setattr(cfg, "SCHEDULE_LAYOUT", "weekday-template", raising=False)
+        monkeypatch.setattr(cfg, "MEMORY_GAP_DAY_RANGE", (0, 1), raising=False)
+        monkeypatch.setattr(cfg, "WORKDAY_OPTIONAL_RANGE", (0, 0), raising=False)
+        monkeypatch.setattr(cfg, "WEEKEND_OPTIONAL_RANGE", (0, 0), raising=False)
+        monkeypatch.setattr(cfg, "CALENDAR_ANCHOR_DATE", "2024-06-17", raising=False)
+        monkeypatch.setattr(cfg, "PREFERENCE_COUNT", 0, raising=False)
+        monkeypatch.setattr(cfg, "PROCEDURAL_COUNT", 0, raising=False)
+        monkeypatch.setattr(cfg, "AVOIDANCE_COUNT", 0, raising=False)
+        monkeypatch.setattr(cfg, "SECOND_ROUND_PREFERENCE", 0, raising=False)
+        monkeypatch.setattr(cfg, "SECOND_ROUND_PROCEDURAL", 0, raising=False)
+        monkeypatch.setattr(cfg, "TOPIC_COUNTS", {"general_count": 1, "tool_count": 1}, raising=False)
+        monkeypatch.setattr(cfg, "ENABLE_CONSOLE", False, raising=False)
+
+        captured = {}
+
+        def fake_build_workload(**kwargs):
+            captured.update(kwargs)
+            return object()
+
+        monkeypatch.setattr(workload_builder_mod, "build_workload", fake_build_workload)
+
+        class DummyOutputManager:
+            output_dir = tmp_path
+
+        run_eval._build_workload_three_stage(
+            output_manager=DummyOutputManager(),
+            benchmark_profile_id="p008",
+        )
+
+        assert isinstance(captured["callback_factory"], PromptLoggingCallbackFactory)
+        assert captured["callback_factory"].enabled is True

@@ -11,17 +11,17 @@ topics:
 
   - id: games
     name: 游戏
-    description: 主机/PC/手游推荐、通关体验与新作讨论
+    description: 主机/PC/手游话题、通关体验与新作讨论
     topic_type: general
 
   - id: music
     name: 音乐
-    description: 歌手与歌单分享、演唱会、驾驶场景歌单推荐
+    description: 音乐圈动态、演唱会见闻、车载歌单话题
     topic_type: general
 
   - id: movies
     name: 电影
-    description: 新片口碑、经典回顾、类型片安利与观后感
+    description: 新片口碑、经典回顾、类型片讨论与观后感
     topic_type: general
 
   - id: tv_series
@@ -31,12 +31,12 @@ topics:
 
   - id: anime
     name: 动漫
-    description: 新番推荐、名作回顾、角色与设定讨论
+    description: 新番动态、名作回顾、角色与设定讨论
     topic_type: general
 
   - id: books
     name: 图书
-    description: 小说与非虚构荐书、读书清单与金句分享
+    description: 小说与非虚构阅读话题、读书清单与金句讨论
     topic_type: general
 
   - id: tech_news
@@ -51,7 +51,7 @@ topics:
 
   - id: gadgets
     name: 数码与硬件
-    description: 手机、耳机、相机与配件选购体验
+    description: 手机、耳机、相机与配件使用聊天
     topic_type: general
 
   - id: cars_ev
@@ -66,7 +66,7 @@ topics:
 
   - id: food
     name: 美食
-    description: 餐厅安利、地方小吃、烹饪技巧与健康饮食
+    description: 地方小吃见闻、烹饪技巧与健康饮食话题
     topic_type: general
 
   - id: health_fitness
@@ -106,7 +106,7 @@ topics:
 
   - id: photography
     name: 摄影
-    description: 器材选择、构图与旅行拍照点分享
+    description: 器材话题、构图技巧与旅行拍照点讨论
     topic_type: general
 
   - id: pets
@@ -166,7 +166,7 @@ topics:
 
   - id: gardening
     name: 园艺
-    description: 阳台种植、花草养护与园艺工具分享
+    description: 阳台种植、花草养护与园艺工具聊天
     topic_type: general
 
   - id: culture_history
@@ -176,7 +176,7 @@ topics:
 
   - id: podcasts
     name: 播客
-    description: 通勤可听节目推荐、主播与选题讨论
+    description: 通勤播客话题、主播与选题讨论
     topic_type: general
 
   - id: productivity

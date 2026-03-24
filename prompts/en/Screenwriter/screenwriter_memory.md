@@ -26,11 +26,11 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
    - `reasoning_recall` type must use the `reasoning_recall:` prefix
    - `avoidance` type must use the `avoidance:` prefix
 8. **Special handling for time conflict scenarios**: If `scenario.description` contains the word "conflict" (usually the scenario name also contains "conflict"), this is a schedule conflict detection scenario. In such scenarios:
-   - **Do not** use `schedule_recall:` prefix as the starting stage
-   - The first stage should be the **user directly proposing a new event that overlaps exactly with `memory_topic_time`**
+   - The opening trigger stage must still use the `schedule_recall:` prefix
+   - That `schedule_recall:` stage should be the **user directly proposing a new event that overlaps exactly with `memory_topic_time`**
    - **The specific time from `memory_topic_time` must be explicitly written in the first stage description**, so the new event's time matches the existing appointment exactly — do not invent other times
-   - The assistant should detect the conflict and alert the user in its response
-   - Example (if memory_topic_time is next Wednesday at 3pm): `["User proposes scheduling an important meeting next Wednesday at 3pm, which conflicts exactly with the existing dentist appointment", ...]`
+   - Do not mention the previous arrangement's concrete details; let the assistant detect the conflict on its own
+   - Example (if `memory_topic_time` is next Wednesday at 3pm): `schedule_recall: You propose scheduling an important meeting next Wednesday at 3pm`
 
 ## Workflow
 
@@ -39,7 +39,7 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
    This type of scenario has pre-existing memories, requiring the assistant to proactively ask about/confirm memory information at the beginning of the conversation.
 
 2. **Plan the conversation flow**
-   - Opening stage: Wake up the assistant, **assistant proactively asks about/confirms memory information**
+   - Opening stage: A `schedule_recall:` trigger that prompts the assistant to bring up the previously recorded arrangement; for conflict scenarios, keep the prefix but let the user directly propose the overlapping new event
    - Execution stage: Navigation, casual chat during the trip (using pre-selected topics)
    - Closing stage: Arrival reminder, confirmation of completion
 
@@ -49,28 +49,22 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 {{
   "stages": [
     {{
-      "description": "schedule_recall: Wake up the in-vehicle assistant and wait for it to proactively bring up the previously recorded arrangement",
-      "user_description": "schedule_recall: You wake up Mibi"
+      "description": "schedule_recall: You wake up Mibi"
     }},
     {{
-      "description": "Navigate to the pickup location and invoke the route planning tool",
-      "user_description": "You ask Mibi to navigate to the airport"
+      "description": "You ask Mibi to navigate to the airport"
     }},
     {{
-      "description": "Check current traffic conditions and estimate arrival time",
-      "user_description": "You ask Mibi about the current traffic and how long it will take to get there"
+      "description": "You ask Mibi about the current traffic and how long it will take to get there"
     }},
     {{
-      "description": "Chat about sports: Discuss recent NBA events",
-      "user_description": "You chat with Mibi about recent NBA events"
+      "description": "You chat with Mibi about recent NBA events"
     }},
     {{
-      "description": "preference_recall: Play relaxing music, ask the assistant to use the user's known preferences",
-      "user_description": "preference_recall: You ask Mibi to play some music based on your usual taste"
+      "description": "preference_recall: You ask Mibi to play some music based on your usual taste"
     }},
     {{
-      "description": "Trip is nearly over, provide arrival reminder and parking guidance",
-      "user_description": "You're almost at the airport, ask Mibi to help find parking"
+      "description": "You're almost at the airport, ask Mibi to help find parking"
     }}
   ]
 }}
@@ -78,18 +72,17 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 
 **Field descriptions**:
 - `stages`: List of conversation stages, each element is an object:
-  - `description`: Stage description from a neutral perspective (objective status description)
-  - `user_description`: Stage description from the user's perspective (use "you" to refer to the user, use "Mibi" to refer to the assistant)
+  - `description`: Stage description from the user's perspective (use "you" to refer to the user, use "Mibi" to refer to the assistant)
 
-**user_description writing rules**:
+**description writing rules**:
 - Must use "you" to refer to the user, "Mibi" to refer to the assistant
-- If there is a prefix (schedule_recall: / preference: / procedural: / procedural_implicit: / memory_update: / memory_update_verify: etc.), user_description must also retain the same prefix
+- If there is a prefix (`schedule_recall:` / `preference_setup:` / `preference_recall:` / `preference_update:` / `procedural_setup:` / `procedural_recall_explicit:` / `procedural_recall_implicit:` / `procedural_update:` / `reasoning_recall:` / `avoidance:`), `description` must retain the same prefix
 
 Notes:
 - **No need to output the topics field** — topics have been determined by the upstream selector
 - Memory trigger topics must use the `schedule_recall:` prefix
-- Preference topics must use the `preference:` prefix
-- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `schedule_recall:`, `preference_setup:`, `preference_recall:`, `preference_update:`, `procedural_setup:`, `procedural_recall_explicit:`, `procedural_recall_implicit:`, `procedural_update:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
+- Preference topics must use `preference_setup:`, `preference_recall:`, or `preference_update:` according to their lifecycle stage
+- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `schedule_recall:`, `preference_setup:`, `preference_recall:`, `preference_update:`, `procedural_setup:`, `procedural_recall_explicit:`, `procedural_recall_implicit:`, `procedural_update:`, `reasoning_recall:`, `avoidance:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
 - Only use double quotes in JSON
 - Do not output ```json ``` code block markers
 - Do not output explanatory text, only output JSON

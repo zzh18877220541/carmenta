@@ -340,11 +340,16 @@ class SessionRunnerMixin:
             return
         if not _current_stage_str:
             return
+        first_stage_desc = ""
+        if ctx.script.stages:
+            first_stage = ctx.script.stages[0]
+            first_stage_desc = (first_stage.description or "").strip()
         if is_trigger_stage(
             stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
             script_topics=ctx.script.topics,
             schedule_type=ctx.schedule.schedule_type,
             primary_binding=get_primary_test_binding(ctx.script),
+            first_stage_desc=first_stage_desc,
         ):
             if (
                 _current_stage_str.strip().startswith(PROCEDURAL_RECALL_IMPLICIT_PREFIX)
@@ -379,6 +384,7 @@ class SessionRunnerMixin:
             if ground_truth_summary:
                 trigger_type = determine_trigger_type(
                     _current_stage_str, ctx.scenario_id_for_trigger, ctx.schedule.schedule_type,
+                    primary_binding=get_primary_test_binding(ctx.script),
                 )
                 ctx.confirmed_memories.append({
                     "trigger_type": trigger_type, "stage_description": _current_stage_str,
@@ -481,7 +487,7 @@ class SessionRunnerMixin:
         触发条件：
         1. 处于 workload replay 模式（self._workload_path 不为空）
         2. 当前 turn 是该阶段的第一轮（stage_start_turn_index == 当前 turns 数量）
-        3. 当前 stage 属于 setup 类型（preference:/procedural:/schedule_setup:）
+        3. 当前 stage 属于 setup 类型（preference_setup:/procedural_setup:/schedule_setup:）
         4. 存在对应的 CompiledAnswerSpec
         5. 该 spec 对应的 setup hint 尚未注入（避免同一 stage 重复注入）
 
@@ -575,8 +581,8 @@ class SessionRunnerMixin:
             
             stage_obj = ctx.script.stages[stage_index] if stage_index < len(ctx.script.stages) else None
             user_stage = current_stage
-            if stage_obj and stage_obj.user_description:
-                user_stage = stage_obj.user_description
+            if stage_obj and stage_obj.description:
+                user_stage = stage_obj.description
 
             # workload replay 模式：在 setup 阶段起点注入 canonical 答案提示到 confirmed_memories，
             # 确保用户 agent 说出与 CompiledAnswerSpec 一致的内容。

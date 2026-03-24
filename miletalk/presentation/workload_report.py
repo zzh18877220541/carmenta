@@ -232,15 +232,41 @@ def _render_spec_html_rows(spec: dict) -> str:
     return "\n".join(rows)
 
 
+def _chain_nodes(chain: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return list(chain.get("nodes") or [])
+
+
+def _chain_nodes_by_stage(chain: Dict[str, Any], *stages: str) -> List[Dict[str, Any]]:
+    wanted = set(stages)
+    return [node for node in _chain_nodes(chain) if node.get("stage") in wanted]
+
+
+def _chain_topic_ids(chain: Dict[str, Any]) -> List[str]:
+    seen: List[str] = []
+    for node in _chain_nodes(chain):
+        tid = node.get("topic_id")
+        if tid and tid not in seen:
+            seen.append(tid)
+    return seen
+
+
+def _chain_session_ids(chain: Dict[str, Any]) -> List[int]:
+    seen: List[int] = []
+    for node in _chain_nodes(chain):
+        sid = node.get("session_id")
+        if isinstance(sid, int) and sid not in seen:
+            seen.append(sid)
+    return seen
+
+
 def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -> str:
     meta = bundle_data.get("metadata", {})
     config = meta.get("config", {})
     profile = bundle_data.get("user_profile", {})
     scripts = bundle_data.get("scripts", [])
-    test_cases = bundle_data.get("test_cases", [])
+    test_chains = bundle_data.get("test_chains", [])
     nav_facts = bundle_data.get("navigation_facts", [])
     world_fixtures = bundle_data.get("world_fixtures", [])
-    answers = bundle_data.get("answers", {})
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     type_counts: Dict[str, int] = {}
@@ -255,8 +281,6 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
             cap_counts[cap] = cap_counts.get(cap, 0) + 1
 
     answer_specs = bundle_data.get("answer_specs", []) or []
-    answer_counts = {k: len(v) for k, v in answers.items() if isinstance(v, list)}
-    total_answers = sum(answer_counts.values())
     total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
     template_scripts = []
     day_groups: Dict[int, List[Dict[str, Any]]] = {}
@@ -332,11 +356,10 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
     stats = [
         (str(config.get("day_count", 0) or len(day_groups)), "Days"),
         (str(len(scripts)), "Scripts"),
-        (str(len(test_cases)), "Test Cases"),
+        (str(len(test_chains)), "Test Chains"),
         (str(len(answer_specs)), "Answer Specs"),
         (str(len(set(type_counts.keys()))), "Schedule 类型"),
         (str(len(cap_counts)), "能力维度"),
-        (str(total_answers), "Ground Truth (legacy)"),
         (str(len(nav_facts)), "Canonical Nav Facts"),
         (str(total_fixtures), "World Fixtures"),
     ]
@@ -447,7 +470,7 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
                 )
             parts.append('</details>')
 
-    if test_cases and day_groups:
+    if test_chains and day_groups:
         session_index = {
             entry.get("session_id"): entry.get("script_json", {})
             for entry in scripts
@@ -458,13 +481,15 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             if spec.get("test_id", "")
         }
         relation_rows: List[str] = []
-        for tc in test_cases:
-            primary_case = tc.get("primary_case_type", "")
-            trigger_sid = tc.get("trigger_session_id")
-            support_sids = sorted(tc.get("supporting_session_ids", []))
+        for chain in test_chains:
+            case_type = chain.get("case_type", "")
+            nodes = _chain_nodes(chain)
+            setup_nodes = _chain_nodes_by_stage(chain, "setup")
+            trigger_nodes = _chain_nodes_by_stage(chain, "recall", "implicit_recall", "verify")
+            trigger_sid = trigger_nodes[-1].get("session_id") if trigger_nodes else None
             trigger_ctx = _template_context(session_index.get(trigger_sid, {}))
-            if primary_case == "schedule_recall" and support_sids and trigger_ctx:
-                pre_sid = support_sids[0]
+            if case_type == "schedule_recall" and setup_nodes and trigger_ctx:
+                pre_sid = setup_nodes[0].get("session_id")
                 pre_ctx = _template_context(session_index.get(pre_sid, {}))
                 if pre_ctx:
                     relation_rows.append(
@@ -477,8 +502,8 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
                         f"<td>{int(trigger_ctx.get('day_index', 0) or 0) - int(pre_ctx.get('day_index', 0) or 0)}</td>"
                         "</tr>"
                     )
-            elif primary_case == "navigation_recall" and trigger_ctx:
-                spec = spec_by_test_id.get(tc.get("test_id", ""))
+            elif case_type == "navigation_recall" and trigger_ctx:
+                spec = spec_by_test_id.get(chain.get("test_id", ""))
                 relation_rows.append(
                     "<tr>"
                     f"<td>navigation_recall</td>"
@@ -495,23 +520,26 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             parts.extend(relation_rows)
             parts.append('</table></div>')
 
-    if test_cases:
-        parts.append(f'<h2>Test Cases ({len(test_cases)})</h2><div class="card"><table>')
-        parts.append('<tr><th>Test ID</th><th>Primary Case</th><th>Trigger Session</th><th>Supporting Sessions</th><th>Topic Refs</th></tr>')
-        for test_case in test_cases:
+    if test_chains:
+        parts.append(f'<h2>Test Chains ({len(test_chains)})</h2><div class="card"><table>')
+        parts.append('<tr><th>Test ID</th><th>Case Type</th><th>Nodes</th><th>Sessions</th><th>Topic IDs</th></tr>')
+        for chain in test_chains:
+            node_count = len(_chain_nodes(chain))
+            session_str = ", ".join(str(v) for v in _chain_session_ids(chain))
+            topic_str = ", ".join(_chain_topic_ids(chain))
             parts.append(
                 '<tr>'
-                f'<td>{_esc(test_case.get("test_id", ""))}</td>'
-                f'<td>{_esc(test_case.get("primary_case_type", ""))}</td>'
-                f'<td>{_esc(test_case.get("trigger_session_id", ""))}</td>'
-                f'<td>{_esc(", ".join(str(v) for v in test_case.get("supporting_session_ids", [])))}</td>'
-                f'<td>{_esc(", ".join(test_case.get("topic_refs", [])))}</td>'
+                f'<td>{_esc(chain.get("test_id", ""))}</td>'
+                f'<td>{_esc(chain.get("case_type", ""))}</td>'
+                f'<td>{node_count}</td>'
+                f'<td>{_esc(session_str)}</td>'
+                f'<td>{_esc(topic_str)}</td>'
                 '</tr>'
             )
         parts.append('</table></div>')
 
     # ==================== Test Chain 链路视图 ====================
-    if test_cases:
+    if test_chains:
         session_index = {
             entry.get("session_id"): entry.get("script_json", {})
             for entry in scripts
@@ -542,12 +570,10 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             return f"#{sid} {type_label} · {short}"
 
         parts.append(f'<h2>Test Chain 链路视图</h2>')
-        for tc in test_cases:
-            test_id = tc.get("test_id", "")
-            primary = tc.get("primary_case_type", "")
-            trigger_sid = tc.get("trigger_session_id")
-            setup_sids = tc.get("supporting_session_ids", [])
-            topic_refs = tc.get("topic_refs", [])
+        for chain in test_chains:
+            test_id = chain.get("test_id", "")
+            primary = chain.get("case_type", "")
+            topic_refs = _chain_topic_ids(chain)
             tc_color = CASE_TYPE_COLORS.get(primary, "#6b7280")
 
             parts.append(f'<div class="card" style="border-left:4px solid {tc_color}">')
@@ -564,19 +590,25 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
                     + '</p>'
                 )
             parts.append('<table style="font-size:13px">')
-            if setup_sids:
-                for sid in sorted(setup_sids):
-                    parts.append(
-                        f'<tr><td style="width:90px;color:var(--muted)">Setup</td>'
-                        f'<td><a href="#script-{sid}" style="color:var(--accent)">'
-                        f'{_esc(_script_label(sid))}</a></td></tr>'
-                    )
-            if trigger_sid is not None:
-                role_label = "Trigger / Recall" if not setup_sids else "Trigger"
+            for node in _chain_nodes(chain):
+                sid = node.get("session_id")
+                stage = node.get("stage", "")
+                topic_id = node.get("topic_id", "")
+                role_label = {
+                    "setup": "Setup",
+                    "recall": "Recall",
+                    "implicit_recall": "Implicit Recall",
+                    "update": "Update",
+                    "verify": "Verify",
+                }.get(stage, stage or "Node")
+                spec_id = node.get("answer_spec_id")
+                extra = f" · topic={topic_id}" if topic_id else ""
+                if spec_id:
+                    extra += f" · spec={spec_id}"
                 parts.append(
-                    f'<tr><td style="width:90px;font-weight:600">{role_label}</td>'
-                    f'<td><a href="#script-{trigger_sid}" style="color:{tc_color};font-weight:600">'
-                    f'{_esc(_script_label(trigger_sid))}</a></td></tr>'
+                    f'<tr><td style="width:120px;color:var(--muted)">{_esc(role_label)}</td>'
+                    f'<td><a href="#script-{sid}" style="color:var(--accent)">{_esc(_script_label(sid))}</a>'
+                    f'<span class="meta">{_esc(extra)}</span></td></tr>'
                 )
             parts.append('</table></div>')
 
@@ -624,7 +656,8 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
         if topics:
             parts.append('<div class="topics" style="margin:8px 0">')
             for t in topics:
-                parts.append(f'<span class="topic-tag">{_esc(t)}</span>')
+                label = t["id"] if isinstance(t, dict) else str(t)
+                parts.append(f'<span class="topic-tag">{_esc(label)}</span>')
             parts.append('</div>')
 
         if stages:
@@ -755,17 +788,6 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
                 parts.append('</table></div>')
             parts.append('</details>')
 
-    # ==================== Answers (legacy) ====================
-    if answers:
-        parts.append(f'<h2>Ground Truth 答案 (legacy: {total_answers})</h2>')
-        for category, items in answers.items():
-            if not isinstance(items, list) or not items:
-                continue
-            parts.append(f'<details><summary>{_esc(category)} ({len(items)})</summary>')
-            for item in items:
-                parts.append(f'<pre>{_esc(json.dumps(item, ensure_ascii=False, indent=2))}</pre>')
-            parts.append('</details>')
-
     # ==================== Navigation Facts ====================
     if nav_facts:
         parts.append(f'<h2>导航事实 ({len(nav_facts)})</h2><div class="card"><table>')
@@ -840,13 +862,11 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
     config = meta.get("config", {})
     profile = data.get("user_profile", {})
     scripts = data.get("scripts", [])
-    test_cases = data.get("test_cases", [])
+    test_chains = data.get("test_chains", [])
     nav_facts = data.get("navigation_facts", [])
     world_fixtures = data.get("world_fixtures", [])
-    answers = data.get("answers", {})
 
     total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
-    answer_total = sum(len(v) for v in answers.values() if isinstance(v, list))
     answer_specs = data.get("answer_specs", []) or []
     day_groups: Dict[int, List[Dict[str, Any]]] = {}
     slot_counts: Dict[str, int] = {}
@@ -882,8 +902,8 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
     print(f"{'─'*60}")
 
     print(
-        f"  Scripts: {len(scripts)}  |  Test Cases: {len(test_cases)}  |  "
-        f"Answer Specs: {len(answer_specs)}  |  Ground Truth: {answer_total}  |  "
+        f"  Scripts: {len(scripts)}  |  Test Chains: {len(test_chains)}  |  "
+        f"Answer Specs: {len(answer_specs)}  |  "
         f"Nav Facts: {len(nav_facts)}  |  Fixtures: {total_fixtures}"
     )
     if day_groups:
@@ -932,13 +952,6 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
             for slot_tag in sorted(slot_counts):
                 print(f"    {SLOT_TAG_LABELS.get(slot_tag, slot_tag):<20s} {slot_counts[slot_tag]:>3d}")
 
-    if answers:
-        print()
-        print("  Ground Truth 分布:")
-        for cat, items in answers.items():
-            if isinstance(items, list) and items:
-                print(f"    {cat:<20s} {len(items):>3d}")
-
     # Build session index for chain view
     session_index_cli: Dict[int, Dict] = {
         entry.get("session_id"): entry.get("script_json", {})
@@ -964,16 +977,15 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         if _tid and _tid not in spec_by_test_id:
             spec_by_test_id[_tid] = _spec
 
-    if test_cases:
+    if test_chains:
         print()
         print("  Test Chain 链路视图:")
         print(f"  {'─'*60}")
-        for test_case in test_cases:
-            test_id = test_case.get("test_id", "")
-            primary_case = test_case.get("primary_case_type", "")
-            trigger_session_id = test_case.get("trigger_session_id")
-            setup_sids = sorted(test_case.get("supporting_session_ids", []))
-            topic_refs = test_case.get("topic_refs", [])
+        for chain in test_chains:
+            test_id = chain.get("test_id", "")
+            primary_case = chain.get("case_type", "")
+            nodes = _chain_nodes(chain)
+            topic_refs = _chain_topic_ids(chain)
 
             refs_str = ", ".join(topic_refs[:2])
             if len(topic_refs) > 2:
@@ -983,11 +995,23 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
             print(f"  [{short_id}] {primary_case}")
             if refs_str:
                 print(f"    话题: {refs_str}")
-            for sid in setup_sids:
-                print(f"    Setup    : {_cli_script_label(sid)}")
-            if trigger_session_id is not None:
-                role = "Trigger" if setup_sids else "Trigger/Recall"
-                print(f"    {role:<10}: {_cli_script_label(trigger_session_id)}")
+            for node in nodes:
+                sid = node.get("session_id")
+                stage = node.get("stage", "")
+                role = {
+                    "setup": "Setup",
+                    "recall": "Recall",
+                    "implicit_recall": "ImplRecall",
+                    "update": "Update",
+                    "verify": "Verify",
+                }.get(stage, stage)
+                topic_id = node.get("topic_id", "")
+                spec_id = node.get("answer_spec_id")
+                extra = f"topic={topic_id}" if topic_id else ""
+                if spec_id:
+                    extra = f"{extra} spec={spec_id}".strip()
+                suffix = f" [{extra}]" if extra else ""
+                print(f"    {role:<10}: {_cli_script_label(sid)}{suffix}")
 
             # 内联展示对应的 compiled answer spec 预览
             spec = spec_by_test_id.get(test_id)
@@ -1035,9 +1059,10 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
             _current_day = day_index
 
         scenario_short = scenario[:20] + ".." if len(str(scenario)) > 22 else scenario
-        topics_str = ", ".join(topics[:3])
-        if len(topics) > 3:
-            topics_str += f" +{len(topics)-3}"
+        topic_ids = [t["id"] if isinstance(t, dict) else str(t) for t in topics]
+        topics_str = ", ".join(topic_ids[:3])
+        if len(topic_ids) > 3:
+            topics_str += f" +{len(topic_ids)-3}"
         if template_label:
             topics_str = f"[{template_label}] {topics_str}".strip()
 

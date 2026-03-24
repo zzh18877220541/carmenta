@@ -18,13 +18,13 @@ class _MinimalBundle:
         benchmark_profile_id: str = "p001"
 
     def __init__(self, *, profile_id="p001", build_mode="benchmark_build",
-                 answer_specs=None, test_cases=None, scripts=None):
+                 answer_specs=None, test_chains=None, scripts=None):
         self.metadata = type("Meta", (), {
             "build_mode": build_mode,
             "benchmark_profile_id": profile_id,
         })()
         self.answer_specs = answer_specs or []
-        self.test_cases = test_cases or []
+        self.test_chains = test_chains or []
         self.scripts = scripts or []
 
 

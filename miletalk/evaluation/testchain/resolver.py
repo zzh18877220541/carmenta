@@ -10,10 +10,15 @@ from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
 # Schedule-level test bindings (Script / ScriptSchedule no longer store test_bindings).
 _schedule_test_bindings_store: Dict[str, List[Any]] = {}
+_test_chains_store: Dict[str, Any] = {}
 
 
 def clear_schedule_test_bindings_registry() -> None:
     _schedule_test_bindings_store.clear()
+
+
+def clear_test_chains_registry() -> None:
+    _test_chains_store.clear()
 
 
 def merge_schedule_test_bindings(schedule_id: str, bindings: List[Any]) -> None:
@@ -40,9 +45,171 @@ def get_schedule_test_bindings_for_schedule(schedule: Any) -> List[Any]:
         return []
     return list(_schedule_test_bindings_store.get(sid, []))
 
+
+def set_test_chains_registry(test_chains: List[Any]) -> None:
+    clear_test_chains_registry()
+    for chain in test_chains or []:
+        test_id = getattr(chain, "test_id", None) or (chain.get("test_id") if isinstance(chain, dict) else None)
+        if test_id:
+            _test_chains_store[test_id] = chain
+
+
+def get_test_chains() -> List[Any]:
+    return list(_test_chains_store.values())
+
+
+def get_test_chain_for_test_id(test_id: Optional[str]) -> Optional[Any]:
+    if not test_id:
+        return None
+    return _test_chains_store.get(test_id)
+
+
+def get_test_chains_for_session(session_id: int) -> List[Any]:
+    chains: List[Any] = []
+    for chain in _test_chains_store.values():
+        nodes = getattr(chain, "nodes", None) or (chain.get("nodes") if isinstance(chain, dict) else None) or []
+        if any(getattr(node, "session_id", None) == session_id or (isinstance(node, dict) and node.get("session_id") == session_id) for node in nodes):
+            chains.append(chain)
+    return chains
+
+
+def get_chain_case_type_for_test_id(test_id: Optional[str]) -> Optional[str]:
+    chain = get_test_chain_for_test_id(test_id)
+    if chain is None:
+        return None
+    case_type = getattr(chain, "case_type", None) or (chain.get("case_type") if isinstance(chain, dict) else None)
+    return getattr(case_type, "value", case_type)
+
+
+def _is_update_case_type(case_type: Optional[str]) -> bool:
+    return case_type in {"preference_update", "procedural_update"}
+
+
+def is_update_followup_recall_binding(binding) -> bool:
+    if binding is None:
+        return False
+    if getattr(binding, "lifecycle_stage", None) != "recall":
+        return False
+    return _is_update_case_type(get_chain_case_type_for_test_id(getattr(binding, "test_id", None)))
+
+
+def binding_represents_updated_truth(binding) -> bool:
+    if binding is None:
+        return False
+    lifecycle_stage = getattr(binding, "lifecycle_stage", None)
+    if lifecycle_stage in {"update", "verify"}:
+        return True
+    return is_update_followup_recall_binding(binding)
+
+
+def _linked_update_test_id(test_id: Optional[str]) -> Optional[str]:
+    if not test_id:
+        return None
+    if test_id.endswith(":post_update_recall"):
+        return test_id.removesuffix(":post_update_recall") + ":update"
+    if test_id.endswith(":post_update2_recall"):
+        return test_id.removesuffix(":post_update2_recall") + ":update2"
+    return None
+
+
+def _payload_kind_from_case_type(case_type: Optional[str]) -> Optional[str]:
+    mapping = {
+        "schedule_recall": "schedule",
+        "navigation_recall": "navigation",
+        "preference_recall": "preference",
+        "preference_update": "preference",
+        "procedural_recall_explicit": "procedural",
+        "procedural_recall_implicit": "procedural",
+        "procedural_update": "procedural",
+        "avoidance": "avoidance",
+        "reasoning": "reasoning",
+    }
+    return mapping.get(case_type or "")
+
+
+def _trigger_mode_from_case_type(case_type: Optional[str], stage: Optional[str]) -> Optional[str]:
+    if stage == "implicit_recall":
+        return "implicit"
+    if case_type == "procedural_recall_implicit" and stage == "recall":
+        return "implicit"
+    if case_type in {"procedural_recall_explicit", "procedural_update"} and stage == "recall":
+        return "explicit"
+    return None
+
+
+def _case_payload_from_topic(topic: Any, payload_kind: Optional[str]) -> Optional[dict]:
+    if topic is None:
+        return None
+    if payload_kind == "avoidance":
+        false_desc = getattr(topic, "false_memory_description", None)
+        if false_desc:
+            return {
+                "false_memory_description": false_desc,
+                "false_memory_category": getattr(topic, "false_memory_category", "schedule"),
+                "expected_behavior": getattr(topic, "expected_behavior", "refuse"),
+            }
+    if payload_kind == "reasoning":
+        selected_ids = list(getattr(topic, "selected_topic_ids", None) or [])
+        if selected_ids:
+            return {
+                "selected_topic_ids": selected_ids,
+                "reasoning_group": getattr(topic, "reasoning_group", ""),
+                "expected_super_category": getattr(topic, "expected_super_category", ""),
+            }
+    if payload_kind == "preference":
+        action = getattr(topic, "expected_action", None)
+        if action:
+            return {"expected_action": action}
+    return None
+
+
+def build_compat_test_bindings_for_session(script: "Script", session_id: int) -> List[Any]:
+    from miletalk.core.testchain_types import SessionTestBinding, TestSessionRole
+
+    if script is None:
+        return []
+    topic_index = {
+        getattr(topic, "id", None): topic
+        for topic in getattr(script, "topics", []) or []
+        if getattr(topic, "id", None)
+    }
+    bindings: List[Any] = []
+    for chain in get_test_chains_for_session(session_id):
+        test_id = getattr(chain, "test_id", None) or (chain.get("test_id") if isinstance(chain, dict) else None)
+        case_type = get_chain_case_type_for_test_id(test_id)
+        payload_kind = _payload_kind_from_case_type(case_type)
+        nodes = getattr(chain, "nodes", None) or (chain.get("nodes") if isinstance(chain, dict) else None) or []
+        for node in nodes:
+            node_session_id = getattr(node, "session_id", None) if not isinstance(node, dict) else node.get("session_id")
+            if node_session_id != session_id:
+                continue
+            topic_id = getattr(node, "topic_id", None) if not isinstance(node, dict) else node.get("topic_id")
+            stage = getattr(node, "stage", None) if not isinstance(node, dict) else node.get("stage")
+            answer_spec_id = getattr(node, "answer_spec_id", None) if not isinstance(node, dict) else node.get("answer_spec_id")
+            role = TestSessionRole.SETUP if stage == "setup" else TestSessionRole.TRIGGER
+            bindings.append(SessionTestBinding(
+                test_id=test_id,
+                role=role,
+                is_primary=(role == TestSessionRole.TRIGGER),
+                topic_id=topic_id,
+                payload_kind=payload_kind,
+                lifecycle_stage=stage,
+                trigger_mode=_trigger_mode_from_case_type(case_type, stage),
+                answer_spec_id=answer_spec_id,
+                case_payload=_case_payload_from_topic(topic_index.get(topic_id), payload_kind),
+            ))
+    return bindings
+
+
+def restore_compat_test_bindings_for_session(script: "Script", session_id: int) -> List[Any]:
+    bindings = build_compat_test_bindings_for_session(script, session_id)
+    set_schedule_test_bindings(getattr(script, "schedule", None).id if getattr(script, "schedule", None) else "", bindings)
+    return bindings
+
 from miletalk.evaluation.stage_prefixes import (
     AVOIDANCE_PREFIX,
     SCHEDULE_RECALL_PREFIX,
+    match_stage_prefix,
     _LEGACY_MEMORY_UPDATE_PREFIX,
     _LEGACY_MEMORY_UPDATE_VERIFY_PREFIX,
     PREFERENCE_RECALL_PREFIX,
@@ -207,12 +374,27 @@ def get_primary_test_binding(script: "Script"):
 # 触发阶段检测
 # ============================================================
 
+def _is_legacy_temporal_conflict_trigger_stage(
+    stage_desc: str,
+    scenario_id: str,
+    first_stage_desc: Optional[str] = None,
+) -> bool:
+    """仅兼容历史 temporal conflict workload 的首个无前缀冲突 stage。"""
+    if not first_stage_desc or not scenario_id.startswith("scene_temporal_"):
+        return False
+    normalized = stage_desc.strip()
+    if not normalized or match_stage_prefix(normalized):
+        return False
+    return normalized == first_stage_desc.strip()
+
+
 def is_trigger_stage(
     stage_desc: str,
     scenario_id: str,
     script_topics: List[str],
     schedule_type: "ScheduleType",
     primary_binding=None,
+    first_stage_desc: Optional[str] = None,
 ) -> bool:
     """判断一个 stage 是否是触发阶段。"""
     if not stage_desc:
@@ -225,7 +407,11 @@ def is_trigger_stage(
         if payload_kind in {"reasoning", "navigation"}:
             return True
         if payload_kind == "schedule":
-            return s.startswith(SCHEDULE_RECALL_PREFIX) or scenario_id.startswith("scene_temporal_")
+            return s.startswith(SCHEDULE_RECALL_PREFIX) or _is_legacy_temporal_conflict_trigger_stage(
+                s,
+                scenario_id,
+                first_stage_desc,
+            )
         if payload_kind == "preference":
             if lifecycle_stage == "recall":
                 return s.startswith(PREFERENCE_RECALL_PREFIX)
@@ -258,7 +444,7 @@ def is_trigger_stage(
         return True
     if s.startswith(SCHEDULE_RECALL_PREFIX):
         return True
-    if scenario_id.startswith("scene_temporal_"):
+    if _is_legacy_temporal_conflict_trigger_stage(s, scenario_id, first_stage_desc):
         return True
     if s.startswith(AVOIDANCE_PREFIX):
         return True
@@ -282,8 +468,30 @@ def determine_trigger_type(
     stage_desc: str,
     scenario_id: str,
     schedule_type: "ScheduleType",
+    primary_binding=None,
 ) -> str:
     """根据 stage 信息确定触发类型标签。"""
+    if primary_binding is not None:
+        pk = getattr(primary_binding, "payload_kind", None)
+        chain_case_type = get_chain_case_type_for_test_id(getattr(primary_binding, "test_id", None))
+        if chain_case_type in {"preference_update", "procedural_update"}:
+            return "memory_update"
+        if chain_case_type == "preference_recall":
+            return "preference"
+        if chain_case_type in {"procedural_recall_explicit", "procedural_recall_implicit"}:
+            return "procedural"
+        if chain_case_type == "schedule_recall":
+            return "schedule"
+        if chain_case_type == "navigation_recall":
+            return "navigation"
+        if chain_case_type == "avoidance":
+            return "avoidance"
+        if chain_case_type == "reasoning":
+            return "reasoning"
+        if pk == "navigation":
+            return "navigation"
+        if pk == "reasoning":
+            return "reasoning"
     if stage_desc and stage_desc.strip().startswith(AVOIDANCE_PREFIX):
         return "avoidance"
     if stage_desc:
@@ -370,7 +578,7 @@ def render_spec_truth_for_user(
                 return f"这次需要自然表达新的偏好：{nv}（关于「{topic_id}」）"
             if ns:
                 return f"这次需要告知新的操作流程：{' → '.join(ns)}（关于「{topic_id}」）"
-        if lifecycle_stage == "verify":
+        if lifecycle_stage in {"verify", "recall"}:
             if nv:
                 return f"你之前更新的偏好现在是：{nv}（关于「{topic_id}」）"
             if ns:
@@ -445,6 +653,16 @@ def find_compiled_spec_for_script(
     if primary is None:
         return None
 
+    target_test_id = getattr(primary, "test_id", None)
+    payload_kind = getattr(primary, "payload_kind", None)
+    lifecycle_stage = getattr(primary, "lifecycle_stage", None)
+    linked_update_test_id = _linked_update_test_id(target_test_id)
+    if linked_update_test_id and payload_kind in {"preference", "procedural"}:
+        linked_update_spec_id = f"{linked_update_test_id}:{payload_kind}:update"
+        for spec in compiled_specs:
+            if getattr(spec, "answer_spec_id", None) == linked_update_spec_id:
+                return spec
+
     target_spec_id = getattr(primary, "answer_spec_id", None)
     if target_spec_id:
         for spec in compiled_specs:
@@ -457,12 +675,9 @@ def find_compiled_spec_for_script(
                                 return linked
                 return spec
 
-    target_test_id = getattr(primary, "test_id", None)
     if not target_test_id:
         return None
 
-    payload_kind = getattr(primary, "payload_kind", None)
-    lifecycle_stage = getattr(primary, "lifecycle_stage", None)
     if payload_kind and lifecycle_stage:
         fallback_spec_id = f"{target_test_id}:{payload_kind}:{lifecycle_stage}"
         for spec in compiled_specs:
@@ -512,8 +727,11 @@ def resolve_ground_truth_for_user(
     payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
     lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None) if primary_binding else None
     topic_id = getattr(primary_binding, "topic_id", None) if primary_binding else None
+    update_like_recall = is_update_followup_recall_binding(primary_binding)
 
-    if payload_kind in {"preference", "procedural"} and topic_id and lifecycle_stage in {"update", "verify"}:
+    if payload_kind in {"preference", "procedural"} and topic_id and (
+        lifecycle_stage in {"update", "verify"} or update_like_recall
+    ):
         versions = answer_store.resolve_truth_versions(payload_kind, topic_id)
         if versions and versions.current:
             current_text = "\n".join([st.text for st in versions.current.sourced_texts])

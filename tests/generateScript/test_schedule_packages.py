@@ -10,6 +10,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from miletalk.core.models import (
     MemorySchedule,
+    NavigationSchedule,
     PreferenceTopic,
     Scenario,
     Script,
@@ -268,7 +269,7 @@ def test_preference_reasoning_group_uses_binding_topics_for_setup_sessions():
 
 
 def test_screenwriter_rejects_unbound_prefixed_stage():
-    stages = [Stage(description="preference_setup: 你提到自己对驾驶时听什么内容有偏好", user_description="preference_setup: 你提到自己对驾驶时听什么内容有偏好")]
+    stages = [Stage(description="preference_setup: 你提到自己对驾驶时听什么内容有偏好")]
 
     with pytest.raises(ValueError, match="prefixed stage contract mismatch"):
         screenwriter_module._validate_prefixed_stage_contract(
@@ -279,12 +280,76 @@ def test_screenwriter_rejects_unbound_prefixed_stage():
 
 
 def test_memory_schedule_recall_stage_is_normalized_to_wake_word():
-    stages = [Stage(description="schedule_recall: 你询问面壁同学是否还记得你之前提过的安排", user_description="schedule_recall: 你询问面壁同学是否还记得你之前提过的安排")]
+    stages = [Stage(description="schedule_recall: 你询问面壁同学是否还记得你之前提过的安排")]
     scenario = Scenario(id="scene_airport_pickup", name="接人", interval=30)
 
     screenwriter_module._normalize_schedule_recall_stage("memory", scenario, stages)
 
-    assert stages[0].user_description == "schedule_recall: 你唤醒面壁同学"
+    assert stages[0].description == "schedule_recall: 你唤醒面壁同学"
+
+
+def test_temporal_conflict_schedule_recall_stage_keeps_conflict_statement():
+    original = "schedule_recall: 你提到想把一个新的会面安排在2024年07月02日 17:40"
+    stages = [Stage(description=original)]
+    scenario = Scenario(id="scene_temporal_conflict_appointment", name="日程冲突-医疗预约", interval=30)
+
+    screenwriter_module._normalize_schedule_recall_stage("memory", scenario, stages)
+
+    assert stages[0].description == original
+
+
+def test_build_navigation_scenario_uses_current_scenario_fields():
+    schedule = NavigationSchedule(
+        scenario=Scenario(
+            id="scene_navigation_recall",
+            name="导航回忆",
+            description="你想去[用户说的地方]，回忆一下[用户说的时间]那次行程",
+            interval=30,
+            origin="home",
+            destination="historical_poi",
+            is_navigation=True,
+        ),
+        user_time_expression="上周三下午",
+        pre_link_number=2,
+        destination="浦东机场",
+        correct=True,
+    )
+
+    rebuilt = screenwriter_module.screenwriter._build_navigation_scenario(schedule)
+
+    assert rebuilt.origin == "home"
+    assert rebuilt.destination == "浦东机场"
+    assert "[用户说的时间]" not in (rebuilt.description or "")
+    assert "[用户说的地方]" not in (rebuilt.description or "")
+
+
+def test_navigation_assignment_is_not_serialized_into_script_topics():
+    from miletalk.evaluation.testcase_allocator import TestAssignment
+
+    schedule = NavigationSchedule(
+        scenario=Scenario(
+            id="scene_navigation_recall",
+            name="导航回忆",
+            description="你想去[用户说的地方]，回忆一下[用户说的时间]那次行程",
+            interval=30,
+            origin="home",
+            destination="historical_poi",
+            is_navigation=True,
+        ),
+        user_time_expression="上周三下午",
+        pre_link_number=2,
+        destination="浦东机场",
+        correct=True,
+    )
+    assignment = TestAssignment(
+        topic=schedule,
+        test_case_id="nav-recall-test",
+        role="trigger",
+        payload_kind="navigation",
+        lifecycle_stage="recall",
+    )
+
+    assert screenwriter_module.screenwriter._assignment_to_dict(assignment) is None
 
 
 def test_reviewer_resolves_topic_case_ground_truth_from_primary_binding(tmp_path):

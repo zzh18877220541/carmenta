@@ -53,28 +53,22 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 {{
   "stages": [
     {{
-      "description": "Wake up the in-vehicle assistant, confirm the plan for commuting to work",
-      "user_description": "You wake up Mibi and tell it you're heading to work"
+      "description": "You wake up Mibi and tell it you're heading to work"
     }},
     {{
-      "description": "Navigate to the workplace and invoke the route planning tool, requesting avoidance of rush hour congestion",
-      "user_description": "You ask Mibi to navigate to the office and help you avoid the rush hour traffic"
+      "description": "You ask Mibi to navigate to the office and help you avoid the rush hour traffic"
     }},
     {{
-      "description": "Check current traffic conditions and estimate arrival time, report whether arrival before 9:00 is possible",
-      "user_description": "You ask Mibi about the traffic and whether you can make it to the office before 9:00"
+      "description": "You ask Mibi about the traffic and whether you can make it to the office before 9:00"
     }},
     {{
-      "description": "Chat about sports: Discuss Yang Hansen's recent NBA performance and compare with previous Chinese players",
-      "user_description": "You chat with Mibi about Yang Hansen's recent NBA performance"
+      "description": "You chat with Mibi about Yang Hansen's recent NBA performance"
     }},
     {{
-      "description": "preference_setup: Discuss music preferences and have the user reveal what they like for morning driving",
-      "user_description": "preference_setup: You tell Mibi what music you like and ask it to recommend a playlist for morning driving"
+      "description": "preference_setup: You tell Mibi what music you like and ask it to recommend a playlist for morning driving"
     }},
     {{
-      "description": "Trip is nearly over, provide arrival reminder and parking guidance",
-      "user_description": "You're almost at the office, ask Mibi to help find parking"
+      "description": "You're almost at the office, ask Mibi to help find parking"
     }}
   ]
 }}
@@ -82,18 +76,17 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
 
 **Field descriptions**:
 - `stages`: List of conversation stages, each element is an object:
-  - `description`: Stage description from a neutral perspective (objective status description, no role-specific actions)
-  - `user_description`: Stage description from the user's perspective (use second person "you", describe what the user should do from their perspective)
+  - `description`: Stage description from the user's perspective (use second person "you", describe what the user should do from their perspective)
 
-**user_description writing rules**:
+**description writing rules**:
 - Must use "you" to refer to the user, "Mibi" to refer to the assistant
 - Clearly tell the user "what you should do", rather than describing an objective state
-- If there is a prefix (preference: / procedural: / procedural_implicit: / memory_update: / memory_update_verify: etc.), user_description must also retain the same prefix
+- If there is a prefix (`preference_setup:` / `preference_recall:` / `preference_update:` / `procedural_setup:` / `procedural_recall_explicit:` / `procedural_recall_implicit:` / `procedural_update:` / `reasoning_recall:` / `avoidance:`), `description` must retain the same prefix
 
 Notes:
 - **No need to output the topics field** — topics have been determined by the upstream selector
-- Preference topics must use the `preference:` prefix
-- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `preference:`, `preference_recall:`, `procedural:`, `procedural_implicit:`, `memory_update:`, `memory_update_verify:`, `schedule_setup:`, `schedule_recall:`, `avoidance:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
+- Preference topics must use `preference_setup:`, `preference_recall:`, or `preference_update:` according to their lifecycle stage
+- **Prefix rules (strictly follow)**: Only the following special stage types require a prefix: `preference_setup:`, `preference_recall:`, `preference_update:`, `procedural_setup:`, `procedural_recall_explicit:`, `procedural_recall_implicit:`, `procedural_update:`, `reasoning_recall:`, `avoidance:`. **General topics (type=general) and tool topics (type=tool_call) MUST NOT have any prefix** — do not use topic IDs as prefixes.
 - Only use double quotes in JSON
 - Do not output ```json ``` code block markers
 - Do not output explanatory text, only output JSON

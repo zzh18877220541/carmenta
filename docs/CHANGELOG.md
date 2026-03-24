@@ -1,5 +1,72 @@
 # 更新记录
 
+本文档只保留里程碑级变更的总索引。
+
+- 单次任务修改记录见 `docs/agent_updates/`
+- 月度总结、审计和设计草案见 `docs/archive/`
+
+---
+
+## 2026-03-23
+
+### 模型重设计 V2：Topic 纯域化 + TestChain 指针式测试链
+
+核心变化：
+
+- Topic 从混合编译字段的多子类结构收敛为 8 个纯域模型
+- 新增 `TestNode` / `TestChain`，每条链只对应一个评分维度
+- `TopicType` 精简为纯内容枚举，移除 `_SETUP` / `_RECALL` / `_UPDATE` / `_VERIFY` 这类阶段后缀
+- `ScheduleType` 只保留 `STANDARD` / `PRE` / `MEMORY` / `NAVIGATION`
+- `Script` 移除 `test_bindings`、`case_metadata` 等编译期字段
+- `WorkloadBundle` 从 `test_cases` 切换到 `test_chains`
+
+配套清理：
+
+- 移除 `live-eval` / `resume` / `replay` 子命令
+- 删除 `checkpoint.py`、`pipeline_controller.py`、`rewind.py`、`memory_tracker.py`
+- `miletalk.config` 迁移到 `miletalk.configs`
+- `resgistry.py` 更正为 `registry.py`
+
+新增文件：
+
+- `miletalk/core/testchain_types.py`
+- `miletalk/evaluation/benchmark/compilation_spec.py`
+
+### 配置 shim 迁移与 registry 拼写修复
+
+收尾更新：
+
+- 清除 `miletalk.config` 兼容 shim 的残余引用
+- 清除 `resgistry` 拼写残留
+- 同步更新相关文档和仓库级 skill
+
+---
+
+## 2026-02
+
+详细月度总结见：
+
+- `docs/archive/changelog/CHANGELOG_2026_02.md`
+
+本月关键里程碑：
+
+- 引入答案预存评估系统
+- 增加程序性记忆、回避、偏好推理等新能力
+- 新增 RAG、Letta 等 assistant 适配
+- 完善测试指南与协议接入文档
+
+---
+
+## 2026-01
+
+本月关键里程碑：
+
+- 完成评估框架与被评测助手的分层拆分
+- 接入 SuperMate / Generic API 等协议适配层
+- 引入真实地址生成、导航记录、时间注入等能力
+- 建立初版 reviewer、Skill 系统与统一配置入口
+# 更新记录
+
 ## 2026-03-23（模型重设计 V2：Topic 纯域化 + TestChain 指针式测试链）
 
 **重大重构**：重新设计核心数据模型，分离域模型与测试/评估关注点。

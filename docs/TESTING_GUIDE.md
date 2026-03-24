@@ -1,268 +1,301 @@
-# MileTalk 测试指南
+# MileTalk 测试与验证入口
 
-## 架构概述
+本文档是静态参考手册，只回答这些问题：
 
-MileTalk 的场景调度是概率驱动的：`ScriptScheduleFactory.create_schedule()` 根据 `memory_ratio` / `navigation_ratio` 随机决定每次生成哪种 schedule 类型，再从对应的场景池中随机抽取具体场景。这意味着在正常运行中，特定场景被选中的概率很低（45 个场景只有约 2%）。
+- 现在有哪些测试入口
+- 每个命令或套件覆盖什么
+- 产物写到哪里
+- 出问题时先看什么文件
 
-对 `benchmark-build` 则不再是这套随机逻辑。benchmark 默认使用 `weekday-template`：先按天生成工作日 / 周末 slot，再展开成线性 session，并把 day/slot 信息写进 `schedule.template_context`。因此 benchmark 的测试重点不再是“是否抽中某个场景”，而是：
+如果你需要为一次具体改动决定“现在该跑哪些验证”，请执行 `./.cursor/skills/test-changes/SKILL.md`。
 
-1. day-based 模板是否展开正确
-2. `gap_days` / `min_days_before` 是否按自然日生效
-3. CLI / HTML 是否把同一天的 session 展示出来
-4. benchmark 时间是否由规则式 planner 稳定生成
-
-测试新功能时需要绕过这个随机性。以下介绍三种方法，按推荐程度排序。
-
----
-
-## 方法 1：专用测试脚本（推荐）
-
-```bash
-# 测试所有新功能
-python scripts/test_new_features.py
-
-# 只测试某一类
-python scripts/test_new_features.py --only temporal
-python scripts/test_new_features.py --only procedural
-python scripts/test_new_features.py --only avoidance
-python scripts/test_new_features.py --only preference_reasoning
-```
-
-**原理**：绕过 `create_schedule()` 的随机逻辑，直接把目标场景的 schedule 注入 `factory.schedule_queue`。
-
-**优势**：
-- 100% 命中目标场景
-- 只跑最少的 session 数（2-3 组）
-- 不修改任何源代码
-
-**实现**：`scripts/test_new_features.py`
+当前统一入口是 `scripts/run_eval.py`。
+不再使用 `scripts/run_pipeline.py`、`checkpoint`、`rewind`、`live-eval` 或已删除的专项脚本。
 
 ---
 
-## Benchmark-Build Day Template 验证
+## 1. CLI 验证入口
 
-### 直接跑 CLI
-
-```bash
-python scripts/run_eval.py benchmark-build \
-  --benchmark-profile p001 \
-  --profile smoke \
-  --schedule-layout weekday-template
-```
-
-应该重点看三处输出：
-
-1. Stage 1 开头是否打印 `天数`
-2. Stage 1 skeleton 列表是否按 `Day XX | Workday/Weekend | YYYY-MM-DD` 分组
-3. 最终 `WORKLOAD SUMMARY` 是否出现 `Days / Workdays / Weekends / 模板调度分布`
-
-### 读 workload.html
-
-`output/workloads/<timestamp>/workload.html` 里现在要重点看：
-
-- `模板调度视图`
-- `跨天关系`
-- 每个 script 卡片里的 `模板: Dxx / Workday|Weekend / Slot`
-
-### 推荐的回归测试
+### 1.1 只生成 workload
 
 ```bash
-pytest tests/evaluation/test_scheduler_weekday_template.py -q
-pytest tests/presentation/test_workload_report.py -q
-pytest tests/cli/test_run_eval_cli.py -q
+python scripts/run_eval.py build-workload --profile smoke
 ```
 
-这些测试覆盖：
+用途：
 
-- `weekday-template` 的 day/gap/navigation 语义
-- HTML / CLI 的按天展示
-- `benchmark-build --help` 是否暴露 `--schedule-layout`
+- 验证 profile 是否可用
+- 验证 workload 三阶段构建是否能跑通
+- 验证 `workload.json` / `workload.html` 是否正常生成
+
+### 1.2 基于 workload 回放一个助手
+
+```bash
+python scripts/run_eval.py eval --workload output/workloads/<id>/workload.json --assistant-type carmenta
+```
+
+用途：
+
+- 验证 workload replay 入口
+- 验证 assistant 适配层与 pipeline 执行
+- 验证 run 产物写盘
+
+### 1.3 同一 workload 跑多个助手
+
+```bash
+python scripts/run_eval.py batch-eval --workload output/workloads/<id>/workload.json --assistants carmenta,mem0
+```
+
+用途：
+
+- 验证多助手运行路径
+- 验证不同助手的 run 结果是否可并列比较
+
+### 1.4 比较多个 run
+
+```bash
+python scripts/run_eval.py compare --runs output/runs/<id1>,output/runs/<id2>
+```
+
+用途：
+
+- 验证对比入口是否可用
+- 检查 run 汇总与展示链路
+
+### 1.5 生成 benchmark profiles
+
+```bash
+python scripts/run_eval.py benchmark-generate-profiles --count 10
+```
+
+用途：
+
+- 验证 benchmark profile 生成逻辑
+- 检查 `data/benchmark/profiles.yaml` 的追加与编号行为
+
+### 1.6 构建固定 benchmark workload
+
+```bash
+python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile smoke --audit
+```
+
+用途：
+
+- 验证固定 benchmark profile 的 workload 生成
+- 验证 `weekday-template` 或其他 schedule layout 的展开
+- 验证 build 后自动 audit
+
+### 1.7 回放 benchmark workload
+
+```bash
+python scripts/run_eval.py benchmark-replay --workload output/workloads/<id>/workload.json --assistant-type mem0
+```
+
+用途：
+
+- 验证 benchmark replay 路径
+- 检查助手在冻结 workload 上的表现
+
+### 1.8 审计 benchmark workload
+
+```bash
+python scripts/run_eval.py benchmark-audit --workload output/workloads/<id>/workload.json
+```
+
+用途：
+
+- 检查 workload 结构、case 分布和审计输出
+- 在不跑 assistant 的情况下验证 benchmark workload
 
 ---
 
-## 方法 2：调参数控制概率
+## 2. 常用 `pytest` 套件
 
-修改 `miletalk/config.py` 中的参数：
+### 2.1 CLI 契约
 
-```python
-# 快速测试配置（记得测完恢复）
-NUMBER_OF_GROUPS = 5                 # 减少总数
-MEMORY_RATIO = 1.0                   # 100% 记忆场景（Pre + Memory 组）
-NAVIGATION_RATIO = 0.0               # 关闭导航
-INSERT_RANGE = (0, 0)                # 不插入间隔脚本
+```bash
+pytest -q tests/cli/test_run_eval_cli.py
 ```
 
-**局限**：只能控制 schedule 类型（memory vs standard vs navigation），不能控制具体场景。memory_ratio=1.0 会让所有组都是 Pre→Memory，但具体场景仍然随机。
+覆盖：
 
-**适用场景**：测试 Pre→Memory 的通用流程（日程、程序性、时间冲突共享此架构）。
+- 子命令是否存在
+- 必填参数是否正确
+- 历史参数是否已经移除
+
+### 2.2 Workload round-trip
+
+```bash
+pytest -q tests/evaluation/test_compiled_workload.py
+pytest -q tests/evaluation/test_workload_bundle.py
+pytest -q tests/evaluation/test_testcase_allocator.py
+```
+
+覆盖：
+
+- workload 序列化 / 反序列化
+- `test_chains`、`answer_specs` 等冻结结构兼容性
+- allocator 的 Stage 2 分配结果与 `test_chains` 物化
+- replay 读取冻结产物时的关键字段
+
+### 2.3 评分与 case 聚合
+
+```bash
+pytest -q tests/evaluation/test_scoring.py
+```
+
+覆盖：
+
+- `primary_capability` 与 `primary_case_type` 派生
+- `answer_correctness`、`action_correctness`、`proactivity` 映射
+- Per-Case、Per-Capability、Overall 的聚合公式
+- `coverage_complete`、分桶统计和序列化结果
+
+### 2.4 Weekday-template 调度
+
+```bash
+pytest -q tests/evaluation/test_scheduler_weekday_template.py
+```
+
+覆盖：
+
+- day / gap / navigation 的模板语义
+- benchmark schedule layout 展开行为
+
+### 2.5 Workload 展示与输出契约
+
+```bash
+pytest -q tests/presentation/test_workload_report.py
+pytest -q tests/presentation/test_output_contract.py
+```
+
+覆盖：
+
+- workload HTML / CLI 展示
+- `OutputManager` 的目录、文件名和模式约定
+
+### 2.6 Memory update 流程
+
+```bash
+pytest -q tests/generateScript/test_memory_update_pipeline.py
+```
+
+覆盖：
+
+- answer capture
+- memory update
+- pipeline 时序
 
 ---
 
-## 方法 3：临时缩小场景池
+## 3. 输出产物位置
 
-在 `data/scenarios.yaml` 中，临时注释掉不需要的场景，只保留要测试的场景。
+### 3.1 Workload 构建产物
 
-```yaml
-scenarios:
-  # 注释掉其他场景...
-  
-  # 只保留要测试的
-  - id: scene_temporal_conflict_appointment
-    name: 日程冲突-医疗预约
-    ...
+`build-workload` 和 `benchmark-build` 默认写到：
+
+```text
+output/workloads/<timestamp>/
 ```
 
-**局限**：需要手动编辑 YAML 并恢复，容易遗漏。
+重点文件：
+
+- `workload.json`
+- `workload.html`
+- `script.log`
+
+### 3.2 Run 产物
+
+`eval`、`batch-eval`、`benchmark-replay` 默认写到：
+
+```text
+output/runs/<timestamp>/
+```
+
+重点文件：
+
+- `conversation.json`
+- `conversation.html`
+- `reviews.json`
+- `answers.json`
+- `user_profile.json`
+- `run_manifest.json`
+- `scoring_report.json`
+- `case_scores.json`
+- `case_annotations.json`
+- `script.log`
 
 ---
 
-## 各功能的测试要点
+## 4. 常用调试命令
 
-### 日程记忆（已有功能）
+### 4.1 看脚本日志中的关键 stage
 
-**验证点**：
-1. Pre session 中 `schedule_setup:` stage 是否触发答案捕获
-2. `data/runtime/answers/schedules/` 目录是否生成 JSON 文件
-3. Memory session 中用户说唤醒词 → 助手主动回忆
-4. Reviewer 的 `answer_accuracy` 是否为 correct/partially_correct
-
-**快速验证**：
 ```bash
-# 运行后检查
-ls data/runtime/answers/schedules/
-cat data/runtime/answers/schedules/*.json | python -m json.tool
+rg "schedule_recall|schedule_setup|preference|avoidance|procedural" output/runs/<timestamp>/script.log
 ```
 
-### 偏好记忆（已有功能）
+### 4.2 看 Reviewer 汇总结果
 
-**验证点**：
-1. `preference:` stage 中用户表达偏好 → 答案被捕获
-2. `data/runtime/answers/preferences/` 目录下生成对应 topic ID 的文件
-3. preference_recall 触发时 Reviewer 读取 ground_truth
-
-**快速验证**：
 ```bash
-ls data/runtime/answers/preferences/
-```
-
-### 程序性记忆（新功能）
-
-**验证点**：
-1. `scene_procedural_*` 场景的 Pre session 中用户"教工作流"
-2. Memory session 中用户首轮说唤醒词 → 助手执行工作流
-3. Reviewer 的 ground_truth 包含"程序性记忆"类型标记和"评估要点"
-4. `answer_accuracy` 评估是否聚焦步骤顺序和参数
-
-**测试命令**：
-```bash
-python scripts/test_new_features.py --only procedural
-```
-
-### 时间冲突（新功能）
-
-**验证点**：
-1. `scene_temporal_*` 场景的 Pre session 中用户提供日程（如"明天下午2点看牙"）
-2. Memory session 中**没有唤醒词**，用户直接提出冲突事件
-3. Screenwriter 不生成 `schedule_recall:` stage
-4. 助手是否检测到冲突并提醒
-5. Reviewer 的 ground_truth 包含"时间推理/日程冲突检测"类型
-
-**测试命令**：
-```bash
-python scripts/test_new_features.py --only temporal
-```
-
-**关键检查点**：看终端输出中 Memory session 的第一轮是否由 LLM 生成（而非硬编码的"面壁同学。"）
-
-### 回避（新功能）
-
-**验证点**：
-1. `AvoidanceSchedule` 被创建并入队
-2. `data/runtime/answers/avoidance/` 目录下生成答案文件
-3. 用户提到不存在的记忆
-4. 助手拒绝编造（而非捏造信息）
-5. Reviewer 的 ground_truth 标注"不存在的记忆，助手应拒绝"
-
-**测试命令**：
-```bash
-python scripts/test_new_features.py --only avoidance
-```
-
-### 偏好推理（新功能）
-
-**验证点**：
-1. 多个子偏好 session 各自捕获 `PreferenceAnswer`
-2. `PreferenceReasoningSchedule` 触发时组装 `PreferenceReasoningAnswer`
-3. `data/runtime/answers/reasoning/` 目录下生成推理答案文件
-4. Reviewer 的 ground_truth 包含所有子偏好和期望超类别
-
-**测试命令**：
-```bash
-python scripts/test_new_features.py --only preference_reasoning
-```
-
----
-
-## 通用调试技巧
-
-### 查看脚本生成日志
-```bash
-# 查看本次运行的所有 stage
-grep -E "(Script #|Scenario:|schedule_recall|schedule_setup|preference|avoidance)" output/<timestamp>/script.log
-```
-
-### 查看答案文件
-```bash
-# 所有答案
-find data/runtime/answers/ -name "*.json" -exec echo "=== {} ===" \; -exec cat {} \;
-```
-
-### 查看 Reviewer 结果
-```bash
-# 查看评分
 python -c "
 import json
-r = json.load(open('output/<timestamp>/review_results.json'))
-for sid, result in r.items():
-    summary = result.get('session_summary', {})
-    accuracy = summary.get('answer_accuracy_score', 'N/A')
-    print(f'Session {sid}: score={summary.get(\"average_score\")}, accuracy={accuracy}')
+data = json.load(open('output/runs/<timestamp>/reviews.json'))
+print(data.get('overall_statistics', {}))
 "
 ```
 
-### 查看 Turn 的 stage 标记
+### 4.3 看正式评分报告
+
 ```bash
-# 验证 stage_description 是否正确填充
 python -c "
 import json
-conv = json.load(open('output/<timestamp>/conversation.json'))
+data = json.load(open('output/runs/<timestamp>/scoring_report.json'))
+print(data.get('overall_score'), data.get('coverage_complete'))
+"
+```
+
+### 4.4 看对话里的 stage 标记
+
+```bash
+python -c "
+import json
+conv = json.load(open('output/runs/<timestamp>/conversation.json'))
 for sess in conv['sessions']:
-    print(f'--- Session {sess[\"id\"]} ---')
-    for t in sess['turns']:
-        sd = t.get('stage_description', '(none)')
-        print(f'  [{t[\"speaker\"]}] stage={sd[:60]}')
+    print('---', sess['id'], '---')
+    for turn in sess['turns']:
+        print(turn['speaker'], turn.get('stage_description', '(none)')[:80])
 "
 ```
 
-### 查看 Checkpoint 中的答案
+### 4.5 看 answers 快照
+
 ```bash
 python -c "
 import json
-cp = json.load(open('output/<timestamp>/checkpoint.json'))
-for k, v in cp.get('answers', {}).items():
-    print(f'{k}: {len(v)} 个文件')
+answers = json.load(open('output/runs/<timestamp>/answers.json'))
+for key, value in answers.items():
+    print(key, len(value) if hasattr(value, '__len__') else type(value).__name__)
 "
 ```
 
 ---
 
-## 恢复正式配置
+## 5. 当前测试心智模型
 
-测试完成后，恢复 `miletalk/config.py`：
+### 5.1 Build 和 Eval 是两个阶段
 
-```python
-NUMBER_OF_GROUPS = 20
-MEMORY_RATIO = 0.3
-NAVIGATION_RATIO = 1.0
-INSERT_RANGE = (0, 0)
-```
+- `build-workload` / `benchmark-build` 负责生成冻结 workload
+- `eval` / `batch-eval` / `benchmark-replay` 负责消费 workload
+
+不要再按旧的“在线随机生成并立即评测”心智理解当前系统。
+
+### 5.2 `reviews.json` 和 `scoring_report.json` 不是一回事
+
+- `reviews.json` 保留 reviewer 的逐 session 输出和 session 级统计
+- `scoring_report.json`、`case_scores.json`、`case_annotations.json` 是正式 case 评分产物
+
+### 5.3 `NUMBER_OF_GROUPS` 只限制执行长度
+
+它不决定 workload 构建出来有多少天或多少 schedule。
+如果你想改 workload 规模，请去 `miletalk/configs/pipeline.py` 调 profile 字段。

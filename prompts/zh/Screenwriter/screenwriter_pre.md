@@ -134,16 +134,16 @@
 
 ## 输出格式
 
-只输出 `user_description` 字段。有前缀则保留前缀，无前缀则直接输出内容：
+只输出 `description` 字段。有前缀则保留前缀，无前缀则直接输出内容：
 
 ```JSON
 {{
   "stages": [
     {{
-      "user_description": "你让面壁同学帮你查看附近停车场"
+      "description": "你让面壁同学帮你查看附近停车场"
     }},
     {{
-      "user_description": "schedule_setup: 你提到2024年06月30日预约的就诊信息，让面壁同学帮你记录"
+      "description": "schedule_setup: 你提到2024年06月30日预约的就诊信息，让面壁同学帮你记录"
     }}
   ]
 }}
@@ -152,10 +152,10 @@
 ## 输出要求
 
 - 只能输出 JSON
-- 不要输出 `description`
+- 不要输出 `user_description`
 - 不要输出解释
 - 不要输出代码块标记
-- 每个 `user_description` 都必须是用户视角
+- 每个 `description` 都必须是用户视角
 
 ## 输入变量
 

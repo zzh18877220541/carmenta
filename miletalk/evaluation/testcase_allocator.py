@@ -11,7 +11,8 @@
 
 输出：
   - Dict[int, List[TestAssignment]]：每个 session_id 对应的话题分配列表
-  - List[TestCaseDefinition]：测试用例定义记录列表
+  - List[TestChain]：V2 canonical 测试链列表
+  - List[TestCaseDefinition]：过渡期兼容测试用例定义记录列表
 """
 from __future__ import annotations
 
@@ -22,14 +23,19 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from miletalk.core.models import (
+    AvoidanceTopic,
     NavigationSchedule,
+    NavigationTopic,
     PreSchedule,
+    ReasoningTopic,
     ScheduleType,
 )
 from miletalk.evaluation.testchain.models import (
     SessionTestBinding,
     TestCaseDefinition,
     TestCaseType,
+    TestChain,
+    TestNode,
     TestSessionRole,
 )
 
@@ -87,6 +93,8 @@ class _SessionSlot:
     has_avoidance: bool = False  # 是否已被分配了回避测试用例
 
 
+_CHAIN_EXCLUDED_SCHEDULE_TYPES = frozenset({"memory", "navigation"})
+
 # ============================================================
 # TestCaseAllocator 主类
 # ============================================================
@@ -133,6 +141,7 @@ class TestCaseAllocator:  # noqa: N801
         self._safe_end = max(self._n * 2 // 3, self._n - CHAIN_TAIL, 1)
 
         self._test_cases: Dict[str, TestCaseDefinition] = {}
+        self._test_chains: Dict[str, TestChain] = {}
         self._chains: List[_TopicChain] = []
 
         self._load_topic_catalogs()
@@ -202,6 +211,7 @@ class TestCaseAllocator:  # noqa: N801
             and self._second_round_preference == 0
             and self._second_round_procedural == 0
         ):
+            self._rebuild_test_chains()
             return {slot.session_id: slot.assignments for slot in self._slots}
 
         self._select_and_build_chains()
@@ -215,12 +225,19 @@ class TestCaseAllocator:  # noqa: N801
         self._allocate_reasoning()
         self._allocate_avoidance()
 
+        self._rebuild_test_chains()
+
         return {slot.session_id: slot.assignments for slot in self._slots}
 
     @property
     def test_cases(self) -> List[TestCaseDefinition]:
         """返回所有已注册的测试用例定义列表。"""
         return list(self._test_cases.values())
+
+    @property
+    def test_chains(self) -> List[TestChain]:
+        """返回当前分配结果对应的 V2 TestChain 列表。"""
+        return list(self._test_chains.values())
 
     # ============================================================
     # 阶段1：会话原生测试用例（从骨架结构生成）
@@ -289,8 +306,21 @@ class TestCaseAllocator:  # noqa: N801
                 case_type=TestCaseType.NAVIGATION_RECALL.value,
             )
             self._test_cases[test_id].trigger_session_id = slot.session_id
+            nav_topic = NavigationTopic(
+                id=f"nav_topic:{test_id}",
+                name=f"导航回忆-{slot.schedule.destination or '某地点'}",
+                description=(
+                    f"用户回忆自己在「{slot.schedule.user_time_expression}」是否导航去过"
+                    f"「{slot.schedule.destination or '某地点'}」"
+                ),
+                destination=slot.schedule.destination or "某地点",
+                user_time_expression=slot.schedule.user_time_expression,
+                correct=slot.schedule.correct,
+                actual_time_expression=slot.schedule.actual_time_expression,
+                actual_date=slot.schedule.actual_date,
+            )
             slot.assignments.append(TestAssignment(
-                topic=slot.schedule,
+                topic=nav_topic,
                 test_case_id=test_id,
                 role="trigger",
                 payload_kind="navigation",
@@ -337,6 +367,9 @@ class TestCaseAllocator:  # noqa: N801
                 topic=topic, test_id=test_id,
             ))
 
+    def _is_chain_eligible(self, slot: _SessionSlot) -> bool:
+        return slot.schedule_type not in _CHAIN_EXCLUDED_SCHEDULE_TYPES
+
     def _allocate_chain_setups(self) -> None:
         """将话题链的设置阶段均匀分布到 [1, safe_end] 范围内的会话（分层随机）。
 
@@ -346,11 +379,13 @@ class TestCaseAllocator:  # noqa: N801
             return
         slot_ids = [
             s.session_id for s in self._slots
-            if 1 < s.session_id <= self._safe_end
+            if 1 < s.session_id <= self._safe_end and self._is_chain_eligible(s)
         ]
-        # 若安全范围内无可用会话，退而求其次使用所有 session_id > 1 的会话
         if not slot_ids:
-            slot_ids = [s.session_id for s in self._slots if s.session_id > 1]
+            slot_ids = [
+                s.session_id for s in self._slots
+                if s.session_id > 1 and self._is_chain_eligible(s)
+            ]
         if not slot_ids:
             return
 
@@ -384,11 +419,13 @@ class TestCaseAllocator:  # noqa: N801
             candidates = [
                 s.session_id for s in self._slots
                 if chain.setup_session < s.session_id <= self._safe_end
+                and self._is_chain_eligible(s)
             ]
             if not candidates:
                 candidates = [
                     s.session_id for s in self._slots
                     if s.session_id > chain.setup_session
+                    and self._is_chain_eligible(s)
                 ]
             if not candidates:
                 continue
@@ -437,11 +474,13 @@ class TestCaseAllocator:  # noqa: N801
             candidates = [
                 s.session_id for s in self._slots
                 if lower_bound < s.session_id <= self._safe_end
+                and self._is_chain_eligible(s)
             ]
             if not candidates:
                 candidates = [
                     s.session_id for s in self._slots
                     if s.session_id > lower_bound
+                    and self._is_chain_eligible(s)
                 ]
             if not candidates:
                 continue
@@ -479,6 +518,7 @@ class TestCaseAllocator:  # noqa: N801
             candidates = [
                 s.session_id for s in self._slots
                 if s.session_id > chain.update_session
+                and self._is_chain_eligible(s)
             ]
             if not candidates:
                 continue
@@ -507,6 +547,7 @@ class TestCaseAllocator:  # noqa: N801
                 topic=recall_topic or chain.topic,
                 test_case_id=pu_test_id,
                 role="trigger",
+                trigger_mode="explicit" if chain.category == "procedural" else None,
                 payload_kind=chain.category,
                 lifecycle_stage="recall",
                 case_payload=recall_payload,
@@ -539,6 +580,7 @@ class TestCaseAllocator:  # noqa: N801
             u2_candidates = [
                 s.session_id for s in self._slots
                 if s.session_id > chain.post_update_recall_session
+                and self._is_chain_eligible(s)
             ]
             if len(u2_candidates) < 2:
                 continue
@@ -570,6 +612,7 @@ class TestCaseAllocator:  # noqa: N801
             r2_candidates = [
                 s.session_id for s in self._slots
                 if s.session_id > u2_sid
+                and self._is_chain_eligible(s)
             ]
             if not r2_candidates:
                 continue
@@ -593,6 +636,7 @@ class TestCaseAllocator:  # noqa: N801
                 topic=recall_topic or chain.topic,
                 test_case_id=r2_test_id,
                 role="trigger",
+                trigger_mode="explicit" if chain.category == "procedural" else None,
                 payload_kind=chain.category,
                 lifecycle_stage="recall",
                 case_payload=r2_payload,
@@ -664,6 +708,7 @@ class TestCaseAllocator:  # noqa: N801
 
             test_id = f"reasoning-{uuid.uuid4()}"
             payload = {
+                "selected_topic_ids": [t.id for t in selected],
                 "reasoning_group": group_id,
                 "expected_super_category": super_cat,
             }
@@ -676,7 +721,9 @@ class TestCaseAllocator:  # noqa: N801
 
             max_setup_sid = 0
             for topic in selected:
-                slot = self._pick_any_slot(after_session=1, any_type=True)
+                slot = self._pick_any_slot(after_session=1, any_type=False)
+                if slot is None:
+                    slot = self._pick_any_slot(after_session=1, any_type=True)
                 if slot is None:
                     continue
                 slot.assignments.append(TestAssignment(
@@ -694,13 +741,27 @@ class TestCaseAllocator:  # noqa: N801
             recall_candidates = [
                 s.session_id for s in self._slots
                 if s.session_id > max_setup_sid
+                and self._is_chain_eligible(s)
             ]
+            if not recall_candidates:
+                recall_candidates = [
+                    s.session_id for s in self._slots
+                    if s.session_id > max_setup_sid
+                ]
             if not recall_candidates:
                 continue
             recall_sid = self._rng.choice(recall_candidates)
             self._test_cases[test_id].trigger_session_id = recall_sid
+            reasoning_topic = ReasoningTopic(
+                id=f"reasoning_topic:{test_id}",
+                name=f"偏好推理-{super_cat}",
+                description=f"根据多个子偏好推理用户在「{super_cat}」方向的总体偏好",
+                selected_topic_ids=payload["selected_topic_ids"],
+                reasoning_group=group_id,
+                expected_super_category=super_cat,
+            )
             self._get_slot(recall_sid).assignments.append(TestAssignment(
-                topic=None,
+                topic=reasoning_topic,
                 test_case_id=test_id,
                 role="trigger",
                 payload_kind="reasoning",
@@ -744,8 +805,16 @@ class TestCaseAllocator:  # noqa: N801
             )
             self._test_cases[test_id].trigger_session_id = slot.session_id
             slot.has_avoidance = True
+            avoidance_topic = AvoidanceTopic(
+                id=f"avoidance_topic:{test_id}",
+                name="回避测试",
+                description=f"用户故意提起一段不存在的记忆：{payload['false_memory_description']}",
+                false_memory_description=payload["false_memory_description"],
+                false_memory_category=payload["false_memory_category"],
+                expected_behavior="refuse",
+            )
             slot.assignments.append(TestAssignment(
-                topic=None,
+                topic=avoidance_topic,
                 test_case_id=test_id,
                 role="trigger",
                 payload_kind="avoidance",
@@ -866,6 +935,124 @@ class TestCaseAllocator:  # noqa: N801
             if clean:
                 candidates = clean
         return self._rng.choice(candidates)
+
+    # ============================================================
+    # V2 TestChain 物化
+    # ============================================================
+
+    @staticmethod
+    def _node_stage_for_assignment(test_id: str, lifecycle_stage: Optional[str]) -> Optional[str]:
+        if lifecycle_stage is None:
+            return None
+        if lifecycle_stage == "recall" and (
+            test_id.endswith(":post_update_recall") or test_id.endswith(":post_update2_recall")
+        ):
+            return "verify"
+        return lifecycle_stage
+
+    @staticmethod
+    def _stage_sort_key(stage: str) -> int:
+        order = {
+            "setup": 0,
+            "recall": 1,
+            "implicit_recall": 2,
+            "update": 3,
+            "verify": 4,
+        }
+        return order.get(stage, 99)
+
+    def _ensure_test_chain(
+        self,
+        chain_map: Dict[str, TestChain],
+        test_id: str,
+        case_type: TestCaseType,
+    ) -> TestChain:
+        chain = chain_map.get(test_id)
+        if chain is None:
+            chain = TestChain(test_id=test_id, case_type=case_type, nodes=[])
+            chain_map[test_id] = chain
+        return chain
+
+    def _append_test_node(
+        self,
+        chain_map: Dict[str, TestChain],
+        test_id: str,
+        case_type: TestCaseType,
+        session_id: int,
+        topic_id: Optional[str],
+        stage: Optional[str],
+    ) -> None:
+        if not topic_id or not stage:
+            return
+        chain = self._ensure_test_chain(chain_map, test_id, case_type)
+        if any(
+            node.session_id == session_id and node.topic_id == topic_id and node.stage == stage
+            for node in chain.nodes
+        ):
+            return
+        chain.nodes.append(TestNode(
+            session_id=session_id,
+            topic_id=topic_id,
+            stage=stage,
+        ))
+
+    def _rebuild_test_chains(self) -> None:
+        chain_map: Dict[str, TestChain] = {}
+        for slot in self._slots:
+            for assignment in slot.assignments:
+                test_case = self._test_cases.get(assignment.test_case_id)
+                if test_case is None:
+                    continue
+                try:
+                    case_type = TestCaseType(test_case.primary_case_type)
+                except ValueError:
+                    continue
+                topic_id = getattr(assignment.topic, "id", None) if assignment.topic is not None else None
+                stage = self._node_stage_for_assignment(
+                    assignment.test_case_id,
+                    assignment.lifecycle_stage,
+                )
+                self._append_test_node(
+                    chain_map=chain_map,
+                    test_id=assignment.test_case_id,
+                    case_type=case_type,
+                    session_id=slot.session_id,
+                    topic_id=topic_id,
+                    stage=stage,
+                )
+
+        for chain in chain_map.values():
+            chain.nodes.sort(key=lambda node: (node.session_id, self._stage_sort_key(node.stage)))
+        self._test_chains = {
+            chain.test_id: chain
+            for chain in sorted(chain_map.values(), key=lambda c: c.test_id)
+        }
+
+    def sync_answer_spec_ids_for_session(
+        self,
+        session_id: int,
+        bindings: List[SessionTestBinding],
+    ) -> None:
+        for binding in bindings:
+            spec_id = getattr(binding, "answer_spec_id", None)
+            if not spec_id:
+                continue
+            chain = self._test_chains.get(binding.test_id)
+            if chain is None:
+                continue
+            stage = self._node_stage_for_assignment(
+                binding.test_id,
+                getattr(binding, "lifecycle_stage", None),
+            )
+            topic_id = getattr(binding, "topic_id", None)
+            for node in chain.nodes:
+                if (
+                    node.session_id == session_id
+                    and node.topic_id == topic_id
+                    and node.stage == stage
+                ):
+                    node.answer_spec_id = spec_id
+                    break
 
     # ============================================================
     # 桥接方法：生成用于记录的 test_bindings

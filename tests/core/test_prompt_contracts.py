@@ -110,3 +110,29 @@ def test_screenwriter_prompts_in_both_languages_document_all_stage_prefixes():
         content = _read(path)
         for prefix in expected_prefixes:
             assert prefix in content or f"`{prefix}`" in content
+
+
+def test_screenwriter_prompts_remove_legacy_prefix_names_and_temporal_no_prefix_rule():
+    legacy_prefixes = {
+        "preference:",
+        "procedural:",
+        "procedural_implicit:",
+        "memory_update:",
+        "memory_update_verify:",
+    }
+    for path in (
+        "prompts/en/Screenwriter/screenwriter_standard.md",
+        "prompts/en/Screenwriter/screenwriter_pre.md",
+        "prompts/en/Screenwriter/screenwriter_memory.md",
+    ):
+        content = _read(path)
+        for prefix in legacy_prefixes:
+            assert prefix not in content
+
+    zh_memory = _read("prompts/zh/Screenwriter/screenwriter_memory.md")
+    en_memory = _read("prompts/en/Screenwriter/screenwriter_memory.md")
+    routing = _read("docs/PROMPT_ROUTING.md")
+
+    assert "第一阶段**不要**写 `schedule_recall:`" not in zh_memory
+    assert "**Do not** use `schedule_recall:` prefix as the starting stage" not in en_memory
+    assert "时间冲突场景除外" not in routing

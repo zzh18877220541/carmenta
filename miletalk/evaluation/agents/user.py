@@ -167,7 +167,8 @@ class UserAgent:
 
         # 补丁：memory 脚本的第一个阶段（schedule_recall）且是 session 的第一个 turn，用户直接说唤醒词
         # 后续 turn 即使以 schedule_recall 开头也让用户正常回答
-        # 例外：时间冲突场景（scene_temporal_*）不使用唤醒词，用户直接提出冲突事件
+        # 例外：时间冲突场景（scene_temporal_*）首轮不走纯唤醒词模板，
+        # 而是保留 stage 中带 schedule_recall 前缀的冲突事件描述
         is_first_turn_of_session = len(session.turns) == 0
         scenario_id = script.schedule.scenario.id if script.schedule and script.schedule.scenario else ""
         is_temporal_conflict = scenario_id.startswith("scene_temporal_")

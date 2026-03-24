@@ -1,302 +1,299 @@
-# MileTalk 核心架构模式
+# MileTalk Architecture
 
-## 1. 评估框架与助手分离架构
+MileTalk 当前是一个**冻结 workload 驱动**的评测框架。
+它不是“边生成脚本边评测”的旧式运行器，而是把系统拆成两个明确阶段：
 
-MileTalk 采用**评估框架与被评估助手分离**的架构，支持评估不同的助手系统。
+1. `build-workload` / `benchmark-build` 生成冻结 workload
+2. `eval` / `batch-eval` / `benchmark-replay` 消费 workload 并产出评测结果
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                         MileTalk 评估框架                                    │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                    评估框架层 (Evaluation)                           │   │
-│  │  固定不变，负责数据编排和质量评估                                      │   │
-│  ├─────────────────────────────────────────────────────────────────────┤   │
-│  │  数据编排: screenwriter, time_scheduler, director, user              │   │
-│  │  用户生成: profile_generator, scenario_validator                     │   │
-│  │  质量评估: reviewer                                                  │   │
-│  └─────────────────────────────────────────────────────────────────────┘   │
-│                              │                                              │
-│                              │ AssistantInterface                           │
-│                              ▼                                              │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                    助手抽象层 (Assistants)                           │   │
-│  │  可插拔替换，被评估的对象                                              │   │
-│  ├──────────────────┬──────────────────┬──────────────────────────────┤   │
-│  │    Carmenta      │   Generic API    │      Mem0 / RAG / Letta      │   │
-│  │   (白盒自研)      │   (协议适配层)     │      / FullContext           │   │
-│  ├──────────────────┼──────────────────┼──────────────────────────────┤   │
-│  │ • 完全可控       │ • 协议兼容接入   │ • 统一走 GenericAPIAdapter    │   │
-│  │ • 内置记忆管理   │ • 响应格式可映射 │ • 可自动拉起本地协议服务器      │   │
-│  │ • Skill系统      │ • 工具/记忆由助手决定│ • 各记忆基线只保留差异实现   │   │
-│  └──────────────────┴──────────────────┴──────────────────────────────┘   │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-**助手类型**：
-
-| 类型 | 说明 | 工具系统 | 记忆管理 | 适用场景 |
-|------|------|---------|---------|---------|
-| **Carmenta** | 自研白盒助手 | 使用我们的工具 | 内置 manager/recaller | 开发调试、基准测试 |
-| **GenericAPI** | 符合协议的任意助手 | 由助手决定 | 由助手决定 | 评估任意符合协议的系统 |
-| **Mem0** | mem0 + LLM | 使用我们的工具 | mem0 Cloud | 评估 mem0 记忆能力 |
-| **RAG** | 向量检索增强生成 | 使用我们的工具 | FAISS 向量索引 | 评估 RAG 记忆能力 |
-| **Letta** | MemGPT 有状态记忆 | 使用我们的工具 | Letta Agent blocks/passages | 评估 Letta 记忆能力 |
-| **FullContext** | 长上下文基线 | 使用我们的工具 | 无外部记忆，全量历史加载到上下文窗口 | 大模型长上下文能力基线 |
-
-**核心接口**：
-
-```python
-# miletalk/assistants/interface.py
-class AssistantInterface(ABC):
-    @abstractmethod
-    def respond(self, user_input: str, context: AssistantContext, callbacks=None, formatter=None) -> AssistantResponse:
-        pass
-    
-    @property
-    @abstractmethod
-    def assistant_type(self) -> str:
-        pass
-```
-
-**协议基线接入**：`Mem0 / RAG / Letta / FullContext` 都通过 `GenericAPIAdapter + 本地协议服务器` 接入，`/capabilities` 声明响应格式，`create_assistant()` 根据 assistant registry 自动补默认配置并在需要时拉起 server。
+统一 CLI 入口是 `scripts/run_eval.py`。
 
 ---
 
-## 2. Workload 驱动的顺序流水线
+## 1. 架构不变量
 
-```
-┌────────────────┐    build-workload    ┌────────────────┐      eval       ┌────────────────┐
-│  Scheduler +   │ ──────────────────▶  │  WorkloadBundle │ ─────────────▶  │    Pipeline    │
-│  Allocator     │     (Stage 1-3)     │   (冻结产物)     │    (回放)        │  (顺序执行)     │
-└────────────────┘                      └────────────────┘                  └────────────────┘
-```
-
-Pipeline 采用 **build → eval 两步走**模式：
-
-- **build-workload**：三阶段构建（Stage 1 骨架生成 → Stage 2 TestCase 分配 → Stage 3 Screenwriter 脚本生成），产出冻结 `WorkloadBundle`
-- **eval**：加载冻结 workload，顺序遍历 scripts，逐 session 执行对话 → review → score
+- 框架负责 scenario、workload、ground truth、review 和 scoring；助手只负责基于 `AssistantContext` 回复。
+- `WorkloadBundle` 是 build 阶段和 eval 阶段之间的冻结契约。
+- `reviews.json` 的 session 级统计不等于正式评分；正式评分看 `scoring_report.json`。
+- 默认分层是 `core/` → `evaluation/` → `presentation/`。
+- 任何影响 LLM 行为的改动，都要同时检查 `prompts/zh/`、`prompts/en/` 与 `miletalk/i18n.py`。
 
 ---
 
-## 3. 状态管理与 Source of Truth
+## 2. 模块地图
 
-| 状态类型 | 存储位置 | 生命周期 |
-|---------|---------|---------|
-| **用户档案** | `pipeline.py: user_profile` | 流水线开始时生成，全程传递 |
-| **脚本调度工厂** | `workload_builder → scheduler` | build-workload 阶段使用 |
-| **测试链** | `WorkloadBundle.test_chains` | 冻结后不可变，eval 时只读 |
-| **记忆** | `MemoryTools._memories` | 从文件加载，流水线结束时可清空 |
-| **导航记录** | `NavigationTools._records` | 从文件加载，流水线结束时可清空 |
-| **预存答案** | `AnswerStore` | `data/runtime/answers/` 目录 |
-
----
-
-## 4. 记忆脚本组（Memory Schedule Group）
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                     Memory Schedule Group                           │
-├─────────────┬─────────────────────────────┬─────────────────────────┤
-│  PreSchedule │   StandardSchedule × N      │    MemorySchedule       │
-│   (存记忆)    │      (间隔脚本)              │      (回忆)             │
-├─────────────┼─────────────────────────────┼─────────────────────────┤
-│ 执行顺序: 1  │         2 ~ N+1             │          N+2            │
-└─────────────┴─────────────────────────────┴─────────────────────────┘
-```
-
-**入队顺序**：Pre → (Standard × N) → Memory
+| 层 | 目录 | 职责 |
+| --- | --- | --- |
+| Core | `miletalk/core/` | 基础数据模型、工具、`AnswerStore`、registry、runtime 状态 |
+| Evaluation | `miletalk/evaluation/` | workload 构建、scheduler、testchain、pipeline、reviewer、scoring |
+| Assistants | `miletalk/assistants/` | 被评估助手的统一接口、工厂、协议适配层 |
+| Presentation | `miletalk/presentation/` | CLI 输出、HTML 报告、run/workload 产物写盘 |
+| Configs | `miletalk/configs/` | 路径、profile、环境变量、语言和助手配置 |
+| Prompts | `prompts/` | 各 agent 的双语 markdown 提示词 |
 
 ---
 
-## 4.1 Benchmark-Build 按天模板调度
+## 3. 主流程
 
-`benchmark-build` 使用 weekday-template 调度策略；非 benchmark 构建仍可保留 `legacy-flat`。核心区别是 benchmark 不再按“先定 session 数，再随机平铺”生成 Stage 1，而是先按自然日展开模板，再把 slot 物化成线性的 `session_id`。
-
-**关键点**：
-
-- 配置粒度从 `SESSION_COUNT` 切到 `DAY_COUNT`
-- 工作日 / 周末由 `CALENDAR_ANCHOR_DATE` 推导
-- 每个 schedule 会写入 `schedule.template_context`
-- `PreSchedule.gap_days` 表示 pre 与 memory 的自然日差
-- navigation 的准入从 `min_sessions_before` 扩展为 `min_days_before`
-- benchmark 时间由规则式 `BenchmarkTimePlanner` 决定，不再依赖 LLM `time_scheduler`
-
-`template_context` 当前包含：
-
-```json
-{
-  "layout": "weekday_template",
-  "day_index": 8,
-  "calendar_date": "2024-06-24",
-  "day_type": "workday",
-  "slot_tag": "workday_commute_return",
-  "time_bucket": "evening",
-  "is_optional": false
-}
+```text
+scripts/run_eval.py
+    |
+    +-- build-workload / benchmark-build
+    |       |
+    |       +-- workload_builder.build_workload()
+    |       +-- WorkloadBundle
+    |       +-- output/workloads/<timestamp>/
+    |
+    +-- eval / batch-eval / benchmark-replay
+            |
+            +-- generate_pipeline()
+            +-- EvaluationPipeline.run(workload_path)
+            +-- reviewer + scorer + OutputManager
+            +-- output/runs/<timestamp>/
 ```
 
-这套上下文只服务 benchmark workload 的调度、展示和时间规划；`session_id` 仍然是最终执行顺序，回放协议没有变化。
+### 3.1 Build 阶段
+
+入口：
+
+- `python scripts/run_eval.py build-workload --profile ...`
+- `python scripts/run_eval.py benchmark-build --benchmark-profile ...`
+
+核心文件：
+
+- `scripts/run_eval.py`
+- `miletalk/evaluation/workload_builder.py`
+- `miletalk/evaluation/scheduler.py`
+- `miletalk/evaluation/testcase_allocator.py`
+- `miletalk/evaluation/workload.py`
+
+`build_workload()` 当前可以理解为三段：
+
+1. **Stage 1: skeleton**
+   - `scheduler` 先生成 session 骨架和调度顺序。
+2. **Stage 2: testcase allocation**
+   - `TestCaseAllocator` 为脚本分配 topic、冻结 `test_chains`，并派生过渡期 compat bindings。
+3. **Stage 3: script materialization**
+   - `screenwriter`、位置规划、时间规划、answer compiler 等把 skeleton 物化成最终脚本。
+
+产物：
+
+- `WorkloadBundle.metadata`
+- `WorkloadBundle.user_profile`
+- `WorkloadBundle.scripts`
+- `WorkloadBundle.navigation_facts`
+- `WorkloadBundle.world_fixtures`
+- `WorkloadBundle.test_chains`
+- `WorkloadBundle.answer_specs`
+
+输出位置：
+
+```text
+output/workloads/<timestamp>/
+├── workload.json
+├── workload.html
+└── script.log
+```
+
+补充：
+
+- `benchmark-build` 只是 build 阶段的特化入口；一旦 bundle 冻结，后续 replay 路径与普通 eval 一致。
+- benchmark workload 额外强调 `test_chains`、`answer_specs` 和 `navigation_facts` 这些冻结事实，而不是旧的临时运行态。
+
+### 3.2 Eval / Replay 阶段
+
+入口：
+
+- `python scripts/run_eval.py eval --workload ... --assistant-type ...`
+- `python scripts/run_eval.py batch-eval --workload ... --assistants ...`
+- `python scripts/run_eval.py benchmark-replay --workload ... --assistant-type ...`
+
+核心文件：
+
+- `scripts/run_eval.py`
+- `miletalk/evaluation/pipeline/orchestrator.py`
+- `miletalk/evaluation/pipeline/session_runner.py`
+- `miletalk/evaluation/pipeline/answer_capture.py`
+- `miletalk/evaluation/workload.py`
+
+`generate_pipeline()` 会创建：
+
+- 被评估助手
+- `MemoryTools` / `NavigationTools`
+- `AnswerStore`
+- `OutputManager`
+- `MileTalkScorer`
+
+`EvaluationPipeline.run(workload_path)` 会：
+
+1. 加载 `WorkloadBundle`
+2. 恢复 `user_profile`
+3. 恢复 `test_chains`、`answer_specs`、`navigation_facts`、world fixtures
+4. 把 `WorkloadScriptEntry` 还原为 `Script`，并从 `test_chains` 派生运行时 compat bindings
+5. 逐 session 执行 `generate_session()`
+6. 在 session 后做 review、score 和写盘
+
+这意味着当前 `eval` 的语义是：
+
+- **消费冻结 workload**
+- **不重新生成脚本**
+- **按 bundle 中的事实进行 replay**
 
 ---
 
-## 5. 导航记忆模块
+## 4. 运行时状态与 Source of Truth
 
-导航记录流程：`start_navigation(具体地点)` → `Navigator.extract_destination()` 提取模糊地点 → 记录到 `navigation.json`
+| 状态 | 主文件 / 结构 | 作用 |
+| --- | --- | --- |
+| 冻结 workload | `miletalk/evaluation/workload.py` 的 `WorkloadBundle` | build 与 eval 之间的唯一冻结契约 |
+| 答案真值 | `miletalk/core/answer_store.py` | setup / update 阶段写入的运行时答案；review 与 user trigger 都会读取 |
+| V2 测试链 | `miletalk/evaluation/workload.py` 的 `WorkloadBundle.test_chains` | build 阶段冻结的 case topology，也是 replay 主真相 |
+| compat bindings / case registry | `miletalk/evaluation/testchain/resolver.py`、`registry.py` | replay 时由 `test_chains` 派生，供未迁移模块过渡使用 |
+| 编译后的答案规格 | `CompiledAnswerSpec` | benchmark / replay 时的真值回退来源 |
+| 记忆运行态 | `MemoryTools` | 当前记忆文件与运行态镜像 |
+| 导航运行态 | `NavigationTools` | 当前导航记录与回放上下文 |
+| 输出目录 | `miletalk/presentation/output_manager.py` | workload/run 产物的唯一标准写盘路径 |
 
-导航回溯流程：`NavigationSchedule` 阻塞等待历史 session 完成 → 从 `NavigationTools` 查询记录 → 动态构建场景描述
+运行时默认目录在：
 
-等待条件：`wait_for_session = script_id - pre_link_number`
+```text
+data/runtime/
+├── memories.json
+├── navigation.json
+└── answers/
+```
+
+输出目录默认在：
+
+```text
+output/
+├── workloads/
+└── runs/
+```
 
 ---
 
-## 6. 答案预存评估系统
+## 5. 真值、Review 与正式评分
 
-所有记忆类型共享**两段式触发 + 答案预存**模式：
+### 5.1 Ground Truth 的两条来源
 
-```
-埋点阶段 (Plant): 用户发言 → Pipeline 捕获 → AnswerStore 保存原文
-    ↓（间隔若干 session）
-触发阶段 (Trigger): 助手应召回/推理 → Reviewer 读取预存答案 → LLM-as-Judge 比对
-```
+当前系统有两条真值来源：
 
-**记忆类型**：
+1. **运行时真值**
+   - 来自 `AnswerStore`
+   - 由 setup / update 阶段的 answer capture 写入
+2. **冻结真值**
+   - 来自 `CompiledAnswerSpec`
+   - 主要用于 benchmark / replay 时回退
 
-| 类型 | 埋点 | 触发 | stage 前缀 | AnswerStore 类型 |
-|------|------|------|-----------|-----------------|
-| 日程记忆 | Pre session | Memory session | `schedule_setup:` / `schedule_recall:` | ScheduleAnswer |
-| 偏好记忆 | preference_setup | preference_recall | `preference:` | PreferenceAnswer |
-| 程序性记忆 | procedural_setup | procedural_recall | `procedural:` | PreferenceAnswer（复用） |
-| 时间冲突 | Pre session | Memory session（用户直接提冲突） | 无 `schedule_recall:` | ScheduleAnswer |
-| 导航记忆 | start_navigation 工具调用 | Navigation Topic | N/A | NavigationTools |
-| 回避 | 无埋点 | Avoidance Topic | `avoidance:` | AvoidanceAnswer |
-| 偏好推理 | 多个 preference_setup | Reasoning Topic | N/A | PreferenceReasoningAnswer |
+两条来源都通过 primary test binding 与当前 script 对齐。
 
-### 6.1 完整数据流
+### 5.2 Session 结束后的评审链路
 
-```
-[Setup 阶段] 用户发言
-       │
-       ▼
-  _capture_user_answer()        ← 按 stage 前缀判断类型，逐轮累积 SourcedText
-       │
-       ▼ (stage 切换 / session 结束)
-  _save_schedule_answer()       ← 日程答案写入磁盘
-  _save_preference_answer()     ← 偏好/程序性答案写入磁盘
-  _init_answer_capture_state()  ← 回避/推理答案直接构造并保存
-       │
-       ▼
-   AnswerStore (data/runtime/answers/)
-       │
-       ├──→ ReviewerAgent._resolve_ground_truth()    [session 结束后] 构建完整 ground truth
-       │         用途：LLM-as-Judge 评判助手记忆质量
-       │
-       └──→ resolve_ground_truth_for_user()           [触发阶段实时] 构建简化 ground truth
-                 用途：注入 User Agent 上下文，让模拟用户有据可依地回应助手回忆
-```
+在 `EvaluationPipeline._post_session_processing()` 中，框架会按顺序做这些事：
 
-### 6.2 两条写入路径
+1. 推进 topic lifecycle
+2. 注册本 session 对应的 test case
+3. 调用 `reviewer.review(...)`
+4. 把 `scenario`、`test_ids`、`test_bindings`、`primary_case_type` 与 reviewer 输出合并到 `review_results`
+5. 调用 `MileTalkScorer.score_session(...)`
+6. 由 `OutputManager` 写出 `reviews.json`、`conversation.json`、`answers.json`
 
-答案写入分两条路径，取决于记忆类型：
+### 5.3 Reviewer 和正式 Scorer 不是同一层
 
-**路径 A：逐轮捕获（日程 / 偏好 / 程序性）**
+Reviewer 输出的是：
 
-Pipeline 在每轮用户发言后调用 `_capture_user_answer()`，根据当前 stage 前缀决定是否捕获：
+- 逐 turn 的 `reviews`
+- 逐 session 的 `session_summary`
 
-- `schedule_setup:` → 累积到 `answer_pre_memories_texts`
-- `preference:` 且 `setup_topic_id` 存在 → 累积到 `answer_preference_texts`
-- `procedural:` 且 `procedural_setup_topic_id` 存在 → 累积到 `answer_procedural_texts`
+正式评分器 `MileTalkScorer` 做的是：
 
-每条文本包装为 `SourcedText`（见 §6.3），在列表中持续累积。**持久化时机**：
+1. 从 `script + scenario metadata + primary binding` 派生 `ScoreableCase`
+2. 把 reviewer 输出映射为数值分
+3. 聚合出 capability 分、overall 分和分桶统计
 
-1. **Stage 切换时**：`_advance_stage_and_flush_answers()` 检测到 stage 变化时，将累积文本调用 `_save_schedule_answer()` / `_save_preference_answer()` 写入磁盘，然后清空累积列表。
-2. **Session 结束时**：`_flush_answers()` 兜底，确保不因提前结束而丢失未保存的答案。
+所以：
 
-**路径 B：直接保存（回避 / 偏好推理）**
+- `reviews.json` 偏向诊断和 session 级可解释性
+- `scoring_report.json` 偏向正式 case 评分和 benchmark 汇总
 
-这两种类型不需要捕获用户原话，在 `_init_answer_capture_state()` 中直接构造并保存：
-
-- **回避**：从 `AvoidanceSchedule` 的 `false_memory_description` 直接构造 `AvoidanceAnswer`。
-- **偏好推理**：从已存在的多个 `PreferenceAnswer` 聚合子偏好 + `expected_super_category`，构造 `PreferenceReasoningAnswer`。
-
-### 6.3 SourcedText 溯源模型
-
-```python
-class SourcedText(BaseModel):
-    text: str                             # 用户原话
-    session_id: int                       # 来源 session
-    turn_id: int                          # 来源 turn
-    speaker: Literal["user", "assistant"] # 发言者
-```
-
-每条被捕获的文本都带溯源信息，用途：
-
-- **Reviewer**：`_format_sourced_texts()` 将溯源信息格式化为 `[Session X, Turn Y]` 标注，帮助 LLM 审核时定位原文出处。
-- **HTML 报告**：答案快照（`output/<timestamp>/answers.json`）中保留完整溯源，便于人工回溯。
-
-### 6.4 双消费者：Reviewer 与 User Agent
-
-**消费者 1：ReviewerAgent（session 结束后）**
-
-Pipeline 在每个 session 结束后调用 `reviewer.review(answer_store=self.answer_store)`。Reviewer 内部：
-
-1. `_resolve_ground_truth(session, answer_store)` 根据 schedule 类型查找对应答案，构建**完整 ground truth 文本**（含类型标记、用户原话、时间信息等）。
-2. `_extract_trigger_turns(session)` 提取触发阶段的对话轮次。
-3. 将 ground truth + trigger turns 注入审核提示词，由 LLM 评判助手表现。
-
-只审核 `trigger_turns`（触发阶段的 turn），Pre session 直接跳过。
-
-**消费者 2：User Agent（触发阶段实时注入）**
-
-Pipeline 在对话过程中，当 `_detect_trigger_and_accumulate()` 检测到当前处于触发阶段时：
-
-1. 调用 `resolve_ground_truth_for_user(answer_store, script)` 生成**简化版 ground truth 摘要**。
-2. 将摘要注入 User Agent 的上下文（`confirmed_memories`），让模拟用户能对助手的回忆做出有依据的反馈（确认正确 / 纠正错误）。
-
-### 6.5 反向查找机制（Recall → Setup 映射）
-
-偏好和程序性记忆的 setup/recall 是分开的话题，recall 阶段需要反查到 setup 才能从 AnswerStore 加载答案：
-
-```
-preference_recall topic ID → get_preference_recall_setup_id() → setup topic ID → load_preference_answer()
-procedural_recall topic ID → get_procedural_recall_setup_id() → setup topic ID → load_preference_answer()
-```
-
-查找表由 `build_preference_lookup()` / `build_procedural_lookup()` 构建（带缓存），遍历 `PREFERENCE_TOPICS` / `PROCEDURAL_TOPICS` 的 `linked_recall_topic` 字段建立 `{recall_id → setup_id}` 映射。
-
-### 6.6 触发阶段判定规则
-
-`is_trigger_stage()`（`miletalk/evaluation/testchain/resolver.py`）判断一个 stage 是否为触发阶段，规则如下：
-
-| 条件 | 触发类型 |
-|------|---------|
-| `primary_binding.payload_kind == "reasoning"`（与 TestChain `primary_case_type == "reasoning"` 对齐） | 整个 session 都是触发 |
-| stage 以 `schedule_recall:` 开头 | 日程记忆触发 |
-| `scenario_id` 以 `scene_temporal_` 开头 | 时间冲突触发 |
-| stage 以 `avoidance:` 开头 | 回避触发 |
-| stage 以 `preference:` 开头且存在 recall → setup 映射 | 偏好回忆触发 |
-| stage 以 `procedural:` 开头且存在 recall → setup 映射 | 程序性执行触发 |
-
-> **注意**：`ReviewerAgent._extract_trigger_turns()` 内部有一份近似重复的判定逻辑。两处应保持同步。
+两者都重要，但不能混为一谈。
 
 ---
 
-## 7. Skill 系统
+## 6. Assistant 边界
 
-Assistant Agent 采用 **Router -> Specialist** 模式。主 Agent 识别问题类型 → 路由到对应 Skill → Skill 独立执行并返回结果。
+统一助手契约在 `miletalk/assistants/interface.py`：
 
-Skill 定义在 `miletalk/assistants/carmenta/skills/*/SKILL.md` 中。
+- `AssistantInterface.respond(...)`
+- `assistant_type`
+- `AssistantContext`
+- `AssistantResponse`
+
+工厂入口在 `miletalk/assistants/__init__.py` 的 `create_assistant()`：
+
+- `carmenta` 直接实例化白盒助手
+- `generic_api`、`mem0`、`rag`、`letta`、`full_context` 统一走协议适配层
+
+边界要点：
+
+- scenario 的选择、扩展和调度归框架侧所有
+- 助手只消费已经收窄后的上下文，不拥有 workload 编排权
+- 黑盒协议路径重点是 `GenericAPIAdapter`
+- runtime 隔离依赖 `user_id`、服务端 reset 能力，以及框架侧的标准 runtime 目录
 
 ---
 
-## 8. POI 搜索协议
+## 7. Prompt、Stage 前缀与数据流
 
-User Agent 采用**两阶段交互**：先 `search_poi` 请求搜索 → Pipeline 调用高德 API → 再次调用 User Agent 选择地点。确保所有导航目的地来自真实 POI。
+提示词目录通过 `get_prompts_dir("AgentName")` 按语言路由到：
+
+- `prompts/zh/<Agent>/`
+- `prompts/en/<Agent>/`
+
+Stage 前缀不仅影响 prompt 语义，也影响 answer capture 和 trigger 判定。
+在当前 V2 主路径里，更新后的检查点仍使用 `preference_recall:` / `procedural_recall_*:` 触发；
+评分与 ground truth 解析再根据 `test_chains` / `answer_specs` 把它们归回 update case，
+不再额外引入新的 verify 前缀。
+例如：
+
+- `schedule_setup:` / `schedule_recall:`
+- `preference_setup:` / `preference_recall:` / `preference_update:`
+- `procedural_setup:` / `procedural_recall_explicit:` / `procedural_recall_implicit:` / `procedural_update:`
+- `reasoning_recall:`
+- `avoidance:`
+
+修改 stage 前缀、prompt 路由或 truth 触发规则时，要一起检查：
+
+- `docs/PROMPT_ROUTING.md`
+- `miletalk/evaluation/pipeline/answer_capture.py`
+- `miletalk/evaluation/testchain/resolver.py`
+- reviewer / scoring 相关测试
 
 ---
 
-## 9. 场景验证
+## 8. 关键入口文件
 
-`ScenarioValidatorAgent` 通过语义判断验证场景是否适合当前用户档案（家庭状况、生活方式等）。最大重试 10 次。
+| 主题 | 先看这里 |
+| --- | --- |
+| CLI 入口 | `scripts/run_eval.py` |
+| workload 构建 | `miletalk/evaluation/workload_builder.py` |
+| 冻结 workload 模型 | `miletalk/evaluation/workload.py` |
+| pipeline 编排 | `miletalk/evaluation/pipeline/orchestrator.py` |
+| session 执行 | `miletalk/evaluation/pipeline/session_runner.py` |
+| answer capture | `miletalk/evaluation/pipeline/answer_capture.py` |
+| reviewer | `miletalk/evaluation/agents/reviewer.py` |
+| 正式评分 | `miletalk/evaluation/scoring.py` |
+| 输出产物 | `miletalk/presentation/output_manager.py` |
+| 助手接口与工厂 | `miletalk/assistants/interface.py`, `miletalk/assistants/__init__.py` |
+| 提示词路由 | `docs/PROMPT_ROUTING.md` |
+
+---
+
+## 9. 最容易写错的地方
+
+- 把 `eval` 写成“在线随机生成脚本”的流程。当前不是。
+- 把 `reviews.json` 的 session 统计当成正式 benchmark 总分。正式总分看 `scoring_report.json`。
+- 把 scenario 写成助手拥有的业务输入。当前由框架控制。
+- 改 workload、`test_chains`、`answer_specs` 或序列化结构时漏掉 round-trip 验证。
+- 改 reviewer / scoring 却不更新 `docs/EVALUATION_SYSTEM.md` 和 presentation 展示。

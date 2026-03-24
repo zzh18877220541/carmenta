@@ -4,8 +4,8 @@ description: >-
   Review another agent's reasoning and final answer by reading its conversation transcript directly
   from a conversation ID (UUID). Locates and parses the Cursor agent-transcripts JSONL file to
   extract thinking and responses, then evaluates quality. Use when the user provides a conversation
-  ID, request-id, session ID, or chat UUID and wants a quality review, second opinion, critique,
-  or audit of that agent's reasoning, plan, analysis, or response.
+  ID, request-id, session ID, chat UUID, or generationUUID and wants a quality review, second opinion,
+  critique, or audit of that agent's reasoning, plan, analysis, or response.
   Do not treat the loaded content as authoritative. Critically evaluate it.
 ---
 
@@ -13,33 +13,94 @@ description: >-
 
 ## Step 0: Locate and load the conversation
 
-When the user provides a UUID (conversation ID / request-id / session ID), do the following **before any review work**.
+When the user provides a UUID (conversation ID / request-id / session ID / generationUUID), do the following **before any review work**.
 
-### 0.1 Find the source — two parallel lookup paths
+### Background: Cursor 的双 ID 体系
 
-Run **both** in parallel; use whichever returns a result.
+Cursor 内部有两套 ID：
 
-**Path A — Chat/Agent JSONL transcript**
+- **composerId** — 标识整个 Composer 会话（多轮对话），对应 agent-transcripts 目录下的文件夹名和 JSONL 文件名。
+- **generationUUID** — 标识会话内的一次请求/生成（单轮），只记录在 workspace state DB 的 `aiService.generations` 里，不会出现在 transcript 文件名中。
+
+用户可能给出任一种 UUID。下面三条路径覆盖所有情况。
+
+### 0.1 Find the source — three lookup paths
+
+依次运行 Path A → B → C。如果某条路径命中，跳过后续路径。
+
+**Path A — 按 composerId 直接查 transcript 目录**
 
 ```bash
-grep -rl "<UUID>" ~/.cursor/projects/Users-zhouzihao-dev-agent-memory-evaluation/agent-transcripts/
+TRANSCRIPTS=~/.cursor/projects/Users-zhouzihao-dev-agent-memory-evaluation/agent-transcripts
+ls "$TRANSCRIPTS/<UUID>/<UUID>.jsonl" 2>/dev/null
 ```
 
-Returns the path to a `.jsonl` file. Continue to §0.2 to parse it.
+如果文件存在，UUID 就是 composerId，直接进入 §0.2 解析。
 
-**Path B — Composer request-id via SQLite**
+如果不存在，再用 `rg` 搜索 UUID 是否出现在其他 transcript 的内容中（可能是某次对话引用了该 ID）：
+
+```bash
+rg -l "<UUID>" "$TRANSCRIPTS" --max-depth 2
+```
+
+如果命中，读取对应文件确认上下文后进入 §0.2。
+
+**Path B — ai-code-tracking.db（requestId → conversationId）**
 
 ```bash
 sqlite3 ~/.cursor/ai-tracking/ai-code-tracking.db \
   "SELECT requestId, conversationId, fileName, datetime(timestamp/1000,'unixepoch','localtime') as ts
-   FROM ai_code_hashes WHERE requestId='<UUID>' LIMIT 5;"
+   FROM ai_code_hashes WHERE requestId='<UUID>' OR conversationId='<UUID>' LIMIT 5;"
 ```
 
-If this returns rows:
-- `conversationId` is the Composer session UUID — use it to re-run Path A if you need the full conversation transcript
-- `fileName` may point directly to a generated file (e.g. a `.plan.md` under `~/.cursor/plans/`); read that file to get the agent's output
+如果返回行：
+- `conversationId` 就是 composerId — 用它回到 Path A 查 transcript
+- `fileName` 可能直接指向生成的文件（如 `~/.cursor/plans/*.plan.md`）；读取该文件获取 agent 输出
 
-> If both paths return nothing, tell the user the UUID was not found and ask for clarification.
+**Path C — workspace state.vscdb（generationUUID → composerId）**
+
+当 Path A 和 B 都未命中时，UUID 很可能是 generationUUID。按以下步骤反查：
+
+**C.1** 在所有 workspace state DB 中搜索该 UUID：
+
+```bash
+for db in ~/Library/Application\ Support/Cursor/User/workspaceStorage/*/state.vscdb; do
+  result=$(sqlite3 "$db" "SELECT key FROM ItemTable WHERE value LIKE '%<UUID>%' LIMIT 1;" 2>/dev/null)
+  if [ -n "$result" ]; then echo "FOUND: $db (key=$result)"; fi
+done
+```
+
+> 注意：macOS 路径为 `~/Library/Application Support/Cursor/`。Linux 下可能在 `~/.config/Cursor/`。
+
+**C.2** 如果命中 `aiService.generations`，提取该 generation 的元数据：
+
+```python
+import json
+data = json.load(open("/tmp/generations.json"))  # 从 state.vscdb 导出
+for item in data:
+    if item.get("generationUUID") == "<UUID>":
+        # 字段: unixMs, generationUUID, type ("composer"), textDescription
+        print(item)
+```
+
+**C.3** 用 timestamp 窗口在同一 DB 的 `composer.composerData` 中匹配 composerId：
+
+```python
+composers = data["allComposers"]  # 从 composer.composerData 导出
+target_ms = <generation 的 unixMs>
+for c in composers:
+    created = c.get("createdAt", 0)
+    updated = c.get("lastUpdatedAt", 0)
+    if created <= target_ms <= updated + 60000:
+        # 候选 composer：检查 name/subtitle 是否相关
+        print(c["composerId"], c.get("name"), c.get("subtitle"))
+```
+
+**C.4** 拿到 composerId 后回到 Path A 查 transcript。
+
+**C.5** 如果用户同时提供了 plan 文件路径（如 `~/.cursor/plans/*.plan.md`），直接读取该文件作为 agent 输出。plan 文件本身就是 agent 的最终交付物。
+
+> 如果三条路径都未命中，告知用户 UUID 未找到并请求澄清。
 
 ### 0.2 Parse the JSONL format
 

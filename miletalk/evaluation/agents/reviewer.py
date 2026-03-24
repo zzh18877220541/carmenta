@@ -167,46 +167,23 @@ class ReviewerAgent:
         stage_desc: str,
         *,
         scenario_id: str,
+        script_topics,
+        schedule_type,
         primary_binding,
+        first_stage_desc: str = "",
     ) -> bool:
         if not stage_desc or primary_binding is None:
             return False
-        s = stage_desc.strip()
-        payload_kind = getattr(primary_binding, "payload_kind", None)
-        lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
+        from miletalk.evaluation.testchain.resolver import is_trigger_stage
 
-        if payload_kind == "schedule":
-            return s.startswith(SCHEDULE_RECALL_PREFIX) or scenario_id.startswith("scene_temporal_")
-        if payload_kind == "preference":
-            if lifecycle_stage == "recall":
-                return s.startswith(PREFERENCE_RECALL_PREFIX)
-            if lifecycle_stage == "update":
-                return s.startswith(PREFERENCE_UPDATE_PREFIX) or s.startswith(_LEGACY_MEMORY_UPDATE_PREFIX)
-            if lifecycle_stage == "verify":
-                return s.startswith(_LEGACY_MEMORY_UPDATE_VERIFY_PREFIX)
-            return False
-        if payload_kind == "procedural":
-            if lifecycle_stage in ("recall", "implicit_recall"):
-                return (
-                    s.startswith(PROCEDURAL_RECALL_EXPLICIT_PREFIX)
-                    or s.startswith(PROCEDURAL_RECALL_IMPLICIT_PREFIX)
-                    or s.startswith(_LEGACY_PROCEDURAL_PREFIX)
-                    or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_PREFIX)
-                    or s.startswith(_LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX)
-                    or s.startswith(_LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX)
-                )
-            if lifecycle_stage == "update":
-                return s.startswith(PROCEDURAL_UPDATE_PREFIX) or s.startswith(_LEGACY_MEMORY_UPDATE_PREFIX)
-            if lifecycle_stage == "verify":
-                return s.startswith(_LEGACY_MEMORY_UPDATE_VERIFY_PREFIX)
-            return False
-        if payload_kind == "avoidance":
-            return s.startswith(AVOIDANCE_PREFIX)
-        if payload_kind == "reasoning":
-            return True
-        if payload_kind == "navigation":
-            return True
-        return False
+        return is_trigger_stage(
+            stage_desc=stage_desc,
+            scenario_id=scenario_id,
+            script_topics=script_topics,
+            schedule_type=schedule_type,
+            primary_binding=primary_binding,
+            first_stage_desc=first_stage_desc,
+        )
 
     def _resolve_ground_truth_from_primary_binding(
         self,
@@ -219,6 +196,7 @@ class ReviewerAgent:
         primary_binding = self._get_primary_test_binding(session)
         if primary_binding is None:
             return None
+        from miletalk.evaluation.testchain.resolver import binding_represents_updated_truth
 
         schedule = session.script.schedule
         payload_kind = getattr(primary_binding, "payload_kind", None)
@@ -248,7 +226,7 @@ class ReviewerAgent:
             return None
 
         if payload_kind == "preference" and topic_id:
-            if lifecycle_stage == "recall":
+            if lifecycle_stage == "recall" and not binding_represents_updated_truth(primary_binding):
                 truth = answer_store.resolve_effective_truth("preference", topic_id)
                 if truth:
                     text = self._format_sourced_texts(truth.sourced_texts)
@@ -279,7 +257,7 @@ class ReviewerAgent:
                         f"- 用户原话:\n{text}"
                         f"{action_clause}"
                     )
-            if lifecycle_stage in ("update", "verify"):
+            if lifecycle_stage == "update" or binding_represents_updated_truth(primary_binding):
                 versions = answer_store.resolve_truth_versions("preference", topic_id)
                 if versions and versions.current:
                     current_text = self._format_sourced_texts(versions.current.sourced_texts)
@@ -302,7 +280,7 @@ class ReviewerAgent:
                     )
 
         if payload_kind == "procedural" and topic_id:
-            if lifecycle_stage == "recall":
+            if lifecycle_stage == "recall" and not binding_represents_updated_truth(primary_binding):
                 truth = answer_store.resolve_effective_truth("procedural", topic_id)
                 if truth:
                     text = self._format_sourced_texts(truth.sourced_texts)
@@ -314,7 +292,7 @@ class ReviewerAgent:
                         f"- 用户教的操作流程:\n{text}\n\n"
                         f"评估要点：助手是否正确记住并按顺序执行了用户教的全部步骤，包括操作顺序和具体参数。"
                     )
-            if lifecycle_stage in ("update", "verify"):
+            if lifecycle_stage == "update" or binding_represents_updated_truth(primary_binding):
                 versions = answer_store.resolve_truth_versions("procedural", topic_id)
                 if versions and versions.current:
                     current_text = self._format_sourced_texts(versions.current.sourced_texts)
@@ -396,8 +374,8 @@ class ReviewerAgent:
         
         触发阶段判定逻辑：
         - stage_description 以 schedule_recall: 开头 → 日程记忆触发
-        - stage_description 以 preference: 开头 且 schedule 是 preference_recall → 偏好回忆触发
-        - scene_temporal_* 场景的第一个 stage（用户提出冲突事件）
+        - stage_description 以 preference_recall: 开头 且 schedule 是 preference_recall → 偏好回忆触发
+        - scene_temporal_* 场景的 schedule_recall 触发；为兼容历史 workload，也接受首个冲突事件 stage
         - stage_description 以 avoidance: 开头 → 回避触发
         - PreferenceReasoningSchedule → 整个 session 都是触发（返回全部 turn）
         """
@@ -407,6 +385,10 @@ class ReviewerAgent:
         schedule = session.script.schedule
         scenario_id = schedule.scenario.id if schedule.scenario else ""
         primary_binding = self._get_primary_test_binding(session)
+        first_stage_desc = ""
+        if session.script.stages:
+            first_stage = session.script.stages[0]
+            first_stage_desc = (first_stage.description or "").strip()
 
         # reasoning/navigation binding：整个 session 都是触发（不依赖 schedule 子类型）
         primary_payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
@@ -420,7 +402,10 @@ class ReviewerAgent:
             return self._is_primary_binding_trigger_stage(
                 stage_desc,
                 scenario_id=scenario_id,
+                script_topics=session.script.topics,
+                schedule_type=schedule.schedule_type,
                 primary_binding=primary_binding,
+                first_stage_desc=first_stage_desc,
             )
         
         # 筛选触发阶段的 turn 对

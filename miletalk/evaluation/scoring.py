@@ -249,13 +249,20 @@ def _infer_content_tags(topic_ids: List[str]) -> List[str]:
 
 
 def _infer_primary_case_type_from_bindings(script: "Script") -> Optional[str]:
-    from miletalk.evaluation.testchain.resolver import get_test_bindings
+    from miletalk.evaluation.testchain.resolver import (
+        get_chain_case_type_for_test_id,
+        get_test_bindings,
+    )
 
     bindings = get_test_bindings(script)
 
     primary_binding = next((binding for binding in bindings if getattr(binding, "is_primary", False)), None)
     if primary_binding is None:
         return None
+
+    chain_case_type = get_chain_case_type_for_test_id(getattr(primary_binding, "test_id", None))
+    if chain_case_type:
+        return chain_case_type
 
     payload_kind = getattr(primary_binding, "payload_kind", None)
     lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None)
@@ -293,6 +300,18 @@ def _infer_primary_test_id_from_bindings(script: "Script") -> Optional[str]:
     if primary_binding is None:
         return None
     return getattr(primary_binding, "test_id", None)
+
+
+def _infer_verify_mode_from_case(case_id: str, primary_case_type: Optional[str], topic_ids: List[str]) -> Optional[str]:
+    if primary_case_type in {"preference_update", "procedural_update"}:
+        if ":post_update2_recall" in case_id:
+            return "u2"
+        if ":post_update_recall" in case_id:
+            return "u1"
+    for tid in topic_ids:
+        if str(tid).endswith("_verify"):
+            return "u1"
+    return None
 
 
 # ============================================================
@@ -440,14 +459,9 @@ def _derive_scoring_snapshot(script: "Script", session_id: int) -> Optional[Dict
     if primary_ct == "avoidance":
         safety_sensitive = True
 
-    verify_mode: Optional[str] = None
-    for tid in topic_ids:
-        if str(tid).endswith("_verify"):
-            verify_mode = "u1"
-            break
-
     primary_case_type = primary_ct
     case_id = _infer_primary_test_id_from_bindings(script) or f"session_{session_id}_{capability.lower()}"
+    verify_mode = _infer_verify_mode_from_case(case_id, primary_case_type, topic_ids)
 
     expected_action = resolve_expected_action_for_script(script)
 

@@ -11,8 +11,8 @@ CompiledAnswerSpec — Benchmark 结构化答案规格模型
 - workload/checkpoint 持久化时把 `List[CompiledAnswerSpec]` 序列化为 JSON，
   eval --workload 回放时直接恢复，不重新运行 screenwriter。
 
-每个 spec 关联到一个 `TestCaseDefinition.test_id`（通过 `test_id` 字段），
-可以有多个 specs（通过 `answer_spec_ids` 引用列表）。
+每个 spec 关联到一个 `TestChain.test_id`（通过 `test_id` 字段），
+同一条链可以有多个 specs，由对应节点或链级索引引用。
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ class BaseAnswerSpec(BaseModel):
     """所有 AnswerSpec 的公共字段。"""
     answer_spec_id: str = Field(description="spec 唯一 ID，格式 {test_id}:{kind}")
     kind: str = Field(description="spec 类型，如 schedule/preference/procedural/avoidance/...")
-    test_id: str = Field(description="关联的 TestCaseDefinition.test_id")
+    test_id: str = Field(description="关联的 TestChain.test_id")
     model_config = ConfigDict(extra="forbid")
 
 
@@ -46,7 +46,7 @@ class ScheduleAnswerSpec(BaseAnswerSpec):
     """
     kind: Literal["schedule"] = "schedule"
     pre_schedule_id: str = Field(description="对应的 PreSchedule.id")
-    memory_topic_id: str = Field(description="对应的 MemoryTopic.id（如 airport_pickup_person）")
+    memory_topic_id: str = Field(description="对应的 ScheduleTopic.id（如 airport_pickup_person）")
     event_time: Optional[str] = Field(default=None, description="事件时间（ISO string），由 TimeScheduler 填入")
     # 可选参数槽位，由 answer pool 或 planner 填入
     event_description: Optional[str] = Field(default=None, description="事件简要描述（供用户 agent 参考）")

@@ -158,8 +158,14 @@ def _validate_prefixed_stage_contract(
         actual[spec.prefix] = actual.get(spec.prefix, 0) + 1
 
     if actual != expected:
+        assignment_summary = [
+            f"({getattr(a, 'payload_kind', '?')}/{getattr(a, 'lifecycle_stage', '?')}"
+            f"/trigger={getattr(a, 'trigger_mode', None)})"
+            for a in topic_assignments
+        ]
         raise ValueError(
-            "[screenwriter] prefixed stage contract mismatch: "
+            f"[screenwriter] prefixed stage contract mismatch "
+            f"(schedule_type={schedule_type!r}, assignments={assignment_summary}): "
             f"expected={expected}, actual={actual}"
         )
 
@@ -169,7 +175,11 @@ def _normalize_schedule_recall_stage(
     scenario: Optional[Scenario],
     stages: list[Stage],
 ) -> None:
-    """Force the first schedule_recall stage into a fixed wake-up template."""
+    """Force standard memory recalls into a fixed wake-up template.
+
+    Temporal conflict scenes keep their prefixed conflict statement intact,
+    because the exact overlapping event wording is part of the test stimulus.
+    """
     if schedule_type != "memory":
         return
     scenario_id = getattr(scenario, "id", "") if scenario else ""
@@ -396,7 +406,7 @@ class ScreenwriterAgent:
 
         # --- build flat selected_topics: general + tool + test assignments ---
         selected_topics_desc: list[dict] = []
-        all_topic_ids: list[str] = []
+        all_topics: list = []
 
         selected = random_select_topics(
             general_topics=TOPICS,
@@ -411,25 +421,42 @@ class ScreenwriterAgent:
                 "id": t.id, "name": t.name,
                 "description": t.description, "type": "general",
             })
-            all_topic_ids.append(t.id)
+            all_topics.append(t)
         for t in selected.tool_topics:
             selected_topics_desc.append({
                 "id": t.id, "name": t.name,
                 "description": t.description, "type": "tool_call",
             })
-            all_topic_ids.append(t.id)
+            all_topics.append(t)
 
-        seen_ids = set(all_topic_ids)
+        seen_ids = {t.id for t in all_topics}
         for a in topic_assignments:
             entry = self._assignment_to_dict(a)
             if entry is None:
+                topic = a.topic
+                tid = getattr(topic, "id", None)
+                if (
+                    tid
+                    and tid not in seen_ids
+                    and topic is not None
+                    and getattr(topic, "topic_type", None) is not None
+                ):
+                    seen_ids.add(tid)
+                    all_topics.append(topic)
                 continue
             tid = entry.get("id")
             if tid and tid in seen_ids:
                 continue
             if tid:
                 seen_ids.add(tid)
-                all_topic_ids.append(tid)
+                if a.topic is not None and getattr(a.topic, "topic_type", None) is not None:
+                    all_topics.append(a.topic)
+            elif a.topic is not None:
+                topic = a.topic
+                topic_id = getattr(topic, "id", None)
+                if topic_id and topic_id not in seen_ids and getattr(topic, "topic_type", None) is not None:
+                    seen_ids.add(topic_id)
+                    all_topics.append(topic)
             selected_topics_desc.append(entry)
 
         # --- time scheduling ---
@@ -480,27 +507,43 @@ class ScreenwriterAgent:
             config["callbacks"] = screenwriter_callbacks
 
         chain_key = "standard" if schedule_type == "navigation" else schedule_type
-        script_data = self.chains[chain_key].invoke(payload, config=config if config else None)
 
-        raw_stages = script_data.get("stages", [])
-        stages = []
-        for raw_stage in raw_stages:
-            if isinstance(raw_stage, dict):
-                ud = raw_stage.get("user_description") or ""
-                desc = raw_stage.get("description") or ud
-                stages.append(Stage(
-                    description=desc,
-                    user_description=ud or desc,
-                ))
-            else:
-                stages.append(Stage(description=str(raw_stage)))
+        max_contract_retries = 4
+        last_error: Optional[ValueError] = None
+        stages: list[Stage] = []
 
-        _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages)
-        _validate_prefixed_stage_contract(
-            schedule_type=schedule_type,
-            stages=stages,
-            topic_assignments=topic_assignments,
-        )
+        for attempt in range(1 + max_contract_retries):
+            script_data = self.chains[chain_key].invoke(payload, config=config if config else None)
+
+            raw_stages = script_data.get("stages", [])
+            stages = []
+            for raw_stage in raw_stages:
+                if isinstance(raw_stage, dict):
+                    ud = raw_stage.get("user_description") or ""
+                    desc = raw_stage.get("description") or ud
+                    stages.append(Stage(
+                        description=desc,
+                        user_description=ud or desc,
+                    ))
+                else:
+                    stages.append(Stage(description=str(raw_stage)))
+
+            _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages)
+            try:
+                _validate_prefixed_stage_contract(
+                    schedule_type=schedule_type,
+                    stages=stages,
+                    topic_assignments=topic_assignments,
+                )
+                last_error = None
+                break
+            except ValueError as e:
+                last_error = e
+                if attempt < max_contract_retries:
+                    _log(f"[编剧] stage contract mismatch (attempt {attempt+1}), retrying...", "warning")
+
+        if last_error is not None:
+            raise last_error
 
         schedule.start_time = start_time
         schedule.end_time = end_time
@@ -518,7 +561,7 @@ class ScreenwriterAgent:
 
         script = Script(
             schedule=schedule,
-            topics=all_topic_ids,
+            topics=all_topics,
             stages=stages,
         )
         _log(f"[编剧] generate_script done: {scenario_name} ({len(stages)} stages)", "success")
@@ -552,6 +595,11 @@ class ScreenwriterAgent:
                 "description": f"用户要求助手总结自己在「{cat}」方面的偏好或兴趣。",
                 "lifecycle_stage": "recall",
             }
+
+        # navigation recall is already encoded in the schedule/scenario itself.
+        # Do not serialize the NavigationSchedule object into Script.topics.
+        if kind == "navigation":
+            return None
 
         if topic is None:
             return None
@@ -622,7 +670,8 @@ class ScreenwriterAgent:
             is_navigation=getattr(schedule.scenario, "is_navigation", False),
             min_sessions_before=getattr(schedule.scenario, "min_sessions_before", 7),
             min_days_before=getattr(schedule.scenario, "min_days_before", 0),
-            origin_type=getattr(schedule.scenario, "origin_type", None),
+            origin=getattr(schedule.scenario, "origin", None),
+            destination=destination,
             primary_capability=getattr(schedule.scenario, "primary_capability", None),
             default_content_tags=getattr(schedule.scenario, "default_content_tags", []),
             default_difficulty_tags=getattr(schedule.scenario, "default_difficulty_tags", []),

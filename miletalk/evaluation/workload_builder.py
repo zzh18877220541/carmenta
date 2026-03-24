@@ -21,7 +21,6 @@ from typing import Any, Dict, List, Optional
 from miletalk.core.models import UserProfile, Script
 from miletalk.evaluation.testcase_allocator import TestCaseAllocator, TestAssignment
 from miletalk.evaluation.testchain.answer_compiler import get_benchmark_compiler
-from miletalk.evaluation.testchain.answer_specs import serialize_answer_specs
 from miletalk.evaluation.workload import (
     WorkloadBundle,
     NavigationFact,
@@ -67,7 +66,7 @@ def build_workload(
     nav_facts: List[NavigationFact] = []
     skeletons: list = []
     allocator = None
-    test_cases: list = []
+    test_chains: list = []
     allocations: dict = {}
     scripts_done = 0
 
@@ -195,11 +194,11 @@ def build_workload(
             seed=seed,
         )
         allocations = allocator.allocate()
-        test_cases = allocator.test_cases
+        test_chains = allocator.test_chains
 
         total_topics = sum(len(v) for v in allocations.values())
         if enable_console:
-            _print(f"  → {len(test_cases)} test cases, {total_topics} topic assignments", "success")
+            _print(f"  → {len(test_chains)} test chains, {total_topics} topic assignments", "success")
 
             if hasattr(allocator, '_chains') and allocator._chains:
                 _print(f"  → {len(allocator._chains)} topic chains:", "info")
@@ -219,11 +218,24 @@ def build_workload(
                             chain_str += _c(" → ", "detail") + _c(f"r2=s{c.post_update2_recall_session}", "success")
                     _print_raw(f"     {_c(f'[{c.category:12s}]', cat_color)} {c.topic_id[:30]:<30s} {chain_str}")
 
-            non_chain = [tc for tc in test_cases if tc.primary_case_type in ("schedule_recall", "navigation_recall", "avoidance", "reasoning")]
+            non_chain = [
+                chain for chain in test_chains
+                if chain.case_type.value in ("schedule_recall", "navigation_recall", "avoidance", "reasoning")
+            ]
             if non_chain:
-                _print(f"  → {len(non_chain)} session-native test cases:", "info")
-                for tc in non_chain:
-                    _print_raw(f"     {_c(f'[{tc.primary_case_type:20s}]', 'detail')} trigger=s{tc.trigger_session_id}")
+                _print(f"  → {len(non_chain)} session-native test chains:", "info")
+                for chain in non_chain:
+                    trigger_session = next(
+                        (
+                            node.session_id
+                            for node in chain.nodes
+                            if node.stage in ("recall", "implicit_recall", "verify")
+                        ),
+                        None,
+                    )
+                    _print_raw(
+                        f"     {_c(f'[{chain.case_type.value:20s}]', 'detail')} trigger=s{trigger_session}"
+                    )
 
         # ================================================================
         # Stage 3: Screenwriter
@@ -266,6 +278,7 @@ def build_workload(
 
             compiler = get_benchmark_compiler(seed=seed)
             new_specs = compiler.compile_for_script(script, session_id, user_profile=user_profile)
+            allocator.sync_answer_spec_ids_for_session(session_id, bindings)
             compiled_specs.extend(new_specs)
 
             scripts_archive[str(session_id)] = script.model_dump(
@@ -312,19 +325,15 @@ def build_workload(
     if template_days:
         _print(
             f"  耗时: {elapsed:.1f}s | Days: {day_count or len(template_days)} | Sessions: {len(skeletons)} | "
-            f"Scripts: {scripts_done}/{len(skeletons)} | Test Cases: {len(test_cases)}",
+            f"Scripts: {scripts_done}/{len(skeletons)} | Test Chains: {len(test_chains)}",
             "info",
         )
     else:
-        _print(f"  耗时: {elapsed:.1f}s | Sessions: {len(skeletons)} | Scripts: {scripts_done}/{len(skeletons)} | Test Cases: {len(test_cases)}", "info")
+        _print(
+            f"  耗时: {elapsed:.1f}s | Sessions: {len(skeletons)} | Scripts: {scripts_done}/{len(skeletons)} | Test Chains: {len(test_chains)}",
+            "info",
+        )
     _print(f"  Answer Specs: {len(compiled_specs)} | Nav Facts: {len(nav_facts)}", "info")
-
-    from miletalk.utils.profiler import is_profiling_enabled, get_profiler
-    from miletalk.utils.token_tracker import is_token_tracking_enabled, get_token_tracker
-    if is_profiling_enabled():
-        get_profiler().print_report()
-    if is_token_tracking_enabled():
-        get_token_tracker().print_report()
 
     if not scripts_archive:
         _print("  没有生成任何 script，跳过导出", "warning")
@@ -363,8 +372,7 @@ def build_workload(
         config=config_snapshot,
         navigation_facts=nav_facts,
         world_fixtures=[],
-        answers={},
-        test_cases=test_cases,
+        test_chains=test_chains,
         answer_specs=compiled_specs,
         description=f"Auto-generated workload ({memory_count}M/{navigation_count}N, gap {gap_range})",
         answer_bank_version=answer_bank_version,

@@ -30,7 +30,14 @@ from miletalk.core.answer_store import AnswerStore
 from miletalk.presentation.output_manager import OutputManager, PromptLoggingCallbackFactory
 from miletalk.presentation.formatters.console import ConsoleOutputFormatter
 from miletalk.evaluation.testchain.registry import TestCaseRegistry
-from miletalk.evaluation.testchain.resolver import get_test_bindings, get_primary_test_binding
+from miletalk.evaluation.testchain.resolver import (
+    clear_schedule_test_bindings_registry,
+    clear_test_chains_registry,
+    get_test_bindings,
+    get_primary_test_binding,
+    restore_compat_test_bindings_for_session,
+    set_test_chains_registry,
+)
 from miletalk.evaluation.pipeline.helpers import (
     PipelineResult,
     _pipeline_log,
@@ -83,6 +90,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         self._navigation_waypoints_filled: bool = False
         self._test_registry = TestCaseRegistry()
         self._compiled_answer_specs: list = []  # CompiledAnswerSpec list, accumulated across scripts
+        self._test_chains: list = []
 
     def _primary_case_type_for_script(self, script: Script) -> Optional[str]:
         pb = get_primary_test_binding(script)
@@ -282,7 +290,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                         if session.script and session.script.schedule
                         else None
                     ),
-                    "script_topics": list(session.script.topics) if session.script else [],
+                    "script_topics": [getattr(t, "id", str(t)) for t in session.script.topics] if session.script else [],
                     "test_ids": (
                         [binding.test_id for binding in get_test_bindings(session.script)]
                         if session.script
@@ -412,7 +420,14 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         from miletalk.evaluation.workload import WorkloadBundle
 
         _workload_bundle = WorkloadBundle.load(wp)
+        clear_schedule_test_bindings_registry()
+        clear_test_chains_registry()
         user_profile = UserProfile.model_validate(_workload_bundle.user_profile)
+        self._test_chains = list(getattr(_workload_bundle, "test_chains", []) or [])
+        if self._test_chains:
+            set_test_chains_registry(self._test_chains)
+            if self.enable_console:
+                print(f"📦 [Workload] 恢复 {len(self._test_chains)} 条 test chains")
         all_entries = list(_workload_bundle.scripts)
         if number_of_groups > 0:
             script_entries = all_entries[:number_of_groups]
@@ -512,6 +527,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
             for entry in script_entries:
                 session_id = entry.session_id
                 script = entry.to_script()
+                restore_compat_test_bindings_for_session(script, session_id)
                 self._scripts_archive[str(session_id)] = entry.script_json
                 if self.output_manager:
                     self.output_manager.log_script(script, script_id=session_id)

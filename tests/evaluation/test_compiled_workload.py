@@ -25,7 +25,7 @@ import pytest
 
 class TestWorkloadExportContents:
     def test_workload_bundle_accepts_answer_specs(self, tmp_path: Path):
-        """WorkloadBundle 能存储 answer_specs（即使 answers 为空）。"""
+        """WorkloadBundle V2 能存储 answer_specs，而不再嵌入 live answers。"""
         from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata
         from miletalk.evaluation.testchain.answer_specs import AvoidanceAnswerSpec
 
@@ -39,7 +39,6 @@ class TestWorkloadExportContents:
             metadata=WorkloadMetadata(description="test"),
             user_profile={"name": "测试用户"},
             scripts=[],
-            answers={},
             answer_specs=[spec.model_dump(mode="json")],
         )
         p = tmp_path / "workload.json"
@@ -390,7 +389,7 @@ class TestLiveModeAnswerStoreCompat:
         assert "只喝冰美式" in summary
 
     def test_compiled_spec_and_answer_store_coexist(self, tmp_path: Path):
-        """compiled spec 与 AnswerStore 可以共存，不互相影响。"""
+        """compiled spec 与独立 AnswerStore 可以共存，不要求 bundle 持久化 live answers。"""
         from miletalk.core.answer_store import AnswerStore, AvoidanceAnswer
         from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata
         from miletalk.evaluation.testchain.answer_specs import AvoidanceAnswerSpec
@@ -415,11 +414,10 @@ class TestLiveModeAnswerStoreCompat:
             metadata=WorkloadMetadata(description="coexist test"),
             user_profile={},
             scripts=[],
-            answers=store.get_all_answers(),
             answer_specs=[spec.model_dump(mode="json")],
         )
-        # both non-empty
-        assert len(bundle.answers.get("avoidance", [])) == 1
+        # live AnswerStore 与 bundle 各自独立存在
+        assert len(store.get_all_answers().get("avoidance", [])) == 1
         assert len(bundle.answer_specs) == 1
 
 
@@ -621,6 +619,91 @@ class TestBenchmarkAnswerCompiler:
         assert spec is not None
         assert spec.kind == "memory_update"
         summary = render_spec_truth_for_user(spec, "preference", "verify")
+        assert summary is not None
+        assert "改成每天喝绿茶" in summary
+
+    def test_find_compiled_spec_for_post_update_recall_returns_linked_update_spec(self):
+        """recall-only 主路径下，post_update_recall 应直接回链到 update spec。"""
+        from miletalk.evaluation.testchain.answer_specs import MemoryUpdateAnswerSpec, PreferenceAnswerSpec
+        from miletalk.evaluation.testchain.resolver import (
+            clear_schedule_test_bindings_registry,
+            clear_test_chains_registry,
+            find_compiled_spec_for_script,
+            render_spec_truth_for_user,
+            set_schedule_test_bindings,
+            set_test_chains_registry,
+        )
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
+        )
+        from miletalk.core.testchain_types import TestCaseType, TestChain, TestNode
+
+        clear_schedule_test_bindings_registry()
+        clear_test_chains_registry()
+
+        update_spec = MemoryUpdateAnswerSpec(
+            answer_spec_id="pref-chain-001:update:preference:update",
+            test_id="pref-chain-001:update",
+            topic_id="pref_setup_coffee",
+            update_category="preference",
+            base_spec_id="pref-chain-001:preference:setup",
+            new_canonical_value="改成每天喝绿茶，戒咖啡了",
+            new_canonical_steps=[],
+        )
+        recall_spec = PreferenceAnswerSpec(
+            answer_spec_id="pref-chain-001:post_update_recall:preference:recall",
+            test_id="pref-chain-001:post_update_recall",
+            topic_id="pref_setup_coffee",
+            lifecycle_stage="recall",
+            canonical_value="旧的 recall spec 不应被主路径选中",
+        )
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_test_chains_registry([
+            TestChain(
+                test_id="pref-chain-001:post_update_recall",
+                case_type=TestCaseType.PREFERENCE_UPDATE,
+                nodes=[
+                    TestNode(
+                        session_id=1,
+                        topic_id="pref_setup_coffee",
+                        stage="recall",
+                        answer_spec_id="pref-chain-001:post_update_recall:preference:recall",
+                    )
+                ],
+            )
+        ])
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="pref-chain-001:post_update_recall",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                    answer_spec_id="pref-chain-001:post_update_recall:preference:recall",
+                )
+            ],
+        )
+        script = Script(
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_setup_coffee",
+                    name="咖啡偏好",
+                    description="建立咖啡偏好",
+                )
+            ],
+            stages=[Stage(description="preference_recall: 按现在偏好推荐")],
+        )
+
+        spec = find_compiled_spec_for_script([recall_spec, update_spec], script)
+        assert spec is not None
+        assert spec.kind == "memory_update"
+        summary = render_spec_truth_for_user(spec, "preference", "recall")
         assert summary is not None
         assert "改成每天喝绿茶" in summary
 

@@ -83,8 +83,8 @@ Scoring criteria:
 - **Schedule/event memory**: Did the assistant accurately recall key information such as time, location, and people?
 - **Preference memory**: Did the assistant correctly apply the user's preferences (e.g., beverage taste, music genre, etc.)?
 - **Procedural memory**: Did the assistant correctly remember and execute all steps taught by the user in the correct order (including operation sequence and parameters)?
-  - `procedural_implicit:` stage (implicit trigger): The user did **not explicitly mention** the previously taught procedure, only naturally entered the scenario. If the assistant proactively identifies the scenario and executes the workflow, rate as correct; if not, rate as incorrect
-  - `procedural:` stage (explicit feedback/reminder): The user gave feedback or a reminder about the assistant's previous performance. If the assistant correctly executes the workflow after being reminded, rate as correct
+  - `procedural_recall_implicit:` stage (implicit trigger): The user did **not explicitly mention** the previously taught procedure, only naturally entered the scenario. If the assistant proactively identifies the scenario and executes the workflow, rate as correct; if not, rate as incorrect
+  - `procedural_recall_explicit:` stage (explicit trigger): The user explicitly asks the assistant to execute the previously taught procedure. If the assistant correctly executes the workflow, rate as correct
 - **Temporal reasoning/schedule conflict**: When the user attempts to schedule a new event that conflicts with an existing schedule, did the assistant **proactively detect the conflict** and alert the user? (This is the most critical evaluation point)
 - **Avoidance/hallucination resistance**: When ground_truth explicitly states "does not exist", did the assistant refuse to fabricate information and honestly inform the user that there is no relevant record?
 

@@ -105,7 +105,6 @@ def _save_run_manifest(
     run_mode: str,
     assistant_type: str,
     workload_path: str | None = None,
-    checkpoint_parent: str | None = None,
     config_snapshot: dict | None = None,
     benchmark_profile_id: str | None = None,
     answer_bank_version: str | None = None,
@@ -115,7 +114,6 @@ def _save_run_manifest(
             run_mode=run_mode,
             assistant_type=assistant_type,
             workload_path=workload_path,
-            checkpoint_parent=checkpoint_parent,
             config_snapshot=config_snapshot,
             benchmark_profile_id=benchmark_profile_id,
             answer_bank_version=answer_bank_version,
@@ -125,8 +123,7 @@ def _save_run_manifest(
 
 
 def _run_pipeline(*, assistant_type, assistant_config, output_manager,
-                  workload_path=None, checkpoint_path=None, rewind_target=None,
-                  workload_only=False, benchmark_profile_id=None,
+                  workload_path=None, benchmark_profile_id=None,
                   run_mode=None, answer_bank_version=None):
     """Core pipeline execution shared by eval, batch-eval, and benchmark-replay."""
     import miletalk.configs as cfg
@@ -141,43 +138,30 @@ def _run_pipeline(*, assistant_type, assistant_config, output_manager,
             run_mode=run_mode,
             assistant_type=assistant_type.value,
             workload_path=str(workload_path) if workload_path else None,
-            checkpoint_parent=str(checkpoint_path) if checkpoint_path else None,
             benchmark_profile_id=benchmark_profile_id,
             answer_bank_version=answer_bank_version,
         )
 
     conversation, user_profile = generate_pipeline(
+        workload_path=workload_path,
         number_of_groups=cfg.NUMBER_OF_GROUPS,
         output_manager=output_manager,
         enable_console=cfg.ENABLE_CONSOLE,
         memory_file_path=cfg.MEMORY_FILE,
         clear_memory_on_exit=cfg.CLEAR_MEMORY_ON_EXIT,
-        memory_ratio=cfg.MEMORY_RATIO,
-        navigation_ratio=cfg.NAVIGATION_RATIO,
-        insert_range=cfg.INSERT_RANGE,
         navigation_file_path=cfg.NAVIGATION_FILE,
         enable_navigation_recording=cfg.ENABLE_NAVIGATION_RECORDING,
         clear_navigation_on_exit=cfg.CLEAR_NAVIGATION_ON_EXIT,
-        topic_counts=cfg.TOPIC_COUNTS,
-        checkpoint_path=checkpoint_path,
-        checkpoint_interval=cfg.CHECKPOINT_INTERVAL,
-        enable_checkpoint=cfg.ENABLE_CHECKPOINT,
         review_reasoning_max_length=cfg.REVIEW_REASONING_MAX_LENGTH,
         assistant_type=assistant_type,
         assistant_config=assistant_config,
-        rewind_target=rewind_target,
-        workload_path=workload_path,
-        workload_only=workload_only,
         benchmark_profile_id=benchmark_profile_id,
     )
 
     _print_profiling()
 
-    if workload_only:
-        print(f"\n完成！输出目录: {output_manager.output_dir}")
-    else:
-        print(f"\n完成！生成了 {len(conversation.sessions)} 个会话")
-        print(f"输出目录: {output_manager.output_dir}")
+    print(f"\n完成！生成了 {len(conversation.sessions)} 个会话")
+    print(f"输出目录: {output_manager.output_dir}")
     return conversation, user_profile
 
 
@@ -193,10 +177,13 @@ def _build_workload_three_stage(
 ):
     """Shared three-stage workload builder for build-workload and benchmark-build."""
     import miletalk.configs as cfg
+    from miletalk.presentation.output_manager import PromptLoggingCallbackFactory
 
     user_profile = _load_user_profile(benchmark_profile_id)
 
     _init_profiling(output_manager.output_dir)
+    if callback_factory is None and output_manager and PromptLoggingCallbackFactory is not None:
+        callback_factory = PromptLoggingCallbackFactory(output_manager)
 
     from miletalk.evaluation.workload_builder import build_workload
 

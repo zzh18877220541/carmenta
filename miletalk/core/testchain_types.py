@@ -1,8 +1,9 @@
 """
 test-chain 基础类型 — 位于 core 层以消除 core → evaluation 的层反转。
 
-新模型（TestNode / TestChain）与旧模型（SessionTestBinding / TestCaseDefinition）共存，
-直到管线全量迁移完成后删除旧类型。
+V2 canonical contract 是 `TestNode` / `TestChain`。
+`SessionTestBinding` / `TestCaseDefinition` 仅作为分阶段重构期间的兼容壳保留，
+后续阶段删除；新逻辑不要再扩展到这些旧类型上。
 """
 from __future__ import annotations
 
@@ -24,6 +25,10 @@ class TestCaseType(str, Enum):
     REASONING = "reasoning"
     NAVIGATION_RECALL = "navigation_recall"
 
+
+# ---------------------------------------------------------------------------
+# 兼容类型：旧 test-binding 模型（Phase 4 删除目标）
+# ---------------------------------------------------------------------------
 
 class TestSessionRole(str, Enum):
     __test__ = False
@@ -91,10 +96,10 @@ class TestNode(BaseModel):
     __test__ = False
     session_id: int
     topic_id: str
-    stage: Literal["setup", "recall", "update", "implicit_recall"]
+    stage: Literal["setup", "recall", "update", "implicit_recall", "verify"]
     answer_spec_id: Optional[str] = Field(
         default=None,
-        description="需要评估的节点才有（recall/update 阶段）",
+        description="需要评估的节点才有（recall/update/verify 阶段）",
     )
     model_config = ConfigDict(extra="forbid")
 

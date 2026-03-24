@@ -10,7 +10,11 @@ import logging
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from miletalk.evaluation.testchain.models import TestCaseDefinition
-from miletalk.evaluation.testchain.resolver import get_test_bindings, get_primary_test_binding
+from miletalk.evaluation.testchain.resolver import (
+    get_chain_case_type_for_test_id,
+    get_test_bindings,
+    get_primary_test_binding,
+)
 
 if TYPE_CHECKING:
     from miletalk.core.models import Script, Session
@@ -44,6 +48,9 @@ class TestCaseRegistry:
     def infer_case_type_from_binding(binding) -> Optional[str]:
         if binding is None:
             return None
+        chain_case_type = get_chain_case_type_for_test_id(getattr(binding, "test_id", None))
+        if chain_case_type:
+            return chain_case_type
         payload_kind = getattr(binding, "payload_kind", None)
         lifecycle_stage = getattr(binding, "lifecycle_stage", None)
         if payload_kind == "schedule":

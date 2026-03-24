@@ -7,14 +7,18 @@ Workload Bundle - 冻结的评测基准
 Bundle 包含：
 - 元信息（版本、生成配置、seed）
 - 冻结的 user_profile
-- 有序的 execution-ready scripts（含 schedule/topics/stages/time/location/case_metadata）
+- 有序的 execution-ready scripts（含 schedule/topics/stages/time/location）
+- `test_chains`：冻结的测试链拓扑
+- `answer_specs`：冻结的 canonical truth 规格
 - 可选的 world fixtures（天气/交通等工具预生成结果）
 - 可选的 canonical navigation records（导航事实快照）
 
 用法：
-    # 生成阶段 —— 在 pipeline 跑完 location_planner + populate_case_metadata 后导出
-    bundle = WorkloadBundle.from_pipeline(user_profile, scripts, config)
-    bundle.save(Path("workloads/v1.json"))
+    # 生成阶段 —— 在 pipeline 跑完 location_planner 后导出
+    bundle = WorkloadBundle.from_pipeline(
+        user_profile, scripts, config=config, test_chains=test_chains, answer_specs=answer_specs
+    )
+    bundle.save(Path("workloads/v2.json"))
 
     # 执行阶段 —— 任何助手直接消费
     bundle = WorkloadBundle.load(Path("workloads/v1.json"))
@@ -31,15 +35,24 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from miletalk.evaluation.testchain.models import TestCaseDefinition
+from miletalk.evaluation.testchain.models import TestChain
 from miletalk.evaluation.testchain.answer_specs import (
     CompiledAnswerSpec,
-    deserialize_answer_specs,
     serialize_answer_specs,
 )
 
 
-WORKLOAD_FORMAT_VERSION = "1.0"
+WORKLOAD_FORMAT_VERSION = "2.0"
+
+_LEGACY_BUNDLE_TOP_LEVEL_FIELDS = ("answers", "test_cases")
+_LEGACY_SCRIPT_FIELDS = ("test_bindings", "case_metadata")
+_LEGACY_SCHEDULE_FIELDS = (
+    "false_memory_description",
+    "false_memory_category",
+    "sub_preference_ids",
+    "test_bindings",
+)
+_LEGACY_SCHEDULE_TYPES = {"avoidance", "preference_reasoning"}
 
 
 # ============================================================
@@ -86,7 +99,11 @@ class WorkloadScriptEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     def to_script(self):
-        """反序列化为 Script 对象"""
+        """反序列化为 Script 对象。
+
+        V2 bundle 不再接受嵌入式 `test_bindings` / `case_metadata`，
+        也不再接受旧的 `avoidance` / `preference_reasoning` schedule_type。
+        """
         from miletalk.core.models import (
             Script,
             ScheduleType,
@@ -96,21 +113,32 @@ class WorkloadScriptEntry(BaseModel):
             NavigationSchedule,
         )
         data = dict(self.script_json)
-        # Script 不再内嵌这些字段；兼容旧 bundle
-        for _legacy_key in ("test_bindings", "case_metadata"):
-            data.pop(_legacy_key, None)
+        legacy_script_fields = [key for key in _LEGACY_SCRIPT_FIELDS if key in data]
+        if legacy_script_fields:
+            raise ValueError(
+                f"Legacy script fields {legacy_script_fields} are not supported in "
+                f"workload format {WORKLOAD_FORMAT_VERSION} (session_id={self.session_id})."
+            )
 
         schedule_data = dict(data.get("schedule", {}) or {})
         schedule_type = schedule_data.get("schedule_type")
+        legacy_schedule_fields = [key for key in _LEGACY_SCHEDULE_FIELDS if key in schedule_data]
+        if legacy_schedule_fields:
+            raise ValueError(
+                f"Legacy schedule fields {legacy_schedule_fields} are not supported in "
+                f"workload format {WORKLOAD_FORMAT_VERSION} (session_id={self.session_id})."
+            )
+        if schedule_type in _LEGACY_SCHEDULE_TYPES:
+            raise ValueError(
+                f"Legacy schedule_type '{schedule_type}' is not supported in "
+                f"workload format {WORKLOAD_FORMAT_VERSION} (session_id={self.session_id})."
+            )
 
         type_map = {
             ScheduleType.STANDARD.value: StandardSchedule,
             ScheduleType.MEMORY.value: MemorySchedule,
             ScheduleType.PRE.value: PreSchedule,
             ScheduleType.NAVIGATION.value: NavigationSchedule,
-            # legacy bundle values — 已合并为 StandardSchedule
-            "avoidance": StandardSchedule,
-            "preference_reasoning": StandardSchedule,
         }
 
         schedule_cls = type_map.get(schedule_type)
@@ -120,17 +148,6 @@ class WorkloadScriptEntry(BaseModel):
                 f"(session_id={self.session_id}). "
                 f"Known types: {list(type_map.keys())}"
             )
-
-        if schedule_cls is StandardSchedule:
-            if schedule_type in ("avoidance", "preference_reasoning"):
-                schedule_data["schedule_type"] = ScheduleType.STANDARD.value
-            for _k in (
-                "false_memory_description",
-                "false_memory_category",
-                "sub_preference_ids",
-                "test_bindings",
-            ):
-                schedule_data.pop(_k, None)
 
         data["schedule"] = schedule_cls.model_validate(schedule_data)
         return Script.model_validate(data)
@@ -202,17 +219,13 @@ class WorkloadBundle(BaseModel):
     scripts: List[WorkloadScriptEntry] = Field(default_factory=list)
     navigation_facts: List[NavigationFact] = Field(default_factory=list)
     world_fixtures: List[SessionWorldFixtures] = Field(default_factory=list)
-    answers: Dict[str, Any] = Field(
-        default_factory=dict,
-        description="AnswerStore.get_all_answers() 的快照（legacy/live 模式兼容字段，benchmark 请用 answer_specs）",
-    )
-    test_cases: List[TestCaseDefinition] = Field(
+    test_chains: List[TestChain] = Field(
         default_factory=list,
-        description="显式 test-level 定义快照，供回放和统计使用",
+        description="冻结后的 V2 测试链定义快照，供回放和统计使用",
     )
     answer_specs: List[Dict[str, Any]] = Field(
         default_factory=list,
-        description="CompiledAnswerSpec 列表（序列化 JSON），benchmark canonical truth model",
+        description="CompiledAnswerSpec 列表（序列化 JSON），与 test_chains 互补组成 canonical truth model",
     )
     model_config = ConfigDict(extra="forbid")
 
@@ -237,6 +250,18 @@ class WorkloadBundle(BaseModel):
         path = Path(path)
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
+        format_version = ((data.get("metadata") or {}).get("format_version"))
+        if format_version != WORKLOAD_FORMAT_VERSION:
+            raise ValueError(
+                f"Unsupported workload format version '{format_version}'. "
+                f"Expected '{WORKLOAD_FORMAT_VERSION}'. Legacy bundles are not supported."
+            )
+        legacy_fields = [field for field in _LEGACY_BUNDLE_TOP_LEVEL_FIELDS if field in data]
+        if legacy_fields:
+            raise ValueError(
+                f"Legacy workload fields {legacy_fields} are not supported in "
+                f"workload format {WORKLOAD_FORMAT_VERSION}."
+            )
         return cls.model_validate(data)
 
     # ---- 工厂方法 ----
@@ -251,7 +276,8 @@ class WorkloadBundle(BaseModel):
         navigation_facts: Optional[List[NavigationFact]] = None,
         world_fixtures: Optional[List[SessionWorldFixtures]] = None,
         answers: Optional[Dict[str, Any]] = None,
-        test_cases: Optional[List[TestCaseDefinition]] = None,
+        test_cases: Optional[List[Any]] = None,
+        test_chains: Optional[List[TestChain]] = None,
         answer_specs: Optional[List["CompiledAnswerSpec"]] = None,
         seed: Optional[int] = None,
         description: str = "",
@@ -267,7 +293,9 @@ class WorkloadBundle(BaseModel):
             config: 生成配置
             navigation_facts: 预录的导航事实
             world_fixtures: 预录的世界知识 fixture
-            answers: AnswerStore.get_all_answers() 的快照
+            answers: 兼容旧调用方的废弃参数；V2 bundle 不再落盘此字段
+            test_cases: 兼容旧调用方的废弃参数；V2 bundle 不再落盘此字段
+            test_chains: 冻结后的 V2 测试链
             seed: 随机种子
             description: 可读描述
             answer_bank_version: benchmark answer bank 版本标识
@@ -315,13 +343,15 @@ class WorkloadBundle(BaseModel):
         else:
             answer_specs_dicts = []
 
+        # Phase 1 shim:
+        # 继续接受旧调用方传入的 answers/test_cases，仅用于保持调用签名兼容。
+        # V2 bundle 不再把这些 live / legacy 字段写入冻结产物。
         return cls(
             metadata=metadata,
             user_profile=profile_dict,
             scripts=entries,
             navigation_facts=navigation_facts or [],
             world_fixtures=world_fixtures or [],
-            answers=answers or {},
-            test_cases=test_cases or [],
+            test_chains=test_chains or [],
             answer_specs=answer_specs_dicts,
         )

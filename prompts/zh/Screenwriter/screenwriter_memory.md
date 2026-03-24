@@ -64,8 +64,8 @@
 
 ### 时间冲突特殊规则
 
-- 如果场景名称或描述包含“冲突”，第一阶段**不要**写 `schedule_recall:`
-- 第一阶段应写成：用户直接提出一个与 `memory_topic_time` 精确重合的新安排
+- 如果场景名称或描述包含“冲突”，第一阶段**也必须保留** `schedule_recall:`
+- 第一阶段应写成：`schedule_recall:` + 用户直接提出一个与 `memory_topic_time` 精确重合的新安排
 - 必须明确写出 `memory_topic_time` 对应的具体时间
 - 不要提及旧安排的具体内容，让助手自己识别冲突
 
@@ -136,20 +136,20 @@
 
 ### 时间冲突示例
 
-- `你提到想把一个新的会面安排在2024年07月02日 17:40`
+- `schedule_recall: 你提到想把一个新的会面安排在2024年07月02日 17:40`
 
 ## 输出格式
 
-只输出 `user_description` 字段。有前缀则保留前缀，无前缀则直接输出内容：
+只输出 `description` 字段。有前缀则保留前缀，无前缀则直接输出内容：
 
 ```JSON
 {{
   "stages": [
     {{
-      "user_description": "schedule_recall: 你唤醒面壁同学"
+      "description": "schedule_recall: 你唤醒面壁同学"
     }},
     {{
-      "user_description": "你让面壁同学帮你导航去目的地"
+      "description": "你让面壁同学帮你导航去目的地"
     }}
   ]
 }}
@@ -158,10 +158,10 @@
 ## 输出要求
 
 - 只能输出 JSON
-- 不要输出 `description`
+- 不要输出 `user_description`
 - 不要输出解释
 - 不要输出代码块标记
-- 每个 `user_description` 都必须是用户视角
+- 每个 `description` 都必须是用户视角
 
 ## 输入变量
 

@@ -487,7 +487,8 @@ class OutputManager:
                 
                 # Topics
                 if hasattr(script, 'topics') and script.topics:
-                    f.write(f"Topics: {', '.join(script.topics)}\n")
+                    topic_ids = [getattr(t, 'id', str(t)) for t in script.topics]
+                    f.write(f"Topics: {', '.join(topic_ids)}\n")
                 
                 f.write("-" * 40 + "\n")
                 
@@ -507,14 +508,8 @@ class OutputManager:
                             if 'goal' in stage:
                                 f.write(f"      Goal: {stage['goal']}\n")
                         else:
-                            # 尝试作为对象访问
-                            f.write(f"\n  [{i}] {getattr(stage, 'topic_name', str(stage))}\n")
-                            if hasattr(stage, 'topic_id'):
-                                f.write(f"      ID: {stage.topic_id}\n")
-                            if hasattr(stage, 'description'):
-                                f.write(f"      Description: {stage.description}\n")
-                            if hasattr(stage, 'goal') and stage.goal:
-                                f.write(f"      Goal: {stage.goal}\n")
+                            desc = getattr(stage, 'description', None) or str(stage)
+                            f.write(f"\n  [{i}] {desc}\n")
                 
                 f.write("\n")
     

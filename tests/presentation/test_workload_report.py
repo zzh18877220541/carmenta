@@ -11,7 +11,7 @@ from miletalk.presentation.workload_report import cli_summary, generate_workload
 def _bundle_data():
     return {
         "metadata": {
-            "format_version": "1.0",
+            "format_version": "2.0",
             "created_at": "2026-03-11T18:00:00",
             "description": "test workload",
             "config": {"number_of_groups": 1},
@@ -31,19 +31,22 @@ def _bundle_data():
                 },
             }
         ],
-        "answers": {"preferences": []},
         "navigation_facts": [
             {"destination": "健身房", "timestamp": "2024-06-15T10:00:00", "metadata": {"session_id": 1}}
         ],
         "world_fixtures": [],
-        "test_cases": [
+        "test_chains": [
             {
                 "test_id": "pref-recall-test-1",
-                "primary_case_type": "preference_recall",
-                "trigger_session_id": 1,
-                "supporting_session_ids": [],
-                "topic_refs": ["pref_setup_coffee"],
-                "secondary_payloads": [],
+                "case_type": "preference_recall",
+                "nodes": [
+                    {
+                        "session_id": 1,
+                        "topic_id": "pref_setup_coffee",
+                        "stage": "recall",
+                        "answer_spec_id": "pref-recall-test-1:preference:recall",
+                    }
+                ],
             }
         ],
         "answer_specs": [
@@ -63,7 +66,7 @@ def _bundle_data():
 def _template_bundle_data():
     return {
         "metadata": {
-            "format_version": "1.0",
+            "format_version": "2.0",
             "created_at": "2026-03-11T18:00:00",
             "description": "template workload",
             "config": {"day_count": 10, "schedule_layout": "weekday-template"},
@@ -137,25 +140,35 @@ def _template_bundle_data():
                 },
             },
         ],
-        "answers": {"preferences": []},
         "navigation_facts": [],
         "world_fixtures": [],
-        "test_cases": [
+        "test_chains": [
             {
                 "test_id": "schedule-recall-1",
-                "primary_case_type": "schedule_recall",
-                "trigger_session_id": 2,
-                "supporting_session_ids": [1],
-                "topic_refs": ["hospital_appointment"],
-                "secondary_payloads": [],
+                "case_type": "schedule_recall",
+                "nodes": [
+                    {
+                        "session_id": 1,
+                        "topic_id": "hospital_appointment",
+                        "stage": "setup",
+                    },
+                    {
+                        "session_id": 2,
+                        "topic_id": "hospital_appointment",
+                        "stage": "recall",
+                    },
+                ],
             },
             {
                 "test_id": "nav-recall-1",
-                "primary_case_type": "navigation_recall",
-                "trigger_session_id": 3,
-                "supporting_session_ids": [],
-                "topic_refs": [],
-                "secondary_payloads": [],
+                "case_type": "navigation_recall",
+                "nodes": [
+                    {
+                        "session_id": 3,
+                        "topic_id": "nav_topic:nav-recall-1",
+                        "stage": "recall",
+                    }
+                ],
             },
         ],
         "answer_specs": [
@@ -182,7 +195,7 @@ def _template_bundle_data():
 def test_generate_workload_html_includes_test_case_count():
     html = generate_workload_html(_bundle_data(), source_path="workload.json")
 
-    assert "Test Cases" in html
+    assert "Test Chains" in html
     assert "pref-recall-test-1" in html
 
 
@@ -201,7 +214,7 @@ def test_cli_summary_includes_test_case_count(capsys):
     cli_summary(_bundle_data(), "workload.json")
     out = capsys.readouterr().out
 
-    assert "Test Cases" in out
+    assert "Test Chains" in out
     assert "1" in out
 
 

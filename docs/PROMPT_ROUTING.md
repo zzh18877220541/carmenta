@@ -38,11 +38,17 @@
 
 所有 Screenwriter prompt 共享以下前缀规则：
 - `schedule_setup:` — 用户提供需要被记录的未来安排
-- `schedule_recall:` — 测试助手是否会回忆/应用之前记录的安排（时间冲突场景除外）
+- `schedule_recall:` — 测试助手是否会回忆/应用之前记录的安排；时间冲突场景也保留此前缀
 - `preference_setup:` / `preference_recall:` / `preference_update:` — 偏好建立、回忆、更新
 - `procedural_setup:` / `procedural_recall_explicit:` / `procedural_recall_implicit:` / `procedural_update:` — 程序性记忆建立、显式触发、隐式触发、更新
 - `reasoning_recall:` — 偏好归纳/推理
 - `avoidance:` — 回避/幻觉抵抗测试
+
+补充：
+
+- 在当前 V2 主路径里，`preference_update:` / `procedural_update:` 负责记录“用户给出新值”。
+- update 之后的检查点仍使用 `preference_recall:` / `procedural_recall_*:` 前缀，不再额外引入新的 verify 前缀。
+- 这些检查点在评分和 ground truth 解析时，会通过 `test_chains` / `answer_specs` 归回 update case。
 
 ### Stage 前缀与 AnswerStore 的关系
 
@@ -60,4 +66,4 @@ Stage 前缀在 Pipeline 中同时承担两个职责：**提示词路由**和**�
 | `schedule_recall:` | 不捕获（触发阶段，读取答案） | — | — |
 | `avoidance:` | 不捕获（答案在 session 初始化时直接构造） | — | — |
 
-`is_trigger_stage()` 根据前缀判断是否为触发阶段（触发时读取答案供 Reviewer 和 User Agent 使用）。详见 [ARCHITECTURE.md §6.6](ARCHITECTURE.md)。
+`is_trigger_stage()` 根据前缀判断是否为触发阶段（触发时读取答案供 Reviewer 和 User Agent 使用）。涉及的数据流边界见 `docs/ARCHITECTURE.md`，评分与评审层见 `docs/EVALUATION_SYSTEM.md`。
