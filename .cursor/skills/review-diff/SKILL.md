@@ -203,6 +203,23 @@ If there are no meaningful issues, say so explicitly and still mention what was 
 
 After completing the review and applying any necessary fixes, create one markdown note in `docs/agent_updates/`.
 
+If the task continues earlier work, the note must explicitly include:
+
+- `## 承接关系`
+- a link to the predecessor handoff / task note in `docs/agent_updates/`
+- one short explanation of what this note adds beyond the predecessor note
+
+The note must also include a newcomer-ready handoff section such as:
+
+- `## 下一位接手人建议顺序`
+
+That section must tell the next agent at least:
+
+- what to read first
+- what command or validation to run first
+- what remains unresolved
+- which outputs or local changes should not be blindly trusted
+
 Suggested filename pattern:
 
 - `YYYY-MM-DD-HHMM-<short-task-slug>.md`
@@ -215,3 +232,5 @@ Include:
 - verification performed
 - `review-diff` conclusion
 - remaining risks or follow-ups
+- predecessor handoff reference when applicable
+- next-agent handoff guidance

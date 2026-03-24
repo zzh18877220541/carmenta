@@ -31,6 +31,8 @@ Repo handoff checklist
 - [ ] Inspect the current user request and any open/recent files
 - [ ] Inspect local git state and identify unrelated dirty files
 - [ ] Read `TODO/TODO.md`
+- [ ] Read the latest relevant `docs/agent_updates/` handoff/note for this task
+- [ ] Identify which predecessor handoff or task note this work continues from
 - [ ] Identify the subsystem(s) touched by the task using `docs/AGENT_WORKFLOW.md`
 - [ ] Read the relevant docs and prompts for those subsystems
 - [ ] Read the key code entrypoints and ownership files
@@ -46,10 +48,12 @@ Read:
 - the user's latest request
 - any attached, open, or recently viewed files
 - `TODO/TODO.md`
+- the latest relevant `docs/agent_updates/` handoff note(s) when this task is a continuation
 - local git state and diff summary when relevant
 
 Goal:
 - understand what the user wants now
+- identify what earlier handoff / task note this task builds on
 - separate task-relevant dirty files from unrelated local changes
 - avoid disturbing work you did not make
 
@@ -95,6 +99,7 @@ Then deepen the exploration only in the affected slice:
 ### 6. Write a handoff brief before editing
 
 Before the first edit, send a brief summary covering:
+- predecessor handoff / task note chain, if any
 - current task understanding
 - relevant architecture slice
 - files most likely to change
@@ -109,6 +114,7 @@ Use a short handoff brief like this:
 
 ```markdown
 ## 接手摘要
+- 前序 handoff：
 - 当前任务：
 - 相关模块：
 - 已确认约束：
