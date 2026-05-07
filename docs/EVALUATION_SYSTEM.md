@@ -73,6 +73,13 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 - 冻结 workload replay
 - 无 live capture 的历史回放
 
+当前 reasoning 的冻结语义也已经切到 label-level classification：
+
+- `domain` 只限定题面边界
+- `label` 才是 reviewer / scorer 认的 canonical answer
+- `evidence` 只作为 setup clue 冻结在 supporting `PreferenceAnswerSpec` 中
+- `ReasoningAnswerSpec` 持有 `domain + label + evidence_spec_ids`，而不是再把 leaf 偏好本身当最终答案
+
 ### 2.3 Primary Binding 是对齐键
 
 无论是 Reviewer 侧还是 User Agent 侧，ground truth 的解析都以 primary test binding 为主线：
@@ -83,6 +90,12 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 - `test_id`
 
 也就是说，当前系统不是靠“猜当前是什么测试”，而是靠 binding 显式对齐真值与脚本。
+
+对 reasoning case 来说，这条主线具体对应为：
+
+- trigger binding 命中链级 `ReasoningAnswerSpec`
+- supporting setup bindings 命中每条 evidence 的 `PreferenceAnswerSpec`
+- 展示和 prompt 渲染优先显示 `domain + label + sampled evidence`
 
 ---
 

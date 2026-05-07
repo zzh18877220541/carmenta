@@ -463,19 +463,6 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                         f"📦 [Workload] 加载 {len(all_fixture_entries)} 个世界知识 fixture (replay 模式)"
                     )
 
-        if _workload_bundle.answers and self.answer_store:
-            self.answer_store.restore_from_dict(_workload_bundle.answers)
-            if self.enable_console:
-                total = sum(
-                    len(v) for v in _workload_bundle.answers.values() if isinstance(v, list)
-                )
-                print(f"📦 [Workload] 恢复 {total} 条 ground truth 答案")
-
-        if getattr(_workload_bundle, "test_cases", None):
-            self._test_registry.restore_from_models(_workload_bundle.test_cases)
-            if self.enable_console:
-                print(f"📦 [Workload] 恢复 {len(self._test_registry.cases)} 条 test case 定义")
-
         if getattr(_workload_bundle, "answer_specs", None):
             from miletalk.evaluation.testchain.answer_specs import deserialize_answer_specs
 

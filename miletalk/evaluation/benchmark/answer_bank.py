@@ -19,6 +19,9 @@ from miletalk.evaluation.benchmark.schema import (
     ProceduralCanonicalAnswer,
     ScheduleOverrideAnswer,
 )
+from miletalk.evaluation.benchmark.profile_truth_pack import (
+    ProfileTruthPack,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +30,8 @@ _PREF_PATH = _DATA_DIR / "preference_answers.yaml"
 _PROC_PATH = _DATA_DIR / "procedural_answers.yaml"
 _SCHED_PATH = _DATA_DIR / "schedule_answer_overrides.yaml"
 _PROFILES_PATH = _DATA_DIR / "profiles.yaml"
+_TRUTH_PACK_PATH = _DATA_DIR / "profile_truth_pack.yaml"
+_REASONING_TAXONOMY_PATH = _DATA_DIR / "reasoning_taxonomy.yaml"
 
 _default_bank: Optional["BenchmarkAnswerBank"] = None
 
@@ -46,15 +51,36 @@ class BenchmarkAnswerBank:
         pref_path: Path = _PREF_PATH,
         proc_path: Path = _PROC_PATH,
         sched_path: Path = _SCHED_PATH,
+        truth_pack_path: Path = _TRUTH_PACK_PATH,
     ):
         self._pref: Dict[str, Dict[str, PreferenceCanonicalAnswer]] = {}
         self._proc: Dict[str, Dict[str, ProceduralCanonicalAnswer]] = {}
         self._sched: Dict[str, Dict[str, ScheduleOverrideAnswer]] = {}
-        self._load_preference(pref_path)
-        self._load_procedural(proc_path)
+        self._truth_pack_path = truth_pack_path
+        if self._should_load_truth_pack(pref_path, proc_path, truth_pack_path):
+            self._load_profile_truth_pack(truth_pack_path)
+        else:
+            self._load_preference(pref_path)
+            self._load_procedural(proc_path)
         self._load_schedule(sched_path)
 
     # ---- 加载 ----
+
+    @staticmethod
+    def _should_load_truth_pack(pref_path: Path, proc_path: Path, truth_pack_path: Path) -> bool:
+        return (
+            pref_path == _PREF_PATH
+            and proc_path == _PROC_PATH
+            and truth_pack_path.exists()
+        )
+
+    def _load_profile_truth_pack(self, path: Path) -> None:
+        pack = ProfileTruthPack(path=path)
+        for profile_id, entry in pack.profiles.items():
+            for topic_id, answer in entry.preferences.items():
+                self._pref.setdefault(topic_id, {})[profile_id] = answer
+            for topic_id, answer in entry.procedurals.items():
+                self._proc.setdefault(topic_id, {})[profile_id] = answer
 
     def _load_preference(self, path: Path) -> None:
         if not path.exists():
@@ -165,7 +191,12 @@ def get_answer_bank() -> BenchmarkAnswerBank:
 def get_answer_bank_version() -> str:
     """对 benchmark 静态数据做内容哈希，作为 answer bank/provenance 版本号。"""
     digest = hashlib.sha256()
-    for path in (_PROFILES_PATH, _PREF_PATH, _PROC_PATH, _SCHED_PATH):
+    for path in (
+        _PROFILES_PATH,
+        _TRUTH_PACK_PATH,
+        _REASONING_TAXONOMY_PATH,
+        _SCHED_PATH,
+    ):
         digest.update(path.name.encode("utf-8"))
         if not path.exists():
             digest.update(b"<missing>")

@@ -43,12 +43,12 @@ WORKLOAD_PROFILES = {
         "SECOND_ROUND_PROCEDURAL": 0,
     },
     "test": {
-        "DAY_COUNT": 30,
+        "DAY_COUNT": 10,
         "SCHEDULE_LAYOUT": "weekday-template",
         # Stage 1: 调度
-        "MEMORY_COUNT": 7,
-        "NAVIGATION_COUNT": 7,
-        "MEMORY_GAP_DAY_RANGE": (0, 15),
+        "MEMORY_COUNT": 2,
+        "NAVIGATION_COUNT": 2,
+        "MEMORY_GAP_DAY_RANGE": (0, 5),
         "WORKDAY_OPTIONAL_RANGE": (0, 2),
         "WEEKEND_OPTIONAL_RANGE": (0, 2),
         "CALENDAR_ANCHOR_DATE": "2024-06-17",

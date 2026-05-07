@@ -465,7 +465,7 @@ def _print_allocator_results(
     test_chains: list,
     total_topics: int,
 ) -> None:
-    """Render allocator results (topic chains + session-native chains) as Rich Tables."""
+    """Render allocator results (topic chains + additional test chains) as Rich Tables."""
     from rich.table import Table as RichTable
     from rich.markup import escape as rich_escape
 
@@ -509,7 +509,7 @@ def _print_allocator_results(
     ]
     if non_chain:
         nc_table = RichTable(
-            title=f"{len(non_chain)} Session-native Chains",
+            title=f"{len(non_chain)} Additional Test Chains",
             title_style="bold",
             show_edge=False,
             pad_edge=False,

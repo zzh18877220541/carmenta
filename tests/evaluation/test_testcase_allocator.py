@@ -12,6 +12,7 @@ from miletalk.core.models import (
     MemorySchedule,
     NavigationSchedule,
     MemoryTopic,
+    UserProfile,
 )
 from miletalk.evaluation.testcase_allocator import (
     TestCaseAllocator,
@@ -32,6 +33,15 @@ def _make_skeletons(*scene_ids: str) -> list:
         (i + 1, _standard(sid, f"scene-{sid}"))
         for i, sid in enumerate(scene_ids)
     ]
+
+
+def _benchmark_user_profile(profile_id: str = "p001") -> UserProfile:
+    return UserProfile(
+        name="测试用户",
+        gender="男",
+        home_address="西溪花园",
+        metadata={"benchmark_profile_id": profile_id},
+    )
 
 
 class TestAllocatorBasic:
@@ -171,6 +181,75 @@ class TestProceduralImplicitAllocation:
 
 
 class TestPreferenceRecallAllocation:
+    def test_benchmark_profile_allocates_only_answer_backed_preferences(self):
+        from miletalk.evaluation.benchmark.answer_bank import get_answer_bank
+
+        skeletons = _make_skeletons(
+            "scene_commute_to_work",
+            "scene_parking_mall",
+            "scene_scenic_drive_leisure",
+            "scene_commute_to_home",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons,
+            user_profile=_benchmark_user_profile("p008"),
+            seed=42,
+            preference_count=-1,
+            procedural_count=0,
+            avoidance_count=0,
+            second_round_preference=0,
+            second_round_procedural=0,
+        )
+        allocator._select_and_build_chains()
+
+        bank = get_answer_bank()
+        selected_pref_ids = [
+            chain.topic_id
+            for chain in allocator._chains
+            if chain.category == "preference"
+        ]
+
+        assert selected_pref_ids
+        assert "pref_setup_water_brand" not in selected_pref_ids
+        assert all(bank.has_preference("p008", topic_id) for topic_id in selected_pref_ids)
+
+    def test_benchmark_profile_skips_update_without_replacement(self):
+        from miletalk.registry import PREFERENCE_TOPICS
+
+        skeletons = _make_skeletons(
+            "scene_commute_to_work",
+            "scene_parking_mall",
+            "scene_scenic_drive_leisure",
+            "scene_commute_to_home",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons,
+            user_profile=_benchmark_user_profile("p008"),
+            seed=42,
+            preference_count=1,
+            procedural_count=0,
+            avoidance_count=0,
+            second_round_preference=0,
+            second_round_procedural=0,
+        )
+        allocator._all_preferences = [
+            topic for topic in PREFERENCE_TOPICS
+            if topic.id == "pref_setup_user_nickname"
+        ]
+        allocator._select_and_build_chains()
+        chain = allocator._chains[0]
+        chain.setup_session = 1
+        chain.recall_session = 2
+
+        allocator._allocate_chain_updates()
+
+        assert chain.update_session is None
+        assert not any(
+            assignment.lifecycle_stage == "update"
+            for slot in allocator._slots
+            for assignment in slot.assignments
+        )
+
     def test_preference_recall_uses_two_sessions(self):
         skeletons = _make_skeletons(
             "scene_new_car_pickup",
@@ -248,6 +327,73 @@ class TestPreferenceRecallAllocation:
 
         assert post_update_recalls, "应至少产出一个程序性 post-update recall"
         assert all(a.trigger_mode == "explicit" for a in post_update_recalls)
+
+
+class TestReasoningAllocation:
+    def test_reasoning_without_future_recall_does_not_leave_partial_chain(self):
+        skeletons = _make_skeletons(
+            "scene_commute_to_work",
+            "scene_parking_mall",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons,
+            user_profile=_benchmark_user_profile("p001"),
+            seed=42,
+            preference_count=0,
+            procedural_count=0,
+            avoidance_count=0,
+            second_round_preference=0,
+            second_round_procedural=0,
+        )
+        allocator._allocate_reasoning()
+        allocator._rebuild_test_chains()
+
+        all_assignments = [a for slot in allocator._slots for a in slot.assignments]
+        reasoning_assignments = [a for a in all_assignments if str(a.test_case_id).startswith("reasoning-")]
+        assert reasoning_assignments == []
+        assert not any(tc.primary_case_type == "reasoning" for tc in allocator.test_cases)
+        assert not any(chain.case_type.value == "reasoning" for chain in allocator.test_chains)
+
+    def test_reasoning_payload_uses_domain_label_evidence_model(self):
+        skeletons = _make_skeletons(
+            "scene_commute_to_work",
+            "scene_parking_mall",
+            "scene_scenic_drive_leisure",
+            "scene_new_car_pickup",
+            "scene_commute_to_home",
+            "scene_parking_mall",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons,
+            user_profile=_benchmark_user_profile("p008"),
+            seed=7,
+            preference_count=0,
+            procedural_count=0,
+            avoidance_count=0,
+            second_round_preference=0,
+            second_round_procedural=0,
+        )
+        allocator._allocate_reasoning()
+        allocator._rebuild_test_chains()
+
+        all_assignments = [a for slot in allocator._slots for a in slot.assignments]
+        trigger_assignments = [
+            a for a in all_assignments
+            if a.payload_kind == "reasoning" and a.lifecycle_stage == "recall"
+        ]
+        setup_assignments = [
+            a for a in all_assignments
+            if str(a.test_case_id).startswith("reasoning-")
+            and a.payload_kind == "preference"
+            and a.lifecycle_stage == "setup"
+        ]
+
+        assert trigger_assignments
+        assert setup_assignments
+        assert all(a.case_payload.get("domain_id") for a in trigger_assignments)
+        assert all(a.case_payload.get("label_id") for a in trigger_assignments)
+        assert all(len(a.case_payload.get("evidence_ids", [])) >= 2 for a in trigger_assignments)
+        assert all(a.case_payload.get("reasoning_evidence_value") for a in setup_assignments)
 
 
 class TestBindingBridge:

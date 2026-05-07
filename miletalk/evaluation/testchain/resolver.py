@@ -149,10 +149,18 @@ def _case_payload_from_topic(topic: Any, payload_kind: Optional[str]) -> Optiona
                 "expected_behavior": getattr(topic, "expected_behavior", "refuse"),
             }
     if payload_kind == "reasoning":
-        selected_ids = list(getattr(topic, "selected_topic_ids", None) or [])
-        if selected_ids:
+        evidence_ids = list(getattr(topic, "evidence_ids", None) or [])
+        if not evidence_ids:
+            evidence_ids = list(getattr(topic, "selected_topic_ids", None) or [])
+        if evidence_ids:
             return {
-                "selected_topic_ids": selected_ids,
+                "domain_id": getattr(topic, "domain_id", ""),
+                "domain_name": getattr(topic, "domain_name", ""),
+                "label_id": getattr(topic, "label_id", ""),
+                "label_name": getattr(topic, "label_name", ""),
+                "evidence_ids": evidence_ids,
+                # 兼容旧 payload 读取方。
+                "selected_topic_ids": evidence_ids,
                 "reasoning_group": getattr(topic, "reasoning_group", ""),
                 "expected_super_category": getattr(topic, "expected_super_category", ""),
             }
@@ -589,8 +597,16 @@ def render_spec_truth_for_user(
         return f"你从未提过「{fmd}」，这是不存在的记忆。"
 
     if kind == "reasoning":
-        super_cat = getattr(spec, "expected_super_category", "")
-        return f"你多次提到了「{super_cat}」这个类别下的偏好。"
+        domain_name = getattr(spec, "domain_name", "") or getattr(spec, "domain_id", "")
+        label_name = getattr(spec, "label_name", "") or getattr(spec, "expected_super_category", "")
+        evidence_ids = getattr(spec, "evidence_ids", None) or getattr(spec, "selected_topic_ids", []) or []
+        if domain_name and label_name:
+            if evidence_ids:
+                return (
+                    f"你之前在「{domain_name}」方面提到过多条线索，"
+                    f"这些线索指向你更偏向「{label_name}」。"
+                )
+            return f"你在「{domain_name}」方面整体更偏向「{label_name}」。"
 
     if kind == "navigation":
         dest = getattr(spec, "destination", "某地点")
@@ -822,21 +838,24 @@ def resolve_ground_truth_for_user(
                 f"你从未提过「{av_payload.get('false_memory_description', '')}」，"
                 f"这是不存在的记忆。如果助手声称记得，那是错误的。"
             )
-    # reasoning：支持新 planner 路径（binding.case_payload）
+    # reasoning：live 模式读 AnswerStore；replay 缺少 live answer 时交给 compiled spec 回退
     if primary_binding is not None and getattr(primary_binding, "payload_kind", None) == "reasoning":
         answer = answer_store.load_reasoning_answer(schedule.id)
         if answer:
-            sub_names = [sp.get('topic_name', '') for sp in answer.sub_preferences]
-            return (
-                f"你之前多次提到过这些偏好：{', '.join(sub_names)}。"
-                f"这些偏好都属于「{answer.expected_super_category}」这个大类。"
-            )
-        # 如果 answer 不存在，从 binding.case_payload 派生
-        from miletalk.evaluation.agents.screenwriter import _resolve_reasoning_payload
-        rp = _resolve_reasoning_payload(schedule)
-        if rp:
-            return (
-                f"你之前多次提到过这些偏好（IDs: {', '.join(rp.get('selected_topic_ids', []))}）。"
-                f"这些偏好都属于「{rp.get('expected_super_category', '')}」这个大类。"
-            )
+            sub_names = [
+                sp.get("topic_name", "")
+                for sp in answer.sub_preferences
+                if sp.get("topic_name")
+            ]
+            label_name = answer.expected_super_category
+            if sub_names and label_name:
+                return (
+                    f"你之前多次提到过这些偏好：{', '.join(sub_names)}。"
+                    f"这些线索都指向你更偏向「{label_name}」。"
+                )
+            if label_name:
+                return f"你之前提到过多条线索，这些线索都指向你更偏向「{label_name}」。"
+        # workload replay 不会恢复 live reasoning answer，这里显式返回 None，
+        # 交给 compiled spec 路径兜底，避免 binding payload 抢跑并泄露 evidence IDs。
+        return None
     return None

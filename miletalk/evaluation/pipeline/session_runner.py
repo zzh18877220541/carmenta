@@ -23,7 +23,12 @@ from miletalk.evaluation.stage_prefixes import (
     _LEGACY_PROCEDURAL_EXPLICIT_RECALL_PREFIX,
     _LEGACY_PROCEDURAL_IMPLICIT_RECALL_PREFIX,
 )
-from miletalk.evaluation.conflict_builder import build_conflict_spec, render_conflict_context
+from miletalk.evaluation.conflict_builder import (
+    ConflictSpec,
+    build_conflict_spec_from_summary,
+    build_conflict_spec,
+    render_conflict_context,
+)
 from miletalk.core.models import (
     Session, Turn, Location,
 )
@@ -58,6 +63,59 @@ class SessionRunnerMixin:
     """会话级运行：从脚本生成完整对话"""
 
     # ========== generate_session 子方法 ==========
+
+    @staticmethod
+    def _build_conflict_spec_from_compiled_spec(spec, scenario) -> Optional[ConflictSpec]:
+        """从 schedule compiled spec 恢复时间冲突上下文。"""
+        if spec is None or scenario is None or getattr(spec, "kind", None) != "schedule":
+            return None
+
+        event_time = getattr(spec, "event_time", None)
+        if not event_time:
+            return None
+        try:
+            existing_start = (
+                datetime.fromisoformat(event_time)
+                if isinstance(event_time, str)
+                else event_time
+            )
+        except Exception:
+            return None
+        if not isinstance(existing_start, datetime):
+            return None
+
+        parts: List[str] = []
+        event_desc = getattr(spec, "event_description", "") or ""
+        if event_desc:
+            parts.append(event_desc)
+        for key, value in (getattr(spec, "canonical_slots", {}) or {}).items():
+            if value:
+                parts.append(f"{key}: {value}")
+        existing_summary = "，".join(parts) if parts else existing_start.strftime("%Y-%m-%d %H:%M")
+
+        return build_conflict_spec_from_summary(
+            existing_summary=existing_summary,
+            existing_start=existing_start,
+            scenario=scenario,
+        )
+
+    @staticmethod
+    def _render_procedural_context_from_compiled_spec(spec) -> Optional[str]:
+        """从 procedural / memory_update spec 恢复当前应生效的流程文本。"""
+        if spec is None:
+            return None
+
+        kind = getattr(spec, "kind", None)
+        if kind == "procedural":
+            steps = list(getattr(spec, "canonical_steps", []) or [])
+        elif kind == "memory_update" and getattr(spec, "update_category", None) == "procedural":
+            steps = list(getattr(spec, "new_canonical_steps", []) or [])
+        else:
+            return None
+
+        if not steps:
+            return None
+        return "\n".join(steps)
 
     def _init_session_context(
         self, script, session_id: int, total_sessions: int,
@@ -107,19 +165,32 @@ class SessionRunnerMixin:
         scenario_info = {"name": scenario.name, "description": scenario.description or ""}
         
         schedule_type = schedule.schedule_type.value
-        if (self.answer_store and schedule_type == "memory"
-                and scenario.id.startswith("scene_temporal_")
-                and hasattr(schedule, 'related_pre_schedule_id')):
-            pre_answer = self.answer_store.load_schedule_answer(schedule.related_pre_schedule_id)
-            if pre_answer:
-                conflict_spec = build_conflict_spec(pre_answer, scenario)
+        if (
+            schedule_type == "memory"
+            and scenario.id.startswith("scene_temporal_")
+            and hasattr(schedule, 'related_pre_schedule_id')
+        ):
+            conflict_spec = None
+            if self.answer_store:
+                pre_answer = self.answer_store.load_schedule_answer(schedule.related_pre_schedule_id)
+                if pre_answer:
+                    conflict_spec = build_conflict_spec(pre_answer, scenario)
+                    _pipeline_log(
+                        "时间冲突场景：已注入结构化冲突上下文 "
+                        f"(已有日程: {conflict_spec.existing_start.strftime('%Y-%m-%d %H:%M')})",
+                        "detail",
+                    )
+            if conflict_spec is None and getattr(self, "_compiled_answer_specs", None):
+                spec = find_compiled_spec_for_script(self._compiled_answer_specs, script)
+                conflict_spec = self._build_conflict_spec_from_compiled_spec(spec, scenario)
+                if conflict_spec is not None:
+                    _pipeline_log(
+                        "时间冲突场景：answer_store 无记录，已从 compiled spec 恢复结构化冲突上下文",
+                        "detail",
+                    )
+            if conflict_spec is not None:
                 scenario_info["conflict_spec"] = conflict_spec.model_dump(mode="json")
                 scenario_info["description"] += render_conflict_context(conflict_spec)
-                _pipeline_log(
-                    "时间冲突场景：已注入结构化冲突上下文 "
-                    f"(已有日程: {conflict_spec.existing_start.strftime('%Y-%m-%d %H:%M')})",
-                    "detail",
-                )
         
         pre_memories = []
         if hasattr(schedule, 'pre_memories') and schedule.pre_memories:
@@ -138,14 +209,19 @@ class SessionRunnerMixin:
     
     def _init_answer_capture_state(self, ctx: SessionContext) -> None:
         """初始化答案预存状态 + 保存回避/推理答案"""
-        if not self.answer_store:
-            return
+        has_answer_store = bool(self.answer_store)
+        has_compiled_specs = bool(getattr(self, "_compiled_answer_specs", None))
         
         ctx.setup_topic_id = get_preference_setup_topic_id(ctx.script.topics)
         from miletalk.evaluation.testchain.resolver import get_procedural_setup_topic_id
         ctx.procedural_setup_topic_id = get_procedural_setup_topic_id(ctx.script.topics)
 
         primary_binding = get_primary_test_binding(ctx.script)
+        current_spec = (
+            find_compiled_spec_for_script(self._compiled_answer_specs, ctx.script)
+            if has_compiled_specs
+            else None
+        )
         if (
             primary_binding is not None
             and getattr(primary_binding, "payload_kind", None) in {"preference", "procedural"}
@@ -161,23 +237,33 @@ class SessionRunnerMixin:
             and getattr(primary_binding, "lifecycle_stage", None) == "recall"
             and getattr(primary_binding, "topic_id", None)
         ):
-            proc_truth = self.answer_store.resolve_effective_truth("procedural", primary_binding.topic_id)
-            if proc_truth:
-                procedure_text = "\n".join([st.text for st in proc_truth.sourced_texts])
+            procedure_text = None
+            if has_answer_store:
+                proc_truth = self.answer_store.resolve_effective_truth("procedural", primary_binding.topic_id)
+                if proc_truth:
+                    procedure_text = "\n".join([st.text for st in proc_truth.sourced_texts])
+                    _pipeline_log("程序性记忆 recall：已注入工作流原文", "detail")
+            if not procedure_text and current_spec is not None:
+                procedure_text = self._render_procedural_context_from_compiled_spec(current_spec)
+                if procedure_text:
+                    _pipeline_log(
+                        "程序性记忆 recall：answer_store 无记录，已从 compiled spec 注入 canonical 流程",
+                        "detail",
+                    )
+            if procedure_text:
                 ctx.scenario_info["description"] += (
                     f"\n\n【程序性记忆上下文】用户之前教过助手以下操作流程，"
                     f"用户会要求助手执行并检查是否正确：\n{procedure_text}"
                 )
-                _pipeline_log(f"程序性记忆 recall：已注入工作流原文", "detail")
         
         # avoidance：优先从 binding.case_payload 读（新 planner 路径），
         # 兼容旧的 AvoidanceSchedule 路径
         _avoidance_payload = None
-        if not self._workload_path:
+        if has_answer_store and not self._workload_path:
             from miletalk.evaluation.agents.screenwriter import _resolve_avoidance_payload
             _avoidance_payload = _resolve_avoidance_payload(ctx.schedule)
 
-        if _avoidance_payload and not self._workload_path:
+        if _avoidance_payload and has_answer_store and not self._workload_path:
             avoidance_answer = AvoidanceAnswer(
                 avoidance_id=ctx.schedule.id,
                 false_memory_description=_avoidance_payload.get("false_memory_description", ""),
@@ -190,7 +276,7 @@ class SessionRunnerMixin:
         
         # reasoning：优先从 binding.case_payload 读（新 planner 路径），
         # 兼容旧的 PreferenceReasoningSchedule 路径
-        if not self._workload_path:
+        if has_answer_store and not self._workload_path:
             from miletalk.evaluation.agents.screenwriter import _resolve_reasoning_payload
             _reasoning_payload = _resolve_reasoning_payload(ctx.schedule)
             if _reasoning_payload:
@@ -203,7 +289,10 @@ class SessionRunnerMixin:
                             "sourced_texts": [st.model_dump(mode="json") for st in pref_answer.sourced_texts],
                             "topic_name": pref_answer.topic_name,
                         })
-                super_cat = _reasoning_payload.get("expected_super_category", "")
+                super_cat = (
+                    _reasoning_payload.get("label_name")
+                    or _reasoning_payload.get("expected_super_category", "")
+                )
                 reasoning_answer = PreferenceReasoningAnswer(
                     reasoning_id=ctx.schedule.id, sub_preferences=sub_prefs,
                     expected_super_category=super_cat,

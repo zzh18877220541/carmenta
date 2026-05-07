@@ -100,7 +100,28 @@ def _template_brief(ctx: Dict[str, Any]) -> str:
     return " / ".join(parts)
 
 
-def _render_spec_preview_cli(spec: dict) -> str:
+def _resolve_reasoning_evidence_previews(
+    spec: dict,
+    spec_by_id: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> List[str]:
+    evidence_previews: List[str] = []
+    evidence_spec_ids = spec.get("evidence_spec_ids") or spec.get("sub_spec_ids") or []
+    if spec_by_id:
+        for spec_id in evidence_spec_ids:
+            evidence_spec = spec_by_id.get(spec_id)
+            if not evidence_spec:
+                continue
+            preview = evidence_spec.get("canonical_value") or evidence_spec.get("topic_id") or spec_id
+            evidence_previews.append(str(preview))
+    if evidence_previews:
+        return evidence_previews
+    return [str(item) for item in (spec.get("evidence_ids") or spec.get("selected_topic_ids") or [])]
+
+
+def _render_spec_preview_cli(
+    spec: dict,
+    spec_by_id: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> str:
     """将 CompiledAnswerSpec dict 渲染为 CLI 单行预览文字。"""
     kind = spec.get("kind", "")
     if kind == "schedule":
@@ -125,9 +146,13 @@ def _render_spec_preview_cli(spec: dict) -> str:
         fmd = spec.get("false_memory_description") or ""
         return f"虚假记忆: 「{fmd[:40]}」"
     if kind == "reasoning":
-        cat = spec.get("expected_super_category") or ""
-        n = len(spec.get("selected_topic_ids") or [])
-        return f"超类别: 「{cat}」({n} 个子偏好)"
+        domain_name = spec.get("domain_name") or spec.get("domain_id") or "某个方面"
+        label_name = spec.get("label_name") or spec.get("expected_super_category") or ""
+        evidence = _resolve_reasoning_evidence_previews(spec, spec_by_id)
+        if evidence:
+            evidence_str = " / ".join(evidence[:2]) + ("…" if len(evidence) > 2 else "")
+            return f"{domain_name}: 「{label_name}」 | 线索: {evidence_str}"
+        return f"{domain_name}: 「{label_name}」"
     if kind == "navigation":
         dest = spec.get("destination") or ""
         time_expr = spec.get("user_time_expression") or ""
@@ -150,7 +175,10 @@ def _render_spec_preview_cli(spec: dict) -> str:
     return f"({kind})"
 
 
-def _render_spec_html_rows(spec: dict) -> str:
+def _render_spec_html_rows(
+    spec: dict,
+    spec_by_id: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> str:
     """将 CompiledAnswerSpec dict 渲染为 HTML 表格行（用于嵌入 <table>）。"""
     kind = spec.get("kind", "")
     rows: List[str] = []
@@ -216,10 +244,15 @@ def _render_spec_html_rows(spec: dict) -> str:
         rows.append(row("期望行为", spec.get("expected_behavior", "refuse")))
 
     elif kind == "reasoning":
-        rows.append(row("超类别", spec.get("expected_super_category", "")))
-        rows.append(row("推理组", spec.get("reasoning_group", "")))
-        topic_ids = spec.get("selected_topic_ids") or []
-        rows.append(row("子偏好 IDs", ", ".join(topic_ids)))
+        rows.append(row("domain", spec.get("domain_name") or spec.get("domain_id", "")))
+        rows.append(row("label", spec.get("label_name") or spec.get("expected_super_category", "")))
+        if spec.get("label_id"):
+            rows.append(row("label_id", spec.get("label_id", "")))
+        evidence_ids = spec.get("evidence_ids") or spec.get("selected_topic_ids") or []
+        rows.append(row("evidence IDs", ", ".join(evidence_ids)))
+        evidence_previews = _resolve_reasoning_evidence_previews(spec, spec_by_id)
+        if evidence_previews:
+            rows.append(row("evidence 线索", " | ".join(evidence_previews)))
 
     elif kind == "navigation":
         rows.append(row("目的地", spec.get("destination", "")))
@@ -239,6 +272,55 @@ def _chain_nodes(chain: Dict[str, Any]) -> List[Dict[str, Any]]:
 def _chain_nodes_by_stage(chain: Dict[str, Any], *stages: str) -> List[Dict[str, Any]]:
     wanted = set(stages)
     return [node for node in _chain_nodes(chain) if node.get("stage") in wanted]
+
+
+def _chain_preview_stage_order(case_type: str) -> tuple[str, ...]:
+    if case_type == "procedural_recall_implicit":
+        return ("implicit_recall", "recall", "verify", "update", "setup")
+    if case_type.endswith("_update"):
+        return ("verify", "recall", "implicit_recall", "update", "setup")
+    return ("recall", "implicit_recall", "verify", "update", "setup")
+
+
+def _fallback_chain_preview_spec(
+    case_type: str,
+    candidates: List[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    if not candidates:
+        return None
+
+    if case_type == "reasoning":
+        reasoning_spec = next((spec for spec in candidates if spec.get("kind") == "reasoning"), None)
+        if reasoning_spec is not None:
+            return reasoning_spec
+
+    if case_type.endswith("_update"):
+        for kind in ("memory_verify", "memory_update", "preference", "procedural"):
+            matched = next((spec for spec in candidates if spec.get("kind") == kind), None)
+            if matched is not None:
+                return matched
+
+    return candidates[0]
+
+
+def _select_chain_preview_spec(
+    chain: Dict[str, Any],
+    spec_by_id: Dict[str, Dict[str, Any]],
+    specs_by_test_id: Dict[str, List[Dict[str, Any]]],
+) -> Optional[Dict[str, Any]]:
+    case_type = chain.get("case_type", "")
+    for stage in _chain_preview_stage_order(case_type):
+        for node in _chain_nodes(chain):
+            if node.get("stage") != stage:
+                continue
+            spec_id = node.get("answer_spec_id")
+            if spec_id and spec_id in spec_by_id:
+                return spec_by_id[spec_id]
+
+    return _fallback_chain_preview_spec(
+        case_type,
+        specs_by_test_id.get(chain.get("test_id", ""), []),
+    )
 
 
 def _chain_topic_ids(chain: Dict[str, Any]) -> List[str]:
@@ -281,6 +363,11 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
             cap_counts[cap] = cap_counts.get(cap, 0) + 1
 
     answer_specs = bundle_data.get("answer_specs", []) or []
+    spec_by_answer_spec_id = {
+        spec.get("answer_spec_id", ""): spec
+        for spec in answer_specs
+        if spec.get("answer_spec_id", "")
+    }
     total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
     template_scripts = []
     day_groups: Dict[int, List[Dict[str, Any]]] = {}
@@ -784,7 +871,7 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
                     f'<code>{_esc(spec_id)}</code></div>'
                     f'<table style="font-size:13px">'
                 )
-                parts.append(_render_spec_html_rows(item))
+                parts.append(_render_spec_html_rows(item, spec_by_answer_spec_id))
                 parts.append('</table></div>')
             parts.append('</details>')
 
@@ -1038,11 +1125,15 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
             return f"{type_label} · {short} · {tmpl}"
         return f"{type_label} · {short}"
 
-    spec_by_test_id: Dict[str, dict] = {}
+    spec_by_answer_spec_id: Dict[str, dict] = {}
+    specs_by_test_id: Dict[str, List[dict]] = {}
     for _spec in answer_specs:
+        _sid = _spec.get("answer_spec_id", "")
+        if _sid:
+            spec_by_answer_spec_id[_sid] = _spec
         _tid = _spec.get("test_id", "")
-        if _tid and _tid not in spec_by_test_id:
-            spec_by_test_id[_tid] = _spec
+        if _tid:
+            specs_by_test_id.setdefault(_tid, []).append(_spec)
 
     if test_chains:
         from rich import box as rich_box
@@ -1081,9 +1172,13 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
                     rich_escape(topic_id) if topic_id else "",
                 )
 
-            spec = spec_by_test_id.get(test_id)
+            spec = _select_chain_preview_spec(
+                chain,
+                spec_by_answer_spec_id,
+                specs_by_test_id,
+            )
             if spec:
-                preview = _render_spec_preview_cli(spec)
+                preview = _render_spec_preview_cli(spec, spec_by_answer_spec_id)
                 kind = spec.get("kind", "")
                 kind_label = _CLI_SPEC_KIND_LABELS.get(kind, kind)
                 answer_line = f"[dim]预存答案:[/] \\[{rich_escape(kind_label)}] {rich_escape(preview)}"

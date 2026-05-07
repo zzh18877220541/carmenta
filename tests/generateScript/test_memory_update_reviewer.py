@@ -156,6 +156,73 @@ def test_reviewer_builds_versioned_truth_for_post_update_recall(tmp_path):
     assert "现在默认美式" in ground_truth
 
 
+def test_reviewer_reasoning_replay_prefers_compiled_spec_over_payload_fallback(tmp_path):
+    from miletalk.evaluation.testchain.answer_specs import ReasoningAnswerSpec
+
+    store = AnswerStore(tmp_path / "answers")
+    sched = StandardSchedule(scenario=Scenario(id="scene_reasoning_music", name="音乐总结", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="reasoning-001",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="reasoning_topic:reasoning-001",
+                payload_kind="reasoning",
+                lifecycle_stage="recall",
+                answer_spec_id="reasoning-001:reasoning:recall",
+                case_payload={
+                    "domain_id": "music",
+                    "domain_name": "音乐",
+                    "label_id": "rock_music",
+                    "label_name": "摇滚乐",
+                    "evidence_ids": [
+                        "reasoning_music_rock_beatles",
+                        "reasoning_music_rock_linkin_park",
+                    ],
+                },
+            )
+        ],
+    )
+    session = Session(
+        id=2,
+        started_at=datetime(2025, 1, 3, 8, 0, 0),
+        script=Script(
+            schedule=sched,
+            topics=[],
+            stages=[Stage(description="reasoning_recall: 总结整体音乐偏好")],
+        ),
+        turns=[],
+    )
+    compiled_specs = [
+        ReasoningAnswerSpec(
+            answer_spec_id="reasoning-001:reasoning:recall",
+            test_id="reasoning-001",
+            domain_id="music",
+            domain_name="音乐",
+            label_id="rock_music",
+            label_name="摇滚乐",
+            evidence_ids=[
+                "reasoning_music_rock_beatles",
+                "reasoning_music_rock_linkin_park",
+            ],
+            evidence_spec_ids=[
+                "reasoning-001:preference:setup:reasoning_music_rock_beatles",
+                "reasoning-001:preference:setup:reasoning_music_rock_linkin_park",
+            ],
+        )
+    ]
+
+    ground_truth = reviewer._resolve_ground_truth(session, store, compiled_specs=compiled_specs)
+
+    assert "Compiled Spec Ground Truth" in ground_truth
+    assert "摇滚乐" in ground_truth
+    assert "IDs:" not in ground_truth
+    assert "reasoning_music_rock_beatles" not in ground_truth
+    assert "reasoning_music_rock_linkin_park" not in ground_truth
+
+
 def test_reviewer_extracts_post_update_recall_stage_as_trigger():
     sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
     _register_update_recall_case(sched, "pref_setup_coffee")

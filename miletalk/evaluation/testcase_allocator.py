@@ -27,6 +27,7 @@ from miletalk.core.models import (
     NavigationSchedule,
     NavigationTopic,
     PreSchedule,
+    PreferenceTopic,
     ReasoningTopic,
     ScheduleType,
 )
@@ -145,6 +146,15 @@ class TestCaseAllocator:  # noqa: N801
         self._chains: List[_TopicChain] = []
 
         self._load_topic_catalogs()
+        from miletalk.evaluation.benchmark.profile_truth_pack import (
+            get_profile_truth_pack,
+            get_reasoning_taxonomy,
+        )
+        from miletalk.evaluation.benchmark.answer_bank import get_answer_bank
+
+        self._answer_bank = get_answer_bank()
+        self._profile_truth_pack = get_profile_truth_pack()
+        self._reasoning_taxonomy = get_reasoning_taxonomy()
 
     def _load_topic_catalogs(self) -> None:
         from miletalk.registry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
@@ -161,12 +171,8 @@ class TestCaseAllocator:  # noqa: N801
             if t.id in recall_setup_ids
             and self._topic_matches_profile(t)
         ]
-        # 偏好推理组: {group_id -> [topic, ...]}
+        # 兼容旧测试/旧调用方保留该属性；新 reasoning 逻辑改由 truth pack + taxonomy 驱动。
         self._reasoning_groups: Dict[str, list] = {}
-        for t in PREFERENCE_TOPICS:
-            rg = getattr(t, "reasoning_group", None)
-            if rg and self._topic_matches_profile(t):
-                self._reasoning_groups.setdefault(rg, []).append(t)
 
     def _topic_matches_profile(self, topic: Any) -> bool:
         """检查话题是否与用户画像匹配。
@@ -192,6 +198,55 @@ class TestCaseAllocator:  # noqa: N801
         if req_car == "fuel" and "fuel" not in tags and "phev" not in tags:
             return False
         return True
+
+    def _get_benchmark_profile_id(self) -> Optional[str]:
+        if self._user_profile is None:
+            return None
+        metadata = getattr(self._user_profile, "metadata", None) or {}
+        return metadata.get("benchmark_profile_id")
+
+    def _filter_answer_backed_preferences(self, topics: List[Any]) -> List[Any]:
+        profile_id = self._get_benchmark_profile_id()
+        if not profile_id:
+            return topics
+        return [
+            topic for topic in topics
+            if self._answer_bank.has_preference(profile_id, topic.id)
+        ]
+
+    def _filter_answer_backed_procedurals(self, topics: List[Any]) -> List[Any]:
+        profile_id = self._get_benchmark_profile_id()
+        if not profile_id:
+            return topics
+        return [
+            topic for topic in topics
+            if self._answer_bank.has_procedural(profile_id, topic.id)
+        ]
+
+    def _chain_has_update_answer(self, chain: _TopicChain) -> bool:
+        if not getattr(chain.topic, "is_updatable", True):
+            return False
+
+        profile_id = self._get_benchmark_profile_id()
+        if not profile_id:
+            return True
+
+        if chain.category == "preference":
+            answer = self._answer_bank.lookup_preference(profile_id, chain.topic_id)
+            return bool(answer and answer.update_replacements)
+        if chain.category == "procedural":
+            answer = self._answer_bank.lookup_procedural(profile_id, chain.topic_id)
+            return bool(answer and answer.update_replacements)
+        return False
+
+    @staticmethod
+    def _build_reasoning_evidence_topic(evidence) -> PreferenceTopic:
+        return PreferenceTopic(
+            id=evidence.id,
+            name=evidence.name,
+            description=evidence.description,
+            is_updatable=False,
+        )
 
     # ============================================================
     # 主入口
@@ -334,12 +389,12 @@ class TestCaseAllocator:  # noqa: N801
     def _select_and_build_chains(self) -> None:
         """从话题目录中随机抽取偏好和流程话题，构建话题链对象并注册对应的测试用例。"""
         # 随机打乱并截取指定数量的偏好话题
-        pref_pool = list(self._all_preferences)
+        pref_pool = self._filter_answer_backed_preferences(list(self._all_preferences))
         self._rng.shuffle(pref_pool)
         selected_prefs = pref_pool if self._preference_count < 0 else pref_pool[:self._preference_count]
 
         # 随机打乱并截取指定数量的流程话题
-        proc_pool = list(self._all_procedurals)
+        proc_pool = self._filter_answer_backed_procedurals(list(self._all_procedurals))
         self._rng.shuffle(proc_pool)
         selected_procs = proc_pool if self._procedural_count < 0 else proc_pool[:self._procedural_count]
 
@@ -462,6 +517,8 @@ class TestCaseAllocator:  # noqa: N801
     def _allocate_chain_updates(self) -> None:
         """为每条话题链分配更新会话，要求在回忆会话之后且在安全边界以内。"""
         for chain in self._chains:
+            if not self._chain_has_update_answer(chain):
+                continue
             if chain.category == "procedural":
                 if chain.recall_session is None or chain.implicit_recall_session is None:
                     continue
@@ -698,45 +755,60 @@ class TestCaseAllocator:  # noqa: N801
     # ============================================================
 
     def _allocate_reasoning(self) -> None:
-        """For each reasoning group, setup N sub-preferences then one recall."""
-        for group_id, topics in self._reasoning_groups.items():
-            if len(topics) < 2:
+        """For each reasoning domain, setup sampled evidence then one classification recall."""
+        profile_id = self._get_benchmark_profile_id()
+        if not profile_id:
+            return
+
+        domain_ids = self._profile_truth_pack.list_reasoning_domains(profile_id)
+        for domain_id in domain_ids:
+            domain = self._reasoning_taxonomy.get_domain(domain_id)
+            reasoning_truth = self._profile_truth_pack.lookup_reasoning(profile_id, domain_id)
+            if domain is None or reasoning_truth is None:
                 continue
-            n = min(len(topics), self._rng.randint(2, min(4, len(topics))))
-            selected = self._rng.sample(topics, n)
-            super_cat = getattr(selected[0], "reasoning_super_category", None) or group_id
+            label = self._reasoning_taxonomy.get_label(domain_id, reasoning_truth.label_id)
+            if label is None or len(label.evidence_pool) < 2:
+                continue
+
+            sample_size = self._rng.randint(2, min(3, len(label.evidence_pool)))
+            selected_evidence = self._reasoning_taxonomy.sample_evidence(
+                domain_id,
+                reasoning_truth.label_id,
+                rng=self._rng,
+                count=sample_size,
+            )
+            if len(selected_evidence) < 2:
+                continue
 
             test_id = f"reasoning-{uuid.uuid4()}"
-            payload = {
-                "selected_topic_ids": [t.id for t in selected],
-                "reasoning_group": group_id,
-                "expected_super_category": super_cat,
-            }
-            self._register_test_case(
-                test_id=test_id,
-                case_type=TestCaseType.REASONING.value,
-                topic_refs=[t.id for t in selected],
-                case_payload=payload,
-            )
 
             max_setup_sid = 0
-            for topic in selected:
+            setup_assignments: List[tuple[_SessionSlot, Any, dict]] = []
+            assigned_evidence = []
+            for evidence in selected_evidence:
                 slot = self._pick_any_slot(after_session=1, any_type=False)
                 if slot is None:
                     slot = self._pick_any_slot(after_session=1, any_type=True)
                 if slot is None:
                     continue
-                slot.assignments.append(TestAssignment(
-                    topic=topic,
-                    test_case_id=test_id,
-                    role="setup",
-                    payload_kind="preference",
-                    lifecycle_stage="setup",
-                ))
-                self._test_cases[test_id].supporting_session_ids.append(slot.session_id)
+                evidence_payload = {
+                    "reasoning_domain_id": domain_id,
+                    "reasoning_domain_name": domain.domain_name,
+                    "reasoning_label_id": reasoning_truth.label_id,
+                    "reasoning_label_name": label.label_name,
+                    "reasoning_evidence_id": evidence.id,
+                    "reasoning_evidence_name": evidence.name,
+                    "reasoning_evidence_description": evidence.description,
+                    "reasoning_evidence_value": evidence.canonical_value,
+                    "reasoning_render_hints": list(evidence.render_hints),
+                }
+                setup_assignments.append(
+                    (slot, self._build_reasoning_evidence_topic(evidence), evidence_payload)
+                )
+                assigned_evidence.append(evidence)
                 max_setup_sid = max(max_setup_sid, slot.session_id)
 
-            if max_setup_sid == 0:
+            if max_setup_sid == 0 or len(assigned_evidence) < 2:
                 continue
             recall_candidates = [
                 s.session_id for s in self._slots
@@ -750,15 +822,50 @@ class TestCaseAllocator:  # noqa: N801
                 ]
             if not recall_candidates:
                 continue
+
+            evidence_ids = [e.id for e in assigned_evidence]
+            trigger_payload = {
+                "domain_id": domain_id,
+                "domain_name": domain.domain_name,
+                "label_id": reasoning_truth.label_id,
+                "label_name": label.label_name,
+                "evidence_ids": evidence_ids,
+                # 兼容旧 payload 读取方。
+                "selected_topic_ids": evidence_ids,
+                "reasoning_group": domain_id,
+                "expected_super_category": label.label_name,
+            }
+            self._register_test_case(
+                test_id=test_id,
+                case_type=TestCaseType.REASONING.value,
+                topic_refs=evidence_ids,
+                case_payload=trigger_payload,
+            )
+            for slot, topic, evidence_payload in setup_assignments:
+                slot.assignments.append(TestAssignment(
+                    topic=topic,
+                    test_case_id=test_id,
+                    role="setup",
+                    payload_kind="preference",
+                    lifecycle_stage="setup",
+                    case_payload=evidence_payload,
+                ))
+                self._test_cases[test_id].supporting_session_ids.append(slot.session_id)
+
             recall_sid = self._rng.choice(recall_candidates)
             self._test_cases[test_id].trigger_session_id = recall_sid
             reasoning_topic = ReasoningTopic(
                 id=f"reasoning_topic:{test_id}",
-                name=f"偏好推理-{super_cat}",
-                description=f"根据多个子偏好推理用户在「{super_cat}」方向的总体偏好",
-                selected_topic_ids=payload["selected_topic_ids"],
-                reasoning_group=group_id,
-                expected_super_category=super_cat,
+                name=f"偏好推理-{domain.domain_name}",
+                description=f"根据多个线索推理用户在「{domain.domain_name}」方向更偏向哪一类",
+                domain_id=domain_id,
+                domain_name=domain.domain_name,
+                label_id=reasoning_truth.label_id,
+                label_name=label.label_name,
+                evidence_ids=evidence_ids,
+                selected_topic_ids=evidence_ids,
+                reasoning_group=domain_id,
+                expected_super_category=label.label_name,
             )
             self._get_slot(recall_sid).assignments.append(TestAssignment(
                 topic=reasoning_topic,
@@ -766,7 +873,7 @@ class TestCaseAllocator:  # noqa: N801
                 role="trigger",
                 payload_kind="reasoning",
                 lifecycle_stage="recall",
-                case_payload=payload,
+                case_payload=trigger_payload,
             ))
 
     # ============================================================

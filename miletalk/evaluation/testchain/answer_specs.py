@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # ============================================================
@@ -167,17 +167,48 @@ class AvoidanceAnswerSpec(BaseAnswerSpec):
 class ReasoningAnswerSpec(BaseAnswerSpec):
     """
     reasoning（偏好推理）类型的答案规格。
-    包含所有子偏好 spec 引用和期望超类别，由 planner 在规划 reasoning case 时填入。
+    新模型把答案固定在 label 层，evidence 只作为 setup clue 冻结。
     """
     kind: Literal["reasoning"] = "reasoning"
-    selected_topic_ids: List[str] = Field(description="参与本次推理的子偏好 topic IDs")
-    reasoning_group: str = Field(description="偏好推理组 ID")
-    expected_super_category: str = Field(description="期望推理出的超类别，如'日漫'")
-    sub_spec_ids: List[str] = Field(
+    domain_id: str = Field(default="", description="推理题所属 domain ID")
+    domain_name: str = Field(default="", description="推理题所属 domain 名称")
+    label_id: str = Field(default="", description="当前 domain 下的 canonical label ID")
+    label_name: str = Field(default="", description="当前 domain 下的 canonical label 名称")
+    evidence_ids: List[str] = Field(default_factory=list, description="本次推理使用的 evidence IDs")
+    evidence_spec_ids: List[str] = Field(
         default_factory=list,
-        description="各子偏好对应的 PreferenceAnswerSpec.answer_spec_id",
+        description="各 evidence setup 对应的 PreferenceAnswerSpec.answer_spec_id",
     )
+    selected_topic_ids: List[str] = Field(default_factory=list, description="兼容字段：旧模型的子偏好 topic IDs")
+    reasoning_group: str = Field(default="", description="兼容字段：旧模型的推理组 ID")
+    expected_super_category: str = Field(default="", description="兼容字段：旧模型的期望超类别")
+    sub_spec_ids: List[str] = Field(default_factory=list, description="兼容字段：旧模型的子 spec IDs")
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def _normalize_reasoning_fields(self) -> "ReasoningAnswerSpec":
+        if not self.evidence_ids and self.selected_topic_ids:
+            self.evidence_ids = list(self.selected_topic_ids)
+        if not self.selected_topic_ids and self.evidence_ids:
+            self.selected_topic_ids = list(self.evidence_ids)
+        if not self.evidence_spec_ids and self.sub_spec_ids:
+            self.evidence_spec_ids = list(self.sub_spec_ids)
+        if not self.sub_spec_ids and self.evidence_spec_ids:
+            self.sub_spec_ids = list(self.evidence_spec_ids)
+        if not self.label_name and self.expected_super_category:
+            self.label_name = self.expected_super_category
+        if not self.expected_super_category and self.label_name:
+            self.expected_super_category = self.label_name
+        if not self.reasoning_group and self.domain_id:
+            self.reasoning_group = self.domain_id
+
+        if not (self.domain_id or self.reasoning_group):
+            raise ValueError("ReasoningAnswerSpec 缺少 domain_id/reasoning_group")
+        if not (self.label_id or self.label_name or self.expected_super_category):
+            raise ValueError("ReasoningAnswerSpec 缺少 label 信息")
+        if not (self.evidence_ids or self.selected_topic_ids):
+            raise ValueError("ReasoningAnswerSpec 缺少 evidence_ids/selected_topic_ids")
+        return self
 
 
 # ============================================================

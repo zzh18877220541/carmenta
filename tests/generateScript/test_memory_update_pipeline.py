@@ -28,6 +28,13 @@ from miletalk.evaluation.testchain.models import TestCaseDefinition
 
 class DummyAssistant:
     assistant_type = AssistantType.CARMENTA
+    has_internal_memory = False
+
+    def initialize(self):
+        return None
+
+    def cleanup(self):
+        return None
 
 
 def _sourced_text(text: str, session_id: int, turn_id: int = 1):
@@ -275,6 +282,257 @@ def test_pipeline_injects_updated_procedural_truth_into_recall_context(tmp_path)
 
     assert "先开空调再导航回家" in ctx.scenario_info["description"]
     assert "先回家再播歌" not in ctx.scenario_info["description"]
+
+
+def test_pipeline_injects_procedural_truth_into_recall_context_from_compiled_spec(tmp_path):
+    from miletalk.evaluation.testchain.answer_specs import ProceduralAnswerSpec
+
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        enable_console=False,
+    )
+    pipeline._workload_path = str(tmp_path / "workload.json")
+    pipeline._compiled_answer_specs = [
+        ProceduralAnswerSpec(
+            answer_spec_id="tc_proc_recall:procedural:recall",
+            test_id="tc_proc_recall",
+            topic_id="proc_setup_evening",
+            lifecycle_stage="recall",
+            canonical_steps=["先开空调再导航回家", "播放轻音乐"],
+            render_hints=[],
+        )
+    ]
+    user_profile = UserProfile(
+        name="张伟",
+        gender="男",
+        city="上海",
+        home_address="家",
+        work_address="公司",
+    )
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
+        start_time=datetime(2025, 1, 2, 18, 0, 0),
+        end_time=datetime(2025, 1, 2, 18, 30, 0),
+    )
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_proc_recall",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="proc_recall_evening_explicit",
+                payload_kind="procedural",
+                lifecycle_stage="recall",
+                answer_spec_id="tc_proc_recall:procedural:recall",
+            )
+        ],
+    )
+    script = Script(
+        schedule=sched,
+        topics=[],
+        stages=[Stage(description="procedural_recall_explicit: 执行下班流程")],
+        origin_type="work",
+    )
+
+    ctx = pipeline._init_session_context(
+        script=script,
+        session_id=1,
+        total_sessions=5,
+        user_profile=user_profile,
+        enable_navigation_recording=False,
+    )
+    pipeline._init_answer_capture_state(ctx)
+
+    assert "先开空调再导航回家" in ctx.scenario_info["description"]
+    assert "播放轻音乐" in ctx.scenario_info["description"]
+
+
+def test_pipeline_reasoning_trigger_prefers_compiled_spec_over_payload_fallback(tmp_path):
+    from types import SimpleNamespace
+
+    from miletalk.core.answer_store import AnswerStore
+    from miletalk.evaluation.testchain.answer_specs import ReasoningAnswerSpec
+
+    answer_store = AnswerStore(tmp_path / "answers")
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        answer_store=answer_store,
+        enable_console=False,
+    )
+    pipeline._workload_path = str(tmp_path / "workload.json")
+    pipeline._compiled_answer_specs = [
+        ReasoningAnswerSpec(
+            answer_spec_id="reasoning-001:reasoning:recall",
+            test_id="reasoning-001",
+            domain_id="music",
+            domain_name="音乐",
+            label_id="rock_music",
+            label_name="摇滚乐",
+            evidence_ids=[
+                "reasoning_music_rock_beatles",
+                "reasoning_music_rock_linkin_park",
+            ],
+            evidence_spec_ids=[
+                "reasoning-001:preference:setup:reasoning_music_rock_beatles",
+                "reasoning-001:preference:setup:reasoning_music_rock_linkin_park",
+            ],
+        )
+    ]
+    user_profile = UserProfile(
+        name="张伟",
+        gender="男",
+        city="上海",
+        home_address="家",
+        work_address="公司",
+    )
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_reasoning_music", name="音乐总结", interval=30),
+        start_time=datetime(2025, 1, 2, 18, 0, 0),
+        end_time=datetime(2025, 1, 2, 18, 30, 0),
+    )
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="reasoning-001",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="reasoning_topic:reasoning-001",
+                payload_kind="reasoning",
+                lifecycle_stage="recall",
+                answer_spec_id="reasoning-001:reasoning:recall",
+                case_payload={
+                    "domain_id": "music",
+                    "domain_name": "音乐",
+                    "label_id": "rock_music",
+                    "label_name": "摇滚乐",
+                    "evidence_ids": [
+                        "reasoning_music_rock_beatles",
+                        "reasoning_music_rock_linkin_park",
+                    ],
+                },
+            )
+        ],
+    )
+    script = Script(
+        schedule=sched,
+        topics=[],
+        stages=[Stage(description="reasoning_recall: 总结整体音乐偏好")],
+    )
+
+    ctx = pipeline._init_session_context(
+        script=script,
+        session_id=1,
+        total_sessions=5,
+        user_profile=user_profile,
+        enable_navigation_recording=False,
+    )
+    assistant_turn = SimpleNamespace(text="你更偏向摇滚乐。")
+
+    pipeline._detect_trigger_and_accumulate(
+        ctx,
+        "reasoning_recall: 总结整体音乐偏好",
+        assistant_turn,
+    )
+
+    assert len(ctx.confirmed_memories) == 1
+    summary = ctx.confirmed_memories[0]["ground_truth_summary"]
+    assert "摇滚乐" in summary
+    assert "IDs:" not in summary
+    assert "reasoning_music_rock_beatles" not in summary
+    assert "reasoning_music_rock_linkin_park" not in summary
+
+
+def test_pipeline_run_accepts_v2_only_workload_bundle(monkeypatch, tmp_path):
+    from miletalk.evaluation.workload import WorkloadMetadata, WorkloadScriptEntry
+    from miletalk.core.testchain_types import TestCaseType, TestChain, TestNode
+
+    workload_path = tmp_path / "workload.json"
+    bundle = WorkloadBundle(
+        metadata=WorkloadMetadata(description="pure v2 replay probe"),
+        user_profile={
+            "name": "张三",
+            "gender": "男",
+            "age": 30,
+            "city": "杭州",
+            "home_address": "某路1号",
+        },
+        scripts=[
+            WorkloadScriptEntry(
+                session_id=1,
+                script_json={
+                    "schedule": {
+                        "schedule_type": "standard",
+                        "scenario": {"id": "scene_commute", "name": "通勤", "interval": 30},
+                    },
+                    "topics": [],
+                    "stages": [{"description": "preference_recall: 回忆称呼"}],
+                },
+            )
+        ],
+        test_chains=[
+            TestChain(
+                test_id="tc_pref_1",
+                case_type=TestCaseType.PREFERENCE_RECALL,
+                nodes=[
+                    TestNode(
+                        session_id=1,
+                        topic_id="pref_setup_user_nickname",
+                        stage="recall",
+                        answer_spec_id="tc_pref_1:preference:recall",
+                    )
+                ],
+            )
+        ],
+        answer_specs=[
+            {
+                "answer_spec_id": "tc_pref_1:preference:recall",
+                "kind": "preference",
+                "test_id": "tc_pref_1",
+                "topic_id": "pref_setup_user_nickname",
+                "lifecycle_stage": "recall",
+                "canonical_value": "叫我老王",
+                "render_hints": [],
+            }
+        ],
+    )
+    bundle.save(workload_path)
+
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        enable_console=False,
+    )
+
+    def _fake_generate_session(*, script, session_id, total_sessions, user_profile, enable_navigation_recording=True):
+        return Session(
+            id=session_id,
+            started_at=datetime(2025, 1, 1, 8, 0, 0),
+            script=script,
+            turns=[],
+        )
+
+    def _fake_post_session_processing(
+        *,
+        session,
+        session_id,
+        conversation,
+        user_profile,
+        review_results,
+        review_reasoning_max_length,
+        on_session_complete,
+    ):
+        return user_profile
+
+    monkeypatch.setattr(pipeline, "generate_session", _fake_generate_session)
+    monkeypatch.setattr(pipeline, "_post_session_processing", _fake_post_session_processing)
+
+    result = pipeline.run(str(workload_path))
+
+    assert result.sessions_completed == 1
+    assert len(result.conversation.sessions) == 1
+    assert len(pipeline._test_chains) == 1
+    assert len(pipeline._compiled_answer_specs) == 1
 
 
 def test_pipeline_registers_runtime_test_cases_from_session_bindings():

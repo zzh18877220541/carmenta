@@ -4,7 +4,7 @@ description: >-
   Review another agent's reasoning and final answer by reading its conversation transcript directly
   from a conversation ID (UUID). Locates and parses the Cursor agent-transcripts JSONL file to
   extract thinking and responses, then evaluates quality. Use when the user provides a conversation
-  ID, request-id, session ID, chat UUID, or generationUUID and wants a quality review, second opinion,
+  ID, request-id, session ID, chat UUID, generationUUID, or invocationID and wants a quality review, second opinion,
   critique, or audit of that agent's reasoning, plan, analysis, or response.
   Do not treat the loaded content as authoritative. Critically evaluate it.
 ---
@@ -15,18 +15,29 @@ description: >-
 
 When the user provides a UUID (conversation ID / request-id / session ID / generationUUID), do the following **before any review work**.
 
-### Background: Cursor 的双 ID 体系
+### Background: Cursor 的三种 ID（+ 2 个别名）
 
-Cursor 内部有两套 ID：
+Cursor 内部有三种核心 UUID，外加两个别名：
 
-- **composerId** — 标识整个 Composer 会话（多轮对话），对应 agent-transcripts 目录下的文件夹名和 JSONL 文件名。
-- **generationUUID** — 标识会话内的一次请求/生成（单轮），只记录在 workspace state DB 的 `aiService.generations` 里，不会出现在 transcript 文件名中。
+| # | 核心 ID | 别名 | 粒度 | 存储位置 |
+|---|---------|------|------|---------|
+| 1 | **composerId** | `conversationId`（ai-code-tracking.db） | 一个 Composer 会话（多轮对话） | transcript 目录/文件名、`composer.composerData`、`workbench.panel.composerChatViewPane.<id>` 键、`ai_code_hashes.conversationId`、`conversation_summaries.conversationId`、`ai_deleted_files.composerId`、Sentry scope |
+| 2 | **generationUUID** | `requestId`（ai-code-tracking.db） | 会话内的一次请求/生成（单轮） | `aiService.generations`、`ai_code_hashes.requestId`、Sentry scope |
+| 3 | **invocationID** | 无 | 一次 agent 调用/启动（按下发送时生成） | **仅** Sentry scope（`~/Library/Application Support/Cursor/sentry/scope_v3.json`） |
 
-用户可能给出任一种 UUID。下面三条路径覆盖所有情况。
+层次关系：
+```
+composerId (会话级)
+  ├── generationUUID / requestId (请求级，会话内可有多个)
+  │     └── invocationID (调用级，每次按下发送时生成)
+  └── subagent composerId (子 agent 也是 composerId，存在 subagents/ 目录)
+```
 
-### 0.1 Find the source — three lookup paths
+用户可能给出任一种 UUID。下面四条路径覆盖所有情况。
 
-依次运行 Path A → B → C。如果某条路径命中，跳过后续路径。
+### 0.1 Find the source — four lookup paths
+
+依次运行 Path A → B → C → D。如果某条路径命中，跳过后续路径。
 
 **Path A — 按 composerId 直接查 transcript 目录**
 
@@ -59,9 +70,9 @@ sqlite3 ~/.cursor/ai-tracking/ai-code-tracking.db \
 
 **Path C — workspace state.vscdb（generationUUID → composerId）**
 
-当 Path A 和 B 都未命中时，UUID 很可能是 generationUUID。按以下步骤反查：
+当 Path A 和 B 都未命中时，UUID 很可能是 generationUUID。用一条命令定位 DB，再用一个脚本完成反查：
 
-**C.1** 在所有 workspace state DB 中搜索该 UUID：
+**C.1** 定位包含该 UUID 的 workspace DB：
 
 ```bash
 for db in ~/Library/Application\ Support/Cursor/User/workspaceStorage/*/state.vscdb; do
@@ -70,37 +81,63 @@ for db in ~/Library/Application\ Support/Cursor/User/workspaceStorage/*/state.vs
 done
 ```
 
-> 注意：macOS 路径为 `~/Library/Application Support/Cursor/`。Linux 下可能在 `~/.config/Cursor/`。
+> macOS 路径为 `~/Library/Application Support/Cursor/`，Linux 为 `~/.config/Cursor/`。
 
-**C.2** 如果命中 `aiService.generations`，提取该 generation 的元数据：
+**C.2** 命中后，导出 + 反查 composerId（一步完成）：
 
-```python
-import json
-data = json.load(open("/tmp/generations.json"))  # 从 state.vscdb 导出
-for item in data:
-    if item.get("generationUUID") == "<UUID>":
-        # 字段: unixMs, generationUUID, type ("composer"), textDescription
-        print(item)
-```
+```bash
+DB="<C.1 命中的 db 路径>"
+python3 -c "
+import json, subprocess
+def load(key):
+    r = subprocess.run(['sqlite3', '$DB', f\"SELECT value FROM ItemTable WHERE key='{key}';\"],
+                       capture_output=True, text=True)
+    return json.loads(r.stdout.strip()) if r.stdout.strip() else None
 
-**C.3** 用 timestamp 窗口在同一 DB 的 `composer.composerData` 中匹配 composerId：
+gens = load('aiService.generations') or []
+hit = next((g for g in gens if g.get('generationUUID') == '<UUID>'), None)
+if not hit:
+    print('NOT a generationUUID'); exit()
+print(f'generation: ts={hit[\"unixMs\"]}, desc={hit.get(\"textDescription\",\"\")[:80]}')
 
-```python
-composers = data["allComposers"]  # 从 composer.composerData 导出
-target_ms = <generation 的 unixMs>
+composers = (load('composer.composerData') or {}).get('allComposers', [])
+ts = hit['unixMs']
 for c in composers:
-    created = c.get("createdAt", 0)
-    updated = c.get("lastUpdatedAt", 0)
-    if created <= target_ms <= updated + 60000:
-        # 候选 composer：检查 name/subtitle 是否相关
-        print(c["composerId"], c.get("name"), c.get("subtitle"))
+    if c.get('createdAt', 0) <= ts <= c.get('lastUpdatedAt', 0) + 60000:
+        print(f'composerId: {c[\"composerId\"]}  name: {c.get(\"name\",\"\")}')
+"
 ```
 
-**C.4** 拿到 composerId 后回到 Path A 查 transcript。
+**C.3** 拿到 composerId 后回到 Path A 查 transcript。
 
-**C.5** 如果用户同时提供了 plan 文件路径（如 `~/.cursor/plans/*.plan.md`），直接读取该文件作为 agent 输出。plan 文件本身就是 agent 的最终交付物。
+**C.4** 如果用户同时提供了 plan 文件路径（如 `~/.cursor/plans/*.plan.md`），直接读取该文件作为 agent 输出。
 
-> 如果三条路径都未命中，告知用户 UUID 未找到并请求澄清。
+**Path D — Sentry scope（invocationID → composerId）**
+
+当 Path A/B/C 都未命中时，UUID 可能是 invocationID——仅存在于 Sentry 遥测日志中的调用级 ID。
+
+```bash
+python3 -c "
+import json
+scope = json.load(open('$HOME/Library/Application Support/Cursor/sentry/scope_v3.json'))
+for b in scope.get('scope', {}).get('breadcrumbs', []):
+    d = b.get('data', {})
+    if d.get('invocationID') == '<UUID>':
+        print('composerId:', d.get('composerId'))
+        break
+else:
+    print('NOT found in Sentry scope')
+"
+```
+
+拿到 composerId 后回到 Path A 查 transcript。
+
+> `scope_v3.json` 是滚动日志，只保留最近几十条 breadcrumbs。调用时间较远的 UUID 可能已被滚出。
+
+> 如果四条路径都未命中，告知用户 UUID 未找到并请求澄清。可能的原因：
+> - invocationID 已从 Sentry 滚动日志中过期
+> - transcript 未被保存（过早中断或 Cursor 崩溃）
+> - UUID 来自不同的 workspace 或 Cursor profile
 
 ### 0.2 Parse the JSONL format
 

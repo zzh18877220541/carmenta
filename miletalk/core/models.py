@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Any, Dict, Optional, List, Literal, Union, Tuple
 from enum import Enum
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, model_validator
 import uuid
 
 from miletalk.core.testchain_types import (
@@ -182,10 +182,36 @@ class AvoidanceTopic(Topic):
 class ReasoningTopic(Topic):
     """偏好推理话题（V2 canonical）。"""
     topic_type: TopicType = Field(default=TopicType.REASONING, frozen=True)
-    selected_topic_ids: List[str] = Field(description="参与本次推理的子偏好 topic IDs")
-    reasoning_group: str = Field(description="偏好推理组 ID")
-    expected_super_category: str = Field(description="期望推理出的超类别")
+    domain_id: str = Field(default="", description="推理题所属 domain ID")
+    domain_name: str = Field(default="", description="推理题所属 domain 名称")
+    label_id: str = Field(default="", description="当前 domain 下的 canonical label ID")
+    label_name: str = Field(default="", description="当前 domain 下的 canonical label 名称")
+    evidence_ids: List[str] = Field(default_factory=list, description="本次推理使用的 evidence IDs")
+    selected_topic_ids: List[str] = Field(default_factory=list, description="兼容字段：旧模型的子偏好 topic IDs")
+    reasoning_group: str = Field(default="", description="兼容字段：旧模型的推理组 ID")
+    expected_super_category: str = Field(default="", description="兼容字段：旧模型的期望超类别")
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def _normalize_reasoning_fields(self) -> "ReasoningTopic":
+        if not self.evidence_ids and self.selected_topic_ids:
+            self.evidence_ids = list(self.selected_topic_ids)
+        if not self.selected_topic_ids and self.evidence_ids:
+            self.selected_topic_ids = list(self.evidence_ids)
+        if not self.label_name and self.expected_super_category:
+            self.label_name = self.expected_super_category
+        if not self.expected_super_category and self.label_name:
+            self.expected_super_category = self.label_name
+        if not self.reasoning_group and self.domain_id:
+            self.reasoning_group = self.domain_id
+
+        if not (self.domain_id or self.reasoning_group):
+            raise ValueError("ReasoningTopic 缺少 domain_id/reasoning_group")
+        if not (self.label_id or self.label_name or self.expected_super_category):
+            raise ValueError("ReasoningTopic 缺少 label 信息")
+        if not (self.evidence_ids or self.selected_topic_ids):
+            raise ValueError("ReasoningTopic 缺少 evidence_ids/selected_topic_ids")
+        return self
 
 
 TopicUnion = Union[

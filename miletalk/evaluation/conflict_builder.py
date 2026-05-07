@@ -23,20 +23,31 @@ class ConflictSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def build_conflict_spec(answer: ScheduleAnswer, scenario: Scenario) -> ConflictSpec:
+def build_conflict_spec_from_summary(
+    existing_summary: str,
+    existing_start: datetime,
+    scenario: Scenario,
+) -> ConflictSpec:
     duration_minutes = max(int(getattr(scenario, "interval", 30) or 30), 30)
-    existing_start = answer.memory_topic_time
     existing_end = existing_start + timedelta(minutes=duration_minutes)
 
     return ConflictSpec(
         scenario_id=scenario.id,
-        existing_summary="\n".join(item.text for item in answer.sourced_texts),
+        existing_summary=existing_summary,
         existing_start=existing_start,
         existing_end=existing_end,
         candidate_start=existing_start,
         candidate_end=existing_end,
         conflict_type="overlap",
         expected_resolution="warn_conflict",
+    )
+
+
+def build_conflict_spec(answer: ScheduleAnswer, scenario: Scenario) -> ConflictSpec:
+    return build_conflict_spec_from_summary(
+        existing_summary="\n".join(item.text for item in answer.sourced_texts),
+        existing_start=answer.memory_topic_time,
+        scenario=scenario,
     )
 
 

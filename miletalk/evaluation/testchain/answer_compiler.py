@@ -96,6 +96,55 @@ class BenchmarkAnswerCompiler:
         except Exception:
             return None
 
+    @classmethod
+    def _resolve_base_topic_id(
+        cls,
+        payload_kind: str,
+        topic_id: Optional[str],
+        lifecycle_stage: Optional[str],
+    ) -> Optional[str]:
+        """把 recall/update/verify 阶段的话题 ID 归一到 setup topic。"""
+        if not topic_id:
+            return None
+
+        if lifecycle_stage == "update" and topic_id.endswith("_update"):
+            return topic_id[: -len("_update")]
+        if lifecycle_stage == "verify" and topic_id.endswith("_verify"):
+            return topic_id[: -len("_verify")]
+
+        if lifecycle_stage in ("recall", "implicit_recall"):
+            try:
+                if payload_kind == "preference":
+                    from miletalk.evaluation.testchain.resolver import build_preference_lookup
+
+                    _, recall_to_setup = build_preference_lookup()
+                    return recall_to_setup.get(topic_id, topic_id)
+                if payload_kind == "procedural":
+                    from miletalk.evaluation.testchain.resolver import build_procedural_lookup
+
+                    _, recall_to_setup = build_procedural_lookup()
+                    return recall_to_setup.get(topic_id, topic_id)
+            except Exception:
+                return topic_id
+
+        return topic_id
+
+    @staticmethod
+    def _lookup_bank_answer(bank_lookup, profile_id: Optional[str], *topic_ids: Optional[str]):
+        """按顺序尝试多个 topic_id，命中第一个 canonical answer 即返回。"""
+        if bank_lookup is None or not profile_id:
+            return None
+
+        seen: set[str] = set()
+        for candidate in topic_ids:
+            if not candidate or candidate in seen:
+                continue
+            seen.add(candidate)
+            bank_ans = bank_lookup(profile_id, candidate)
+            if bank_ans is not None:
+                return bank_ans
+        return None
+
     @staticmethod
     def _fill_city_placeholders(
         slots: Dict[str, Any],
@@ -311,6 +360,7 @@ class BenchmarkAnswerCompiler:
             return self._compile_preference(
                 spec_id, test_id, topic_id, lifecycle_stage, rng,
                 profile_id=profile_id, bank=bank,
+                binding=binding,
             )
 
         if payload_kind == "procedural":
@@ -456,16 +506,39 @@ class BenchmarkAnswerCompiler:
         rng: random.Random,
         profile_id: Optional[str] = None,
         bank=None,
+        binding=None,
     ) -> Optional[PreferenceAnswerSpec]:
         if not topic_id or lifecycle_stage not in ("setup", "recall"):
             return None
+        resolved_topic_id = self._resolve_base_topic_id("preference", topic_id, lifecycle_stage) or topic_id
 
         canonical_value = None
         render_hints: List[str] = []
 
+        # reasoning evidence setup：优先直接消费 binding.case_payload 中冻结的 clue。
+        payload = getattr(binding, "case_payload", None) or {}
+        evidence_value = payload.get("reasoning_evidence_value")
+        if lifecycle_stage == "setup" and evidence_value:
+            canonical_value = evidence_value
+            render_hints = list(payload.get("reasoning_render_hints", []))
+            return PreferenceAnswerSpec(
+                answer_spec_id=spec_id,
+                kind="preference",
+                test_id=test_id,
+                topic_id=resolved_topic_id,
+                lifecycle_stage=lifecycle_stage,  # type: ignore[arg-type]
+                canonical_value=canonical_value,
+                render_hints=render_hints,
+            )
+
         # 1. 优先查 benchmark answer bank
         if bank and profile_id:
-            bank_ans = bank.lookup_preference(profile_id, topic_id)
+            bank_ans = self._lookup_bank_answer(
+                bank.lookup_preference,
+                profile_id,
+                topic_id,
+                resolved_topic_id,
+            )
             if bank_ans is not None:
                 canonical_value = bank_ans.canonical_value
                 render_hints = list(bank_ans.render_hints)
@@ -473,14 +546,14 @@ class BenchmarkAnswerCompiler:
                     answer_spec_id=spec_id,
                     kind="preference",
                     test_id=test_id,
-                    topic_id=topic_id,
+                    topic_id=resolved_topic_id,
                     lifecycle_stage=lifecycle_stage,  # type: ignore[arg-type]
                     canonical_value=canonical_value,
                     render_hints=render_hints,
                 )
 
         # 2. fallback: topic.candidate_values
-        topic = self._get_preference_topic(topic_id)
+        topic = self._get_preference_topic(resolved_topic_id)
         if topic is not None:
             candidates = getattr(topic, "candidate_values", [])
             if candidates:
@@ -491,7 +564,7 @@ class BenchmarkAnswerCompiler:
             answer_spec_id=spec_id,
             kind="preference",
             test_id=test_id,
-            topic_id=topic_id,
+            topic_id=resolved_topic_id,
             lifecycle_stage=lifecycle_stage,  # type: ignore[arg-type]
             canonical_value=canonical_value,
             render_hints=render_hints,
@@ -508,34 +581,45 @@ class BenchmarkAnswerCompiler:
         profile_id: Optional[str] = None,
         bank=None,
     ) -> Optional[MemoryUpdateAnswerSpec]:
+        resolved_topic_id = self._resolve_base_topic_id(update_category, topic_id, "update") or topic_id
         new_value = None
         new_steps: List[str] = []
 
         # 1. 优先查 benchmark answer bank 的 update_replacements
         if bank and profile_id:
             if update_category == "preference":
-                bank_ans = bank.lookup_preference(profile_id, topic_id)
+                bank_ans = self._lookup_bank_answer(
+                    bank.lookup_preference,
+                    profile_id,
+                    topic_id,
+                    resolved_topic_id,
+                )
                 if bank_ans is not None and bank_ans.update_replacements:
                     new_value = rng.choice(bank_ans.update_replacements)
                     return MemoryUpdateAnswerSpec(
                         answer_spec_id=spec_id,
                         kind="memory_update",
                         test_id=test_id,
-                        topic_id=topic_id,
+                        topic_id=resolved_topic_id,
                         update_category=update_category,  # type: ignore[arg-type]
                         base_spec_id=base_spec_id,
                         new_canonical_value=new_value,
                         new_canonical_steps=[],
                     )
             else:
-                bank_ans = bank.lookup_procedural(profile_id, topic_id)
+                bank_ans = self._lookup_bank_answer(
+                    bank.lookup_procedural,
+                    profile_id,
+                    topic_id,
+                    resolved_topic_id,
+                )
                 if bank_ans is not None and bank_ans.update_replacements:
                     new_steps = rng.choice(bank_ans.update_replacements)
                     return MemoryUpdateAnswerSpec(
                         answer_spec_id=spec_id,
                         kind="memory_update",
                         test_id=test_id,
-                        topic_id=topic_id,
+                        topic_id=resolved_topic_id,
                         update_category=update_category,  # type: ignore[arg-type]
                         base_spec_id=base_spec_id,
                         new_canonical_value=None,
@@ -544,9 +628,9 @@ class BenchmarkAnswerCompiler:
 
         # 2. fallback: topic.update_replacements
         topic = (
-            self._get_preference_topic(topic_id)
+            self._get_preference_topic(resolved_topic_id)
             if update_category == "preference"
-            else self._get_procedural_topic(topic_id)
+            else self._get_procedural_topic(resolved_topic_id)
         )
         if topic is not None:
             replacements = getattr(topic, "update_replacements", [])
@@ -561,7 +645,7 @@ class BenchmarkAnswerCompiler:
             answer_spec_id=spec_id,
             kind="memory_update",
             test_id=test_id,
-            topic_id=topic_id,
+            topic_id=resolved_topic_id,
             update_category=update_category,  # type: ignore[arg-type]
             base_spec_id=base_spec_id,
             new_canonical_value=new_value,
@@ -582,11 +666,12 @@ class BenchmarkAnswerCompiler:
         verify_mode = "u1"
         if binding is not None:
             verify_mode = getattr(binding, "verify_mode", None) or "u1"
+        resolved_topic_id = self._resolve_base_topic_id(update_category, topic_id, "verify") or (topic_id or "")
         return MemoryVerifyAnswerSpec(
             answer_spec_id=spec_id,
             kind="memory_verify",
             test_id=test_id,
-            topic_id=topic_id or "",
+            topic_id=resolved_topic_id,
             update_category=update_category,  # type: ignore[arg-type]
             base_spec_id=base_spec_id,
             update_spec_id=update_spec_id,
@@ -610,13 +695,19 @@ class BenchmarkAnswerCompiler:
         if not topic_id or lifecycle_stage not in ("setup", "recall", "implicit_recall"):
             return None
         spec_lifecycle_stage = "recall" if lifecycle_stage == "implicit_recall" else lifecycle_stage
+        resolved_topic_id = self._resolve_base_topic_id("procedural", topic_id, lifecycle_stage) or topic_id
 
         canonical_steps: List[str] = []
         render_hints: List[str] = []
 
         # 1. 优先查 benchmark answer bank
         if bank and profile_id:
-            bank_ans = bank.lookup_procedural(profile_id, topic_id)
+            bank_ans = self._lookup_bank_answer(
+                bank.lookup_procedural,
+                profile_id,
+                topic_id,
+                resolved_topic_id,
+            )
             if bank_ans is not None:
                 canonical_steps = list(bank_ans.canonical_steps)
                 render_hints = list(bank_ans.render_hints)
@@ -624,14 +715,14 @@ class BenchmarkAnswerCompiler:
                     answer_spec_id=spec_id,
                     kind="procedural",
                     test_id=test_id,
-                    topic_id=topic_id,
+                    topic_id=resolved_topic_id,
                     lifecycle_stage=spec_lifecycle_stage,  # type: ignore[arg-type]
                     canonical_steps=canonical_steps,
                     render_hints=render_hints,
                 )
 
         # 2. fallback: topic.benchmark_steps
-        topic = self._get_procedural_topic(topic_id)
+        topic = self._get_procedural_topic(resolved_topic_id)
         if topic is not None:
             steps = getattr(topic, "benchmark_steps", [])
             if steps:
@@ -642,7 +733,7 @@ class BenchmarkAnswerCompiler:
             answer_spec_id=spec_id,
             kind="procedural",
             test_id=test_id,
-            topic_id=topic_id,
+            topic_id=resolved_topic_id,
             lifecycle_stage=spec_lifecycle_stage,  # type: ignore[arg-type]
             canonical_steps=canonical_steps,
             render_hints=render_hints,
@@ -687,17 +778,34 @@ class BenchmarkAnswerCompiler:
             primary = get_primary_test_binding(script)
             payload = getattr(primary, "case_payload", None) if primary else None
         if payload:
-            topic_ids = payload.get("selected_topic_ids", [])
-            group = payload.get("reasoning_group", "")
-            super_cat = payload.get("expected_super_category", "")
-            if topic_ids and super_cat:
+            evidence_ids = payload.get("evidence_ids") or payload.get("selected_topic_ids", [])
+            label_name = payload.get("label_name") or payload.get("expected_super_category", "")
+            if evidence_ids and label_name:
+                evidence_spec_ids = [
+                    self._build_spec_id(
+                        test_id=test_id,
+                        payload_kind="preference",
+                        lifecycle_stage="setup",
+                        topic_id=evidence_id,
+                        disambiguate_with_topic=True,
+                    )
+                    for evidence_id in evidence_ids
+                ]
                 return ReasoningAnswerSpec(
                     answer_spec_id=spec_id,
                     kind="reasoning",
                     test_id=test_id,
-                    selected_topic_ids=topic_ids,
-                    reasoning_group=group,
-                    expected_super_category=super_cat,
+                    domain_id=payload.get("domain_id", ""),
+                    domain_name=payload.get("domain_name", ""),
+                    label_id=payload.get("label_id", ""),
+                    label_name=label_name,
+                    evidence_ids=evidence_ids,
+                    evidence_spec_ids=evidence_spec_ids,
+                    # 兼容旧渲染和旧 workload。
+                    selected_topic_ids=evidence_ids,
+                    reasoning_group=payload.get("reasoning_group", payload.get("domain_id", "")),
+                    expected_super_category=label_name,
+                    sub_spec_ids=evidence_spec_ids,
                 )
 
         return None

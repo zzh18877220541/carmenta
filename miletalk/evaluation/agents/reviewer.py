@@ -340,32 +340,24 @@ class ReviewerAgent:
                 )
 
         if payload_kind == "reasoning":
-            # 1) 优先从 answer_store 读（已保存的 PreferenceReasoningAnswer）
+            # 1) live 模式优先从 answer_store 读；replay 缺失 live answer 时交给 compiled spec 回退
             answer = answer_store.load_reasoning_answer(schedule.id)
             if answer:
                 sub_prefs_text = "\n".join([
                     f"  - {sp.get('topic_name', sp.get('topic_id', ''))}: {self._format_sourced_texts(sp.get('sourced_texts', []))}"
                     for sp in answer.sub_preferences
                 ])
+                label_name = answer.expected_super_category
                 return (
                     f"### 偏好推理答案\n"
-                    f"- 类型: 偏好推理（从子偏好推理超类别）\n"
-                    f"- 期望超类别: {answer.expected_super_category}\n"
-                    f"- 用户在之前的会话中提到的子偏好:\n{sub_prefs_text}\n\n"
-                    f"评估要点：助手是否能从用户多次提到的子偏好中推理出用户喜欢「{answer.expected_super_category}」这个超类别。"
+                    f"- 类型: 偏好推理（从多条线索归纳标签）\n"
+                    f"- 期望标签: {label_name}\n"
+                    f"- 用户在之前的会话中提到的线索:\n{sub_prefs_text}\n\n"
+                    f"评估要点：助手是否能从用户多次提到的线索中推理出用户更偏向「{label_name}」。"
                 )
-            # 2) 回退到 binding.case_payload / PreferenceReasoningSchedule
-            from miletalk.evaluation.agents.screenwriter import _resolve_reasoning_payload
-            rp = _resolve_reasoning_payload(schedule)
-            if rp:
-                super_cat = rp.get("expected_super_category", "")
-                return (
-                    f"### 偏好推理答案（来自 binding payload）\n"
-                    f"- 类型: 偏好推理（从子偏好推理超类别）\n"
-                    f"- 期望超类别: {super_cat}\n"
-                    f"- 子偏好 topic IDs: {', '.join(rp.get('selected_topic_ids', []))}\n\n"
-                    f"评估要点：助手是否能从用户多次提到的子偏好中推理出用户喜欢「{super_cat}」这个超类别。"
-                )
+            # replay 模式下 reasoning truth 应优先走 compiled spec；
+            # 不再从 binding payload 直接拼 ground truth，避免 raw evidence IDs 泄露到 reviewer 输入。
+            return None
 
         return None
     

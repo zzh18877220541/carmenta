@@ -75,6 +75,9 @@ scripts/run_eval.py
    - `TestCaseAllocator` 为脚本分配 topic、冻结 `test_chains`，并派生过渡期 compat bindings。
 3. **Stage 3: script materialization**
    - `screenwriter`、位置规划、时间规划、answer compiler 等把 skeleton 物化成最终脚本。
+   - benchmark build 时，`answer compiler` 会把 `profile_truth_pack.yaml` 与 `reasoning_taxonomy.yaml`
+     物化成冻结的 `answer_specs`；其中 reasoning 不再把 leaf 偏好当最终答案，而是冻结
+     `domain + label + sampled evidence`。
 
 产物：
 
@@ -146,6 +149,7 @@ output/workloads/<timestamp>/
 | 状态 | 主文件 / 结构 | 作用 |
 | --- | --- | --- |
 | 冻结 workload | `miletalk/evaluation/workload.py` 的 `WorkloadBundle` | build 与 eval 之间的唯一冻结契约 |
+| benchmark build-time truth | `data/benchmark/profile_truth_pack.yaml`、`data/benchmark/reasoning_taxonomy.yaml` | 只在 build 阶段提供 per-profile canonical source；replay 不直接回查静态 YAML |
 | 答案真值 | `miletalk/core/answer_store.py` | setup / update 阶段写入的运行时答案；review 与 user trigger 都会读取 |
 | V2 测试链 | `miletalk/evaluation/workload.py` 的 `WorkloadBundle.test_chains` | build 阶段冻结的 case topology，也是 replay 主真相 |
 | compat bindings / case registry | `miletalk/evaluation/testchain/resolver.py`、`registry.py` | replay 时由 `test_chains` 派生，供未迁移模块过渡使用 |
@@ -184,7 +188,14 @@ output/
    - 由 setup / update 阶段的 answer capture 写入
 2. **冻结真值**
    - 来自 `CompiledAnswerSpec`
-   - 主要用于 benchmark / replay 时回退
+   - build 时由静态 benchmark source 编译出来，主要用于 benchmark / replay 时回退
+
+对 benchmark build 来说，当前 build-time source 的边界是：
+
+- `preference` / `procedural`：来自 `profile_truth_pack.yaml`
+- `reasoning`：`profile_truth_pack.yaml` 提供每个 profile 在每个 domain 下的 canonical `label`，
+  `reasoning_taxonomy.yaml` 提供对应 label 的 `evidence_pool`
+- `schedule` / `navigation` / `avoidance`：仍由 workload/planner 侧冻结，不并入 per-profile truth pack
 
 两条来源都通过 primary test binding 与当前 script 对齐。
 
@@ -260,7 +271,7 @@ Stage 前缀不仅影响 prompt 语义，也影响 answer capture 和 trigger �
 - `schedule_setup:` / `schedule_recall:`
 - `preference_setup:` / `preference_recall:` / `preference_update:`
 - `procedural_setup:` / `procedural_recall_explicit:` / `procedural_recall_implicit:` / `procedural_update:`
-- `reasoning_recall:`
+- `reasoning_recall:`（题面是 domain，评分答案落在 label，setup 只提供 evidence）
 - `avoidance:`
 
 修改 stage 前缀、prompt 路由或 truth 触发规则时，要一起检查：

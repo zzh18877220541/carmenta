@@ -192,6 +192,186 @@ def _template_bundle_data():
     }
 
 
+def _reasoning_preview_bundle_data():
+    return {
+        "metadata": {
+            "format_version": "2.0",
+            "created_at": "2026-03-25T10:00:00",
+            "description": "reasoning preview workload",
+            "config": {"number_of_groups": 1},
+        },
+        "user_profile": {"name": "张三"},
+        "scripts": [
+            {
+                "session_id": 1,
+                "script_json": {
+                    "schedule": {
+                        "schedule_type": "standard",
+                        "scenario": {"id": "scene_a", "name": "闲聊A", "interval": 30},
+                    }
+                },
+            },
+            {
+                "session_id": 2,
+                "script_json": {
+                    "schedule": {
+                        "schedule_type": "standard",
+                        "scenario": {"id": "scene_b", "name": "闲聊B", "interval": 30},
+                    }
+                },
+            },
+            {
+                "session_id": 3,
+                "script_json": {
+                    "schedule": {
+                        "schedule_type": "standard",
+                        "scenario": {"id": "scene_c", "name": "总结偏好", "interval": 30},
+                    }
+                },
+            },
+        ],
+        "navigation_facts": [],
+        "world_fixtures": [],
+        "test_chains": [
+            {
+                "test_id": "reasoning-001",
+                "case_type": "reasoning",
+                "nodes": [
+                    {
+                        "session_id": 1,
+                        "topic_id": "pref_reasoning_anime_sao",
+                        "stage": "setup",
+                        "answer_spec_id": "reasoning-001:preference:setup:pref_reasoning_anime_sao",
+                    },
+                    {
+                        "session_id": 2,
+                        "topic_id": "pref_reasoning_anime_jojo",
+                        "stage": "setup",
+                        "answer_spec_id": "reasoning-001:preference:setup:pref_reasoning_anime_jojo",
+                    },
+                    {
+                        "session_id": 3,
+                        "topic_id": "reasoning_topic:reasoning-001",
+                        "stage": "recall",
+                        "answer_spec_id": "reasoning-001:reasoning:recall",
+                    },
+                ],
+            }
+        ],
+        "answer_specs": [
+            {
+                "answer_spec_id": "reasoning-001:preference:setup:pref_reasoning_anime_sao",
+                "kind": "preference",
+                "test_id": "reasoning-001",
+                "topic_id": "pref_reasoning_anime_sao",
+                "lifecycle_stage": "setup",
+                "canonical_value": "我很喜欢刀剑神域",
+                "render_hints": [],
+            },
+            {
+                "answer_spec_id": "reasoning-001:preference:setup:pref_reasoning_anime_jojo",
+                "kind": "preference",
+                "test_id": "reasoning-001",
+                "topic_id": "pref_reasoning_anime_jojo",
+                "lifecycle_stage": "setup",
+                "canonical_value": "我很喜欢JOJO",
+                "render_hints": [],
+            },
+            {
+                "answer_spec_id": "reasoning-001:reasoning:recall",
+                "kind": "reasoning",
+                "test_id": "reasoning-001",
+                "domain_id": "film_tv",
+                "domain_name": "影视",
+                "label_id": "anime",
+                "label_name": "日漫",
+                "evidence_ids": ["pref_reasoning_anime_sao", "pref_reasoning_anime_jojo"],
+                "evidence_spec_ids": [
+                    "reasoning-001:preference:setup:pref_reasoning_anime_sao",
+                    "reasoning-001:preference:setup:pref_reasoning_anime_jojo",
+                ],
+                "selected_topic_ids": ["pref_reasoning_anime_sao", "pref_reasoning_anime_jojo"],
+                "reasoning_group": "film_tv",
+                "expected_super_category": "日漫",
+            },
+        ],
+    }
+
+
+def _preference_recall_preview_bundle_data():
+    return {
+        "metadata": {
+            "format_version": "2.0",
+            "created_at": "2026-03-25T10:05:00",
+            "description": "preference recall preview workload",
+            "config": {"number_of_groups": 1},
+        },
+        "user_profile": {"name": "张三"},
+        "scripts": [
+            {
+                "session_id": 1,
+                "script_json": {
+                    "schedule": {
+                        "schedule_type": "standard",
+                        "scenario": {"id": "scene_setup", "name": "建立偏好", "interval": 30},
+                    }
+                },
+            },
+            {
+                "session_id": 2,
+                "script_json": {
+                    "schedule": {
+                        "schedule_type": "standard",
+                        "scenario": {"id": "scene_recall", "name": "回忆偏好", "interval": 30},
+                    }
+                },
+            },
+        ],
+        "navigation_facts": [],
+        "world_fixtures": [],
+        "test_chains": [
+            {
+                "test_id": "pref-chain-001",
+                "case_type": "preference_recall",
+                "nodes": [
+                    {
+                        "session_id": 1,
+                        "topic_id": "pref_setup_coffee",
+                        "stage": "setup",
+                        "answer_spec_id": "pref-chain-001:preference:setup",
+                    },
+                    {
+                        "session_id": 2,
+                        "topic_id": "pref_recall_coffee",
+                        "stage": "recall",
+                        "answer_spec_id": "pref-chain-001:preference:recall",
+                    },
+                ],
+            }
+        ],
+        "answer_specs": [
+            {
+                "answer_spec_id": "pref-chain-001:preference:setup",
+                "kind": "preference",
+                "test_id": "pref-chain-001",
+                "topic_id": "pref_setup_coffee",
+                "lifecycle_stage": "setup",
+                "canonical_value": "更喜欢拿铁",
+                "render_hints": [],
+            },
+            {
+                "answer_spec_id": "pref-chain-001:preference:recall",
+                "kind": "preference",
+                "test_id": "pref-chain-001",
+                "topic_id": "pref_setup_coffee",
+                "lifecycle_stage": "recall",
+                "canonical_value": "只喝冰美式",
+                "render_hints": [],
+            },
+        ],
+    }
+
+
 def test_generate_workload_html_includes_test_case_count():
     html = generate_workload_html(_bundle_data(), source_path="workload.json")
 
@@ -222,6 +402,21 @@ def test_cli_summary_includes_answer_specs_count(capsys):
     cli_summary(_bundle_data(), "workload.json")
     out = capsys.readouterr().out
     assert "Answer Specs" in out
+
+
+def test_cli_summary_prefers_reasoning_chain_spec(capsys):
+    cli_summary(_reasoning_preview_bundle_data(), "workload.json")
+    out = capsys.readouterr().out
+
+    assert "影视: 「日漫」 | 线索: 我很喜欢刀剑神域" in out
+    assert "我很喜欢JOJO" in out
+
+
+def test_cli_summary_prefers_trigger_spec_over_first_setup_spec(capsys):
+    cli_summary(_preference_recall_preview_bundle_data(), "workload.json")
+    out = capsys.readouterr().out
+
+    assert "[recall] pref_setup_coffee: 只喝冰美式" in out
 
 
 def test_generate_workload_html_includes_template_day_sections():

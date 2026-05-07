@@ -41,6 +41,18 @@ def _pref_spec(*, spec_id="tc-pref-1:preference:recall", test_id="tc-pref-1", to
     }
 
 
+def _proc_spec(*, spec_id="tc-proc-1:procedural:recall", test_id="tc-proc-1", topic_id="proc_setup_morning"):
+    return {
+        "answer_spec_id": spec_id,
+        "kind": "procedural",
+        "test_id": test_id,
+        "topic_id": topic_id,
+        "lifecycle_stage": "recall",
+        "canonical_steps": ["导航到公司"],
+        "render_hints": [],
+    }
+
+
 class TestBenchmarkAuditorInstantiation:
     def test_instantiate_with_default_targets(self):
         auditor = BenchmarkAuditor()
@@ -210,6 +222,45 @@ class TestBenchmarkAuditorAudit:
         report = auditor.audit(bundle)
         rules = [e.rule for e in report.validation_errors]
         assert "node_answer_spec_not_found" in rules
+
+    def test_empty_preference_canonical_value_is_reported(self):
+        spec = _pref_spec()
+        spec["canonical_value"] = None
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id="p001", build_mode="live", answer_specs=[spec])
+
+        report = auditor.audit(bundle)
+
+        assert "preference_empty_canonical_value" in [e.rule for e in report.validation_errors]
+
+    def test_empty_procedural_canonical_steps_are_reported(self):
+        spec = _proc_spec()
+        spec["canonical_steps"] = []
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id="p001", build_mode="live", answer_specs=[spec])
+
+        report = auditor.audit(bundle)
+
+        assert "procedural_empty_canonical_steps" in [e.rule for e in report.validation_errors]
+
+    def test_empty_memory_update_value_is_reported(self):
+        spec = {
+            "answer_spec_id": "tc-pref-1:update:preference:update",
+            "kind": "memory_update",
+            "test_id": "tc-pref-1:update",
+            "topic_id": "pref_setup_user_nickname",
+            "update_category": "preference",
+            "base_spec_id": "tc-pref-1:preference:setup",
+            "new_canonical_value": None,
+            "new_canonical_steps": [],
+            "update_mode": "replace",
+        }
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(profile_id="p001", build_mode="live", answer_specs=[spec])
+
+        report = auditor.audit(bundle)
+
+        assert "memory_update_empty_preference_value" in [e.rule for e in report.validation_errors]
 
 
 class TestBenchmarkAuditorCoverage:

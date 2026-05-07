@@ -89,6 +89,48 @@ class ProceduralCanonicalAnswer(BaseModel):
 
 
 # ============================================================
+# Reasoning truth pack / taxonomy
+# ============================================================
+
+class ReasoningProfileAnswer(BaseModel):
+    """单个 (domain_id, profile_id) reasoning canonical label。"""
+    label_id: str
+    model_config = ConfigDict(extra="forbid")
+
+
+class ReasoningEvidenceItem(BaseModel):
+    """taxonomy 中单条 evidence 的可冻结信息。"""
+    id: str
+    name: str
+    description: str
+    canonical_value: str
+    render_hints: List[str] = Field(default_factory=list)
+    model_config = ConfigDict(extra="forbid")
+
+
+class ReasoningLabelDefinition(BaseModel):
+    """taxonomy 中单个 label 的定义。"""
+    label_name: str
+    evidence_pool: List[ReasoningEvidenceItem] = Field(default_factory=list)
+    model_config = ConfigDict(extra="forbid")
+
+
+class ReasoningDomainDefinition(BaseModel):
+    """taxonomy 中单个 domain 的定义。"""
+    domain_name: str
+    labels: Dict[str, ReasoningLabelDefinition] = Field(default_factory=dict)
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProfileTruthPackEntry(BaseModel):
+    """profile_truth_pack.yaml 中单个 profile 的统一 truth entry。"""
+    preferences: Dict[str, PreferenceCanonicalAnswer] = Field(default_factory=dict)
+    procedurals: Dict[str, ProceduralCanonicalAnswer] = Field(default_factory=dict)
+    reasoning: Dict[str, ReasoningProfileAnswer] = Field(default_factory=dict)
+    model_config = ConfigDict(extra="forbid")
+
+
+# ============================================================
 # Schedule override
 # ============================================================
 

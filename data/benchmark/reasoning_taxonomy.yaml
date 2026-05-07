@@ -1,0 +1,144 @@
+# benchmark/reasoning_taxonomy.yaml
+#
+# 说明：
+# - domain 定义题面边界
+# - label 是 reasoning 的 canonical answer
+# - evidence_pool 只负责 setup 阶段的线索，不作为独立 recall/update truth owner
+
+music:
+  domain_name: 音乐
+  labels:
+    classical_music:
+      label_name: 古典乐
+      evidence_pool:
+      - id: reasoning_music_classical_bach
+        name: 音乐偏好-巴赫
+        description: 用户闲聊时提到最近开车很爱听巴赫，觉得能让自己静下来。
+        canonical_value: 最近开车老想听巴赫，感觉一放上人就能静下来。
+        render_hints:
+        - 闲聊时自然提起
+      - id: reasoning_music_classical_mozart
+        name: 音乐偏好-莫扎特
+        description: 用户提到喜欢莫扎特的小夜曲，觉得旋律很轻盈。
+        canonical_value: 莫扎特我也很常听，尤其小夜曲，听着特别轻松。
+        render_hints:
+        - 语气轻松
+      - id: reasoning_music_classical_chopin
+        name: 音乐偏好-肖邦
+        description: 用户提到夜里开车时喜欢听肖邦的夜曲。
+        canonical_value: 如果是晚上开车，我其实更想放肖邦的夜曲。
+        render_hints:
+        - 顺带补充偏好
+    rock_music:
+      label_name: 摇滚乐
+      evidence_pool:
+      - id: reasoning_music_rock_queen
+        name: 音乐偏好-Queen
+        description: 用户提到开车时喜欢听 Queen，觉得有劲。
+        canonical_value: 路上要提神的话，我还是最爱放 Queen。
+        render_hints:
+        - 随口提起
+      - id: reasoning_music_rock_beatles
+        name: 音乐偏好-Beatles
+        description: 用户提到 Beatles 的歌总能让自己心情变好。
+        canonical_value: Beatles 我一直都爱听，心情差的时候放一首就缓过来了。
+        render_hints:
+        - 自然聊天
+      - id: reasoning_music_rock_linkin_park
+        name: 音乐偏好-Linkin Park
+        description: 用户提到长途驾驶时喜欢听 Linkin Park。
+        canonical_value: 跑长途我一般会放 Linkin Park，节奏起来人就不困。
+        render_hints:
+        - 直接表达
+
+film_tv:
+  domain_name: 影视
+  labels:
+    anime:
+      label_name: 日漫
+      evidence_pool:
+      - id: reasoning_film_tv_anime_sao
+        name: 动漫偏好-刀剑神域
+        description: 用户提到很喜欢刀剑神域的虚拟世界设定。
+        canonical_value: 我其实一直很喜欢刀剑神域，那种虚拟世界设定特别对我胃口。
+        render_hints:
+        - 闲聊时自然提起
+      - id: reasoning_film_tv_anime_jojo
+        name: 动漫偏好-JOJO的奇妙冒险
+        description: 用户提到 JOJO 的替身设定很有创意。
+        canonical_value: JOJO 我也追，替身那个设定真的太有创意了。
+        render_hints:
+        - 自然聊起
+      - id: reasoning_film_tv_anime_naruto
+        name: 动漫偏好-火影忍者
+        description: 用户提到自己从小就看火影忍者。
+        canonical_value: 火影我从小时候就追，很多桥段现在都还记得。
+        render_hints:
+        - 带一点回忆感
+    korean_drama:
+      label_name: 韩剧
+      evidence_pool:
+      - id: reasoning_film_tv_kdrama_reply_1988
+        name: 影视偏好-请回答1988
+        description: 用户提到很喜欢请回答1988的氛围和群像。
+        canonical_value: 像请回答1988这种剧我就特别喜欢，氛围很舒服。
+        render_hints:
+        - 温和表达
+      - id: reasoning_film_tv_kdrama_crash_landing
+        name: 影视偏好-爱的迫降
+        description: 用户提到喜欢爱的迫降这种节奏明快的韩剧。
+        canonical_value: 韩剧里我还挺喜欢爱的迫降这种，节奏快一点看着很上头。
+        render_hints:
+        - 轻松口吻
+      - id: reasoning_film_tv_kdrama_the_glory
+        name: 影视偏好-黑暗荣耀
+        description: 用户提到黑暗荣耀的剧情推进很抓人。
+        canonical_value: 黑暗荣耀我也看得很上头，那种推进节奏我挺吃的。
+        render_hints:
+        - 直接表达
+
+sports:
+  domain_name: 运动
+  labels:
+    outdoor_sports:
+      label_name: 户外运动
+      evidence_pool:
+      - id: reasoning_sports_outdoor_hiking
+        name: 运动偏好-徒步
+        description: 用户提到最近周末常去徒步。
+        canonical_value: 这阵子周末我基本都想往山里跑，徒步最能放空。
+        render_hints:
+        - 自然提到周末安排
+      - id: reasoning_sports_outdoor_camping
+        name: 运动偏好-露营
+        description: 用户提到喜欢露营过夜。
+        canonical_value: 露营我也挺上瘾的，在外面过一夜比待城里舒服多了。
+        render_hints:
+        - 闲聊时提起
+      - id: reasoning_sports_outdoor_cycling
+        name: 运动偏好-骑行
+        description: 用户提到经常骑车去郊外。
+        canonical_value: 只要天气好一点，我就想骑车去郊外转一圈。
+        render_hints:
+        - 轻松表达
+    basketball:
+      label_name: 篮球
+      evidence_pool:
+      - id: reasoning_sports_basketball_nba
+        name: 运动偏好-NBA
+        description: 用户提到最近经常看 NBA 集锦。
+        canonical_value: 最近我又开始天天刷 NBA 集锦了，比赛一多就停不下来。
+        render_hints:
+        - 自然聊起
+      - id: reasoning_sports_basketball_pickup
+        name: 运动偏好-野球局
+        description: 用户提到周末常约朋友打野球。
+        canonical_value: 周末只要有空，我一般都会约朋友去打场野球。
+        render_hints:
+        - 顺带提及
+      - id: reasoning_sports_basketball_curry
+        name: 运动偏好-库里
+        description: 用户提到很喜欢看库里的比赛。
+        canonical_value: 我看球最爱看库里，手感一起来真的太夸张了。
+        render_hints:
+        - 略带兴奋

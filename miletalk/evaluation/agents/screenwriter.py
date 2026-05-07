@@ -88,6 +88,9 @@ def _reasoning_prompt_label(case_payload: Optional[dict]) -> str:
     """Return a coarse-grained label for screenwriter wording without leaking the answer."""
     if not case_payload:
         return "某个方面"
+    domain_name = case_payload.get("domain_name") or ""
+    if domain_name:
+        return domain_name
     group = case_payload.get("reasoning_group") or ""
     mapping = {
         "classical_music_group": "音乐",

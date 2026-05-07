@@ -266,7 +266,39 @@ class BenchmarkAuditor:
                     ))
         # update 一定有 base_spec，verify 一定有 update_spec
         for spec in specs:
-            if isinstance(spec, MemoryUpdateAnswerSpec):
+            if isinstance(spec, PreferenceAnswerSpec):
+                if not spec.canonical_value:
+                    errors.append(ValidationError(
+                        rule="preference_empty_canonical_value",
+                        message=f"PreferenceAnswerSpec '{spec.answer_spec_id}' 缺少 canonical_value",
+                        context={"spec_id": spec.answer_spec_id, "topic_id": spec.topic_id},
+                    ))
+            elif isinstance(spec, ProceduralAnswerSpec):
+                if not spec.canonical_steps:
+                    errors.append(ValidationError(
+                        rule="procedural_empty_canonical_steps",
+                        message=f"ProceduralAnswerSpec '{spec.answer_spec_id}' 缺少 canonical_steps",
+                        context={"spec_id": spec.answer_spec_id, "topic_id": spec.topic_id},
+                    ))
+            elif isinstance(spec, MemoryUpdateAnswerSpec):
+                if (
+                    spec.update_category == "preference"
+                    and not spec.new_canonical_value
+                ):
+                    errors.append(ValidationError(
+                        rule="memory_update_empty_preference_value",
+                        message=f"MemoryUpdateAnswerSpec '{spec.answer_spec_id}' 缺少 new_canonical_value",
+                        context={"spec_id": spec.answer_spec_id, "topic_id": spec.topic_id},
+                    ))
+                if (
+                    spec.update_category == "procedural"
+                    and not spec.new_canonical_steps
+                ):
+                    errors.append(ValidationError(
+                        rule="memory_update_empty_procedural_steps",
+                        message=f"MemoryUpdateAnswerSpec '{spec.answer_spec_id}' 缺少 new_canonical_steps",
+                        context={"spec_id": spec.answer_spec_id, "topic_id": spec.topic_id},
+                    ))
                 if spec.base_spec_id and spec.base_spec_id not in spec_id_set:
                     errors.append(ValidationError(
                         rule="update_missing_base_spec",
@@ -279,6 +311,24 @@ class BenchmarkAuditor:
                         rule="verify_missing_update_spec",
                         message=f"MemoryVerifyAnswerSpec '{spec.answer_spec_id}' 的 update_spec_id='{spec.update_spec_id}' 不存在",
                         context={"spec_id": spec.answer_spec_id, "update_spec_id": spec.update_spec_id},
+                    ))
+            elif isinstance(spec, ReasoningAnswerSpec):
+                missing_evidence_spec_ids = [
+                    evidence_spec_id
+                    for evidence_spec_id in spec.evidence_spec_ids
+                    if evidence_spec_id not in spec_id_set
+                ]
+                if missing_evidence_spec_ids:
+                    errors.append(ValidationError(
+                        rule="reasoning_missing_evidence_spec",
+                        message=(
+                            f"ReasoningAnswerSpec '{spec.answer_spec_id}' 引用了不存在的 evidence_spec_ids: "
+                            f"{', '.join(missing_evidence_spec_ids)}"
+                        ),
+                        context={
+                            "spec_id": spec.answer_spec_id,
+                            "missing_evidence_spec_ids": missing_evidence_spec_ids,
+                        },
                     ))
         return errors
 
@@ -376,6 +426,8 @@ class BenchmarkAuditor:
             topic_id = getattr(spec, "topic_id", None) or getattr(spec, "memory_topic_id", None)
             if topic_id:
                 topics_covered.add(topic_id)
+            if isinstance(spec, ReasoningAnswerSpec):
+                topics_covered.update(spec.evidence_ids)
 
         report.capability_counts = cap_counts
         report.lifecycle_counts = lc_counts

@@ -59,15 +59,18 @@ def test_avoidance_topic_defaults_expected_behavior():
 def test_reasoning_topic_requires_chain_level_fields():
     topic = ReasoningTopic(
         id="reasoning_anime_group",
-        name="偏好推理：日漫",
-        description="从多个子偏好推理用户喜欢日漫",
-        selected_topic_ids=["pref_anime_sao", "pref_anime_jojo"],
-        reasoning_group="anime_group",
-        expected_super_category="日漫",
+        name="偏好推理：影视",
+        description="从多个线索推理用户更偏向哪类影视内容",
+        domain_id="film_tv",
+        domain_name="影视",
+        label_id="anime",
+        label_name="日漫",
+        evidence_ids=["pref_anime_sao", "pref_anime_jojo"],
     )
 
-    assert topic.selected_topic_ids == ["pref_anime_sao", "pref_anime_jojo"]
-    assert topic.reasoning_group == "anime_group"
+    assert topic.evidence_ids == ["pref_anime_sao", "pref_anime_jojo"]
+    assert topic.domain_id == "film_tv"
+    assert topic.label_id == "anime"
     assert topic.expected_super_category == "日漫"
 
 

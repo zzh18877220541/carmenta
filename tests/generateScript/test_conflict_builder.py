@@ -97,3 +97,78 @@ def test_pipeline_attaches_conflict_spec_to_scenario_info(tmp_path):
 
     assert "conflict_spec" in ctx.scenario_info
     assert ctx.scenario_info["conflict_spec"]["conflict_type"] == "overlap"
+
+
+def test_pipeline_attaches_conflict_spec_from_compiled_schedule_spec(tmp_path):
+    from miletalk.core.models import SessionTestBinding, TestSessionRole
+    from miletalk.evaluation.testchain.answer_specs import ScheduleAnswerSpec
+    from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        enable_console=False,
+    )
+    pipeline._workload_path = str(tmp_path / "workload.json")
+    pipeline._compiled_answer_specs = [
+        ScheduleAnswerSpec(
+            answer_spec_id="tc_sched:schedule:recall",
+            test_id="tc_sched",
+            pre_schedule_id="pre_1",
+            memory_topic_id="schedule_topic:dental",
+            event_time="2025-01-10T14:00:00",
+            event_description="牙医预约",
+            canonical_slots={"location": "瑞尔齿科"},
+            render_constraints=[],
+        )
+    ]
+
+    user_profile = UserProfile(
+        name="张伟",
+        gender="男",
+        city="上海",
+        home_address="家",
+        work_address="公司",
+    )
+    scenario = Scenario(
+        id="scene_temporal_conflict_appointment",
+        name="日程冲突-医疗预约",
+        interval=30,
+        primary_capability="C2",
+    )
+    schedule = MemorySchedule(
+        scenario=scenario,
+        related_pre_schedule_id="pre_1",
+        start_time=datetime(2025, 1, 11, 10, 0, 0),
+        end_time=datetime(2025, 1, 11, 10, 30, 0),
+    )
+    set_schedule_test_bindings(
+        schedule.id,
+        [
+            SessionTestBinding(
+                test_id="tc_sched",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="schedule_topic:dental",
+                payload_kind="schedule",
+                lifecycle_stage="recall",
+                answer_spec_id="tc_sched:schedule:recall",
+            )
+        ],
+    )
+    script = Script(
+        schedule=schedule,
+        topics=[],
+        origin_type="home",
+    )
+
+    ctx = pipeline._init_session_context(
+        script=script,
+        session_id=2,
+        total_sessions=5,
+        user_profile=user_profile,
+        enable_navigation_recording=False,
+    )
+
+    assert "conflict_spec" in ctx.scenario_info
+    assert ctx.scenario_info["conflict_spec"]["conflict_type"] == "overlap"
+    assert "2025-01-10 14:00" in ctx.scenario_info["description"]
