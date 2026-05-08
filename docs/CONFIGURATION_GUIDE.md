@@ -198,6 +198,28 @@ CLI --schedule-layout > miletalk/configs/pipeline.py 中的默认值
 - `reviewer` 需要稳定输出结构化 JSON，不要随意换成不稳定 provider。
 - 改 `AGENT_MODELS` 之前，先确认 `.env` 中对应 provider 的 key 已经配好。
 
+#### LLM Center 优先通道
+
+`miletalk/llm.py` 会在传统 `API_KEY` / `BASE_URL` / provider 模型环境变量之上，优先尝试 LLM Center：
+
+| 环境变量 | 作用 |
+| --- | --- |
+| `LLM_CENTER_API_KEY` | LLM Center key。不要写入代码或提交到 git。 |
+| `LLM_CENTER_BASE_URL` | LLM Center OpenAI 协议 base URL；默认外网 `https://llm-center.ali.modelbest.cn/llm/v1`。如果只填到 `/llm` 会自动补 `/v1`；如果误填到 `/v1/chat/completions` 会自动剥回 `/v1`。 |
+| `LLM_CENTER_USE_INTERNAL` | 设为 `1` / `true` 时使用内网默认地址 `https://llm-center.ali.modelbest.co/llm/v1`。 |
+| `LLM_CENTER_MODEL` | LLM Center 默认模型名；未设置时沿用当前 provider 的模型名。 |
+| `LLM_CENTER_<PROVIDER>` | 为指定 provider 覆盖 LLM Center 模型名，例如 `LLM_CENTER_DEEPSEEK`。 |
+| `LLM_CENTER_DISABLED` | 设为 `1` / `true` 时手动禁用 LLM Center，直接走 fallback。 |
+| `LLM_CENTER_STATE_PATH` | 配额熔断状态文件路径；默认 `data/runtime/llm_center_quota_state.json`。 |
+
+fallback 仍使用既有配置：
+
+- `API_KEY`
+- `BASE_URL`
+- provider 模型变量，如 `DEEPSEEK` / `GEMINI` / `GPT4O_MINI`
+
+如果 LLM Center 返回配额类错误，系统会把 LLM Center 禁用到北京时间次日 00:00，并在禁用期间自动走 fallback。状态文件位于 `data/runtime/`，不会进入 git。
+
 ### 4.4 `miletalk/configs/topic.py`
 
 当前只保留两类配置：

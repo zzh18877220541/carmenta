@@ -16,8 +16,9 @@
 - 编辑前执行 `./.cursor/skills/explore-codebase/SKILL.md`
 - 文档改动前执行 `./.cursor/skills/update-docs/SKILL.md`
 - 代码改动后执行 `./.cursor/skills/test-changes/SKILL.md`
+- 每次任务先判定为 `调研` 或 `实现`，并按 `docs/AGENT_WORKFLOW.md` 维护 `docs/agent_updates/` 与对应总索引
 - 收尾前执行 `./.cursor/skills/review-diff/SKILL.md`，并把任务摘要写入 `docs/agent_updates/`
-- 只在用户明确要求时，才创建 `git commit` 或推送远端
+- 完成一个独立功能并完成对应验证后，可以创建本地 `git commit`；推送远端仍需用户明确要求
 - 绝不回滚、覆盖或顺手整理与当前任务无关的本地改动
 
 ## 3. 仓库地图
@@ -35,7 +36,7 @@ agent_memory_evaluation/
 ├── prompts/              # `zh/` 与 `en/` 双语提示词
 ├── data/                 # 场景、话题、benchmark、runtime 数据
 ├── tests/                # 回归测试与行为验证
-├── docs/                 # Canonical / guides / archive / agent_updates
+├── docs/                 # Canonical / guides / archive / agent_updates / task indexes
 ├── .cursor/skills/       # 仓库级 skills
 └── output/               # workload / run 产物
 ```
@@ -60,5 +61,6 @@ agent_memory_evaluation/
 - 测试命令参考：`docs/TESTING_GUIDE.md`
 - 文档修改规则：`./.cursor/skills/update-docs/SKILL.md`
 - 变更总索引：`docs/CHANGELOG.md`
+- 调研总索引：`docs/DISCOVERYLOG.md`
 
-*最后更新：2026-03-23*
+*最后更新：2026-05-08*

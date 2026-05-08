@@ -60,6 +60,7 @@
 | 助手协议与接入要求 | `docs/ASSISTANT_PROTOCOL.md` |
 | 技术债清单 | `docs/PATCHES.md` |
 | 变更历史总索引 | `docs/CHANGELOG.md` |
+| 调研任务总索引 | `docs/DISCOVERYLOG.md` |
 
 ---
 
@@ -93,12 +94,20 @@
 
 - 某次 `review-diff` 收尾说明
 - 某次阶段性重构的 agent 任务记录
+- 某次调研任务的 `*-discovery.md`
+- 某次实现任务的 `*-changelog.md`
 
 它不再承载：
 
 - 全局 changelog
+- 全局 discovery log
 - 月度总结
 - 审计快照
+
+任务级记录与总索引的关系：
+
+- 调研任务：正文记录放 `docs/agent_updates/YYYY-MM-DD-HHMM-<slug>-discovery.md`，索引维护到 `docs/DISCOVERYLOG.md`。
+- 实现任务：正文记录放 `docs/agent_updates/YYYY-MM-DD-HHMM-<slug>-changelog.md` 或等价任务记录，索引维护到 `docs/CHANGELOG.md`。
 
 ---
 
@@ -117,4 +126,4 @@
 - 想写当前规则：放进 `Canonical`
 - 想写解释型文档：放进 `docs/guides/`
 - 想写审计、回顾、草案：放进 `docs/archive/`
-- 想写本次任务记录：放进 `docs/agent_updates/`
+- 想写本次任务记录：放进 `docs/agent_updates/`，并按任务类型更新 `docs/CHANGELOG.md` 或 `docs/DISCOVERYLOG.md`

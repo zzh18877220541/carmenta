@@ -9,10 +9,11 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Tuple
+from typing import Any, Optional, Tuple
 
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
+from miletalk.llm_center import build_llm_center_chat_model
 
 
 # ============================================================
@@ -85,7 +86,7 @@ def get_llm(
     provider: str = None,
     temperature: float = None,
     max_tokens: int = None,
-    other_kwargs: dict = {},
+    other_kwargs: Optional[dict[str, Any]] = None,
     max_retries: int = None
 ) -> ChatOpenAI:
     """
@@ -107,24 +108,37 @@ def get_llm(
     temperature = temperature if temperature is not None else DEFAULT_TEMPERATURE
     max_tokens = max_tokens if max_tokens is not None else DEFAULT_MAX_TOKENS
     max_retries = max_retries if max_retries is not None else DEFAULT_MAX_RETRIES
+    model_kwargs = other_kwargs or {}
     
-    api_key = os.getenv("API_KEY")
-    base_url = os.getenv("BASE_URL")
-    model = os.getenv(provider)
+    fallback_api_key = os.getenv("API_KEY")
+    fallback_base_url = os.getenv("BASE_URL")
+    model = os.getenv(provider) or os.getenv(provider.upper())
     
-    if not api_key or not base_url or not model:
+    if not fallback_api_key or not fallback_base_url or not model:
         raise ValueError(
             f"环境变量配置不完整: provider={provider}, "
-            f"api_key={bool(api_key)}, base_url={base_url}, model={model}"
+            f"api_key={bool(fallback_api_key)}, base_url={fallback_base_url}, model={model}"
         )
-    
-    return ChatOpenAI(
+
+    fallback_llm = ChatOpenAI(
         model=model,
-        api_key=api_key,
-        base_url=base_url,
+        api_key=fallback_api_key,
+        base_url=fallback_base_url,
         temperature=temperature,
         max_completion_tokens=max_tokens,
-        model_kwargs=other_kwargs,
+        model_kwargs=model_kwargs,
         max_retries=max_retries,
         timeout=DEFAULT_LLM_TIMEOUT,
     )
+
+    center_llm = build_llm_center_chat_model(
+        provider=provider,
+        fallback_model=model,
+        fallback_llm=fallback_llm,
+        temperature=temperature,
+        model_kwargs=model_kwargs,
+        max_tokens=max_tokens,
+        max_retries=max_retries,
+        timeout=DEFAULT_LLM_TIMEOUT,
+    )
+    return center_llm or fallback_llm

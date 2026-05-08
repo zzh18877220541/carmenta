@@ -201,7 +201,10 @@ If there are no meaningful issues, say so explicitly and still mention what was 
 
 ## Required update note
 
-After completing the review and applying any necessary fixes, create one markdown note in `docs/agent_updates/`.
+After completing the review and applying any necessary fixes, create one markdown note in `docs/agent_updates/` and update the appropriate task index:
+
+- implementation tasks update `docs/CHANGELOG.md`
+- discovery / research tasks update `docs/DISCOVERYLOG.md`
 
 If the task continues earlier work, the note must explicitly include:
 
@@ -222,7 +225,8 @@ That section must tell the next agent at least:
 
 Suggested filename pattern:
 
-- `YYYY-MM-DD-HHMM-<short-task-slug>.md`
+- implementation: `YYYY-MM-DD-HHMM-<short-task-slug>-changelog.md`
+- discovery / research: `YYYY-MM-DD-HHMM-<short-task-slug>-discovery.md`
 
 Include:
 
