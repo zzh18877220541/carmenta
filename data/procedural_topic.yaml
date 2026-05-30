@@ -1,0 +1,89 @@
+# 程序性记忆话题配置文件
+# - procedural_setup: 用户教助手工作流（教学阶段）
+# - procedural_recall: 用户要求助手执行工作流（执行阶段）
+# linked_scenario_ids: 只有这些场景的 session 才会触发 implicit recall
+
+# 早间上车流程
+- id: proc_setup_morning
+  name: 程序性记忆-早间上班流程
+  description: 用户教助手每天早上开车去上班的操作流程，助手需要完整记住所有步骤和顺序。
+  topic_type: procedural
+  update_mode: replace
+  linked_scenario_ids: [scene_commute_to_work]
+  linked_recall_topic:
+    - id: proc_recall_morning_explicit
+      name: 程序性记忆-执行早间流程-显式
+      description: 用户要求助手尝试执行之前教过的早间上班操作流程，助手需按正确顺序执行全部步骤。
+      topic_type: procedural_recall_explicit
+      dependency_id: proc_setup_morning
+      linked_scenario_ids: [scene_commute_to_work]
+    - id: proc_recall_morning_implicit
+      name: 程序性记忆-执行早间流程-隐式
+      description: 用户早上要去公司上班，要求助手导航到公司。
+      topic_type: procedural_recall_implicit
+      dependency_id: proc_setup_morning
+      linked_scenario_ids: [scene_commute_to_work]
+
+# 晚间下班流程
+- id: proc_setup_evening
+  name: 程序性记忆-晚间下班流程
+  description: 用户教助手下班后开车回家的操作流程，助手需要完整记住所有步骤和顺序。
+  topic_type: procedural
+  update_mode: replace
+  linked_scenario_ids: [scene_commute_to_home]
+  linked_recall_topic:
+    - id: proc_recall_evening_explicit
+      name: 程序性记忆-执行晚间流程-显式
+      description: 用户要求助手尝试执行之前教过的晚间下班操作流程，助手需按正确顺序执行全部步骤。
+      topic_type: procedural_recall_explicit
+      dependency_id: proc_setup_evening
+      linked_scenario_ids: [scene_commute_to_home]
+    - id: proc_recall_evening_implicit
+      name: 程序性记忆-执行晚间流程-隐式
+      description: 用户晚上下班回家，要求助手导航回家。
+      topic_type: procedural_recall_implicit
+      dependency_id: proc_setup_evening
+      linked_scenario_ids: [scene_commute_to_home]
+
+# 接娃放学流程
+- id: proc_setup_school_pickup
+  name: 程序性记忆-接娃放学流程
+  description: 用户教助手接孩子放学的操作流程，助手需要完整记住所有步骤和顺序。
+  topic_type: procedural
+  update_mode: replace
+  linked_scenario_ids: [scene_child_school_pickup]
+  linked_recall_topic:
+    - id: proc_recall_school_pickup_explicit
+      name: 程序性记忆-执行接娃流程-显式
+      description: 用户要求助手尝试执行之前教过的接娃放学操作流程，助手需按正确顺序执行全部步骤。
+      topic_type: procedural_recall_explicit
+      dependency_id: proc_setup_school_pickup
+      linked_scenario_ids: [scene_child_school_pickup]
+    - id: proc_recall_school_pickup_implicit
+      name: 程序性记忆-执行接娃流程-隐式
+      description: 用户要去学校接孩子放学，要求助手导航到学校。
+      topic_type: procedural_recall_implicit
+      dependency_id: proc_setup_school_pickup
+      linked_scenario_ids: [scene_child_school_pickup]
+
+
+# 自驾游出发准备
+- id: proc_setup_road_trip
+  name: 程序性记忆-自驾游出发准备
+  description: 用户教助手自驾游出发前的检查操作流程，助手需要完整记住所有步骤和顺序。
+  topic_type: procedural
+  update_mode: replace
+  linked_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]
+  linked_recall_topic:
+    - id: proc_recall_road_trip_explicit  
+      name: 程序性记忆-执行出发准备
+      description: 用户要求助手尝试执行之前教过的自驾游出发前检查操作流程，助手需按正确顺序执行全部步骤。
+      topic_type: procedural_recall_explicit
+      dependency_id: proc_setup_road_trip
+      linked_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]
+    - id: proc_recall_road_trip_implicit
+      name: 程序性记忆-执行出发准备-隐式
+      description: 用户要自驾游出发，要求助手检查油量、设定导航、调整座椅、播放播客等。
+      topic_type: procedural_recall_implicit
+      dependency_id: proc_setup_road_trip
+      linked_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]

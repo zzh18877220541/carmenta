@@ -1,0 +1,60 @@
+{
+  "schedule": {
+    "id": "90821950-232b-4f5f-b559-1d73d491f286",
+    "schedule_type": "memory",
+    "scenario": {
+      "id": "scene_event_stadium",
+      "name": "体育馆观赛",
+      "description": "大型赛事活动，需疏导绕行与赛事散场离场路径",
+      "interval": 90,
+      "pre_memories": [
+        {
+          "id": "event_ticket_info",
+          "name": "赛事门票信息",
+          "description": "之前讨论过的赛事时间、座位位置、停车建议等信息",
+          "topic_type": "memory",
+          "start_time": null,
+          "end_time": null
+        }
+      ]
+    },
+    "start_time": "2025-08-27T10:15:30",
+    "end_time": "2025-08-27T11:45:30"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "sports",
+    "local_events",
+    "weather",
+    "photography",
+    "jokes_fun",
+    "food",
+    "cars_ev",
+    "seat_adjustment",
+    "media_control",
+    "location_query"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是要前往体育馆观看赛事",
+    "导航到体育馆并调用路线规划工具，要求避开赛事交通管制区域",
+    "查询实时路况并估算到达时间，确认能否在开赛前45分钟到达",
+    "根据天气情况调节车内空调温度，开启座椅通风功能",
+    "播放用户喜欢的运动主题歌单，营造观赛氛围",
+    "聊体育：讨论今天比赛的两支队伍历史交锋记录和明星球员表现",
+    "调用路况工具：实时监测体育馆周边交通拥堵情况，提供备选路线",
+    "聊本地活动：分享近期城市里其他值得关注的体育赛事",
+    "查询天气：确认比赛期间天气状况，提醒是否需要带雨具",
+    "调用拍照工具：经过体育馆地标时拍摄照片记录出行瞬间",
+    "讲个轻松笑话缓解交通拥堵时的焦躁情绪",
+    "讨论赛后用餐计划：推荐体育馆周边特色美食餐厅",
+    "聊汽车话题：讨论电动车在大型活动场景下的充电便利性",
+    "微调座椅位置和音乐音量，确保舒适观赛状态",
+    "控制多媒体：切换至赛事直播音频，了解赛前分析",
+    "临近体育馆时查询具体停车场位置和空位情况",
+    "确认最佳下车点，提醒带好门票和个人物品"
+  ]
+}

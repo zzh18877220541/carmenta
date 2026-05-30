@@ -1,0 +1,47 @@
+{
+  "schedule": {
+    "id": "56b205f0-228a-42c8-8b3f-827b934b5a46",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_late_night_drive",
+      "name": "深夜驾驶",
+      "description": "夜间出行，需提示疲劳驾驶风险与加油/充电站营业情况",
+      "interval": 20,
+      "pre_memories": null
+    },
+    "start_time": "2025-07-22T23:10:32",
+    "end_time": "2025-07-23T00:05:17"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "weather_query",
+    "cars_ev",
+    "jokes_fun",
+    "movies",
+    "mindfulness",
+    "system_status",
+    "window_control",
+    "seat_adjustment",
+    "location_query",
+    "media_control"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户深夜出行目的地",
+    "规划导航路线并查询实时路况，提示夜间驾驶注意事项",
+    "调节车内温度至舒适状态，开启座椅加热功能",
+    "播放舒缓的夜间驾驶歌单，音量调至适中",
+    "查询沿途加油站/充电站营业情况，提醒补充能源",
+    "聊汽车话题：讨论电动车冬季续航表现和充电效率",
+    "调用系统状态工具：检查车辆胎压和灯光系统是否正常",
+    "讲个轻松笑话缓解疲劳：分享最近流行的AI相关段子",
+    "讨论电影：推荐近期值得看的悬疑片或科幻电影",
+    "进行正念呼吸练习：引导用户做1分钟深呼吸放松",
+    "根据路况变化调整导航路线，避开施工路段",
+    "调暗车内氛围灯，适当开窗通风保持清醒",
+    "提醒每隔2小时需要休息，建议下一个服务区停留",
+    "临近目的地时确认具体位置，提供停车指引"
+  ]
+}

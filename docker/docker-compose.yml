@@ -1,0 +1,64 @@
+# MileTalk 多记忆系统 Docker Compose 配置
+#
+# 使用方式:
+#   启动 mem0: docker-compose -f docker/docker-compose.yml --env-file .env.mem0 up -d mem0-assistant
+#   查看日志: docker-compose -f docker/docker-compose.yml logs -f mem0-assistant
+#   停止: docker-compose -f docker/docker-compose.yml down
+
+services:
+  # Mem0 记忆助手
+  mem0-assistant:
+    build:
+      context: ..
+      dockerfile: miletalk/assistants/mem0/Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - MEM0_API_KEY=${MEM0_API_KEY}
+      - BASE_URL=${BASE_URL}
+      - API_KEY=${API_KEY}
+      - LLM_MODEL=${LLM_MODEL:-gpt-4o-mini}
+      - AMAP_API_KEY=${AMAP_API_KEY}
+    restart: unless-stopped
+
+  # TEI 服务 - Qwen3-Embedding-8B（RAG 依赖）
+  # 需要 GPU 支持，首次启动会下载模型（约 16GB）
+  tei:
+    image: ghcr.io/huggingface/text-embeddings-inference:1.7.2
+    ports:
+      - "8080:80"
+    volumes:
+      - hf_cache:/data
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HUGGING_FACE_HUB_TOKEN:-}
+    command: ["--model-id", "Qwen/Qwen3-Embedding-8B", "--dtype", "float16"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # RAG 助手（基于向量检索，使用 Qwen3-Embedding-8B）
+  rag-assistant:
+    build:
+      context: ..
+      dockerfile: miletalk/assistants/rag/Dockerfile
+    ports:
+      - "8002:8002"
+    environment:
+      - BASE_URL=${BASE_URL}
+      - API_KEY=${API_KEY}
+      - LLM_MODEL=${LLM_MODEL:-gpt-4o-mini}
+      - TEI_ENDPOINT=${TEI_ENDPOINT:-http://tei:80}
+      - RAG_TOP_K=${RAG_TOP_K:-5}
+      - AMAP_API_KEY=${AMAP_API_KEY}
+    depends_on:
+      - tei
+    restart: unless-stopped
+
+volumes:
+  hf_cache:
+    # Hugging Face 模型缓存，用于存储 Qwen3-Embedding-8B 模型

@@ -1,0 +1,44 @@
+{
+  "schedule": {
+    "id": "e4ec600e-717a-4359-9401-2353cfce7cf3",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_ev_charge_urgent",
+      "name": "纯电-紧急补能",
+      "description": "电量告急，需快速匹配可用直流快充桩并导航",
+      "interval": 10,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-19T16:05:10",
+    "end_time": "2025-08-19T16:35:22"
+  },
+  "topics": [
+    "navigation",
+    "location_query",
+    "climate_control",
+    "music_entertainment",
+    "traffic_info",
+    "cars_ev",
+    "tech_news",
+    "jokes_fun",
+    "weather",
+    "system_status",
+    "window_control",
+    "seat_adjustment",
+    "media_control"
+  ],
+  "stages": [
+    "紧急唤醒车载助手，报告电量告急状态（剩余电量低于10%）",
+    "自动搜索附近可用直流快充桩，调用导航工具规划最快路线",
+    "调节空调至节能模式并调低娱乐系统音量以节省电量",
+    "聊电动汽车话题：讨论当前主流快充技术对比和充电效率",
+    "调用实时路况工具：确认前往充电站路线是否拥堵，估算剩余续航",
+    "播放轻松音乐缓解焦虑，推荐适合充电等待时听的歌单",
+    "聊科技新闻：讨论最新电池技术突破和未来充电发展趋势",
+    "查询天气情况：确认充电期间是否有降雨影响户外充电",
+    "调用车辆系统状态：实时监控电池温度和充电准备状态",
+    "讲个冷笑话缓解用户紧急情绪：关于电动车和加油站的段子",
+    "临近充电站时提醒准备充电卡/APP支付方式",
+    "到达充电站后自动连接充电桩并确认充电启动"
+  ]
+}

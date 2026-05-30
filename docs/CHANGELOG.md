@@ -1,0 +1,133 @@
+# 更新记录
+
+本文档是实现任务和里程碑级变更的总索引。
+
+- 单次实现记录见 `docs/agent_updates/`
+- 调研任务索引见 `docs/DISCOVERYLOG.md`
+- 月度总结、审计和设计草案见 `docs/archive/`
+
+索引条目格式：
+
+```markdown
+---
+本文档的索引：接收到的任务
+最终的成果
+---
+```
+
+---
+
+## 2026-05-08
+
+### LLM Center 优先通道与配额熔断
+
+---
+本文档的索引：用户要求优先调用个人 LLM Center API，若该 API 限额则禁用到北京时间第二天
+最终的成果：`miletalk/llm.py` 保持薄 factory，`miletalk/llm_center.py` 支持 `LLM_CENTER_API_KEY` 优先通道，配额错误后持久化禁用状态到次日 00:00，并自动回退到既有 `API_KEY` / `BASE_URL` 配置
+---
+
+- 任务记录：`docs/agent_updates/2026-05-08-2100-llm-center-quota-fallback-changelog.md`
+- 主要结果：
+  - 新增 `miletalk/llm_center.py` 与 `QuotaAwareChatOpenAI`，保持 `ChatOpenAI` / `bind_tools` 调用方式兼容
+  - 新增 LLM Center base URL、模型覆盖和手动禁用环境变量
+  - 配额状态默认写入 `data/runtime/llm_center_quota_state.json`
+  - 新增无网络单元测试覆盖配额识别、禁用时间和 fallback 行为
+
+---
+
+## 2026-05-07
+
+### Reasoning truth replay 稳定化
+
+---
+本文档的索引：用户要求先审阅 `master` 上的大量未提交开发内容，再决定是否提交
+最终的成果：审阅后修复 benchmark truth replay 的两个 blocker，并提交 `6386d56 Stabilize reasoning truth replay`
+---
+
+- 任务记录：`docs/agent_updates/2026-05-07-1057-reasoning-truth-pack-review-commit.md`
+- 主要结果：
+  - 新增并接入 `data/benchmark/profile_truth_pack.yaml` 与 `data/benchmark/reasoning_taxonomy.yaml`
+  - benchmark profile 模式下，allocator 只抽当前 profile 有 canonical truth 的 topic
+  - memory update 只分配给有 `update_replacements` 的 topic
+  - `BenchmarkAuditor` 开始拒绝空 canonical value / steps / update spec
+  - `benchmark-build --benchmark-profile p008 --profile smoke --audit` 通过
+
+### Agent 任务记录索引规则收束
+
+---
+本文档的索引：用户要求把 agent changelog / discovery 维护规则收到当前文档结构里，并把刚刚的更改也记录一层；随后补充本地提交规则
+最终的成果：沿用 `docs/agent_updates/`、`docs/CHANGELOG.md` 与新增 `docs/DISCOVERYLOG.md`，明确每次任务先判定 `调研` 或 `实现`，完成独立功能并验证后可创建本地提交
+---
+
+- 任务记录：`docs/agent_updates/2026-05-07-1118-agent-task-log-indexing-changelog.md`
+- 主要结果：
+  - `AGENTS.md` 只保留门禁级要求，不承载长模板
+  - `docs/AGENT_WORKFLOW.md` 承载任务分类、记录模板与验证记录规则
+  - `docs/README.md` 更新文档索引和 `Task Updates` 边界
+  - `.cursor/skills/review-diff/SKILL.md` 收尾规则同步要求维护实现/调研索引
+  - 本地提交规则调整为：独立功能完成并验证后可以 commit，push 仍需用户明确要求
+
+---
+
+## 2026-03-23
+
+### 模型重设计 V2：Topic 纯域化 + TestChain 指针式测试链
+
+---
+本文档的索引：重构核心数据模型，分离域模型与测试/评估关注点
+最终的成果：Topic 收敛为纯域模型，TestChain 成为评分维度指针链，workload 从 `test_cases` 切换到 `test_chains`
+---
+
+核心变化：
+
+- Topic 从混合编译字段的多子类结构收敛为纯域模型
+- 新增 `TestNode` / `TestChain`，每条链只对应一个评分维度
+- `TopicType` 精简为纯内容枚举，移除 `_SETUP` / `_RECALL` / `_UPDATE` / `_VERIFY` 这类阶段后缀
+- `ScheduleType` 只保留 `STANDARD` / `PRE` / `MEMORY` / `NAVIGATION`
+- `Script` 移除 `test_bindings`、`case_metadata` 等编译期字段
+- `WorkloadBundle` 从 `test_cases` 切换到 `test_chains`
+
+配套清理：
+
+- 移除 `live-eval` / `resume` / `replay` 子命令
+- 删除 `checkpoint.py`、`pipeline_controller.py`、`rewind.py`、`memory_tracker.py`
+- `miletalk.config` 迁移到 `miletalk.configs`
+- `resgistry.py` 更正为 `registry.py`
+
+新增文件：
+
+- `miletalk/core/testchain_types.py`
+- `miletalk/evaluation/benchmark/compilation_spec.py`
+
+### 配置 shim 迁移与 registry 拼写修复
+
+---
+本文档的索引：清理模型重设计后的配置兼容层和 registry 拼写残留
+最终的成果：清除 `miletalk.config` shim 残余引用，统一 `registry.py` 拼写，并同步相关文档和仓库级 skill
+---
+
+---
+
+## 2026-02
+
+详细月度总结见：
+
+- `docs/archive/changelog/CHANGELOG_2026_02.md`
+
+本月关键里程碑：
+
+- 引入答案预存评估系统
+- 增加程序性记忆、回避、偏好推理等新能力
+- 新增 RAG、Letta 等 assistant 适配
+- 完善测试指南与协议接入文档
+
+---
+
+## 2026-01
+
+本月关键里程碑：
+
+- 完成评估框架与被评测助手的分层拆分
+- 接入 SuperMate / Generic API 等协议适配层
+- 引入真实地址生成、导航记录、时间注入等能力
+- 建立初版 reviewer、Skill 系统与统一配置入口

@@ -1,0 +1,54 @@
+{
+  "schedule": {
+    "id": "80854870-7b52-4a1c-b5a9-e2234c76ba40",
+    "schedule_type": "memory",
+    "scenario": {
+      "id": "scene_move_house_shuttle",
+      "name": "搬家接驳",
+      "description": "搬家当日，需多点取放物品与临时停靠规划",
+      "interval": 120,
+      "pre_memories": [
+        {
+          "id": "moving_plan",
+          "name": "搬家计划",
+          "description": "之前讨论过的搬家地址、物品清单、时间安排等信息",
+          "topic_type": "memory",
+          "start_time": null,
+          "end_time": null
+        }
+      ]
+    },
+    "start_time": "2025-08-25T22:35:28",
+    "end_time": "2025-08-26T00:35:28"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "location_query",
+    "photography",
+    "home_improvement",
+    "cars_ev",
+    "jokes_fun",
+    "life_hacks",
+    "weather_query",
+    "system_status"
+  ],
+  "stages": [
+    "唤醒车载助手，确认搬家接驳任务，调用导航工具规划多点取放路线",
+    "查询实时路况，避开拥堵路段并估算各点停留时间，提醒注意临时停靠限制",
+    "根据天气状况调节车内空调温度，确保物品运输环境舒适",
+    "播放轻松的背景音乐歌单，缓解搬家过程中的紧张氛围",
+    "聊家居收纳技巧：分享纸箱分类标记方法和易碎品打包心得",
+    "调用位置查询工具：确认下一个取货点的具体门牌号和停车便利性",
+    "聊电动车载重表现：讨论当前车辆在满载情况下的续航变化",
+    "拍摄物品装车照片记录，方便后续清点核对",
+    "讲个搬家相关的冷笑话缓解疲劳，比如'为什么搬家工人都是哲学家？因为他们总在思考箱子里装的是什么'",
+    "查询天气变化，提醒注意夜间降温可能对部分物品的影响",
+    "调用车窗控制：根据物品气味需要短暂通风换气",
+    "检查车辆系统状态，确认电量续航足够完成全部接驳任务",
+    "到达最终目的地前提醒做好卸货准备，确认停车位和搬运路线"
+  ]
+}

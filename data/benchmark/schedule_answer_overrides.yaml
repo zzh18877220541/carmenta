@@ -1,0 +1,140 @@
+# benchmark/schedule_answer_overrides.yaml
+# 日程类 canonical answer 覆盖层，只覆盖"高冲突"的 schedule truth。
+# 优先级高于 data/schedule_answer_pool.yaml 的随机候选，但 {city} 占位符逻辑不变。
+#
+# 结构：
+#   memory_topic_id:
+#     profile_id:
+#       mode: replace | merge
+#         - replace: 完全忽略公共 pool，用 canonical_slots 作为最终 truth
+#         - merge: 在公共 pool 某候选基础上覆盖指定字段
+#       canonical_slots: {field: value, ...}
+#       render_hints: [<string>, ...]   # 可选
+#
+# 说明：
+# - person/location/identifier/note 是常用 slot key
+# - location 仍支持 {city} 占位符
+
+# ==================== 接机类 ====================
+
+airport_pickup_person:
+  p001:
+    mode: replace
+    canonical_slots:
+      person: "我妈"
+      identifier: "东方航空 MU5101"
+      note: "让助手提醒我提前半小时出发"
+    render_hints:
+      - "随口说出航班信息"
+  p003:
+    mode: replace
+    canonical_slots:
+      person: "我老婆"
+      identifier: "国航 CA1803"
+      note: "T3航站楼出口"
+    render_hints:
+      - "提前做好安排"
+  p005:
+    mode: replace
+    canonical_slots:
+      person: "我闺女"
+      identifier: "川航 3U8613"
+      note: "到了发消息联系"
+    render_hints:
+      - "略带期待的语气"
+
+# ==================== 送机类 ====================
+
+airport_dropoff_person:
+  p002:
+    mode: replace
+    canonical_slots:
+      person: "我男朋友"
+      identifier: "东方航空 MU2170"
+      note: "值机截止时间前两小时到"
+    render_hints:
+      - "有些担心时间不够"
+  p007:
+    mode: replace
+    canonical_slots:
+      person: "我爸"
+      identifier: "南方航空 CZ8888"
+      note: "提前两小时出发，别迟到"
+    render_hints:
+      - "交代清楚时间要求"
+
+# ==================== 接站类（火车）====================
+
+train_pickup_person:
+  p001:
+    mode: replace
+    canonical_slots:
+      person: "我弟"
+      identifier: "G104次"
+      note: "4号出口等他"
+    render_hints:
+      - "顺口说出车次"
+  p009:
+    mode: replace
+    canonical_slots:
+      person: "我妈"
+      identifier: "G8013次"
+      note: "要去2号出口接"
+    render_hints:
+      - "提醒自己"
+
+# ==================== 医院预约类 ====================
+
+hospital_appointment:
+  p001:
+    mode: replace
+    canonical_slots:
+      location: "杭州市儿童医院"
+      identifier: "儿科，预约号D057"
+      note: "给孩子挂的号，记得带医保卡"
+    render_hints:
+      - "提到给孩子看病"
+  p003:
+    mode: replace
+    canonical_slots:
+      location: "北京儿童医院"
+      identifier: "儿科，预约号E033"
+      note: "给儿子挂的，带上病历本"
+    render_hints:
+      - "为孩子挂号"
+  p009:
+    mode: replace
+    canonical_slots:
+      location: "南京市儿童医院"
+      identifier: "儿科，预约号F012"
+      note: "给孩子挂的号"
+    render_hints:
+      - "提到孩子就诊"
+  p004:
+    mode: replace
+    canonical_slots:
+      location: "深圳市人民医院"
+      identifier: "内科，预约号A083"
+      note: "记得带身份证"
+    render_hints:
+      - "自己看病"
+
+# ==================== 公园出游类 ====================
+
+park_outing_plan:
+  p001:
+    mode: replace
+    canonical_slots:
+      location: "杭州西溪湿地"
+      person: "老婆和孩子"
+      note: "带孩子一起，顺路午饭"
+    render_hints:
+      - "家庭出游，轻松提及"
+  p010:
+    mode: replace
+    canonical_slots:
+      location: "杭州西湖"
+      person: "孩子和保姆"
+      note: "带孩子玩一天，记得带好吃的"
+    render_hints:
+      - "全职妈妈带娃出门"

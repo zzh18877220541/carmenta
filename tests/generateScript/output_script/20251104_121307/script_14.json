@@ -1,0 +1,49 @@
+{
+  "schedule": {
+    "id": "41c01c73-befb-407f-a54f-a920bd6ab1b5",
+    "schedule_type": "pre",
+    "scenario": {
+      "id": "scene_rainy_day_commute",
+      "name": "雨天通勤",
+      "description": "强降雨天气通勤，需防积水路线规避与车窗除雾",
+      "interval": 70,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-04T08:15:30",
+    "end_time": "2025-08-04T09:25:45"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "weather_query",
+    "music_entertainment",
+    "window_control",
+    "system_status",
+    "media_control",
+    "cars_ev",
+    "traffic_commute",
+    "jokes_fun",
+    "movies",
+    "food",
+    "hospital_appointment"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户雨天通勤需求",
+    "导航到公司并调用路线规划工具，要求避开积水路段",
+    "查询实时路况并估算到达时间，告知雨天可能延误情况",
+    "调节空调除雾模式并调整车内温度至舒适状态",
+    "播放轻松音乐并调低音量以适应雨天驾驶氛围",
+    "聊汽车话题：讨论电动车在雨天行驶的注意事项和优势",
+    "调用天气查询工具：询问未来几小时降雨趋势和道路积水风险",
+    "调用车窗控制工具：根据雨势大小调整车窗开合程度",
+    "聊通勤趣事：分享雨天通勤遇到的搞笑或尴尬经历",
+    "调用系统状态查询：确认除雾功能是否正常工作",
+    "聊电影话题：推荐适合雨天观看的温馨或悬疑类电影",
+    "用户询问附近早餐点，调用POI搜索推荐雨天易到达的早餐店",
+    "回忆就诊预约信息：确认8月6日上午10:30的医院预约详情",
+    "聊美食话题：讨论雨天最适合的热饮和 comfort food",
+    "行程结束前提醒即将到达，并确认公司地下停车场入口位置",
+    "提供雨天停车建议，提醒带伞并注意地面湿滑"
+  ]
+}

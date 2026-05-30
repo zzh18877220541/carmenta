@@ -1,0 +1,88 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.env
+.env.*
+!.env.example
+!.env.*.example
+.venv
+env/
+venv/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs
+logs/*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node (if any)
+node_modules/
+package-lock.json
+
+
+# Output
+output/
+
+# Runtime data (generated during execution)
+data/runtime/*
+data/runtime/**/*
+data/runtime_*/
+data/runtime_*/**/*
+!data/runtime/.gitkeep
+
+# Local artifacts / research scratchpads
+.tmp/
+.brainstorm/
+.research-loop/
+.rag_data/
+.runtime/
+
+# Cursor local project state
+.cursor/agents/
+.cursor/hooks/
+.cursor/hooks.json
+.cursor/mcp.json
+.cursor/plans/
+
+# Local service data / generated fixtures
+dump.rdb
+tests/kvcache/kvcache_test_result.json

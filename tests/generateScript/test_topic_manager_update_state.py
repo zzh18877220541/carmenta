@@ -1,0 +1,147 @@
+from pathlib import Path
+import sys
+import importlib
+import random
+
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from miletalk.core.models import GeneralTopic, PreferenceTopic, ToolCallTopic, ProceduralTopic
+from miletalk.evaluation.testchain.topic_lifecycle import (
+    PreferenceTopicManager,
+    ProceduralTopicManager,
+)
+screenwriter_module = importlib.import_module("miletalk.evaluation.agents.screenwriter")
+
+
+def _build_preference_topic(topic_id: str) -> PreferenceTopic:
+    return PreferenceTopic(
+        id=topic_id,
+        name="咖啡偏好",
+        description="建立咖啡偏好",
+    )
+
+
+def _build_procedural_topic(topic_id: str) -> ProceduralTopic:
+    return ProceduralTopic(
+        id=topic_id,
+        name="下班流程",
+        description="教授下班流程",
+    )
+
+
+@pytest.mark.parametrize(
+    ("manager_factory", "topic_factory", "topic_id"),
+    [
+        (PreferenceTopicManager, _build_preference_topic, "pref_setup_test"),
+        (ProceduralTopicManager, _build_procedural_topic, "proc_setup_test"),
+    ],
+)
+def test_topic_manager_recalled_and_updated_lifecycle(
+    manager_factory,
+    topic_factory,
+    topic_id,
+):
+    topic = topic_factory(topic_id)
+    manager = manager_factory([topic])
+
+    manager.mark_recalled(topic.id)
+    manager.mark_updated(topic.id)
+
+    state = manager.get_runtime_state()
+    assert topic.id in state["recalled"]
+    assert topic.id in state["updated"]
+
+
+@pytest.mark.parametrize(
+    ("manager_factory", "topic_factory", "topic_id"),
+    [
+        (PreferenceTopicManager, _build_preference_topic, "pref_setup_reset"),
+        (ProceduralTopicManager, _build_procedural_topic, "proc_setup_reset"),
+    ],
+)
+def test_topic_manager_reset_clears_runtime_state(
+    manager_factory,
+    topic_factory,
+    topic_id,
+):
+    topic = topic_factory(topic_id)
+    manager = manager_factory([topic])
+
+    manager.mark_recalled(topic.id)
+    manager.mark_updated(topic.id)
+    manager.unlock(topic.id)
+    manager.reset()
+
+    assert manager.is_unlocked(topic.id) is False
+    state = manager.get_runtime_state()
+    assert state["recalled"] == []
+    assert state["updated"] == []
+
+
+@pytest.mark.parametrize(
+    ("manager_factory", "topic_factory", "topic_id"),
+    [
+        (PreferenceTopicManager, _build_preference_topic, "pref_setup_restore"),
+        (ProceduralTopicManager, _build_procedural_topic, "proc_setup_restore"),
+    ],
+)
+def test_topic_manager_can_dump_and_restore_runtime_state(
+    manager_factory,
+    topic_factory,
+    topic_id,
+):
+    topic = topic_factory(topic_id)
+    manager = manager_factory([topic])
+    manager.unlock(topic.id)
+    manager.mark_recalled(topic.id)
+
+    state = manager.get_runtime_state()
+
+    restored = manager_factory([topic_factory(topic_id)])
+    restored.restore_runtime_state(state)
+
+    assert restored.is_unlocked(topic.id) is True
+    restored_state = restored.get_runtime_state()
+    assert topic.id in restored_state["recalled"]
+
+
+def test_random_select_topics_only_returns_general_and_tool_topics(monkeypatch):
+    pref_topic = _build_preference_topic("pref_setup_priority_assign")
+    proc_topic = _build_procedural_topic("proc_setup_priority_assign")
+    pref_manager = PreferenceTopicManager([pref_topic])
+    proc_manager = ProceduralTopicManager([proc_topic])
+
+    monkeypatch.setattr(
+        "miletalk.evaluation.testchain.topic_lifecycle.get_preference_topic_manager",
+        lambda: pref_manager,
+    )
+    monkeypatch.setattr(
+        "miletalk.evaluation.testchain.topic_lifecycle.get_procedural_topic_manager",
+        lambda: proc_manager,
+    )
+    monkeypatch.setattr(screenwriter_module.random, "sample", lambda seq, k: list(seq)[:k])
+
+    selected = screenwriter_module.random_select_topics(
+        general_topics=[
+            GeneralTopic(id="general_weather", name="天气", description="聊聊天气"),
+        ],
+        tool_topics=[
+            ToolCallTopic(id="tool_map", name="导航", description="调用地图工具"),
+        ],
+        preference_topics=[pref_topic],
+        procedural_topics=[proc_topic],
+        general_count=1,
+        tool_count=1,
+        preference_count=1,
+        procedural_count=1,
+        current_scenario_id="scene_commute_to_home",
+    )
+
+    assert selected.raw_topic_ids == ["general_weather", "tool_map"]
+    assert [topic.id for topic in selected.general_topics] == ["general_weather"]
+    assert [topic.id for topic in selected.tool_topics] == ["tool_map"]
+    assert selected.preference_topics == []
+    assert selected.procedural_topics == []

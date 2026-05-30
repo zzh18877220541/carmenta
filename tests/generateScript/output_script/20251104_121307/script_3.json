@@ -1,0 +1,41 @@
+{
+  "schedule": {
+    "id": "62d1dcf0-282c-4c60-b938-60594b6f33f1",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_commute_evening",
+      "name": "晚高峰回家",
+      "description": "下班高峰回家，偏好少红绿灯或高速优先策略",
+      "interval": 60,
+      "pre_memories": null
+    },
+    "start_time": "2025-07-24T17:42:13",
+    "end_time": "2025-07-24T18:41:27"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "music_entertainment",
+    "window_control",
+    "weather_query",
+    "cars_ev",
+    "traffic_commute",
+    "jokes_fun",
+    "mindfulness"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是回家并启动导航",
+    "调用路线规划工具，选择少红绿灯或高速优先的回家路线",
+    "查询实时路况并估算到达时间，告知预计18:40前到家",
+    "根据车内温度调节空调为舒适模式，打开座椅通风",
+    "调用音乐娱乐工具：播放用户常听的下班放松歌单",
+    "聊汽车与电动化：讨论最近新款电动车的续航表现和充电体验",
+    "调用天气查询工具：询问今晚是否适合户外散步或运动",
+    "聊路况与通勤：分享避开晚高峰拥堵的小技巧和备用路线",
+    "用户觉得闷热，要求调低温度或开窗透气，调用车窗控制工具",
+    "聊段子与趣闻：讲一个关于下班堵车的冷笑话缓解情绪",
+    "调用心理与情绪话题：提供简单的车内呼吸放松练习指导",
+    "行程结束前提醒即将到达小区，询问是否需要导航到具体停车位"
+  ]
+}

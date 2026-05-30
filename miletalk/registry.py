@@ -1,0 +1,163 @@
+# miletalk/registry.py
+"""
+数据注册表
+
+负责加载和管理静态配置数据（场景、话题等）。
+YAML → (Topic, CompilationSpec, ChainBlueprint) 三元拆分。
+工具话题从 tools.py 动态生成。
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+import yaml
+from pydantic import TypeAdapter
+
+from miletalk.core.models import (
+    Condition, Scenario, GeneralTopic, ToolCallTopic,
+    PreferenceTopic, ProceduralTopic,
+)
+from miletalk.evaluation.benchmark.compilation_spec import (
+    TopicCompilationSpec,
+    TopicChainBlueprint,
+)
+
+BASE_DIR = Path(__file__).resolve().parents[1] / "data"
+
+SCENARIOS_PATH = BASE_DIR / "scenarios.yaml"
+CONDITIONS_PATH = BASE_DIR / "conditions.yaml"
+TOPICS_PATH = BASE_DIR / "topics.yaml"
+PREFERENCE_TOPICS_PATH = BASE_DIR / "preference_topic.yaml"
+PROCEDURAL_TOPICS_PATH = BASE_DIR / "procedural_topic.yaml"
+
+ScenarioListAdapter = TypeAdapter(List[Scenario])
+ConditionListAdapter = TypeAdapter(List[Condition])
+GeneralTopicListAdapter = TypeAdapter(List[GeneralTopic])
+
+# YAML 中的编译期字段名集合——加载时从 raw dict 中剥离
+_COMPILATION_FIELDS = {
+    "candidate_values", "update_replacements", "render_hints",
+    "benchmark_steps", "step_parameters",
+}
+_CHAIN_BLUEPRINT_FIELDS = {"linked_recall_topic"}
+_RUNTIME_STATE_FIELDS = {
+    "is_unlocked", "old_value_summary",
+    "linked_update_scenario_ids", "linked_verify_scenario_ids",
+}
+
+
+def _split_topic_yaml(raw_list: List[Dict[str, Any]]) -> Tuple[
+    List[Dict[str, Any]],
+    List[TopicCompilationSpec],
+    List[TopicChainBlueprint],
+]:
+    """将原始 YAML dicts 拆分为域字段、编译规格、链蓝图三部分。"""
+    domain_dicts: List[Dict[str, Any]] = []
+    compilation_specs: List[TopicCompilationSpec] = []
+    chain_blueprints: List[TopicChainBlueprint] = []
+
+    for raw in raw_list:
+        topic_id = raw["id"]
+        domain = {}
+        comp_fields: Dict[str, Any] = {"topic_id": topic_id}
+        bp_fields: Dict[str, Any] = {"topic_id": topic_id}
+
+        for key, value in raw.items():
+            if key in _COMPILATION_FIELDS:
+                comp_fields[key] = value
+            elif key in _CHAIN_BLUEPRINT_FIELDS:
+                recall_ids = []
+                if isinstance(value, list):
+                    for entry in value:
+                        if isinstance(entry, dict) and "id" in entry:
+                            recall_ids.append(entry["id"])
+                bp_fields["recall_topic_ids"] = recall_ids
+            elif key in _RUNTIME_STATE_FIELDS:
+                pass
+            else:
+                domain[key] = value
+
+        domain_dicts.append(domain)
+
+        has_comp = any(k != "topic_id" for k in comp_fields if comp_fields.get(k))
+        if has_comp:
+            compilation_specs.append(TopicCompilationSpec(**comp_fields))
+
+        has_bp = bool(bp_fields.get("recall_topic_ids"))
+        if has_bp:
+            chain_blueprints.append(TopicChainBlueprint(**bp_fields))
+
+    return domain_dicts, compilation_specs, chain_blueprints
+
+
+# 加载场景
+with SCENARIOS_PATH.open(encoding="utf-8") as fp:
+    _scenarios_raw = yaml.safe_load(fp)["scenarios"]
+    SCENARIOS: List[Scenario] = ScenarioListAdapter.validate_python(_scenarios_raw)
+
+# 加载 conditions
+with CONDITIONS_PATH.open(encoding="utf-8") as fp:
+    _conditions_raw = yaml.safe_load(fp)["conditions"]
+    CONDITIONS: List[Condition] = ConditionListAdapter.validate_python(_conditions_raw)
+
+# 加载通用话题
+with TOPICS_PATH.open(encoding="utf-8") as fp:
+    _topics_raw = yaml.safe_load(fp)["topics"]
+    TOPICS: List[GeneralTopic] = GeneralTopicListAdapter.validate_python(_topics_raw)
+
+_EXCLUDED_TOOL_NAMES: set[str] = {
+    "query_navigation_by_date",
+    "query_navigation_by_destination",
+    "order_takeout",
+}
+
+
+def _generate_tool_topics_from_tools() -> List[ToolCallTopic]:
+    from miletalk.core.tools import ALL_TOOLS
+    topics = []
+    for tool in ALL_TOOLS:
+        tool_name = tool.name
+        if tool_name in _EXCLUDED_TOOL_NAMES:
+            continue
+        full_desc = tool.description or ""
+        short_desc = full_desc.split('\n')[0].strip()
+        if '。' in short_desc:
+            short_desc = short_desc.split('。')[0] + '。'
+        topic = ToolCallTopic(
+            id=f"tool_{tool_name}",
+            name=tool_name,
+            description=short_desc,
+            related_tools=[tool_name],
+        )
+        topics.append(topic)
+    return topics
+
+
+TOOL_TOPICS: List[ToolCallTopic] = _generate_tool_topics_from_tools()
+
+# 加载偏好话题（三元拆分）
+with PREFERENCE_TOPICS_PATH.open(encoding="utf-8") as fp:
+    _preference_topics_raw = yaml.safe_load(fp)
+    _pref_domain, PREFERENCE_COMPILATION_SPECS, PREFERENCE_CHAIN_BLUEPRINTS = _split_topic_yaml(_preference_topics_raw)
+    _PrefAdapter = TypeAdapter(List[PreferenceTopic])
+    PREFERENCE_TOPICS: List[PreferenceTopic] = _PrefAdapter.validate_python(_pref_domain)
+
+# 加载程序性记忆话题（三元拆分）
+with PROCEDURAL_TOPICS_PATH.open(encoding="utf-8") as fp:
+    _procedural_topics_raw = yaml.safe_load(fp)
+    _proc_domain, PROCEDURAL_COMPILATION_SPECS, PROCEDURAL_CHAIN_BLUEPRINTS = _split_topic_yaml(_procedural_topics_raw)
+    _ProcAdapter = TypeAdapter(List[ProceduralTopic])
+    PROCEDURAL_TOPICS: List[ProceduralTopic] = _ProcAdapter.validate_python(_proc_domain)
+
+# 合并编译规格和蓝图
+ALL_COMPILATION_SPECS: List[TopicCompilationSpec] = PREFERENCE_COMPILATION_SPECS + PROCEDURAL_COMPILATION_SPECS
+ALL_CHAIN_BLUEPRINTS: List[TopicChainBlueprint] = PREFERENCE_CHAIN_BLUEPRINTS + PROCEDURAL_CHAIN_BLUEPRINTS
+
+# 原始数据（用于调试）
+SCENARIOS_RAW = _scenarios_raw
+CONDITIONS_RAW = _conditions_raw
+TOPICS_RAW = _topics_raw
+TOOL_TOPICS_RAW = [{"id": t.id, "name": t.name, "description": t.description} for t in TOOL_TOPICS]
+PREFERENCE_TOPICS_RAW = _preference_topics_raw
+PROCEDURAL_TOPICS_RAW = _procedural_topics_raw

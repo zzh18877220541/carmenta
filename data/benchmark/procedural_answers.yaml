@@ -1,0 +1,251 @@
+# benchmark/procedural_answers.yaml
+# 程序性记忆 canonical answer bank，按 topic_id -> profile_id 组织。
+# 结构：
+#   topic_id:
+#     profile_id:
+#       canonical_steps: [<string>, ...]
+#       update_replacements: [[<string>, ...], ...]  # 可选，每个元素是一组新 steps
+#       render_hints: [<string>, ...]                # 可选
+#
+# 注意：
+# - proc_setup_school_pickup 只适用于 parent tag 的 profile
+# - 不同 profile 的步骤内容应符合其具体通勤/生活场景
+
+# ==================== 早间上车流程 ====================
+
+proc_setup_morning:
+  p001:
+    canonical_steps:
+      - "先把空调调到22度"
+      - "然后播放早间歌单"
+      - "开始导航到公司，选避开高架的路线"
+    update_replacements:
+      - - "先把空调调到24度"
+        - "播放轻音乐"
+        - "导航到公司，走最快路线"
+    render_hints:
+      - "按顺序描述，像在教人一样"
+  p002:
+    canonical_steps:
+      - "先开自动驾驶模式"
+      - "调音量到30%"
+      - "播放每日新闻播报"
+    render_hints:
+      - "简洁描述"
+  p003:
+    canonical_steps:
+      - "先把空调调到26度"
+      - "打开坐垫加热"
+      - "然后播放古典音乐"
+      - "开始导航到公司"
+    update_replacements:
+      - - "先把空调调到25度"
+        - "播放轻音乐"
+        - "导航到公司，走最快路线"
+    render_hints:
+      - "依次说出步骤，语气自然"
+  p004:
+    canonical_steps:
+      - "直接开导航到公司"
+      - "顺便播放今日新闻"
+    render_hints:
+      - "简短直接"
+  p005:
+    canonical_steps:
+      - "先把空调调到24度"
+      - "然后播放早间歌单"
+      - "开始导航到公司，选最快路线"
+    render_hints:
+      - "依次描述"
+  p006:
+    canonical_steps:
+      - "先开空调调到26度"
+      - "播放国风音乐"
+      - "开始导航到公司"
+    update_replacements:
+      - - "先开空调调到25度"
+        - "播放新闻"
+        - "导航到公司"
+    render_hints:
+      - "按顺序说"
+  p007:
+    canonical_steps:
+      - "先播放粤语歌"
+      - "调空调到24度"
+      - "开始导航到公司"
+    render_hints:
+      - "轻松描述"
+  p008:
+    canonical_steps:
+      - "直接导航到公司"
+      - "顺便开音乐，随机播放"
+    render_hints:
+      - "简短，随意"
+  p009:
+    canonical_steps:
+      - "先把空调调到26度"
+      - "打开坐垫加热"
+      - "播放古典音乐"
+      - "开始导航到单位"
+    update_replacements:
+      - - "先把空调调到25度"
+        - "播放轻音乐"
+        - "导航到单位，走最快路线"
+    render_hints:
+      - "依次说出，语气认真"
+
+# ==================== 晚间下班流程 ====================
+
+proc_setup_evening:
+  p001:
+    canonical_steps:
+      - "先播放轻音乐放松一下"
+      - "然后开始导航回家"
+      - "快到家时把蓝牙关掉"
+    update_replacements:
+      - - "先导航回家"
+        - "路上播放播客"
+        - "到家前打开车库门"
+    render_hints:
+      - "放松的语气描述"
+  p002:
+    canonical_steps:
+      - "播放流行歌单"
+      - "导航回家，选最快路线"
+    render_hints:
+      - "简洁"
+  p003:
+    canonical_steps:
+      - "先关掉车内音乐静一会"
+      - "然后导航回家"
+      - "快到家提前10分钟发消息给老婆说快到了"
+    render_hints:
+      - "有点仪式感地描述"
+  p004:
+    canonical_steps:
+      - "直接导航回家，走最快"
+      - "播放电子音乐"
+    render_hints:
+      - "简短直接"
+  p005:
+    canonical_steps:
+      - "先播放轻音乐放松一下"
+      - "然后开始导航回家"
+      - "快到家时把蓝牙关掉"
+    render_hints:
+      - "放松语气"
+  p006:
+    canonical_steps:
+      - "先播放国风音乐"
+      - "导航回家，选路短的路线"
+      - "到家前提醒接孩子"
+    update_replacements:
+      - - "先导航回家"
+        - "路上播放播客"
+        - "快到家前静音"
+    render_hints:
+      - "有安排感地说"
+  p007:
+    canonical_steps:
+      - "开粤语歌单"
+      - "导航回家"
+    render_hints:
+      - "轻描淡写"
+  p008:
+    canonical_steps:
+      - "随机播放说唱"
+      - "导航回家，走最快"
+    render_hints:
+      - "直接随性"
+  p009:
+    canonical_steps:
+      - "先播放古典音乐放松"
+      - "导航回家"
+      - "快到家时提醒孩子出来接我"
+    update_replacements:
+      - - "先导航回家"
+        - "路上播放播客"
+        - "到家前关蓝牙"
+    render_hints:
+      - "有条理地说"
+  p010:
+    canonical_steps:
+      - "先播放轻音乐"
+      - "导航回家，走主干道"
+      - "途中提醒接孩子放学时间"
+    render_hints:
+      - "有安排地描述"
+
+# ==================== 接娃放学流程（仅适用于 parent tag 的 profile：p003 / p004 / p007 / p008）====================
+
+proc_setup_school_pickup:
+  p003:
+    canonical_steps:
+      - "提前20分钟出发去幼儿园"
+      - "到了告知门卫接孩子"
+      - "上车后给孩子播放儿童故事"
+    render_hints:
+      - "认真交代"
+  p004:
+    canonical_steps:
+      - "提前15分钟导航到学校门口"
+      - "到了先在校门口等，不要催孩子"
+      - "孩子上车后先确认书包和水杯都带好了"
+    render_hints:
+      - "像在安排一件熟悉的家务事"
+  p007:
+    canonical_steps:
+      - "提前15分钟导航到学校"
+      - "到了发微信告诉孩子我到了"
+      - "上车后给孩子放儿童故事或者儿歌"
+    update_replacements:
+      - - "提前20分钟出发"
+        - "到了直接等在校门口"
+        - "上车后播放儿歌"
+    render_hints:
+      - "有爱的语气"
+  p008:
+    canonical_steps:
+      - "提前15分钟导航到学校"
+      - "到了发消息给孩子说我到了"
+      - "上车后不要开太吵的音乐，让孩子先缓一缓"
+    update_replacements:
+      - - "提前10分钟出发"
+        - "到了在校门口等"
+        - "上车后播放古典音乐陪孩子做作业"
+    render_hints:
+      - "认真描述"
+
+# ==================== 自驾游出发准备 ====================
+
+proc_setup_road_trip:
+  p001:
+    canonical_steps:
+      - "先检查电量，不够的话先充到80%"
+      - "设定导航到目的地，选风景好的路线"
+      - "调座椅到舒适模式"
+      - "播放旅行歌单"
+    render_hints:
+      - "兴奋地描述"
+  p003:
+    canonical_steps:
+      - "先检查油量"
+      - "给导航设定好目的地"
+      - "打开车内香薰"
+      - "播放古典音乐"
+    render_hints:
+      - "有仪式感地说"
+  p005:
+    canonical_steps:
+      - "先检查电量"
+      - "导航到目的地，选最快路线"
+      - "播放旅行歌单"
+    render_hints:
+      - "简洁说出"
+  p007:
+    canonical_steps:
+      - "先检查油量和胎压"
+      - "设定导航"
+      - "播放粤语歌单"
+    render_hints:
+      - "随意说出"

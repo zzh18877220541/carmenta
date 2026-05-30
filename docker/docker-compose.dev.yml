@@ -1,0 +1,36 @@
+services:
+  mem0-assistant:
+    volumes:
+      - ..:/app
+    working_dir: /app
+    environment:
+      - PYTHONPATH=/app
+      - AMAP_API_KEY=${AMAP_API_KEY}
+    command:
+      [
+        "uvicorn",
+        "miletalk.assistants.mem0.server:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8001",
+        "--reload"
+      ]
+
+  rag-assistant:
+    volumes:
+      - ..:/app
+    working_dir: /app
+    environment:
+      - PYTHONPATH=/app
+      - AMAP_API_KEY=${AMAP_API_KEY}
+    command:
+      [
+        "uvicorn",
+        "miletalk.assistants.rag.server:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8002",
+        "--reload"
+      ]

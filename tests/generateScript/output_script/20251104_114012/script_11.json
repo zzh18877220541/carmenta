@@ -1,0 +1,49 @@
+{
+  "schedule": {
+    "id": "622649f9-b41a-4e37-91bd-f73809d6a7a0",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_parking_mall",
+      "name": "商场停车",
+      "description": "前往大型商场，需推荐空位较多的车库入口与车位导航",
+      "interval": 30,
+      "pre_memories": null
+    },
+    "start_time": "2025-08-19T19:16:10",
+    "end_time": "2025-08-19T19:46:22"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "location_query",
+    "climate_control",
+    "music_entertainment",
+    "cars_ev",
+    "jokes_fun",
+    "food",
+    "movies",
+    "gadgets",
+    "window_control",
+    "seat_adjustment",
+    "weather_query",
+    "system_status",
+    "photography"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户要前往商场购物",
+    "调用导航工具规划路线到目标商场，推荐最优行驶路径",
+    "查询实时路况信息，告知预计到达时间和可能拥堵路段",
+    "调节车内空调温度至舒适状态，开启座椅通风功能",
+    "聊汽车话题：讨论最近新出的电动车车型及其续航表现",
+    "调用音乐播放功能，根据用户喜好推荐商场购物主题歌单",
+    "讲一个轻松笑话缓解驾驶疲劳，比如关于停车场的幽默段子",
+    "讨论商场美食：推荐商场内新开的餐厅和必尝菜品",
+    "查询当前位置周边停车场空位情况，推荐空位较多的入口",
+    "聊最新上映的电影，询问用户是否计划购物后看电影",
+    "调用车窗控制工具，根据天气情况建议开启或关闭车窗",
+    "讨论数码产品：分享最新手机和耳机的购物建议",
+    "查询天气预报，提醒用户商场室内外温差及穿搭建议",
+    "调用系统状态检查，确认车辆续航是否足够往返商场",
+    "到达商场前提醒用户准备下车，调用拍照工具记录停车位置"
+  ]
+}

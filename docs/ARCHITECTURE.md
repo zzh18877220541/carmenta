@@ -1,0 +1,310 @@
+# MileTalk Architecture
+
+MileTalk 当前是一个**冻结 workload 驱动**的评测框架。
+它不是“边生成脚本边评测”的旧式运行器，而是把系统拆成两个明确阶段：
+
+1. `build-workload` / `benchmark-build` 生成冻结 workload
+2. `eval` / `batch-eval` / `benchmark-replay` 消费 workload 并产出评测结果
+
+统一 CLI 入口是 `scripts/run_eval.py`。
+
+---
+
+## 1. 架构不变量
+
+- 框架负责 scenario、workload、ground truth、review 和 scoring；助手只负责基于 `AssistantContext` 回复。
+- `WorkloadBundle` 是 build 阶段和 eval 阶段之间的冻结契约。
+- `reviews.json` 的 session 级统计不等于正式评分；正式评分看 `scoring_report.json`。
+- 默认分层是 `core/` → `evaluation/` → `presentation/`。
+- 任何影响 LLM 行为的改动，都要同时检查 `prompts/zh/`、`prompts/en/` 与 `miletalk/i18n.py`。
+
+---
+
+## 2. 模块地图
+
+| 层 | 目录 | 职责 |
+| --- | --- | --- |
+| Core | `miletalk/core/` | 基础数据模型、工具、`AnswerStore`、registry、runtime 状态 |
+| Evaluation | `miletalk/evaluation/` | workload 构建、scheduler、testchain、pipeline、reviewer、scoring |
+| Assistants | `miletalk/assistants/` | 被评估助手的统一接口、工厂、协议适配层 |
+| Presentation | `miletalk/presentation/` | CLI 输出、HTML 报告、run/workload 产物写盘 |
+| Configs | `miletalk/configs/` | 路径、profile、环境变量、语言和助手配置 |
+| Prompts | `prompts/` | 各 agent 的双语 markdown 提示词 |
+
+---
+
+## 3. 主流程
+
+```text
+scripts/run_eval.py
+    |
+    +-- build-workload / benchmark-build
+    |       |
+    |       +-- workload_builder.build_workload()
+    |       +-- WorkloadBundle
+    |       +-- output/workloads/<timestamp>/
+    |
+    +-- eval / batch-eval / benchmark-replay
+            |
+            +-- generate_pipeline()
+            +-- EvaluationPipeline.run(workload_path)
+            +-- reviewer + scorer + OutputManager
+            +-- output/runs/<timestamp>/
+```
+
+### 3.1 Build 阶段
+
+入口：
+
+- `python scripts/run_eval.py build-workload --profile ...`
+- `python scripts/run_eval.py benchmark-build --benchmark-profile ...`
+
+核心文件：
+
+- `scripts/run_eval.py`
+- `miletalk/evaluation/workload_builder.py`
+- `miletalk/evaluation/scheduler.py`
+- `miletalk/evaluation/testcase_allocator.py`
+- `miletalk/evaluation/workload.py`
+
+`build_workload()` 当前可以理解为三段：
+
+1. **Stage 1: skeleton**
+   - `scheduler` 先生成 session 骨架和调度顺序。
+2. **Stage 2: testcase allocation**
+   - `TestCaseAllocator` 为脚本分配 topic、冻结 `test_chains`，并派生过渡期 compat bindings。
+3. **Stage 3: script materialization**
+   - `screenwriter`、位置规划、时间规划、answer compiler 等把 skeleton 物化成最终脚本。
+   - benchmark build 时，`answer compiler` 会把 `profile_truth_pack.yaml` 与 `reasoning_taxonomy.yaml`
+     物化成冻结的 `answer_specs`；其中 reasoning 不再把 leaf 偏好当最终答案，而是冻结
+     `domain + label + sampled evidence`。
+
+产物：
+
+- `WorkloadBundle.metadata`
+- `WorkloadBundle.user_profile`
+- `WorkloadBundle.scripts`
+- `WorkloadBundle.navigation_facts`
+- `WorkloadBundle.world_fixtures`
+- `WorkloadBundle.test_chains`
+- `WorkloadBundle.answer_specs`
+
+输出位置：
+
+```text
+output/workloads/<timestamp>/
+├── workload.json
+├── workload.html
+└── script.log
+```
+
+补充：
+
+- `benchmark-build` 只是 build 阶段的特化入口；一旦 bundle 冻结，后续 replay 路径与普通 eval 一致。
+- benchmark workload 额外强调 `test_chains`、`answer_specs` 和 `navigation_facts` 这些冻结事实，而不是旧的临时运行态。
+
+### 3.2 Eval / Replay 阶段
+
+入口：
+
+- `python scripts/run_eval.py eval --workload ... --assistant-type ...`
+- `python scripts/run_eval.py batch-eval --workload ... --assistants ...`
+- `python scripts/run_eval.py benchmark-replay --workload ... --assistant-type ...`
+
+核心文件：
+
+- `scripts/run_eval.py`
+- `miletalk/evaluation/pipeline/orchestrator.py`
+- `miletalk/evaluation/pipeline/session_runner.py`
+- `miletalk/evaluation/pipeline/answer_capture.py`
+- `miletalk/evaluation/workload.py`
+
+`generate_pipeline()` 会创建：
+
+- 被评估助手
+- `MemoryTools` / `NavigationTools`
+- `AnswerStore`
+- `OutputManager`
+- `MileTalkScorer`
+
+`EvaluationPipeline.run(workload_path)` 会：
+
+1. 加载 `WorkloadBundle`
+2. 恢复 `user_profile`
+3. 恢复 `test_chains`、`answer_specs`、`navigation_facts`、world fixtures
+4. 把 `WorkloadScriptEntry` 还原为 `Script`，并从 `test_chains` 派生运行时 compat bindings
+5. 逐 session 执行 `generate_session()`
+6. 在 session 后做 review、score 和写盘
+
+这意味着当前 `eval` 的语义是：
+
+- **消费冻结 workload**
+- **不重新生成脚本**
+- **按 bundle 中的事实进行 replay**
+
+---
+
+## 4. 运行时状态与 Source of Truth
+
+| 状态 | 主文件 / 结构 | 作用 |
+| --- | --- | --- |
+| 冻结 workload | `miletalk/evaluation/workload.py` 的 `WorkloadBundle` | build 与 eval 之间的唯一冻结契约 |
+| benchmark build-time truth | `data/benchmark/profile_truth_pack.yaml`、`data/benchmark/reasoning_taxonomy.yaml` | 只在 build 阶段提供 per-profile canonical source；replay 不直接回查静态 YAML |
+| 答案真值 | `miletalk/core/answer_store.py` | setup / update 阶段写入的运行时答案；review 与 user trigger 都会读取 |
+| V2 测试链 | `miletalk/evaluation/workload.py` 的 `WorkloadBundle.test_chains` | build 阶段冻结的 case topology，也是 replay 主真相 |
+| compat bindings / case registry | `miletalk/evaluation/testchain/resolver.py`、`registry.py` | replay 时由 `test_chains` 派生，供未迁移模块过渡使用 |
+| 编译后的答案规格 | `CompiledAnswerSpec` | benchmark / replay 时的真值回退来源 |
+| 记忆运行态 | `MemoryTools` | 当前记忆文件与运行态镜像 |
+| 导航运行态 | `NavigationTools` | 当前导航记录与回放上下文 |
+| 输出目录 | `miletalk/presentation/output_manager.py` | workload/run 产物的唯一标准写盘路径 |
+
+运行时默认目录在：
+
+```text
+data/runtime/
+├── memories.json
+├── navigation.json
+└── answers/
+```
+
+输出目录默认在：
+
+```text
+output/
+├── workloads/
+└── runs/
+```
+
+---
+
+## 5. 真值、Review 与正式评分
+
+### 5.1 Ground Truth 的两条来源
+
+当前系统有两条真值来源：
+
+1. **运行时真值**
+   - 来自 `AnswerStore`
+   - 由 setup / update 阶段的 answer capture 写入
+2. **冻结真值**
+   - 来自 `CompiledAnswerSpec`
+   - build 时由静态 benchmark source 编译出来，主要用于 benchmark / replay 时回退
+
+对 benchmark build 来说，当前 build-time source 的边界是：
+
+- `preference` / `procedural`：来自 `profile_truth_pack.yaml`
+- `reasoning`：`profile_truth_pack.yaml` 提供每个 profile 在每个 domain 下的 canonical `label`，
+  `reasoning_taxonomy.yaml` 提供对应 label 的 `evidence_pool`
+- `schedule` / `navigation` / `avoidance`：仍由 workload/planner 侧冻结，不并入 per-profile truth pack
+
+两条来源都通过 primary test binding 与当前 script 对齐。
+
+### 5.2 Session 结束后的评审链路
+
+在 `EvaluationPipeline._post_session_processing()` 中，框架会按顺序做这些事：
+
+1. 推进 topic lifecycle
+2. 注册本 session 对应的 test case
+3. 调用 `reviewer.review(...)`
+4. 把 `scenario`、`test_ids`、`test_bindings`、`primary_case_type` 与 reviewer 输出合并到 `review_results`
+5. 调用 `MileTalkScorer.score_session(...)`
+6. 由 `OutputManager` 写出 `reviews.json`、`conversation.json`、`answers.json`
+
+### 5.3 Reviewer 和正式 Scorer 不是同一层
+
+Reviewer 输出的是：
+
+- 逐 turn 的 `reviews`
+- 逐 session 的 `session_summary`
+
+正式评分器 `MileTalkScorer` 做的是：
+
+1. 从 `script + scenario metadata + primary binding` 派生 `ScoreableCase`
+2. 把 reviewer 输出映射为数值分
+3. 聚合出 capability 分、overall 分和分桶统计
+
+所以：
+
+- `reviews.json` 偏向诊断和 session 级可解释性
+- `scoring_report.json` 偏向正式 case 评分和 benchmark 汇总
+
+两者都重要，但不能混为一谈。
+
+---
+
+## 6. Assistant 边界
+
+统一助手契约在 `miletalk/assistants/interface.py`：
+
+- `AssistantInterface.respond(...)`
+- `assistant_type`
+- `AssistantContext`
+- `AssistantResponse`
+
+工厂入口在 `miletalk/assistants/__init__.py` 的 `create_assistant()`：
+
+- `carmenta` 直接实例化白盒助手
+- `generic_api`、`mem0`、`rag`、`letta`、`full_context` 统一走协议适配层
+
+边界要点：
+
+- scenario 的选择、扩展和调度归框架侧所有
+- 助手只消费已经收窄后的上下文，不拥有 workload 编排权
+- 黑盒协议路径重点是 `GenericAPIAdapter`
+- runtime 隔离依赖 `user_id`、服务端 reset 能力，以及框架侧的标准 runtime 目录
+
+---
+
+## 7. Prompt、Stage 前缀与数据流
+
+提示词目录通过 `get_prompts_dir("AgentName")` 按语言路由到：
+
+- `prompts/zh/<Agent>/`
+- `prompts/en/<Agent>/`
+
+Stage 前缀不仅影响 prompt 语义，也影响 answer capture 和 trigger 判定。
+在当前 V2 主路径里，更新后的检查点仍使用 `preference_recall:` / `procedural_recall_*:` 触发；
+评分与 ground truth 解析再根据 `test_chains` / `answer_specs` 把它们归回 update case，
+不再额外引入新的 verify 前缀。
+例如：
+
+- `schedule_setup:` / `schedule_recall:`
+- `preference_setup:` / `preference_recall:` / `preference_update:`
+- `procedural_setup:` / `procedural_recall_explicit:` / `procedural_recall_implicit:` / `procedural_update:`
+- `reasoning_recall:`（题面是 domain，评分答案落在 label，setup 只提供 evidence）
+- `avoidance:`
+
+修改 stage 前缀、prompt 路由或 truth 触发规则时，要一起检查：
+
+- `docs/PROMPT_ROUTING.md`
+- `miletalk/evaluation/pipeline/answer_capture.py`
+- `miletalk/evaluation/testchain/resolver.py`
+- reviewer / scoring 相关测试
+
+---
+
+## 8. 关键入口文件
+
+| 主题 | 先看这里 |
+| --- | --- |
+| CLI 入口 | `scripts/run_eval.py` |
+| workload 构建 | `miletalk/evaluation/workload_builder.py` |
+| 冻结 workload 模型 | `miletalk/evaluation/workload.py` |
+| pipeline 编排 | `miletalk/evaluation/pipeline/orchestrator.py` |
+| session 执行 | `miletalk/evaluation/pipeline/session_runner.py` |
+| answer capture | `miletalk/evaluation/pipeline/answer_capture.py` |
+| reviewer | `miletalk/evaluation/agents/reviewer.py` |
+| 正式评分 | `miletalk/evaluation/scoring.py` |
+| 输出产物 | `miletalk/presentation/output_manager.py` |
+| 助手接口与工厂 | `miletalk/assistants/interface.py`, `miletalk/assistants/__init__.py` |
+| 提示词路由 | `docs/PROMPT_ROUTING.md` |
+
+---
+
+## 9. 最容易写错的地方
+
+- 把 `eval` 写成“在线随机生成脚本”的流程。当前不是。
+- 把 `reviews.json` 的 session 统计当成正式 benchmark 总分。正式总分看 `scoring_report.json`。
+- 把 scenario 写成助手拥有的业务输入。当前由框架控制。
+- 改 workload、`test_chains`、`answer_specs` 或序列化结构时漏掉 round-trip 验证。
+- 改 reviewer / scoring 却不更新 `docs/EVALUATION_SYSTEM.md` 和 presentation 展示。

@@ -1,0 +1,41 @@
+{
+  "schedule": {
+    "id": "318cc707-ddd7-4058-8016-8e2b1869c7e1",
+    "schedule_type": "standard",
+    "scenario": {
+      "id": "scene_child_school_pickup",
+      "name": "学校接送",
+      "description": "去学校接孩子，需识别校门限行时间与校门口临停提示",
+      "interval": 30,
+      "pre_memories": null
+    },
+    "start_time": "2025-07-31T16:45:22",
+    "end_time": "2025-07-31T17:25:38"
+  },
+  "topics": [
+    "navigation",
+    "traffic_info",
+    "climate_control",
+    "window_control",
+    "music_entertainment",
+    "location_query",
+    "parenting",
+    "weather",
+    "traffic_commute",
+    "cars_ev"
+  ],
+  "stages": [
+    "唤醒车载助手，确认用户是要去学校接孩子放学",
+    "导航到孩子学校并调用路线规划工具，计算最佳接送路线",
+    "查询实时路况并估算到达时间，确认能否在校门限行前到达",
+    "根据天气情况调节车内空调温度，为孩子准备舒适乘车环境",
+    "聊亲子教育：讨论暑假安排和课外活动选择建议",
+    "调用天气查询工具：确认放学时段是否会下雨，是否需要带伞",
+    "聊路况通勤：分享学校周边临时停车位的使用技巧",
+    "调用音乐娱乐工具：播放孩子喜欢的儿歌或故事音频",
+    "聊汽车电动化：讨论电动车在校门口等待时的能耗表现",
+    "调用位置查询工具：确认学校具体哪个校门接送最方便",
+    "临近学校时提醒用户注意校门口临停提示牌和限行时间",
+    "确认到达后协助寻找临时停车位，确保合规停车接送"
+  ]
+}
