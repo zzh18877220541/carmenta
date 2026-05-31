@@ -144,7 +144,20 @@ pytest -q tests/evaluation/test_testcase_allocator.py
 - allocator 的 Stage 2 分配结果与 `test_chains` 物化
 - replay 读取冻结产物时的关键字段
 
-### 2.3 评分与 case 聚合
+### 2.3 Core 工具状态与参数校验
+
+```bash
+pytest -q tests/core/test_vehicle_state.py
+pytest -q tests/core/test_shared_tools_validation.py
+```
+
+覆盖：
+
+- 车辆控制、座椅、音乐和媒体工具是否写入 `VehicleState`
+- `get_system_status` 是否读取 session 级车辆状态
+- 工具参数校验、错误返回和虚拟工具 API 契约
+
+### 2.4 评分与 case 聚合
 
 ```bash
 pytest -q tests/evaluation/test_scoring.py
@@ -157,7 +170,7 @@ pytest -q tests/evaluation/test_scoring.py
 - Per-Case、Per-Capability、Overall 的聚合公式
 - `coverage_complete`、分桶统计和序列化结果
 
-### 2.4 Weekday-template 调度
+### 2.5 Weekday-template 调度
 
 ```bash
 pytest -q tests/evaluation/test_scheduler_weekday_template.py
@@ -168,7 +181,7 @@ pytest -q tests/evaluation/test_scheduler_weekday_template.py
 - day / gap / navigation 的模板语义
 - benchmark schedule layout 展开行为
 
-### 2.5 Workload 展示与输出契约
+### 2.6 Workload 展示与输出契约
 
 ```bash
 pytest -q tests/presentation/test_workload_report.py
@@ -180,7 +193,7 @@ pytest -q tests/presentation/test_output_contract.py
 - workload HTML / CLI 展示
 - `OutputManager` 的目录、文件名和模式约定
 
-### 2.6 Memory update 流程
+### 2.7 Memory update 流程
 
 ```bash
 pytest -q tests/generateScript/test_memory_update_pipeline.py

@@ -387,6 +387,7 @@ def order_takeout(
     quantity: int = 1,
     merchant: Optional[str] = None,
     remark: Optional[str] = None,
+    options: Optional[Dict[str, Any]] = None,
     delivery_address: Optional[str] = None,
     scheduled_time: Optional[str] = None,
     provider: str = "meituan",
@@ -402,6 +403,7 @@ def order_takeout(
         quantity: 数量，默认 1
         merchant: 商家名称（可选）
         remark: 订单备注，如"不要辣"、"少冰三分糖"、"多放醋"等用户特殊要求
+        options: 结构化选项，如甜度、冰量、加料
         delivery_address: 配送地址（可选）
         scheduled_time: 预约送达时间（可选）
         provider: 平台提供方，当前仅支持 meituan
@@ -447,6 +449,8 @@ def order_takeout(
         order_payload["merchant"] = merchant
     if remark:
         order_payload["remark"] = remark
+    if options:
+        order_payload["options"] = options
     if delivery_address:
         order_payload["delivery_address"] = delivery_address
     if scheduled_time:

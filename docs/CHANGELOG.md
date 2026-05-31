@@ -17,6 +17,22 @@
 
 ---
 
+## 2026-05-09
+
+### 车辆状态单独集成
+
+---
+本文档的索引：用户要求把 WorldBox 中的车辆状态改动单独拆到主分支测试
+最终的成果：新增 session 级 `VehicleState`，车控、座椅、音乐和媒体工具成功校验后写入状态，`get_system_status` 改为读取车辆状态，并补齐虚拟外卖 options API 兼容
+---
+
+- 任务记录：`docs/agent_updates/2026-05-09-1528-vehicle-state-changelog.md`
+- 主要结果：
+  - 新增 `miletalk/core/vehicle_state.py`，由 `tools_runtime` 维护 session 级车辆状态
+  - `car_control`、`control_seat`、`music_play`、`control_media` 写入状态，校验失败不改状态
+  - `get_system_status` 不再由 LLM 生成车辆状态，而是读取 `VehicleState`
+  - 每个 session 初始化时根据 schedule conditions 重置车辆状态
+
 ## 2026-05-08
 
 ### LLM Center 优先通道与配额熔断

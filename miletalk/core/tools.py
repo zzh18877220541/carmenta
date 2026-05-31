@@ -2,7 +2,7 @@
 Assistant 工具集 - 所有真实可执行的工具
 
 工具分类：
-1. vehicle_control - 车辆控制类（直接返回成功）
+1. vehicle_control - 车辆控制类（成功校验后写入 VehicleState）
 2. world_knowledge - 世界知识类（由 WorldKnowledgeAgent 生成返回值）
 3. time_navigation - 时间导航类（使用现有实现）
 4. communication - 通讯与社交类（电话、消息、拍照）
@@ -24,6 +24,8 @@ from miletalk.core.tools_runtime import (  # noqa: F401
     get_current_time,
     set_world_context,
     set_recent_conversation,
+    get_vehicle_system_status,
+    reset_vehicle_state,
     reset_contacts,
 )
 

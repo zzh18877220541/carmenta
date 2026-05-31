@@ -12,6 +12,7 @@ from miletalk.core.tools_runtime import (
     _validate_non_empty_string,
     _validate_integer_range,
     _validate_string_list,
+    get_vehicle_state,
 )
 
 
@@ -181,6 +182,12 @@ def car_control(domain: str, action: str, param: Optional[Dict] = None, zone: Op
         result["param"] = param
     if zone:
         result["zone"] = zone
+    get_vehicle_state().apply_car_control(
+        domain=domain,
+        action=action,
+        param=param,
+        zone=zone,
+    )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -257,6 +264,12 @@ def control_seat(
             "action": action,
             "preset": preset,
         }
+        get_vehicle_state().apply_seat_control(
+            position=position,
+            function=function,
+            action=action,
+            preset=preset,
+        )
         return json.dumps(result, ensure_ascii=False)
 
     supported_actions = {"on", "off"}
@@ -275,6 +288,12 @@ def control_seat(
     result = {"success": True, "position": position, "function": function, "action": action}
     if level:
         result["level"] = level
+    get_vehicle_state().apply_seat_control(
+        position=position,
+        function=function,
+        action=action,
+        level=level,
+    )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -312,6 +331,11 @@ def music_play(singer: Optional[str] = None, song: Optional[List[str]] = None, p
         result["song"] = song
     if playlist:
         result["playlist"] = playlist
+    get_vehicle_state().apply_music_play(
+        singer=singer,
+        song=song,
+        playlist=playlist,
+    )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -392,4 +416,10 @@ def control_media(
         result["source"] = source
     if content:
         result["content"] = content
+    get_vehicle_state().apply_media_control(
+        action=action,
+        volume=volume,
+        source=source,
+        content=content,
+    )
     return json.dumps(result, ensure_ascii=False)

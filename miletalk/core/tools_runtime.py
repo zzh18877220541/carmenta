@@ -7,9 +7,10 @@ import json
 import ipaddress
 from pathlib import Path
 from datetime import datetime, timedelta
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Iterable
 
 from miletalk.core.navigationtools import NavigationTools
+from miletalk.core.vehicle_state import VehicleState
 
 
 # ============================================================
@@ -22,6 +23,7 @@ _user_city: str = "未知"
 _scenario_description: str = ""
 _recent_conversation: str = ""
 _world_knowledge_agent = None
+_vehicle_state: Optional[VehicleState] = None
 
 
 def set_navigation_tools(nav_tools: NavigationTools) -> None:
@@ -86,6 +88,28 @@ def get_scenario_description() -> str:
 
 def get_recent_conversation() -> str:
     return _recent_conversation
+
+
+def get_vehicle_state() -> VehicleState:
+    """获取当前会话车辆状态。"""
+    global _vehicle_state
+    if _vehicle_state is None:
+        _vehicle_state = VehicleState()
+    return _vehicle_state
+
+
+def reset_vehicle_state(conditions: Optional[Iterable[Any]] = None) -> VehicleState:
+    """重置车辆状态，并按 condition 初始化。"""
+    global _vehicle_state
+    if _vehicle_state is None:
+        _vehicle_state = VehicleState()
+    _vehicle_state.reset(conditions=conditions)
+    return _vehicle_state
+
+
+def get_vehicle_system_status(items: List[str]) -> Dict[str, Any]:
+    """供 get_system_status 接线读取车辆状态。"""
+    return get_vehicle_state().get_system_status(items)
 
 
 def _get_world_knowledge_agent():

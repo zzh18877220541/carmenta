@@ -22,6 +22,7 @@ from miletalk.core.tools_runtime import (
     get_user_city,
     get_scenario_description,
     get_recent_conversation,
+    get_vehicle_system_status,
     _get_world_knowledge_agent,
 )
 
@@ -539,11 +540,7 @@ def get_system_status(items: List[str]) -> str:
             suggestion="停车场车位状态请使用 search_poi 搜索或其他专门工具",
         )
 
-    agent = _get_world_knowledge_agent()
-    result = agent.generate_result(
-        "get_system_status", {"items": valid_items}, get_current_time(),
-        user_city=get_user_city(), scenario_description=get_scenario_description(),
-    )
+    result = get_vehicle_system_status(valid_items)
     return json.dumps(result, ensure_ascii=False)
 
 

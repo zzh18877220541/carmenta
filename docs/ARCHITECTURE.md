@@ -156,6 +156,7 @@ output/workloads/<timestamp>/
 | 编译后的答案规格 | `CompiledAnswerSpec` | benchmark / replay 时的真值回退来源 |
 | 记忆运行态 | `MemoryTools` | 当前记忆文件与运行态镜像 |
 | 导航运行态 | `NavigationTools` | 当前导航记录与回放上下文 |
+| 车辆运行态 | `miletalk/core/vehicle_state.py` 的 `VehicleState` | 每个 session 开始重置，并由车控、座椅、媒体工具写入；`get_system_status` 从该状态读取 |
 | 输出目录 | `miletalk/presentation/output_manager.py` | workload/run 产物的唯一标准写盘路径 |
 
 运行时默认目录在：

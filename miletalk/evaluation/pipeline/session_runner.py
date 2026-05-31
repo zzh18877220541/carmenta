@@ -32,7 +32,12 @@ from miletalk.evaluation.conflict_builder import (
 from miletalk.core.models import (
     Session, Turn, Location,
 )
-from miletalk.core.tools import set_current_time, set_world_context, reset_contacts
+from miletalk.core.tools import (
+    set_current_time,
+    set_world_context,
+    reset_contacts,
+    reset_vehicle_state,
+)
 from miletalk.core.answer_store import (
     SourcedText, AvoidanceAnswer, PreferenceReasoningAnswer,
 )
@@ -133,6 +138,7 @@ class SessionRunnerMixin:
         user_city = user_profile.city if user_profile else "未知"
         scenario_desc = scenario.description if scenario and hasattr(scenario, "description") else scenario_name
         set_world_context(user_city=user_city, scenario_description=scenario_desc)
+        reset_vehicle_state(conditions=getattr(schedule, "conditions", []) or [])
         
         memory_topic_time = getattr(schedule, 'memory_topic_time', None)
         if self.formatter:
