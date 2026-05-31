@@ -86,3 +86,13 @@ data/runtime_*/**/*
 # Local service data / generated fixtures
 dump.rdb
 tests/kvcache/kvcache_test_result.json
+
+# Agent tooling local state
+.omo/
+
+# Paper assets (large PDFs, kept out of code repo)
+paper/
+
+# Loose screenshots / scratch images at repo root
+/*.png
+/截屏*.png
