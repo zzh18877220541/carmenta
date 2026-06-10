@@ -27,6 +27,29 @@ from miletalk.core.tools_runtime import (
 )
 
 
+def _pick_nearest_poi(pois, user_city: str, origin_coords):
+    """多候选 POI 消歧：优先当前城市，再按离当前位置最近（跨城同名分店场景）"""
+    if not pois:
+        return None
+    candidates = pois
+    if user_city:
+        same_city = [
+            p for p in pois
+            if p.city and (p.city in user_city or user_city in p.city)
+        ]
+        if same_city:
+            candidates = same_city
+    if origin_coords:
+        with_loc = [p for p in candidates if p.location]
+        if with_loc:
+            return min(
+                with_loc,
+                key=lambda p: (p.location[0] - origin_coords[0]) ** 2
+                + (p.location[1] - origin_coords[1]) ** 2,
+            )
+    return candidates[0]
+
+
 @tool
 def start_navigation(
     destination: str,
@@ -98,12 +121,15 @@ def start_navigation(
         client = get_map_provider()
 
         origin = None
+        origin_coords = None
         if is_navigation_initialized():
             current_loc = get_simulated_location()
             if current_loc and current_loc.coordinates:
+                origin_coords = current_loc.coordinates
                 origin = f"{current_loc.coordinates[0]},{current_loc.coordinates[1]}"
 
-        pois = client.search_poi(keywords=destination, offset=1)
+        user_city = get_user_city() or ""
+        pois = client.search_poi(keywords=destination, city=user_city, offset=5)
         if not pois:
             return json.dumps({
                 "success": False,
@@ -111,7 +137,7 @@ def start_navigation(
                 "suggestion": "请尝试更具体的地点名称"
             }, ensure_ascii=False)
 
-        dest_poi = pois[0]
+        dest_poi = _pick_nearest_poi(pois, user_city, origin_coords)
         if not dest_poi.location:
             return json.dumps({
                 "success": False,
@@ -125,16 +151,17 @@ def start_navigation(
         waypoints_resolved: List[Dict[str, Any]] = []
         if waypoints:
             for wp_name in waypoints[:16]:
-                wp_pois = client.search_poi(keywords=wp_name, offset=1)
-                if wp_pois and wp_pois[0].location:
-                    wp = wp_pois[0]
-                    coord = f"{wp.location[0]},{wp.location[1]}"
-                    waypoint_coords.append(coord)
-                    waypoints_resolved.append({
-                        "name": wp.name,
-                        "address": wp.address,
-                        "location": coord,
-                    })
+                wp_pois = client.search_poi(keywords=wp_name, city=user_city, offset=5)
+                if wp_pois:
+                    wp = _pick_nearest_poi(wp_pois, user_city, origin_coords)
+                    if wp.location:
+                        coord = f"{wp.location[0]},{wp.location[1]}"
+                        waypoint_coords.append(coord)
+                        waypoints_resolved.append({
+                            "name": wp.name,
+                            "address": wp.address,
+                            "location": coord,
+                        })
 
         strategy = PREFERENCE_TO_STRATEGY.get(route_preference, 32)
 

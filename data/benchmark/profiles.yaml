@@ -19,10 +19,10 @@
     gender: 男
     age: 27
     city: 北京
-    home_address: 中关村生命科学园（生命园路16号）
-    work_address: 华普国际大厦（朝阳门外大街19号）
+    home_address: 翠微湾（曲江区德胜街163号）
+    work_address: 梅坞总部楼（曲江区双桥街168号）
     hometown_city: 大连
-    hometown_address: 悦泰街里公寓（同兴街31-2号(中山广场地铁站B1口步行340米)）
+    hometown_address: 江南·樵风城（云栖区银杏大街296号）
     child_name: null
     child_age: null
     child_school_type: null
@@ -50,10 +50,10 @@
     gender: 女
     age: 32
     city: 上海
-    home_address: 鹤沙航城（航韵路550弄）
-    work_address: 国际金融中心（世纪大道8号(陆家嘴地铁站7号口旁)）
+    home_address: 听潮居（青枫区德胜路83号）
+    work_address: 锦麟中心（汇川区春晖街151号）
     hometown_city: 杭州
-    hometown_address: 中大银泰城6号楼（东新路822号）
+    hometown_address: 御景·栖云城（栖霞岭区银杏街276号）
     child_name: null
     child_age: null
     child_school_type: null
@@ -81,14 +81,14 @@
     gender: 男
     age: 38
     city: 广州
-    home_address: 百脑汇科技大厦（天河路598号(岗顶地铁站C口步行50米)）
-    work_address: 至泰广场（开创大道2399号(萝岗地铁站A口步行420米)）
+    home_address: 风华·青枫园（望舒区清波路432号）
+    work_address: 灯塔国际中心（汇川区银杏路241号）
     hometown_city: 汕头
-    hometown_address: 长平海湾一城（珠城路38号）
+    hometown_address: 鸿翔·星汉公馆（月泉区观澜路218号）
     child_name: 陈梓睿
     child_age: 4
     child_school_type: 幼儿园
-    child_school_address: 广州市天河区吉山幼儿园（东圃吉山珠吉路58号）
+    child_school_address: 荷塘幼儿园（望舒区观澜路290号）
     music_preference: 粤语经典流行、儿童故事音频
     driving_style: 稳健，习惯开启强动能回收模式
     car_model: 小鹏P7
@@ -109,14 +109,14 @@
     gender: 女
     age: 45
     city: 深圳
-    home_address: 海天综合大厦（中心区彩田路2038号(岗厦地铁站E口步行110米)）
-    work_address: 水贝金座（贝丽北路89号(水贝地铁站B口步行420米)）
+    home_address: 望廷·竹溪公馆（鹭洲区观澜路464号）
+    work_address: 杏坛创意园（汇川区楠溪街291号）
     hometown_city: 杭州
-    hometown_address: 阿里巴巴西溪园区C区（文一西路960-1号(海创园地铁站A口步行250米)）
+    hometown_address: 听潮芦雪公馆（曲江区国祺大街494号）
     child_name: 徐梓睿
     child_age: 10
     child_school_type: 小学
-    child_school_address: 马田小学（马田街道薯田埔社区福前路128号）
+    child_school_address: 鹭洲第1小学（鹭洲区春晖路322号）
     music_preference: 经典粤语流行、电台广播、舒缓轻音乐
     driving_style: 稳健，习惯开启辅助驾驶系统
     car_model: 理想L8 Max
@@ -137,10 +137,10 @@
     gender: 男
     age: 27
     city: 成都
-    home_address: 水木光华（青羊大道16号(东坡路地铁站C口步行230米)）
-    work_address: 三利广场（天府新区天府大道南段辅路(海昌路地铁站B口步行90米)）
+    home_address: 望廷·半山庭（沁源区香樟路318号）
+    work_address: 鹭洲科技园（月泉区安澜街374号）
     hometown_city: 西安
-    hometown_address: 叁伍壹壹TFEP文创园（漳浒寨街道三五一一社区民洁路2号）
+    hometown_address: 锦麟·紫薇公馆（云栖区楠溪大道317号）
     child_name: null
     child_age: null
     child_school_type: null
@@ -164,10 +164,10 @@
     gender: 女
     age: 32
     city: 上海
-    home_address: 万科·天空之城（徐盈路989-1号）
-    work_address: 北外滩来福士（东大名路999号(提篮桥地铁站3号口旁)）
+    home_address: 中海·拾光府（汇川区枫林大道367号）
+    work_address: 烟柳国际中心（曲江区通汇街221号）
     hometown_city: 宜昌
-    hometown_address: 华鹏·梧桐邑（东山大道延长线和东站路交汇处）
+    hometown_address: 清晏樵风园（望舒区拱辰路198号）
     child_name: null
     child_age: null
     child_school_type: null
@@ -195,14 +195,14 @@
     gender: 男
     age: 38
     city: 广州
-    home_address: 星寰国际商业中心（侨光西路11号(海珠广场地铁站D口步行80米)）
-    work_address: 广州国际金融中心（珠江新城珠江西路5号(珠江新城地铁站C口步行80米)）
+    home_address: 烟柳渔歌居（青枫区观澜路248号）
+    work_address: 海棠科技园（汇川区梧桐路393号）
     hometown_city: 洛阳
-    hometown_address: 华源凯旋广场（凯旋路）
+    hometown_address: 澜湾紫薇轩（汇川区九溪街114号）
     child_name: 郭小宇
     child_age: 4
     child_school_type: 幼儿园
-    child_school_address: 广州荔湾爱莎国际学校（海龙路238号）
+    child_school_address: 紫薇幼儿园（月泉区云潮街231号）
     music_preference: 摇滚乐和有声书
     driving_style: 稳健，习惯动能回收强模式
     car_model: 比亚迪海豹650km四驱性能版
@@ -222,14 +222,14 @@
     gender: 女
     age: 46
     city: 广州
-    home_address: 星寰国际商业中心（侨光西路11号(海珠广场地铁站D口步行80米)）
-    work_address: 信达金茂广场（广州大道北980号(梅花园地铁站D口步行470米)）
+    home_address: 叠翠半山园（望舒区梧桐路324号）
+    work_address: 渔歌创意园（汇川区锦绣大街370号）
     hometown_city: 扬州
-    hometown_address: 富川瑞园（扬子江南路471-7号）
+    hometown_address: 竹溪小区（青枫区临平路487号）
     child_name: 陆子涵
     child_age: 10
     child_school_type: 小学
-    child_school_address: 茅岗小学（茅岗路460号）
+    child_school_address: 月泉实验小学（青枫区五常街401号）
     music_preference: 电台广播和怀旧经典金曲
     driving_style: 稳健，注重平顺性，严格遵守限速
     car_model: 理想L8
@@ -250,10 +250,10 @@
     gender: 男
     age: 27
     city: 杭州
-    home_address: 中沙金座（银沙路563号）
-    work_address: 富亿·花园中心（东锦巷与和兴路交叉口西120米）
+    home_address: 风华·碧潭小区（鹭洲区德胜街328号）
+    work_address: 暮山广场A座（月泉区云潮街518号）
     hometown_city: 南京
-    hometown_address: 南京证大喜玛拉雅中心（南京南站南广场东南角）
+    hometown_address: 临江里（鹭洲区长乐路116号）
     child_name: null
     child_age: null
     child_school_type: null
@@ -281,10 +281,10 @@
     gender: 女
     age: 32
     city: 成都
-    home_address: 果壳里的城（北泉路1188号）
-    work_address: 上普·财富中心（锦兴路68号附1号）
+    home_address: 松云紫薇居（月泉区锦绣大街168号）
+    work_address: 兰亭商务楼（月泉区德胜路466号）
     hometown_city: 宜宾
-    hometown_address: 白沙翡翠城（护国路）
+    hometown_address: 翠微月泉里（云栖区长乐街402号）
     child_name: null
     child_age: null
     child_school_type: null

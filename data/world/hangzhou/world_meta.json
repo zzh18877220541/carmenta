@@ -1,9 +1,9 @@
 {
  "bbox": [
-  120.116505,
-  30.239406,
-  120.193478,
-  30.308592
+  120.115822,
+  30.239623,
+  120.194185,
+  30.308347
  ],
  "center": [
   120.155,
@@ -11,7 +11,7 @@
  ],
  "city_name": "杭州",
  "city_slug": "hangzhou",
- "content_hash": "c512de65eecce39ada6c2a00cda206aef8bfeeeb703d39a5a3cab1ea096bda4d",
+ "content_hash": "eba56f4dcd5df0f7e643b20b49ba421ea89ba23bb61341e361132f0ae6df09f7",
  "counts": {
   "anchors": 18,
   "edges": 249,

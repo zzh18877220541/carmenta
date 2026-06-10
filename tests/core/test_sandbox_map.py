@@ -189,6 +189,22 @@ def test_route_polyline_feeds_stage_locations(client, hz_world):
     assert all(loc.coordinates for loc in locations)
 
 
+def test_plan_driving_route_cross_city(client):
+    """跨城路由（回老家场景）：本地段 + 合成高速 + 本地段"""
+    hz = client.search_poi_by_type("杭州", "residential", limit=1)[0]
+    nj = client.search_poi_by_type("南京", "residential", limit=1)[0]
+    route = client.plan_driving_route(
+        f"{hz.location[0]},{hz.location[1]}",
+        f"{nj.location[0]},{nj.location[1]}",
+    )
+    assert route is not None
+    # 杭州—南京直线约 240km，路网距离应在合理区间
+    assert 200_000 < route.distance_meters < 450_000
+    assert 2 * 3600 < route.duration_seconds < 6 * 3600
+    assert "杭州南京高速" in route.via_roads
+    assert len(route.polyline) > 20
+
+
 def test_route_invalid_coords_returns_none(client):
     assert client.plan_driving_route("not-a-coord", "120.1,30.2") is None
 

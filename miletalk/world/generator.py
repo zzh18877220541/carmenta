@@ -640,8 +640,10 @@ def generate_world(
     semantic_seed = world_seed + 1 if semantic_seed is None else semantic_seed
     lexicon = load_lexicon(lexicon_path)
 
-    geo_rng = random.Random(world_seed)
-    sem_rng = random.Random(semantic_seed)
+    # seed 带城市盐：同一 seed 下不同城市的路网与命名彼此独立，
+    # 避免「每座城都长一样 / 道路同名」的跨城污染
+    geo_rng = random.Random(f"{world_seed}:{info.slug}:geometry")
+    sem_rng = random.Random(f"{semantic_seed}:{info.slug}:semantic")
 
     road_names = _make_road_names(sem_rng, lexicon)
     geo = _build_geometry(geo_rng, info, road_names)

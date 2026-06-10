@@ -47,6 +47,9 @@ class NavigationRuntimeMixin:
         Returns:
             元组 (coordinates, name)
         """
+        # 记录会话城市，供后续终点搜索做城市作用域（防跨城同名 POI 误命中）
+        self._session_city = self._infer_city_from_profile(user_profile)
+
         if origin_type == "random":
             return self._get_random_origin(user_profile)
         
@@ -79,7 +82,7 @@ class NavigationRuntimeMixin:
             try:
                 from miletalk.core.map_provider import get_map_provider
                 client = get_map_provider()
-                coords = client.geocode(address)
+                coords = client.geocode(address, city=self._session_city)
                 if coords:
                     return coords, name
             except Exception as e:
@@ -191,7 +194,8 @@ class NavigationRuntimeMixin:
             client = get_map_provider()
             origin_str = f"{origin_location[0]},{origin_location[1]}"
             
-            pois = client.search_poi(keywords=destination, offset=1)
+            city = getattr(self, "_session_city", "")
+            pois = client.search_poi(keywords=destination, city=city, offset=1)
             if not pois:
                 _pipeline_log(f"未找到目的地: {destination}", "warning")
                 return False

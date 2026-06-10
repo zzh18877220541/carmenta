@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  119.370071,
+  32.35873,
+  119.456132,
+  32.429397
+ ],
+ "center": [
+  119.413,
+  32.394
+ ],
+ "city_name": "扬州",
+ "city_slug": "yangzhou",
+ "content_hash": "4c2e64fb441da3f37f398e576f6cc52e9c055998ecedba7f215ebcb456480ee2",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 222
+ },
+ "generator_version": "1.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

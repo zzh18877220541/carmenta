@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  112.411015,
+  34.584751,
+  112.497075,
+  34.655261
+ ],
+ "center": [
+  112.454,
+  34.62
+ ],
+ "city_name": "洛阳",
+ "city_slug": "luoyang",
+ "content_hash": "222ea37384f9e327a0eeb9c917f0985227fcafb8bea5615fea9cec138ea26fd5",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 222
+ },
+ "generator_version": "1.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

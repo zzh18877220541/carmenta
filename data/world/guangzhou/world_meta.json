@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  113.226166,
+  23.094786,
+  113.301817,
+  23.163123
+ ],
+ "center": [
+  113.264,
+  23.129
+ ],
+ "city_name": "广州",
+ "city_slug": "guangzhou",
+ "content_hash": "e09ec0f9b66a298e8d430e7470b6953e32b47abccf17639ce9b1244a2a721aa3",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 548
+ },
+ "generator_version": "1.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

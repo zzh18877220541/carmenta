@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "力沃健身(国祺店)",
+    "力沃健身(九溪店)",
+    "力沃健身(长乐店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00001",
+    "poi_luoyang_00002",
+    "poi_luoyang_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "燃点健身(青云店)",
+    "燃点健身(启明店)",
+    "燃点健身(香樟店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00004",
+    "poi_luoyang_00005",
+    "poi_luoyang_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "慢屿咖啡(国祺店)",
+    "慢屿咖啡(紫金店)",
+    "慢屿咖啡(安澜店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00007",
+    "poi_luoyang_00008",
+    "poi_luoyang_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "屿见咖啡(安澜店)",
+    "屿见咖啡(春晖店)",
+    "屿见咖啡(拱辰店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00010",
+    "poi_luoyang_00011",
+    "poi_luoyang_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "沸点咖啡(紫金店)",
+    "沸点咖啡(安澜店)",
+    "沸点咖啡(香樟店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00013",
+    "poi_luoyang_00014",
+    "poi_luoyang_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "鲜达超市(紫金店)",
+    "鲜达超市(拱辰店)",
+    "鲜达超市(九溪店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00016",
+    "poi_luoyang_00017",
+    "poi_luoyang_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "邻里生活(香樟店)",
+    "邻里生活(嘉禾店)",
+    "邻里生活(通汇店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00019",
+    "poi_luoyang_00020",
+    "poi_luoyang_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "谷仓超市(金沙店)",
+    "谷仓超市(九溪店)",
+    "谷仓超市(嘉禾店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00022",
+    "poi_luoyang_00023",
+    "poi_luoyang_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "仁泽大药房(嘉禾店)",
+    "仁泽大药房(紫金店)",
+    "仁泽大药房(金沙店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00025",
+    "poi_luoyang_00026",
+    "poi_luoyang_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "百草堂药房(金沙店)",
+    "百草堂药房(嘉禾店)",
+    "百草堂药房(春晖店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00028",
+    "poi_luoyang_00029",
+    "poi_luoyang_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "外婆家常菜(振兴店)",
+    "外婆家常菜(长乐店)",
+    "外婆家常菜(广济店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00031",
+    "poi_luoyang_00032",
+    "poi_luoyang_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "蜀九香火锅(春晖店)",
+    "蜀九香火锅(安澜店)",
+    "蜀九香火锅(国祺店)"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00034",
+    "poi_luoyang_00035",
+    "poi_luoyang_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "兰亭沧浪湾",
+    "兰亭风荷小区"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00037",
+    "poi_luoyang_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "澜湾紫薇轩",
+    "澜湾拾光名邸"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00039",
+    "poi_luoyang_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "翠微晨曦城",
+    "翠微月泉府"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00041",
+    "poi_luoyang_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "灯塔星汉里",
+    "灯塔曲水园"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00043",
+    "poi_luoyang_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "锦麟荷塘里",
+    "锦麟曲水居"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00045",
+    "poi_luoyang_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "云栖望舒府",
+    "云栖紫薇里"
+   ],
+   "poi_ids": [
+    "poi_luoyang_00047",
+    "poi_luoyang_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "九溪街",
+  "云潮街",
+  "启明路",
+  "嘉禾大道",
+  "国祺街",
+  "安澜路",
+  "广济街",
+  "拱辰街",
+  "振兴路",
+  "文澜街",
+  "春晖路",
+  "梧桐路",
+  "楠溪路",
+  "永宁路",
+  "涌金路",
+  "白沙大街",
+  "竹韵路",
+  "紫金街",
+  "通汇大道",
+  "金沙大道",
+  "锦绣街",
+  "长乐大街",
+  "青云街",
+  "香樟路"
+ ]
+}

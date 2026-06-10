@@ -39,15 +39,26 @@ class CityInfo:
     slug: str             # 目录名
     center: Tuple[float, float]  # (lng, lat) 真实市中心附近，保证坐标看起来合理
     area_code: str        # 电话区号（生成 POI 电话用）
+    tier: str = "main"    # main=评测主城（全量 POI）| hometown=老家城（缩量 POI）
 
 
 CITY_REGISTRY: Dict[str, CityInfo] = {
+    # 评测主城（用户档案 city 字段）
     "杭州": CityInfo("杭州", "hangzhou", (120.155, 30.274), "0571"),
     "上海": CityInfo("上海", "shanghai", (121.474, 31.230), "021"),
     "北京": CityInfo("北京", "beijing", (116.397, 39.908), "010"),
     "深圳": CityInfo("深圳", "shenzhen", (114.058, 22.543), "0755"),
     "广州": CityInfo("广州", "guangzhou", (113.264, 23.129), "020"),
     "成都": CityInfo("成都", "chengdu", (104.066, 30.573), "028"),
+    # 老家城市（用户档案 hometown_city 字段，回老家场景的终点城）
+    "南京": CityInfo("南京", "nanjing", (118.797, 32.060), "025", tier="hometown"),
+    "大连": CityInfo("大连", "dalian", (121.614, 38.914), "0411", tier="hometown"),
+    "汕头": CityInfo("汕头", "shantou", (116.682, 23.354), "0754", tier="hometown"),
+    "西安": CityInfo("西安", "xian", (108.940, 34.341), "029", tier="hometown"),
+    "宜昌": CityInfo("宜昌", "yichang", (111.286, 30.692), "0717", tier="hometown"),
+    "洛阳": CityInfo("洛阳", "luoyang", (112.454, 34.620), "0379", tier="hometown"),
+    "扬州": CityInfo("扬州", "yangzhou", (119.413, 32.394), "0514", tier="hometown"),
+    "宜宾": CityInfo("宜宾", "yibin", (104.643, 28.752), "0831", tier="hometown"),
 }
 
 _SLUG_TO_CITY = {info.slug: info for info in CITY_REGISTRY.values()}

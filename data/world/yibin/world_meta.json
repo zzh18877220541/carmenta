@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  104.602376,
+  28.718817,
+  104.68354,
+  28.785114
+ ],
+ "center": [
+  104.643,
+  28.752
+ ],
+ "city_name": "宜宾",
+ "city_slug": "yibin",
+ "content_hash": "04e819ebc3e71a3c67cd1b94c68bf858c3bea0121c9c1a13a5753fd56e42704d",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 222
+ },
+ "generator_version": "1.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

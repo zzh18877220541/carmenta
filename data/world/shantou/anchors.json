@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "星澜健身(万松店)",
+    "星澜健身(锦绣店)",
+    "星澜健身(凤鸣店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00001",
+    "poi_shantou_00002",
+    "poi_shantou_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "力沃健身(梧桐店)",
+    "力沃健身(涌金店)",
+    "力沃健身(汇川店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00004",
+    "poi_shantou_00005",
+    "poi_shantou_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "沸点咖啡(万松店)",
+    "沸点咖啡(凤鸣店)",
+    "沸点咖啡(锦绣店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00007",
+    "poi_shantou_00008",
+    "poi_shantou_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "拾月咖啡(秋实店)",
+    "拾月咖啡(梧桐店)",
+    "拾月咖啡(九溪店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00010",
+    "poi_shantou_00011",
+    "poi_shantou_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "慢屿咖啡(振兴店)",
+    "慢屿咖啡(文澜店)",
+    "慢屿咖啡(广济店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00013",
+    "poi_shantou_00014",
+    "poi_shantou_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "谷仓超市(紫金店)",
+    "谷仓超市(秋实店)",
+    "谷仓超市(汇川店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00016",
+    "poi_shantou_00017",
+    "poi_shantou_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "万家汇(拱辰店)",
+    "万家汇(国祺店)",
+    "万家汇(汇川店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00019",
+    "poi_shantou_00020",
+    "poi_shantou_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "邻里生活(竹韵店)",
+    "邻里生活(国祺店)",
+    "邻里生活(秋实店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00022",
+    "poi_shantou_00023",
+    "poi_shantou_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "康宁大药房(清波店)",
+    "康宁大药房(国祺店)",
+    "康宁大药房(振兴店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00025",
+    "poi_shantou_00026",
+    "poi_shantou_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "安和药房(嘉禾店)",
+    "安和药房(清波店)",
+    "安和药房(云潮店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00028",
+    "poi_shantou_00029",
+    "poi_shantou_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "蜀九香火锅(振兴店)",
+    "蜀九香火锅(汇川店)",
+    "蜀九香火锅(秋实店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00031",
+    "poi_shantou_00032",
+    "poi_shantou_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "外婆家常菜(广济店)",
+    "外婆家常菜(临平店)",
+    "外婆家常菜(凤鸣店)"
+   ],
+   "poi_ids": [
+    "poi_shantou_00034",
+    "poi_shantou_00035",
+    "poi_shantou_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "竹溪栖云城",
+    "竹溪听潮园"
+   ],
+   "poi_ids": [
+    "poi_shantou_00037",
+    "poi_shantou_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "荷塘栖云园",
+    "荷塘半山庭"
+   ],
+   "poi_ids": [
+    "poi_shantou_00039",
+    "poi_shantou_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "杏坛听潮庭",
+    "杏坛沁芳小区"
+   ],
+   "poi_ids": [
+    "poi_shantou_00041",
+    "poi_shantou_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "云栖兰亭名邸",
+    "云栖沁芳湾"
+   ],
+   "poi_ids": [
+    "poi_shantou_00043",
+    "poi_shantou_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "松云紫薇轩",
+    "松云白鹭府"
+   ],
+   "poi_ids": [
+    "poi_shantou_00045",
+    "poi_shantou_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "临江翠微里",
+    "临江樵风轩"
+   ],
+   "poi_ids": [
+    "poi_shantou_00047",
+    "poi_shantou_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "万松街",
+  "临平路",
+  "九溪大街",
+  "云潮街",
+  "五常街",
+  "凤鸣路",
+  "启明大街",
+  "嘉禾街",
+  "国祺路",
+  "广济路",
+  "拱辰街",
+  "振兴街",
+  "文澜大道",
+  "枫林大街",
+  "梧桐路",
+  "汇川街",
+  "涌金街",
+  "清波路",
+  "秋实大街",
+  "竹韵街",
+  "紫金路",
+  "观澜路",
+  "锦绣路",
+  "鹤鸣路"
+ ]
+}

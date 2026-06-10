@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "跃动健身(安澜店)",
+    "跃动健身(鹤鸣店)",
+    "跃动健身(竹韵店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00001",
+    "poi_chengdu_00002",
+    "poi_chengdu_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "塑形工场(安澜店)",
+    "塑形工场(漪兰店)",
+    "塑形工场(清波店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00004",
+    "poi_chengdu_00005",
+    "poi_chengdu_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "屿见咖啡(拱辰店)",
+    "屿见咖啡(观澜店)",
+    "屿见咖啡(秋实店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00007",
+    "poi_chengdu_00008",
+    "poi_chengdu_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "山茶咖啡(锦绣店)",
+    "山茶咖啡(九溪店)",
+    "山茶咖啡(文澜店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00010",
+    "poi_chengdu_00011",
+    "poi_chengdu_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "慢屿咖啡(五常店)",
+    "慢屿咖啡(竹韵店)",
+    "慢屿咖啡(德胜店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00013",
+    "poi_chengdu_00014",
+    "poi_chengdu_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "谷仓超市(五常店)",
+    "谷仓超市(秋实店)",
+    "谷仓超市(鹤鸣店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00016",
+    "poi_chengdu_00017",
+    "poi_chengdu_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "惠民优选(九溪店)",
+    "惠民优选(观澜店)",
+    "惠民优选(枫林店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00019",
+    "poi_chengdu_00020",
+    "poi_chengdu_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "鲜达超市(鹤鸣店)",
+    "鲜达超市(竹韵店)",
+    "鲜达超市(香樟店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00022",
+    "poi_chengdu_00023",
+    "poi_chengdu_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "仁泽大药房(文澜店)",
+    "仁泽大药房(鹤鸣店)",
+    "仁泽大药房(枫林店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00025",
+    "poi_chengdu_00026",
+    "poi_chengdu_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "安和药房(德胜店)",
+    "安和药房(安澜店)",
+    "安和药房(嘉禾店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00028",
+    "poi_chengdu_00029",
+    "poi_chengdu_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "外婆家常菜(凤鸣店)",
+    "外婆家常菜(竹韵店)",
+    "外婆家常菜(文澜店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00031",
+    "poi_chengdu_00032",
+    "poi_chengdu_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "蜀九香火锅(秋实店)",
+    "蜀九香火锅(锦绣店)",
+    "蜀九香火锅(九溪店)"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00034",
+    "poi_chengdu_00035",
+    "poi_chengdu_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "映月锦麟轩",
+    "映月云栖苑"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00037",
+    "poi_chengdu_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "樵风荷塘名邸",
+    "樵风杏坛居"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00039",
+    "poi_chengdu_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "兰亭白鹭里",
+    "兰亭拾光庭"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00041",
+    "poi_chengdu_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "松云竹溪府",
+    "松云紫薇居"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00043",
+    "poi_chengdu_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "沧浪锦麟庭",
+    "沧浪临江小区"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00045",
+    "poi_chengdu_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "风荷青枫居",
+    "风荷桂语湾"
+   ],
+   "poi_ids": [
+    "poi_chengdu_00047",
+    "poi_chengdu_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "万松街",
+  "临平街",
+  "九溪街",
+  "五常街",
+  "仁和路",
+  "凤鸣路",
+  "双桥大道",
+  "嘉禾街",
+  "安澜街",
+  "德胜路",
+  "拱辰路",
+  "文澜路",
+  "枫林路",
+  "楠溪街",
+  "汇川街",
+  "清波街",
+  "漪兰大街",
+  "秋实路",
+  "竹韵路",
+  "观澜街",
+  "锦绣大街",
+  "长乐路",
+  "香樟路",
+  "鹤鸣路"
+ ]
+}

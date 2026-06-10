@@ -69,8 +69,20 @@ POI_TYPE_KEYS = {
 CONNECTOR_SPEED_KMH = 30
 # 自由流 → 城市实际 ETA 的固定折算系数（Phase 4 将升级为时变拥堵场）
 URBAN_FACTOR = 1.3
+# 跨城高速参数（回老家等长途场景）
+HIGHWAY_SPEED_KMH = 100
+HIGHWAY_DETOUR_FACTOR = 1.25       # 直线距离 → 高速里程的折算
+HIGHWAY_SAMPLE_M = 10000.0         # 高速段 polyline 采样间距
 
 _GRID_CELL_DEG = 0.005     # 空间索引格边长（约 500m）
+
+
+def _haversine_m(a: Tuple[float, float], b: Tuple[float, float]) -> float:
+    """球面距离（米），用于跨城长距离"""
+    lng1, lat1, lng2, lat2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = (math.sin((lat2 - lat1) / 2) ** 2
+         + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2)
+    return 6371000.0 * 2 * math.asin(math.sqrt(h))
 
 
 def _bigrams(text: str) -> set:
@@ -268,9 +280,11 @@ class SandboxMapClient:
             try:
                 slug = resolve_city(city).slug
             except ValueError:
-                logger.warning(f"沙盒地图未注册的城市: {city}")
-                return []
-            return [self._load(slug)] if self._has_world(slug) else []
+                # 对齐高德对无效 region 的宽容行为：未注册城市名退化为全城检索
+                logger.debug(f"沙盒地图未注册的城市: {city}，退化为全城检索")
+                slug = ""
+            if slug:
+                return [self._load(slug)] if self._has_world(slug) else []
         return [self._load(slug) for slug in self.available_city_slugs()]
 
     def _has_world(self, slug: str) -> bool:
@@ -500,10 +514,6 @@ class SandboxMapClient:
         if o is None or d is None:
             logger.warning(f"路径规划坐标格式无效: {origin} → {destination}")
             return None
-        idx = self._index_for_point(o)
-        if idx is None:
-            logger.warning("沙盒世界数据不存在，无法规划路线")
-            return None
 
         points: List[Tuple[float, float]] = [o]
         for wp in (waypoints or [])[:16]:
@@ -518,7 +528,7 @@ class SandboxMapClient:
         via_roads: List[str] = []
         try:
             for a, b in zip(points, points[1:]):
-                seg_poly, seg_dist, seg_dur, seg_roads = idx.shortest_path(a, b)
+                seg_poly, seg_dist, seg_dur, seg_roads = self._route_leg(a, b)
                 polyline += seg_poly if not polyline else seg_poly[1:]
                 total_dist += seg_dist
                 total_dur += seg_dur
@@ -538,10 +548,56 @@ class SandboxMapClient:
             destination_location=destination,
             origin_location=origin,
             distance_meters=int(total_dist),
-            duration_seconds=int(total_dur * URBAN_FACTOR),
+            duration_seconds=int(total_dur),
             via_roads=via_roads,
             polyline=[(round(p[0], 6), round(p[1], 6)) for p in polyline],
         )
+
+    def _route_leg(
+        self, a: Tuple[float, float], b: Tuple[float, float]
+    ) -> Tuple[List[Tuple[float, float]], float, float, List[str]]:
+        """单段路由：同城走路网，跨城走「本地段 + 合成高速 + 本地段」
+
+        Returns:
+            (polyline, distance_m, duration_s)（duration 已含城市拥堵系数）
+        """
+        idx_a = self._index_for_point(a)
+        idx_b = self._index_for_point(b)
+        if idx_a is None or idx_b is None:
+            raise RuntimeError("沙盒世界数据不存在")
+
+        if idx_a.world.meta.city_slug == idx_b.world.meta.city_slug:
+            poly, dist, dur, roads = idx_a.shortest_path(a, b)
+            return poly, dist, dur * URBAN_FACTOR, roads
+
+        # ---- 跨城：出城节点 = 起点城中朝目的地方向最近的节点 ----
+        exit_node = min(idx_a.world.nodes, key=lambda n: _haversine_m((n.lng, n.lat), b))
+        entry_node = min(idx_b.world.nodes, key=lambda n: _haversine_m((n.lng, n.lat), a))
+        exit_coord = (exit_node.lng, exit_node.lat)
+        entry_coord = (entry_node.lng, entry_node.lat)
+
+        leg1 = idx_a.shortest_path(a, exit_coord)
+        leg3 = idx_b.shortest_path(entry_coord, b)
+
+        hw_straight = _haversine_m(exit_coord, entry_coord)
+        hw_dist = hw_straight * HIGHWAY_DETOUR_FACTOR
+        hw_dur = hw_dist / (HIGHWAY_SPEED_KMH / 3.6)
+        hw_name = f"{idx_a.city_name}{idx_b.city_name}高速"
+        # 高速段 polyline：直线均匀采样
+        n_samples = max(2, int(hw_straight / HIGHWAY_SAMPLE_M))
+        hw_poly = [
+            (
+                exit_coord[0] + (entry_coord[0] - exit_coord[0]) * i / n_samples,
+                exit_coord[1] + (entry_coord[1] - exit_coord[1]) * i / n_samples,
+            )
+            for i in range(n_samples + 1)
+        ]
+
+        polyline = leg1[0] + hw_poly[1:] + leg3[0][1:]
+        distance = leg1[1] + hw_dist + leg3[1]
+        duration = leg1[2] * URBAN_FACTOR + hw_dur + leg3[2] * URBAN_FACTOR
+        roads = leg1[3] + [hw_name] + leg3[3]
+        return polyline, distance, duration, roads
 
 
 # ============================================================

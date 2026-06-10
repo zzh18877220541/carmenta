@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  118.755692,
+  32.026378,
+  118.83831,
+  32.093639
+ ],
+ "center": [
+  118.797,
+  32.06
+ ],
+ "city_name": "南京",
+ "city_slug": "nanjing",
+ "content_hash": "fb7ee68619860cf5d9eeece65d474f96e1101e8551731e84641afbcdf78f9b61",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 222
+ },
+ "generator_version": "1.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

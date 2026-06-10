@@ -42,7 +42,7 @@
 
 **每一次出行都有终点**。你需要同时输出：
 - `destination_type`：如果终点是用户档案中的已知地址，用对应类型
-- `destination_query`：如果终点是某个 POI（药店、商场、培训班、餐厅等），写出用于高德地图 POI 搜索的关键词
+- `destination_query`：如果终点是某个 POI（药店、商场、培训班、餐厅等），写出用于地图 POI 搜索的关键词
 
 判断依据：
 1. **用户档案地址**（优先）：
@@ -92,7 +92,7 @@
 注意：
 - `origin_type` 必填，可选值：`home` | `work` | `hometown` | `random`
 - `destination_type` 可选，可选值：`home` | `work` | `school` | `hometown` | null
-- `destination_query` 可选，高德 POI 搜索关键词（如 "药店"、"商场"、"餐厅"）
+- `destination_query` 可选，地图 POI 搜索关键词（如 "药店"、"商场"、"餐厅"）
 - `reasoning` 必填，简要说明判断理由
 - JSON 中只能使用英文双引号
 - 禁止输出 ```json ``` 代码块标记

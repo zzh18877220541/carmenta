@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  121.432338,
+  31.193513,
+  121.515627,
+  31.266474
+ ],
+ "center": [
+  121.474,
+  31.23
+ ],
+ "city_name": "上海",
+ "city_slug": "shanghai",
+ "content_hash": "d3698910fe0b060a7e11da019ba550353751fed838ae066a569345a2dfb98c30",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 548
+ },
+ "generator_version": "1.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

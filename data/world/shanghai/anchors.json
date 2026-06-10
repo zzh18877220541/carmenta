@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "塑形工场(五常店)",
+    "塑形工场(白沙店)",
+    "塑形工场(枫林店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00001",
+    "poi_shanghai_00002",
+    "poi_shanghai_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "星澜健身(临平店)",
+    "星澜健身(双桥店)",
+    "星澜健身(楠溪店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00004",
+    "poi_shanghai_00005",
+    "poi_shanghai_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "拾月咖啡(长乐店)",
+    "拾月咖啡(临平店)",
+    "拾月咖啡(楠溪店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00007",
+    "poi_shanghai_00008",
+    "poi_shanghai_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "屿见咖啡(德胜店)",
+    "屿见咖啡(文澜店)",
+    "屿见咖啡(楠溪店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00010",
+    "poi_shanghai_00011",
+    "poi_shanghai_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "慢屿咖啡(双桥店)",
+    "慢屿咖啡(五常店)",
+    "慢屿咖啡(广济店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00013",
+    "poi_shanghai_00014",
+    "poi_shanghai_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "谷仓超市(文澜店)",
+    "谷仓超市(金沙店)",
+    "谷仓超市(锦绣店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00016",
+    "poi_shanghai_00017",
+    "poi_shanghai_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "万家汇(临平店)",
+    "万家汇(五常店)",
+    "万家汇(汇川店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00019",
+    "poi_shanghai_00020",
+    "poi_shanghai_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "惠民优选(广济店)",
+    "惠民优选(五常店)",
+    "惠民优选(长乐店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00022",
+    "poi_shanghai_00023",
+    "poi_shanghai_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "百草堂药房(临平店)",
+    "百草堂药房(双桥店)",
+    "百草堂药房(长乐店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00025",
+    "poi_shanghai_00026",
+    "poi_shanghai_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "仁泽大药房(枫林店)",
+    "仁泽大药房(汇川店)",
+    "仁泽大药房(五常店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00028",
+    "poi_shanghai_00029",
+    "poi_shanghai_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "蜀九香火锅(拱辰店)",
+    "蜀九香火锅(德胜店)",
+    "蜀九香火锅(春晖店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00031",
+    "poi_shanghai_00032",
+    "poi_shanghai_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "外婆家常菜(锦绣店)",
+    "外婆家常菜(德胜店)",
+    "外婆家常菜(临平店)"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00034",
+    "poi_shanghai_00035",
+    "poi_shanghai_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "竹溪翠微园",
+    "竹溪云栖府"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00037",
+    "poi_shanghai_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "青枫晨曦里",
+    "青枫翠微庭"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00039",
+    "poi_shanghai_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "锦麟灯塔名邸",
+    "锦麟松云城"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00041",
+    "poi_shanghai_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "桂语樵风湾",
+    "桂语紫薇园"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00043",
+    "poi_shanghai_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "荷塘映月公馆",
+    "荷塘风荷府"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00045",
+    "poi_shanghai_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "栖云月泉轩",
+    "栖云望舒里"
+   ],
+   "poi_ids": [
+    "poi_shanghai_00047",
+    "poi_shanghai_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "三潭路",
+  "临平街",
+  "五常路",
+  "凤鸣街",
+  "双桥大道",
+  "启明路",
+  "嘉禾街",
+  "国祺街",
+  "安澜街",
+  "广济路",
+  "德胜路",
+  "拱辰街",
+  "文澜街",
+  "春晖街",
+  "枫林大道",
+  "梧桐街",
+  "楠溪路",
+  "汇川路",
+  "白沙街",
+  "秋实大道",
+  "通汇街",
+  "金沙大道",
+  "锦绣路",
+  "长乐街"
+ ]
+}

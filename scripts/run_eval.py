@@ -769,44 +769,56 @@ def _run_benchmark_audit_on_file(workload_path, output_dir=None):
 
 def cmd_world_build(args):
     """生成离线世界沙盒数据（合成虚拟城市：路网 + POI + anchor manifest）。"""
-    from miletalk.world import generate_world, resolve_city
+    from miletalk.world import CITY_REGISTRY, generate_world, resolve_city
     from miletalk.world.generator import world_dir_for
 
-    info = resolve_city(args.city)
-    world_dir = world_dir_for(args.city)
-    if world_dir.exists() and any(world_dir.iterdir()) and not args.force:
-        print(f"错误: {world_dir} 已存在，使用 --force 覆盖")
-        sys.exit(1)
+    # 老家城市默认缩量（POI 需求只有住宅/基础设施）
+    HOMETOWN_SCALE = 0.4
+
+    if args.city.strip().lower() == "all":
+        cities = list(CITY_REGISTRY.values())
+    else:
+        cities = [resolve_city(args.city)]
+
+    for info in cities:
+        world_dir = world_dir_for(info.name_zh)
+        if world_dir.exists() and any(world_dir.iterdir()) and not args.force:
+            print(f"错误: {world_dir} 已存在，使用 --force 覆盖")
+            sys.exit(1)
 
     console.print(Panel(
-        f"city: {info.name_zh} ({info.slug})\n"
+        f"cities: {', '.join(i.name_zh for i in cities)}\n"
         f"world_seed: {args.seed}  semantic_seed: {args.semantic_seed or args.seed + 1}\n"
-        f"scale: {args.scale}\n输出: {world_dir}",
+        f"scale: main={args.scale} / hometown={args.scale * HOMETOWN_SCALE:.2f}",
         title="[bold]world-build[/]", subtitle="离线世界沙盒生成", border_style="blue",
     ))
 
-    world = generate_world(
-        info.name_zh,
-        world_seed=args.seed,
-        semantic_seed=args.semantic_seed,
-        scale=args.scale,
-    )
-    world.save(world_dir)
+    last_world = None
+    for info in cities:
+        scale = args.scale * (HOMETOWN_SCALE if info.tier == "hometown" else 1.0)
+        world = generate_world(
+            info.name_zh,
+            world_seed=args.seed,
+            semantic_seed=args.semantic_seed,
+            scale=scale,
+        )
+        world_dir = world_dir_for(info.name_zh)
+        world.save(world_dir)
+        last_world = world
+        meta = world.meta
+        print(f"[world-build] {info.name_zh}({info.tier}): "
+              f"{meta.counts['nodes']}节点/{meta.counts['edges']}边/"
+              f"{meta.counts['pois']}POI/{meta.counts['anchors']}anchor "
+              f"hash={meta.content_hash[:12]} → {world_dir}")
 
-    meta = world.meta
-    print(f"\n[world-build] 完成: {info.name_zh}")
-    print(f"  路网: {meta.counts['nodes']} 节点 / {meta.counts['edges']} 边")
-    print(f"  POI: {meta.counts['pois']} 个 / anchor: {meta.counts['anchors']} 组")
-    print(f"  content_hash: {meta.content_hash[:16]}...")
-    print(f"  目录: {world_dir}")
-
-    if args.sample:
+    if args.sample and last_world is not None:
+        world = last_world
         rng_pois = world.pois[:: max(1, len(world.pois) // 30)][:30]
         road_names = sorted({e.name for e in world.edges})[:10]
-        print("\n  道路样本:")
+        print(f"\n  道路样本（{world.meta.city_name}）:")
         for name in road_names:
             print(f"    {name}")
-        print("\n  POI 样本:")
+        print(f"\n  POI 样本（{world.meta.city_name}）:")
         for poi in rng_pois:
             print(f"    [{poi.type_name}] {poi.name} —— {poi.address}")
         print("\n  可混淆 anchor 样本:")
@@ -903,7 +915,7 @@ def main():
         help="[World] 生成离线世界沙盒数据（合成路网 + POI），写入 data/world/<city>/",
     )
     p_world.add_argument("--city", type=str, required=True,
-                         help="城市（中文名或 slug，如 杭州 / hangzhou）")
+                         help="城市（中文名或 slug，如 杭州 / hangzhou；all = 全部注册城市）")
     p_world.add_argument("--seed", type=int, default=42, help="world seed（默认 42）")
     p_world.add_argument("--semantic-seed", type=int, default=None,
                          help="semantic seed（默认 seed+1）")

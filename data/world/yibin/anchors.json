@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "星澜健身(三潭店)",
+    "星澜健身(广济店)",
+    "星澜健身(双桥店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00001",
+    "poi_yibin_00002",
+    "poi_yibin_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "跃动健身(双桥店)",
+    "跃动健身(文澜店)",
+    "跃动健身(万松店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00004",
+    "poi_yibin_00005",
+    "poi_yibin_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "沸点咖啡(楠溪店)",
+    "沸点咖啡(安澜店)",
+    "沸点咖啡(汇川店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00007",
+    "poi_yibin_00008",
+    "poi_yibin_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "拾月咖啡(永宁店)",
+    "拾月咖啡(三潭店)",
+    "拾月咖啡(楠溪店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00010",
+    "poi_yibin_00011",
+    "poi_yibin_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "慢屿咖啡(紫金店)",
+    "慢屿咖啡(锦绣店)",
+    "慢屿咖啡(凤鸣店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00013",
+    "poi_yibin_00014",
+    "poi_yibin_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "谷仓超市(振兴店)",
+    "谷仓超市(银杏店)",
+    "谷仓超市(文澜店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00016",
+    "poi_yibin_00017",
+    "poi_yibin_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "万家汇(启明店)",
+    "万家汇(金沙店)",
+    "万家汇(涌金店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00019",
+    "poi_yibin_00020",
+    "poi_yibin_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "鲜达超市(观澜店)",
+    "鲜达超市(通汇店)",
+    "鲜达超市(双桥店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00022",
+    "poi_yibin_00023",
+    "poi_yibin_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "百草堂药房(三潭店)",
+    "百草堂药房(启明店)",
+    "百草堂药房(汇川店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00025",
+    "poi_yibin_00026",
+    "poi_yibin_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "安和药房(启明店)",
+    "安和药房(安澜店)",
+    "安和药房(汇川店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00028",
+    "poi_yibin_00029",
+    "poi_yibin_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "外婆家常菜(永宁店)",
+    "外婆家常菜(凤鸣店)",
+    "外婆家常菜(金沙店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00031",
+    "poi_yibin_00032",
+    "poi_yibin_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "蜀九香火锅(三潭店)",
+    "蜀九香火锅(振兴店)",
+    "蜀九香火锅(金沙店)"
+   ],
+   "poi_ids": [
+    "poi_yibin_00034",
+    "poi_yibin_00035",
+    "poi_yibin_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "竹溪临江居",
+    "竹溪海棠苑"
+   ],
+   "poi_ids": [
+    "poi_yibin_00037",
+    "poi_yibin_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "翠微月泉里",
+    "翠微云栖公馆"
+   ],
+   "poi_ids": [
+    "poi_yibin_00039",
+    "poi_yibin_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "望舒樵风园",
+    "望舒晨曦湾"
+   ],
+   "poi_ids": [
+    "poi_yibin_00041",
+    "poi_yibin_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "烟柳映月小区",
+    "烟柳白鹭城"
+   ],
+   "poi_ids": [
+    "poi_yibin_00043",
+    "poi_yibin_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "青枫渔歌居",
+    "青枫紫薇小区"
+   ],
+   "poi_ids": [
+    "poi_yibin_00045",
+    "poi_yibin_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "叠翠桂语府",
+    "叠翠晨曦居"
+   ],
+   "poi_ids": [
+    "poi_yibin_00047",
+    "poi_yibin_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "万松路",
+  "三潭街",
+  "凤鸣路",
+  "双桥路",
+  "启明路",
+  "国祺路",
+  "安澜街",
+  "广济路",
+  "德胜街",
+  "振兴大街",
+  "文澜路",
+  "楠溪街",
+  "永宁路",
+  "汇川街",
+  "涌金大道",
+  "白沙路",
+  "竹韵路",
+  "紫金街",
+  "观澜路",
+  "通汇路",
+  "金沙大道",
+  "银杏街",
+  "锦绣街",
+  "长乐街"
+ ]
+}
