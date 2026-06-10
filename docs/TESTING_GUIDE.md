@@ -113,6 +113,24 @@ python scripts/run_eval.py benchmark-audit --workload output/workloads/<id>/work
 - 检查 workload 结构、case 分布和审计输出
 - 在不跑 assistant 的情况下验证 benchmark workload
 
+### 1.9 生成离线世界沙盒数据
+
+```bash
+python scripts/run_eval.py world-build --city all --seed 42 --sample
+```
+
+用途：
+
+- 重新生成所有 14 个城市的合成路网 + POI（写入 `data/world/<slug>/`）
+- 单城重生成：`--city 杭州` 或 `--city hangzhou`
+- 覆盖现有数据：加 `--force`
+- 打印 30 个 POI + 10 个道路样本：加 `--sample`
+
+注意：
+
+- 世界数据已经冻结进 git，**只在改了生成器代码或词库时才需要重生成**。
+- 重生成会改变 content hash → 影响所有引用合成地址的 workload；改完务必跑 `benchmark-build` 重新固化 workload。
+
 ---
 
 ## 2. 常用 `pytest` 套件
@@ -204,6 +222,17 @@ pytest -q tests/generateScript/test_memory_update_pipeline.py
 - answer capture
 - memory update
 - pipeline 时序
+
+### 2.8 离线世界沙盒
+
+```bash
+pytest -q tests/world/ tests/core/test_sandbox_map.py
+```
+
+覆盖：
+
+- 世界生成器：确定性（同 seed 双跑 hash 一致）、路网连通性、POI 类型覆盖、名称唯一、anchor manifest 有效
+- 沙盒地图客户端：四类查询语义、polyline 采样、跨城路由（合成高速段）、`build_stage_locations_from_route` 兼容、确定性
 
 ---
 

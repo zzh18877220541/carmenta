@@ -129,6 +129,14 @@ def start_navigation(
                 origin = f"{current_loc.coordinates[0]},{current_loc.coordinates[1]}"
 
         user_city = get_user_city() or ""
+        # 兜底：user_city 未注入或仅为 sentinel 标签时，从车辆当前坐标反推所在城
+        # （防止跨城同品牌分店误命中，如「星澜健身」在 14 个城市都有分店）
+        if user_city in ("", "未知", "Unknown") and origin_coords:
+            from miletalk.core.sandbox_map import get_sandbox_map_client
+            inferred = get_sandbox_map_client()._index_for_point(origin_coords)
+            if inferred is not None:
+                user_city = inferred.city_name
+
         pois = client.search_poi(keywords=destination, city=user_city, offset=5)
         if not pois:
             return json.dumps({

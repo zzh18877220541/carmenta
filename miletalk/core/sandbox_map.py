@@ -1,8 +1,7 @@
 """离线沙盒地图客户端 - 基于合成世界数据的本地地图服务
 
-与 AMapClient 暴露相同的方法面（4 查询 + 1 路由），返回相同的
-POIResult / RouteResult 契约类型，可经 miletalk.core.map_provider
-工厂直接替换高德客户端，全程零网络。
+暴露 4 查询 + 1 路由的方法面，返回 POIResult / RouteResult 契约类型，
+全程零网络，通过 miletalk.core.map_provider 工厂获取。
 
 能力对应：
 - search_poi          关键字搜索（名称/地址/别名倒排 + 字符 bigram 模糊兜底）
@@ -56,7 +55,7 @@ AMAP_CODE_TO_CATEGORY = {
     "011100": "charging_station",
 }
 
-# 与 AMapClient.POI_TYPES 同键，便于 search_poi_by_type 行为对齐
+# search_poi_by_type 接受的类型键集合
 POI_TYPE_KEYS = {
     "residential", "office", "gym", "supermarket", "restaurant", "hospital",
     "school", "mall", "cinema", "park", "bank", "cafe", "car_dealer",
@@ -253,9 +252,9 @@ class _CityIndex:
 
 
 class SandboxMapClient:
-    """离线沙盒地图客户端（方法面与 AMapClient 对齐）"""
+    """离线沙盒地图客户端"""
 
-    # 与 AMapClient.POI_TYPES 保持同键（值在沙盒中即 category 本身）
+    # 公开的 POI 类型键（值在沙盒中即 category 本身）
     POI_TYPES = {k: k for k in POI_TYPE_KEYS}
 
     def __init__(self, world_root: Optional[Path] = None):
@@ -384,7 +383,7 @@ class SandboxMapClient:
         )
 
     # ------------------------------------------------------------
-    # 公开方法（与 AMapClient 对齐）
+    # 公开方法
     # ------------------------------------------------------------
 
     def search_poi(
@@ -399,7 +398,7 @@ class SandboxMapClient:
         city_limit: bool = False,
         show_fields: str = "business",
     ) -> List[POIResult]:
-        """POI 关键字搜索（行为对齐 AMapClient.search_poi）"""
+        """POI 关键字搜索"""
         effective_region = region or city
         cats = self._categories_from_types(types)
         if not keywords and cats is None:
@@ -426,7 +425,7 @@ class SandboxMapClient:
         keywords: str = "",
         limit: int = 20,
     ) -> List[POIResult]:
-        """按类型搜索 POI（行为对齐 AMapClient.search_poi_by_type）"""
+        """按类型搜索 POI"""
         category = poi_type if poi_type in POI_TYPE_KEYS else ""
         if not category and poi_type:
             for key in POI_TYPE_KEYS:
@@ -453,7 +452,7 @@ class SandboxMapClient:
         sortrule: str = "distance",
         show_fields: str = "business",
     ) -> List[POIResult]:
-        """周边搜索（行为对齐 AMapClient.search_poi_around）"""
+        """周边搜索"""
         try:
             lng, lat = (float(x) for x in location.split(","))
         except (ValueError, AttributeError):
@@ -485,7 +484,7 @@ class SandboxMapClient:
         ]
 
     def geocode(self, address: str, city: str = "") -> Optional[Tuple[float, float]]:
-        """地理编码（行为对齐 AMapClient.geocode：取第一条搜索结果的坐标）"""
+        """地理编码（取第一条搜索结果的坐标）"""
         pois = self.search_poi(keywords=address, city=city, offset=1)
         if pois and pois[0].location:
             return pois[0].location
@@ -498,7 +497,7 @@ class SandboxMapClient:
         strategy: int = 32,
         waypoints: Optional[List[str]] = None,
     ) -> Optional[RouteResult]:
-        """驾车路径规划（行为对齐 AMapClient.plan_driving_route）
+        """驾车路径规划
 
         说明：沙盒路网只有一套权重，strategy 参数仅保留签名兼容。
         """

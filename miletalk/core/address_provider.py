@@ -1,7 +1,7 @@
 """
 地址提供者模块 - 提供真实、多样化的地址数据
 
-通过 map_provider 工厂获取 POI 数据（默认离线世界沙盒，可切高德 API）。
+通过 map_provider 工厂获取 POI 数据（基于离线世界沙盒）。
 
 使用方式：
     from miletalk.core.address_provider import get_address_provider
@@ -139,17 +139,17 @@ class AddressProviderInterface(ABC):
 
 
 # ============================================================
-# 地图地址提供者
+# 沙盒地址提供者
 # ============================================================
 
-class AMapAddressProvider(AddressProviderInterface):
+class SandboxAddressProvider(AddressProviderInterface):
     """
-    地图地址提供者
+    沙盒地址提供者
     
-    通过 map_provider 工厂搜索 POI（默认离线世界沙盒）。
+    通过 map_provider 工厂搜索 POI（基于 data/world/ 离线沙盒）。
     
     使用方式：
-        provider = AMapAddressProvider()
+        provider = SandboxAddressProvider()
         
         # 获取住宅地址
         home = provider.get_residential_address("杭州")
@@ -299,19 +299,19 @@ class AMapAddressProvider(AddressProviderInterface):
 # 全局实例
 # ============================================================
 
-_address_provider: Optional[AMapAddressProvider] = None
+_address_provider: Optional[SandboxAddressProvider] = None
 
 
-def get_address_provider() -> AMapAddressProvider:
+def get_address_provider() -> SandboxAddressProvider:
     """
     获取地址提供者单例
     
     Returns:
-        AMapAddressProvider 实例（后端由 MILETALK_MAP_PROVIDER 决定，默认离线沙盒）
+        SandboxAddressProvider 实例（基于离线世界沙盒）
     """
     global _address_provider
     if _address_provider is None:
-        _address_provider = AMapAddressProvider()
+        _address_provider = SandboxAddressProvider()
     return _address_provider
 
 

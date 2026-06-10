@@ -10,7 +10,7 @@
 
 import pytest
 
-from miletalk.core.map_provider import get_map_provider, is_map_available, get_provider_name
+from miletalk.core.map_provider import get_map_provider, is_map_available
 from miletalk.core.navigation_state import build_stage_locations_from_route
 from miletalk.core.sandbox_map import SandboxMapClient
 from miletalk.world.schema import World
@@ -31,9 +31,8 @@ def hz_world() -> World:
 # 工厂
 # ------------------------------------------------------------
 
-def test_factory_defaults_to_sandbox(monkeypatch):
-    monkeypatch.delenv("MILETALK_MAP_PROVIDER", raising=False)
-    assert get_provider_name() == "sandbox"
+def test_factory_returns_sandbox_client():
+    """Phase 6 起仅保留沙盒后端，工厂始终返回 SandboxMapClient"""
     provider = get_map_provider()
     assert isinstance(provider, SandboxMapClient)
     assert is_map_available() is True   # hangzhou 世界已冻结在仓库中

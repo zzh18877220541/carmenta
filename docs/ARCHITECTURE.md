@@ -30,6 +30,7 @@ MileTalk 当前是一个**冻结 workload 驱动**的评测框架。
 | Presentation | `miletalk/presentation/` | CLI 输出、HTML 报告、run/workload 产物写盘 |
 | Configs | `miletalk/configs/` | 路径、profile、环境变量、语言和助手配置 |
 | Prompts | `prompts/` | 各 agent 的双语 markdown 提示词 |
+| World | `miletalk/world/` | 离线世界沙盒生成器与静态地图数据（合成路网 + POI） |
 
 ---
 
@@ -256,7 +257,70 @@ Reviewer 输出的是：
 
 ---
 
-## 7. Prompt、Stage 前缀与数据流
+## 7. 离线世界沙盒（地图后端）
+
+所有地点 / 路线相关查询走**完全离线、合成的虚拟城市**，全程零网络，避免实时 API 的数据污染与不可复现问题。
+
+### 7.1 入口与契约
+
+- 工厂：`miletalk/core/map_provider.get_map_provider()` → 始终返回 `SandboxMapClient`
+- 客户端：`miletalk/core/sandbox_map.SandboxMapClient`，方法面 = `search_poi` / `search_poi_by_type` / `search_poi_around` / `geocode` / `plan_driving_route`
+- 返回类型：`miletalk/core/map_types.POIResult` / `RouteResult`
+- 业务代码**只**通过工厂获取地图客户端，禁止直接实例化
+
+### 7.2 数据资产
+
+| 路径 | 内容 |
+| --- | --- |
+| `data/world/<city_slug>/world_meta.json` | seed、版本号、content hash、bbox、计数 |
+| `data/world/<city_slug>/roads.json` | 路网节点 + 边（含确定性道路名 / 等级 / 限速） |
+| `data/world/<city_slug>/pois.json` | POI 列表（含 category / 别名 / 评分 / 电话） |
+| `data/world/<city_slug>/anchors.json` | 可混淆 POI 对清单（same_brand / similar_name） |
+| `data/world/lexicons/zh_lexicon.yaml` | 中文命名词库（属于世界版本的一部分） |
+
+注册城市分两档：
+
+- **main**（6 城）：杭州 / 上海 / 北京 / 深圳 / 广州 / 成都 —— 评测主城，POI ≈ 548 个
+- **hometown**（8 城）：南京 / 大连 / 汕头 / 西安 / 宜昌 / 洛阳 / 扬州 / 宜宾 —— 回老家终点城，POI ≈ 222 个
+
+### 7.3 生成器
+
+- 入口：`miletalk/world/generator.generate_world(city, world_seed, semantic_seed, scale)`
+- 两段式：
+    1. **geometry**：扰动网格路网（主干道 / 次干道分级，确定性道路名）
+    2. **semantic**：分区模型（business / residential / mixed / suburban）按权重放置 POI，词库组合命名（零 LLM），构造 anchor manifest
+- 确定性：`world_seed`（路网） + `semantic_seed`（POI/命名） + 词库共同决定 content hash，同输入字节级一致
+- CLI：`python scripts/run_eval.py world-build --city <name|all> --seed N [--sample]`
+
+### 7.4 路由
+
+- 单城内：Dijkstra（时间权重）+ POI 到路网的垂直接入段（30 km/h），polyline 含真实边序列坐标 + 起终点投影
+- 跨城（回老家场景）：本地段 + 合成高速段 + 本地段；高速段命名为 `<起点城><终点城>高速`，速度 100 km/h，绕行系数 1.25
+- ETA 在城市内乘 `URBAN_FACTOR=1.3`，高速段不乘
+
+### 7.5 导航位置状态
+
+`miletalk/core/navigation_state.py` 维护模块级状态（纯内存，无网络依赖）：
+
+- `set_stage_locations` / `advance_stage` / `get_current_location` / `reset_navigation_state` …
+- `build_stage_locations_from_route(route, stage_count)` 把 polyline 采样为各 stage 的 Location
+
+调用方：`session_runner`、`orchestrator`（注入 AssistantContext.current_location）、`tools_navigation.start_navigation`、`navigation_runtime._fill_navigation_waypoints`。
+
+### 7.6 已删除的旧路径
+
+Phase 6 已删除：
+
+- `miletalk/core/amap_client.py`（高德 HTTP 客户端，原 1271 行）
+- `MILETALK_MAP_PROVIDER=amap` 分支与 `AMAP_API_KEY` 代码引用
+- 评测运行期硬编码的杭州 fallback 坐标 `(120.153576, 30.287459)`（改为按推断城动态取 `CITY_REGISTRY[city].center`）
+- `AMapAddressProvider` 类（改名为 `SandboxAddressProvider`）
+
+如果未来重新接入实时 API，应实现 `MapProvider` 协议并在 `get_map_provider` 中按环境变量切换，而不是恢复旧的 amap_client。
+
+---
+
+## 8. Prompt、Stage 前缀与数据流
 
 提示词目录通过 `get_prompts_dir("AgentName")` 按语言路由到：
 
@@ -284,7 +348,7 @@ Stage 前缀不仅影响 prompt 语义，也影响 answer capture 和 trigger �
 
 ---
 
-## 8. 关键入口文件
+## 9. 关键入口文件
 
 | 主题 | 先看这里 |
 | --- | --- |
@@ -302,7 +366,7 @@ Stage 前缀不仅影响 prompt 语义，也影响 answer capture 和 trigger �
 
 ---
 
-## 9. 最容易写错的地方
+## 10. 最容易写错的地方
 
 - 把 `eval` 写成“在线随机生成脚本”的流程。当前不是。
 - 把 `reviews.json` 的 session 统计当成正式 benchmark 总分。正式总分看 `scoring_report.json`。

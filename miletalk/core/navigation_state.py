@@ -4,9 +4,6 @@
 - session 开始时 reset + 设置起点
 - 首次导航后填充全部途径点（与 script.stages 一一对应）
 - Director 推进阶段时 advance_stage() 移动当前位置
-
-历史上这组函数定义在 miletalk.core.amap_client 中，
-为了与高德客户端解耦迁移至此；amap_client 保留 re-export。
 """
 
 from __future__ import annotations

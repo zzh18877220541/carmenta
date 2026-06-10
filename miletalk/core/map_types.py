@@ -1,10 +1,7 @@
-"""地图数据类型 - 与具体地图后端（高德 / 离线沙盒）解耦的公共返回结构
+"""地图数据类型 - 离线沙盒地图客户端的返回结构
 
 POIResult / RouteResult 是全框架消费的契约类型；
 TrafficResult / TrafficRoadInfo 目前仅路况链路使用。
-
-历史上这些类型定义在 miletalk.core.amap_client 中，
-为了让离线沙盒不依赖高德客户端而迁移至此；amap_client 保留 re-export。
 """
 
 from __future__ import annotations
@@ -15,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 @dataclass
 class POIResult:
-    """POI 搜索结果（兼容 v5 API）"""
+    """POI 搜索结果"""
     name: str               # 地点名称
     address: str            # 完整地址
     city: str               # 城市
@@ -23,7 +20,6 @@ class POIResult:
     type_name: str          # 类型名称
     location: Optional[Tuple[float, float]] = None  # 经纬度 (lng, lat)
     tel: Optional[str] = None  # 电话
-    # v5 API 新增字段
     poi_id: Optional[str] = None        # POI 唯一标识
     typecode: Optional[str] = None      # POI 分类编码
     distance: Optional[int] = None      # 距离（周边搜索时返回，单位：米）

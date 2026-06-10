@@ -244,6 +244,27 @@ fallback 仍使用既有配置：
 
 如果你在文档里写路径或产物位置，应该先以这里为准。
 
+### 4.7 离线世界沙盒（地图数据）
+
+地图查询走完全离线的合成虚拟城市，零网络、可复现。
+
+数据资产（属于仓库，进 git）：
+
+```text
+data/world/
+├── lexicons/zh_lexicon.yaml        # 中文命名词库（属于世界版本的一部分）
+├── hangzhou/ shanghai/ beijing/ ...  # 6 个评测主城（POI ≈ 548 个/城）
+└── nanjing/ dalian/ shantou/ ...     # 8 个老家城（POI ≈ 222 个/城）
+```
+
+每个城市目录有 4 个文件：`world_meta.json`（seed/hash/bbox）、`roads.json`（路网）、`pois.json`（POI 列表）、`anchors.json`（可混淆 POI 对清单）。
+
+**重要**：
+- 业务代码只能通过 `miletalk/core/map_provider.get_map_provider()` 获取地图客户端，禁止直接实例化。
+- 没有"高德 API key"这类外部依赖。`AMAP_API_KEY` 在 Phase 6 已从代码中彻底移除。
+- 世界数据的 content hash 由 `world_seed + semantic_seed + 生成器版本 + 词库`决定；修改任一会改变 hash。
+- 重新生成世界（覆盖现有）：`python scripts/run_eval.py world-build --city all --seed 42 --force`
+
 ---
 
 ## 5. Assistant 运行时隔离

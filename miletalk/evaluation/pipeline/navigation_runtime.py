@@ -13,6 +13,17 @@ from miletalk.core.navigation_state import (
 from miletalk.evaluation.pipeline.helpers import _pipeline_log
 
 
+def _city_center_fallback(city: Optional[str]) -> Tuple[float, float]:
+    """地图查询失败时的兜底坐标 = 该城市世界中心点（沙盒注册表）
+
+    未识别城市退回杭州中心。
+    """
+    from miletalk.world.schema import CITY_REGISTRY
+    if city and city in CITY_REGISTRY:
+        return CITY_REGISTRY[city].center
+    return CITY_REGISTRY["杭州"].center
+
+
 class NavigationRuntimeMixin:
     """导航运行时：起点选择、途径点填充"""
 
@@ -82,34 +93,35 @@ class NavigationRuntimeMixin:
             try:
                 from miletalk.core.map_provider import get_map_provider
                 client = get_map_provider()
-                coords = client.geocode(address, city=self._session_city)
+                lookup_city = user_profile.hometown_city if origin_type == "hometown" else self._session_city
+                coords = client.geocode(address, city=lookup_city)
                 if coords:
                     return coords, name
             except Exception as e:
                 _pipeline_log(f"地理编码失败: {e}", "warning")
         
-        return (120.153576, 30.287459), name
+        return _city_center_fallback(self._session_city), name
     
     def _get_nearby_4s_origin(
         self,
         user_profile: Optional[UserProfile]
     ) -> Tuple[Optional[Tuple[float, float]], str]:
         """在用户家附近搜索 4S 店作为起点。"""
+        city = self._infer_city_from_profile(user_profile)
         if not is_map_available():
             _pipeline_log("地图服务不可用，无法搜索附近 4S 店", "warning")
-            return (120.153576, 30.287459), "4S店"
+            return _city_center_fallback(city), "4S店"
         
         try:
             from miletalk.core.map_provider import get_map_provider
             import random
             
             client = get_map_provider()
-            city = self._infer_city_from_profile(user_profile)
             
             home_coords = None
             if user_profile and user_profile.home_address:
                 try:
-                    home_coords = client.geocode(user_profile.home_address)
+                    home_coords = client.geocode(user_profile.home_address, city=city)
                 except Exception:
                     pass
             
@@ -137,23 +149,23 @@ class NavigationRuntimeMixin:
         except Exception as e:
             _pipeline_log(f"搜索附近 4S 店失败: {e}", "warning")
         
-        return (120.153576, 30.287459), "4S店"
+        return _city_center_fallback(city), "4S店"
     
     def _get_random_origin(
         self, 
         user_profile: Optional[UserProfile]
     ) -> Tuple[Optional[Tuple[float, float]], str]:
         """通过地图服务随机获取市内地址作为起点"""
+        city = self._infer_city_from_profile(user_profile)
         if not is_map_available():
             _pipeline_log("地图服务不可用，使用默认起点", "warning")
-            return (120.153576, 30.287459), "当前位置"
+            return _city_center_fallback(city), "当前位置"
         
         try:
             from miletalk.core.map_provider import get_map_provider
             import random
             
             client = get_map_provider()
-            city = self._infer_city_from_profile(user_profile)
             
             poi_types = ["mall", "cafe", "restaurant", "park", "cinema", "supermarket"]
             poi_type = random.choice(poi_types)
@@ -173,7 +185,7 @@ class NavigationRuntimeMixin:
         except Exception as e:
             _pipeline_log(f"随机获取起点失败: {e}", "warning")
         
-        return (120.153576, 30.287459), "当前位置"
+        return _city_center_fallback(city), "当前位置"
 
     def _fill_navigation_waypoints(
         self,
