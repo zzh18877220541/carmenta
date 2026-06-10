@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "星澜健身(永宁店)",
+    "星澜健身(春晖店)",
+    "星澜健身(临平店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00001",
+    "poi_hangzhou_00002",
+    "poi_hangzhou_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "力沃健身(楠溪店)",
+    "力沃健身(漪兰店)",
+    "力沃健身(临平店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00004",
+    "poi_hangzhou_00005",
+    "poi_hangzhou_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "慢屿咖啡(三潭店)",
+    "慢屿咖啡(文澜店)",
+    "慢屿咖啡(金沙店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00007",
+    "poi_hangzhou_00008",
+    "poi_hangzhou_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "沸点咖啡(文澜店)",
+    "沸点咖啡(白沙店)",
+    "沸点咖啡(启明店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00010",
+    "poi_hangzhou_00011",
+    "poi_hangzhou_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "屿见咖啡(汇川店)",
+    "屿见咖啡(三潭店)",
+    "屿见咖啡(青云店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00013",
+    "poi_hangzhou_00014",
+    "poi_hangzhou_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "惠民优选(长乐店)",
+    "惠民优选(启明店)",
+    "惠民优选(永宁店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00016",
+    "poi_hangzhou_00017",
+    "poi_hangzhou_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "邻里生活(漪兰店)",
+    "邻里生活(汇川店)",
+    "邻里生活(青云店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00019",
+    "poi_hangzhou_00020",
+    "poi_hangzhou_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "谷仓超市(竹韵店)",
+    "谷仓超市(万松店)",
+    "谷仓超市(汇川店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00022",
+    "poi_hangzhou_00023",
+    "poi_hangzhou_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "安和药房(青云店)",
+    "安和药房(永宁店)",
+    "安和药房(启明店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00025",
+    "poi_hangzhou_00026",
+    "poi_hangzhou_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "百草堂药房(启明店)",
+    "百草堂药房(嘉禾店)",
+    "百草堂药房(凤鸣店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00028",
+    "poi_hangzhou_00029",
+    "poi_hangzhou_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "蜀九香火锅(临平店)",
+    "蜀九香火锅(德胜店)",
+    "蜀九香火锅(金沙店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00031",
+    "poi_hangzhou_00032",
+    "poi_hangzhou_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "外婆家常菜(永宁店)",
+    "外婆家常菜(梧桐店)",
+    "外婆家常菜(竹韵店)"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00034",
+    "poi_hangzhou_00035",
+    "poi_hangzhou_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "烟柳曲水园",
+    "烟柳紫薇轩"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00037",
+    "poi_hangzhou_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "拾光锦麟名邸",
+    "拾光梅坞庭"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00039",
+    "poi_hangzhou_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "栖云鹭洲苑",
+    "栖云锦麟轩"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00041",
+    "poi_hangzhou_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "晨曦朗润园",
+    "晨曦星汉小区"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00043",
+    "poi_hangzhou_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "渔歌紫薇城",
+    "渔歌朗润轩"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00045",
+    "poi_hangzhou_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "芦雪澜湾园",
+    "芦雪翠微公馆"
+   ],
+   "poi_ids": [
+    "poi_hangzhou_00047",
+    "poi_hangzhou_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "万松街",
+  "三潭路",
+  "临平路",
+  "仁和路",
+  "凤鸣路",
+  "双桥大道",
+  "启明街",
+  "嘉禾大街",
+  "国祺街",
+  "德胜路",
+  "文澜大道",
+  "春晖路",
+  "枫林街",
+  "梧桐街",
+  "楠溪路",
+  "永宁路",
+  "汇川大街",
+  "漪兰街",
+  "白沙大街",
+  "竹韵路",
+  "紫金路",
+  "金沙大道",
+  "长乐街",
+  "青云大街"
+ ]
+}

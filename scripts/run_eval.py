@@ -764,6 +764,57 @@ def _run_benchmark_audit_on_file(workload_path, output_dir=None):
 
 
 # ============================================================
+# Subcommand: world-build
+# ============================================================
+
+def cmd_world_build(args):
+    """生成离线世界沙盒数据（合成虚拟城市：路网 + POI + anchor manifest）。"""
+    from miletalk.world import generate_world, resolve_city
+    from miletalk.world.generator import world_dir_for
+
+    info = resolve_city(args.city)
+    world_dir = world_dir_for(args.city)
+    if world_dir.exists() and any(world_dir.iterdir()) and not args.force:
+        print(f"错误: {world_dir} 已存在，使用 --force 覆盖")
+        sys.exit(1)
+
+    console.print(Panel(
+        f"city: {info.name_zh} ({info.slug})\n"
+        f"world_seed: {args.seed}  semantic_seed: {args.semantic_seed or args.seed + 1}\n"
+        f"scale: {args.scale}\n输出: {world_dir}",
+        title="[bold]world-build[/]", subtitle="离线世界沙盒生成", border_style="blue",
+    ))
+
+    world = generate_world(
+        info.name_zh,
+        world_seed=args.seed,
+        semantic_seed=args.semantic_seed,
+        scale=args.scale,
+    )
+    world.save(world_dir)
+
+    meta = world.meta
+    print(f"\n[world-build] 完成: {info.name_zh}")
+    print(f"  路网: {meta.counts['nodes']} 节点 / {meta.counts['edges']} 边")
+    print(f"  POI: {meta.counts['pois']} 个 / anchor: {meta.counts['anchors']} 组")
+    print(f"  content_hash: {meta.content_hash[:16]}...")
+    print(f"  目录: {world_dir}")
+
+    if args.sample:
+        rng_pois = world.pois[:: max(1, len(world.pois) // 30)][:30]
+        road_names = sorted({e.name for e in world.edges})[:10]
+        print("\n  道路样本:")
+        for name in road_names:
+            print(f"    {name}")
+        print("\n  POI 样本:")
+        for poi in rng_pois:
+            print(f"    [{poi.type_name}] {poi.name} —— {poi.address}")
+        print("\n  可混淆 anchor 样本:")
+        for anchor in world.anchors[:6]:
+            print(f"    [{anchor.kind}] {' / '.join(anchor.names)}")
+
+
+# ============================================================
 # Main parser
 # ============================================================
 
@@ -846,6 +897,20 @@ def main():
     p_bm_audit.add_argument("-o", "--output", type=str, default=None,
                             help="auditor report 输出目录（默认与 workload 同目录）")
 
+    # ---- world build ----
+    p_world = subparsers.add_parser(
+        "world-build",
+        help="[World] 生成离线世界沙盒数据（合成路网 + POI），写入 data/world/<city>/",
+    )
+    p_world.add_argument("--city", type=str, required=True,
+                         help="城市（中文名或 slug，如 杭州 / hangzhou）")
+    p_world.add_argument("--seed", type=int, default=42, help="world seed（默认 42）")
+    p_world.add_argument("--semantic-seed", type=int, default=None,
+                         help="semantic seed（默认 seed+1）")
+    p_world.add_argument("--scale", type=float, default=1.0, help="POI 数量缩放（默认 1.0）")
+    p_world.add_argument("--force", action="store_true", help="覆盖已存在的世界数据")
+    p_world.add_argument("--sample", action="store_true", help="打印道路/POI/anchor 样本")
+
     args = parser.parse_args()
 
     dispatch = {
@@ -857,6 +922,7 @@ def main():
         "benchmark-build": cmd_benchmark_build,
         "benchmark-replay": cmd_benchmark_replay,
         "benchmark-audit": cmd_benchmark_audit,
+        "world-build": cmd_world_build,
     }
 
     handler = dispatch.get(args.command)

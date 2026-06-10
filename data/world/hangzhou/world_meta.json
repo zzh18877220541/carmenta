@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  120.116505,
+  30.239406,
+  120.193478,
+  30.308592
+ ],
+ "center": [
+  120.155,
+  30.274
+ ],
+ "city_name": "杭州",
+ "city_slug": "hangzhou",
+ "content_hash": "c512de65eecce39ada6c2a00cda206aef8bfeeeb703d39a5a3cab1ea096bda4d",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 548
+ },
+ "generator_version": "1.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}
