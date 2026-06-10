@@ -203,7 +203,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         end_time = getattr(schedule, "end_time", None)
 
         current_location_dict = None
-        from miletalk.core.amap_client import get_current_location as _get_sim_loc
+        from miletalk.core.navigation_state import get_current_location as _get_sim_loc
         _sim_loc = _get_sim_loc()
         if _sim_loc and hasattr(_sim_loc, "coordinates") and _sim_loc.coordinates:
             current_location_dict = {

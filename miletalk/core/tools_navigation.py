@@ -80,8 +80,8 @@ def start_navigation(
         if err:
             return err
 
-    from miletalk.core.amap_client import (
-        get_amap_client,
+    from miletalk.core.map_provider import get_map_provider
+    from miletalk.core.navigation_state import (
         get_current_location as get_simulated_location,
         is_navigation_initialized,
     )
@@ -95,7 +95,7 @@ def start_navigation(
     }
 
     try:
-        client = get_amap_client()
+        client = get_map_provider()
 
         origin = None
         if is_navigation_initialized():
@@ -218,9 +218,9 @@ def search_poi(keywords: str, city: str, limit: int = 5) -> str:
     if err:
         return err
 
-    from miletalk.core.amap_client import get_amap_client, is_amap_available
+    from miletalk.core.map_provider import get_map_provider, is_map_available
 
-    if not is_amap_available():
+    if not is_map_available():
         return json.dumps({
             "success": True,
             "results": [],
@@ -228,7 +228,7 @@ def search_poi(keywords: str, city: str, limit: int = 5) -> str:
         }, ensure_ascii=False)
 
     try:
-        client = get_amap_client()
+        client = get_map_provider()
         pois = client.search_poi(
             keywords=keywords,
             city=city or "",
@@ -325,9 +325,9 @@ def search_poi_around(
             suggestion="请使用 distance 或 weight",
         )
 
-    from miletalk.core.amap_client import get_amap_client, is_amap_available
+    from miletalk.core.map_provider import get_map_provider, is_map_available
 
-    if not is_amap_available():
+    if not is_map_available():
         return json.dumps({
             "success": True,
             "results": [],
@@ -335,7 +335,7 @@ def search_poi_around(
         }, ensure_ascii=False)
 
     try:
-        client = get_amap_client()
+        client = get_map_provider()
         pois = client.search_poi_around(
             location=location,
             radius=radius,
@@ -554,7 +554,7 @@ def get_current_location() -> str:
     Returns:
         当前位置信息（JSON格式），包含地址、经纬度等
     """
-    from miletalk.core.amap_client import (
+    from miletalk.core.navigation_state import (
         get_current_location as get_simulated_location,
         is_navigation_initialized,
     )

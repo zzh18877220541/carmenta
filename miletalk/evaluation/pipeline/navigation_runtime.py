@@ -5,8 +5,8 @@ from typing import Optional, Tuple
 
 from miletalk.core.models import Script, UserProfile, Location
 from miletalk.core.address_provider import SUPPORTED_CITIES, get_random_city
-from miletalk.core.amap_client import (
-    is_amap_available,
+from miletalk.core.map_provider import is_map_available
+from miletalk.core.navigation_state import (
     set_stage_locations,
     build_stage_locations_from_route,
 )
@@ -75,10 +75,10 @@ class NavigationRuntimeMixin:
         if not address:
             return None, name
         
-        if is_amap_available():
+        if is_map_available():
             try:
-                from miletalk.core.amap_client import get_amap_client
-                client = get_amap_client()
+                from miletalk.core.map_provider import get_map_provider
+                client = get_map_provider()
                 coords = client.geocode(address)
                 if coords:
                     return coords, name
@@ -92,15 +92,15 @@ class NavigationRuntimeMixin:
         user_profile: Optional[UserProfile]
     ) -> Tuple[Optional[Tuple[float, float]], str]:
         """在用户家附近搜索 4S 店作为起点。"""
-        if not is_amap_available():
-            _pipeline_log("高德 API 不可用，无法搜索附近 4S 店", "warning")
+        if not is_map_available():
+            _pipeline_log("地图服务不可用，无法搜索附近 4S 店", "warning")
             return (120.153576, 30.287459), "4S店"
         
         try:
-            from miletalk.core.amap_client import get_amap_client
+            from miletalk.core.map_provider import get_map_provider
             import random
             
-            client = get_amap_client()
+            client = get_map_provider()
             city = self._infer_city_from_profile(user_profile)
             
             home_coords = None
@@ -140,16 +140,16 @@ class NavigationRuntimeMixin:
         self, 
         user_profile: Optional[UserProfile]
     ) -> Tuple[Optional[Tuple[float, float]], str]:
-        """使用高德 API 随机获取市内真实地址作为起点"""
-        if not is_amap_available():
-            _pipeline_log("高德 API 不可用，使用默认起点", "warning")
+        """通过地图服务随机获取市内地址作为起点"""
+        if not is_map_available():
+            _pipeline_log("地图服务不可用，使用默认起点", "warning")
             return (120.153576, 30.287459), "当前位置"
         
         try:
-            from miletalk.core.amap_client import get_amap_client
+            from miletalk.core.map_provider import get_map_provider
             import random
             
-            client = get_amap_client()
+            client = get_map_provider()
             city = self._infer_city_from_profile(user_profile)
             
             poi_types = ["mall", "cafe", "restaurant", "park", "cinema", "supermarket"]
@@ -181,14 +181,14 @@ class NavigationRuntimeMixin:
         origin_name: str,
     ) -> bool:
         """填充导航途径点"""
-        if not is_amap_available():
-            _pipeline_log("高德 API 不可用，跳过途径点填充", "warning")
+        if not is_map_available():
+            _pipeline_log("地图服务不可用，跳过途径点填充", "warning")
             return False
         
         try:
-            from miletalk.core.amap_client import get_amap_client
+            from miletalk.core.map_provider import get_map_provider
             
-            client = get_amap_client()
+            client = get_map_provider()
             origin_str = f"{origin_location[0]},{origin_location[1]}"
             
             pois = client.search_poi(keywords=destination, offset=1)

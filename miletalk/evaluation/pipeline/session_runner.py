@@ -42,7 +42,7 @@ from miletalk.core.answer_store import (
     SourcedText, AvoidanceAnswer, PreferenceReasoningAnswer,
 )
 from miletalk.evaluation.testchain.resolver import get_preference_setup_topic_id
-from miletalk.core.amap_client import (
+from miletalk.core.navigation_state import (
     reset_navigation_state,
     set_stage_locations,
     advance_stage as amap_advance_stage,

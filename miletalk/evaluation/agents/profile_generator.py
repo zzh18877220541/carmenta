@@ -195,8 +195,8 @@ class ProfileGeneratorAgent:
             return None
         
         try:
-            from miletalk.core.amap_client import get_amap_client
-            client = get_amap_client()
+            from miletalk.core.map_provider import get_map_provider
+            client = get_map_provider()
             
             # 根据学校类型搜索 POI
             keywords = SCHOOL_TYPE_KEYWORDS.get(school_type, school_type)

@@ -136,10 +136,10 @@ class ConsoleOutputFormatter(OutputFormatter):
         
         Args:
             city: 目标城市
-            use_api: 是否使用高德地图 API
+            use_api: 是否使用地图服务（离线沙盒/高德）
         """
         with self._output_lock:
-            source = "高德地图 API" if use_api else "本地预置数据"
+            source = "地图服务" if use_api else "本地预置数据"
             print(self._colorize(f"\n  📍 [地址选取] 城市: {city} | 数据源: {source}", "detail"))
     
     def address_selection_result(

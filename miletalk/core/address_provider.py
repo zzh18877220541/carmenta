@@ -1,7 +1,7 @@
 """
 地址提供者模块 - 提供真实、多样化的地址数据
 
-使用高德地图 API 获取真实 POI 数据。
+通过 map_provider 工厂获取 POI 数据（默认离线世界沙盒，可切高德 API）。
 
 使用方式：
     from miletalk.core.address_provider import get_address_provider
@@ -19,7 +19,8 @@ from typing import Optional, List, Tuple
 from dataclasses import dataclass
 from abc import ABC, abstractmethod
 
-from miletalk.core.amap_client import get_amap_client, POIResult
+from miletalk.core.map_provider import get_map_provider
+from miletalk.core.map_types import POIResult
 
 
 logger = logging.getLogger(__name__)
@@ -138,14 +139,14 @@ class AddressProviderInterface(ABC):
 
 
 # ============================================================
-# 高德地图地址提供者
+# 地图地址提供者
 # ============================================================
 
 class AMapAddressProvider(AddressProviderInterface):
     """
-    高德地图地址提供者
+    地图地址提供者
     
-    使用高德地图 POI 搜索 API 获取真实地址数据。
+    通过 map_provider 工厂搜索 POI（默认离线世界沙盒）。
     
     使用方式：
         provider = AMapAddressProvider()
@@ -166,8 +167,8 @@ class AMapAddressProvider(AddressProviderInterface):
     """
     
     def __init__(self):
-        """初始化高德地图地址提供者"""
-        self._client = get_amap_client()
+        """初始化地址提供者"""
+        self._client = get_map_provider()
         # 标记 API 是否可用（用于显示数据源）
         self.api_available = self._client is not None
     
@@ -195,7 +196,7 @@ class AMapAddressProvider(AddressProviderInterface):
         """
         获取住宅地址
         
-        从高德地图搜索住宅小区，随机返回一个。
+        从地图服务搜索住宅小区，随机返回一个。
         
         Args:
             city: 城市名称（如 "杭州"、"北京"）
@@ -221,7 +222,7 @@ class AMapAddressProvider(AddressProviderInterface):
         """
         获取办公地址
         
-        从高德地图搜索写字楼，随机返回一个。
+        从地图服务搜索写字楼，随机返回一个。
         
         Args:
             city: 城市名称（如 "杭州"、"上海"）
@@ -306,10 +307,7 @@ def get_address_provider() -> AMapAddressProvider:
     获取地址提供者单例
     
     Returns:
-        AMapAddressProvider 实例
-        
-    Raises:
-        ValueError: 如果 AMAP_API_KEY 环境变量未设置
+        AMapAddressProvider 实例（后端由 MILETALK_MAP_PROVIDER 决定，默认离线沙盒）
     """
     global _address_provider
     if _address_provider is None:

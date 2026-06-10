@@ -145,7 +145,7 @@ def sync_runtime_context(
         set_recent_conversation(recent_conversation or "")
 
         if current_location:
-            from miletalk.core.amap_client import (
+            from miletalk.core.navigation_state import (
                 is_navigation_initialized,
                 set_stage_locations,
             )

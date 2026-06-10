@@ -6,7 +6,7 @@ LocationPlanner Agent - 位置规划智能体
 工作流程：
 1. 调用 LLM 分析场景、时间、用户档案
 2. 获取 origin_type 和 destination_type
-3. 使用高德 API 获取实际坐标
+3. 使用地图服务获取实际坐标
 4. 填充到 Script 的 stages 中
 """
 
@@ -330,12 +330,12 @@ class LocationPlannerAgent:
             经纬度元组 (lng, lat)，失败时返回 None
         """
         try:
-            from miletalk.core.amap_client import get_amap_client, is_amap_available
+            from miletalk.core.map_provider import get_map_provider, is_map_available
             
-            if not is_amap_available():
+            if not is_map_available():
                 return None
             
-            client = get_amap_client()
+            client = get_map_provider()
             coords = client.geocode(address, city=city)
             return coords
             
@@ -346,12 +346,12 @@ class LocationPlannerAgent:
     def _get_nearby_4s_location(self, user_profile: UserProfile) -> Optional[Location]:
         """在用户家附近搜索 4S 店作为起点"""
         try:
-            from miletalk.core.amap_client import get_amap_client, is_amap_available
+            from miletalk.core.map_provider import get_map_provider, is_map_available
             
-            if not is_amap_available():
+            if not is_map_available():
                 return None
             
-            client = get_amap_client()
+            client = get_map_provider()
             city = user_profile.city or "杭州"
             
             # 优先：基于用户家的坐标做周边搜索
@@ -393,12 +393,12 @@ class LocationPlannerAgent:
     def _get_random_location(self, city: str) -> Optional[Location]:
         """获取随机位置"""
         try:
-            from miletalk.core.amap_client import get_amap_client, is_amap_available
+            from miletalk.core.map_provider import get_map_provider, is_map_available
             
-            if not is_amap_available():
+            if not is_map_available():
                 return None
             
-            client = get_amap_client()
+            client = get_map_provider()
             
             poi_types = ["mall", "cafe", "restaurant", "park", "cinema", "supermarket"]
             poi_type = random.choice(poi_types)
@@ -424,14 +424,14 @@ class LocationPlannerAgent:
         query: str,
         user_profile: UserProfile,
     ) -> Optional[Location]:
-        """通过高德 POI 搜索定位任意终点（药店、商场、餐厅等）。"""
+        """通过地图 POI 搜索定位任意终点（药店、商场、餐厅等）。"""
         try:
-            from miletalk.core.amap_client import get_amap_client, is_amap_available
+            from miletalk.core.map_provider import get_map_provider, is_map_available
 
-            if not is_amap_available():
+            if not is_map_available():
                 return None
 
-            client = get_amap_client()
+            client = get_map_provider()
             city = user_profile.city or "杭州"
 
             if user_profile.home_address:
