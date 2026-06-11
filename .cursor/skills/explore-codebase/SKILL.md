@@ -31,7 +31,7 @@ Repo handoff checklist
 - [ ] Inspect the current user request and any open/recent files
 - [ ] Inspect local git state and identify unrelated dirty files
 - [ ] Read `TODO/TODO.md`
-- [ ] Read the latest relevant `docs/agent_updates/` handoff/note for this task
+- [ ] Read the latest relevant `agent_log/updates/` handoff/note for this task
 - [ ] Identify which predecessor handoff or task note this work continues from
 - [ ] Identify the subsystem(s) touched by the task using `docs/AGENT_WORKFLOW.md`
 - [ ] Read the relevant docs and prompts for those subsystems
@@ -48,7 +48,7 @@ Read:
 - the user's latest request
 - any attached, open, or recently viewed files
 - `TODO/TODO.md`
-- the latest relevant `docs/agent_updates/` handoff note(s) when this task is a continuation
+- the latest relevant `agent_log/updates/` handoff note(s) when this task is a continuation
 - local git state and diff summary when relevant
 
 Goal:

@@ -16,8 +16,10 @@
 - 编辑前执行 `./.cursor/skills/explore-codebase/SKILL.md`
 - 文档改动前执行 `./.cursor/skills/update-docs/SKILL.md`
 - 代码改动后执行 `./.cursor/skills/test-changes/SKILL.md`
-- 每次任务先判定为 `调研` 或 `实现`，并按 `docs/AGENT_WORKFLOW.md` 维护 `docs/agent_updates/` 与对应总索引
-- 收尾前执行 `./.cursor/skills/review-diff/SKILL.md`，并把任务摘要写入 `docs/agent_updates/`
+- 每次任务先判定为 `调研` 或 `实现`，并按 `docs/AGENT_WORKFLOW.md` 维护 `agent_log/` 与对应总索引
+- **任何调研（代码库内部调研或外部资料调研）开工前必读 `agent_log/discovery.md`，避免重复调研**
+- **每次调研结束后，把调研正文写入 `agent_log/discovery/YYYY-MM-DD-HHMM-<标题>.md`，并在 `agent_log/discovery.md` 增加一条索引**
+- 收尾前执行 `./.cursor/skills/review-diff/SKILL.md`，并把任务摘要写入 `agent_log/`（实现记录进 `agent_log/updates/`，调研记录进 `agent_log/discovery/`）
 - 完成一个独立功能并完成对应验证后，可以创建本地 `git commit`；推送远端仍需用户明确要求
 - 绝不回滚、覆盖或顺手整理与当前任务无关的本地改动
 
@@ -36,7 +38,8 @@ agent_memory_evaluation/
 ├── prompts/              # `zh/` 与 `en/` 双语提示词
 ├── data/                 # 场景、话题、benchmark、runtime 数据
 ├── tests/                # 回归测试与行为验证
-├── docs/                 # Canonical / guides / archive / agent_updates / task indexes
+├── docs/                 # Canonical / guides / archive / research / task indexes
+├── agent_log/            # 任务记录：discovery/（调研正文）、updates/（实现记录）、discovery.md & changelog.md（总索引）
 ├── .cursor/skills/       # 仓库级 skills
 └── output/               # workload / run 产物
 ```
@@ -60,7 +63,7 @@ agent_memory_evaluation/
 - 配置与运行入口：`docs/CONFIGURATION_GUIDE.md`
 - 测试命令参考：`docs/TESTING_GUIDE.md`
 - 文档修改规则：`./.cursor/skills/update-docs/SKILL.md`
-- 变更总索引：`docs/CHANGELOG.md`
-- 调研总索引：`docs/DISCOVERYLOG.md`
+- 变更总索引：`agent_log/changelog.md`
+- 调研总索引：`agent_log/discovery.md`
 
-*最后更新：2026-05-08*
+*最后更新：2026-05-31*

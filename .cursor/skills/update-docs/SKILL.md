@@ -38,7 +38,7 @@ If the task changes code and docs together, document the **final code behavior**
 | `docs/EVALUATION_SYSTEM.md` | Reviewer 输出、正式 scoring、评测产物 | 与代码不一致的旧口径 |
 | `docs/guides/` | 解释型补充 | 当前规则单源 |
 | `docs/archive/` | 历史材料 | 当前行为规范 |
-| `docs/agent_updates/` | 单次任务记录 | 长期 source of truth |
+| `agent_log/updates/` | 单次任务记录 | 长期 source of truth |
 
 Two hard rules:
 
@@ -51,7 +51,7 @@ Two hard rules:
    - 当前规则或事实变更：改对应 `Canonical`
    - 解释背景或设计意图：改 `docs/guides/`
    - 历史回顾、审计、草案：放 `docs/archive/`
-   - 本次任务记录：写 `docs/agent_updates/`
+   - 本次任务记录：写 `agent_log/updates/`
 
 2. Determine the operation:
    - 文档在对的位置，但事实过时：更新

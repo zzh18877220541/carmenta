@@ -2,8 +2,8 @@
 
 本文档是实现任务和里程碑级变更的总索引。
 
-- 单次实现记录见 `docs/agent_updates/`
-- 调研任务索引见 `docs/DISCOVERYLOG.md`
+- 单次实现记录见 `agent_log/updates/`
+- 调研任务索引见 `agent_log/discovery.md`
 - 月度总结、审计和设计草案见 `docs/archive/`
 
 索引条目格式：
@@ -26,7 +26,7 @@
 最终的成果：新增 session 级 `VehicleState`，车控、座椅、音乐和媒体工具成功校验后写入状态，`get_system_status` 改为读取车辆状态，并补齐虚拟外卖 options API 兼容
 ---
 
-- 任务记录：`docs/agent_updates/2026-05-09-1528-vehicle-state-changelog.md`
+- 任务记录：`agent_log/updates/2026-05-09-1528-vehicle-state-changelog.md`
 - 主要结果：
   - 新增 `miletalk/core/vehicle_state.py`，由 `tools_runtime` 维护 session 级车辆状态
   - `car_control`、`control_seat`、`music_play`、`control_media` 写入状态，校验失败不改状态
@@ -42,7 +42,7 @@
 最终的成果：`miletalk/llm.py` 保持薄 factory，`miletalk/llm_center.py` 支持 `LLM_CENTER_API_KEY` 优先通道，配额错误后持久化禁用状态到次日 00:00，并自动回退到既有 `API_KEY` / `BASE_URL` 配置
 ---
 
-- 任务记录：`docs/agent_updates/2026-05-08-2100-llm-center-quota-fallback-changelog.md`
+- 任务记录：`agent_log/updates/2026-05-08-2100-llm-center-quota-fallback-changelog.md`
 - 主要结果：
   - 新增 `miletalk/llm_center.py` 与 `QuotaAwareChatOpenAI`，保持 `ChatOpenAI` / `bind_tools` 调用方式兼容
   - 新增 LLM Center base URL、模型覆盖和手动禁用环境变量
@@ -60,7 +60,7 @@
 最终的成果：审阅后修复 benchmark truth replay 的两个 blocker，并提交 `6386d56 Stabilize reasoning truth replay`
 ---
 
-- 任务记录：`docs/agent_updates/2026-05-07-1057-reasoning-truth-pack-review-commit.md`
+- 任务记录：`agent_log/updates/2026-05-07-1057-reasoning-truth-pack-review-commit.md`
 - 主要结果：
   - 新增并接入 `data/benchmark/profile_truth_pack.yaml` 与 `data/benchmark/reasoning_taxonomy.yaml`
   - benchmark profile 模式下，allocator 只抽当前 profile 有 canonical truth 的 topic
@@ -75,7 +75,7 @@
 最终的成果：沿用 `docs/agent_updates/`、`docs/CHANGELOG.md` 与新增 `docs/DISCOVERYLOG.md`，明确每次任务先判定 `调研` 或 `实现`，完成独立功能并验证后可创建本地提交
 ---
 
-- 任务记录：`docs/agent_updates/2026-05-07-1118-agent-task-log-indexing-changelog.md`
+- 任务记录：`agent_log/updates/2026-05-07-1118-agent-task-log-indexing-changelog.md`
 - 主要结果：
   - `AGENTS.md` 只保留门禁级要求，不承载长模板
   - `docs/AGENT_WORKFLOW.md` 承载任务分类、记录模板与验证记录规则

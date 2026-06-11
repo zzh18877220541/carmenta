@@ -22,12 +22,13 @@
 
 ## 2. 文档分层
 
-`docs/` 当前分成四层：
+`docs/` 当前分成五层：
 
 1. `Canonical`
 2. `Supplemental`
 3. `Historical`
 4. `Task Updates`
+5. `Research`
 
 含义：
 
@@ -35,6 +36,7 @@
 - `Supplemental`：专题解释、概览、设计解读，不作为运行时或工程规则的最终裁定源。
 - `Historical`：月度总结、审计、设计草案，仅用于回溯背景。
 - `Task Updates`：单次任务的 agent 更新记录，不作为工程规则 source of truth。
+- `Research`：学术调研的长期累积资产（如 benchmark 对比表、相关工作素材库），服务论文 related work；不是工程规则，也不是临时调研过程（临时过程归 `agent_log/discovery/`）。
 
 规则：
 
@@ -59,8 +61,8 @@
 | 测试入口、命令参考、产物排查 | `docs/TESTING_GUIDE.md` |
 | 助手协议与接入要求 | `docs/ASSISTANT_PROTOCOL.md` |
 | 技术债清单 | `docs/PATCHES.md` |
-| 变更历史总索引 | `docs/CHANGELOG.md` |
-| 调研任务总索引 | `docs/DISCOVERYLOG.md` |
+| 变更历史总索引 | `agent_log/changelog.md` |
+| 调研任务总索引 | `agent_log/discovery.md` |
 
 ---
 
@@ -88,9 +90,22 @@
 
 ---
 
+## 5.5 Research 文档
+
+这些文件位于 `docs/research/`，是学术调研的长期累积资产，服务论文 related work：
+
+| 文件 | 角色 | 配套 skill |
+| --- | --- | --- |
+| `docs/research/MEMORY_BENCHMARK_SURVEY.md` | 记忆 benchmark 14 维对比表（持续回填） | `./.cursor/skills/survey-memory-benchmark/SKILL.md` |
+
+规则：
+- `Research` 是知识资产，不是工程规则，也不是临时调研过程。
+- 单次调研的过程记录仍放 `agent_log/discovery/`；从中沉淀出的结构化结论回填到 `docs/research/` 对比表。
+- 读任何记忆 benchmark 论文，先执行 `survey-memory-benchmark` skill。
+
 ## 6. Task Updates
 
-`docs/agent_updates/` 只保留单次任务的更新记录，例如：
+`agent_log/updates/` 只保留单次任务的更新记录，例如：
 
 - 某次 `review-diff` 收尾说明
 - 某次阶段性重构的 agent 任务记录
@@ -106,8 +121,8 @@
 
 任务级记录与总索引的关系：
 
-- 调研任务：正文记录放 `docs/agent_updates/YYYY-MM-DD-HHMM-<slug>-discovery.md`，索引维护到 `docs/DISCOVERYLOG.md`。
-- 实现任务：正文记录放 `docs/agent_updates/YYYY-MM-DD-HHMM-<slug>-changelog.md` 或等价任务记录，索引维护到 `docs/CHANGELOG.md`。
+- 调研任务：正文记录放 `agent_log/discovery/YYYY-MM-DD-HHMM-<slug>.md`，索引维护到 `agent_log/discovery.md`。
+- 实现任务：正文记录放 `agent_log/updates/YYYY-MM-DD-HHMM-<slug>-changelog.md` 或等价任务记录，索引维护到 `agent_log/changelog.md`。
 
 ---
 
@@ -126,4 +141,4 @@
 - 想写当前规则：放进 `Canonical`
 - 想写解释型文档：放进 `docs/guides/`
 - 想写审计、回顾、草案：放进 `docs/archive/`
-- 想写本次任务记录：放进 `docs/agent_updates/`，并按任务类型更新 `docs/CHANGELOG.md` 或 `docs/DISCOVERYLOG.md`
+- 想写本次任务记录：放进 `agent_log/updates/`，并按任务类型更新 `agent_log/changelog.md` 或 `agent_log/discovery.md`

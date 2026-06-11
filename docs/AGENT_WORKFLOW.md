@@ -28,7 +28,7 @@
 7. 如果本次任务涉及文档，先执行 `./.cursor/skills/update-docs/SKILL.md`，再修改对应文档
 8. 执行 `./.cursor/skills/review-diff/SKILL.md`
 9. 修复发现的问题，必要时补跑最小验证
-10. 按任务类型把本次记录写入 `docs/agent_updates/`，并维护 `docs/CHANGELOG.md` 或 `docs/DISCOVERYLOG.md`
+10. 按任务类型把本次记录写入 `agent_log/updates/`，并维护 `agent_log/changelog.md` 或 `agent_log/discovery.md`
 11. 如果本次完成了一个独立功能并通过对应验证，可以创建本地 `git commit`；推送远端仍需用户明确要求
 
 补充：
@@ -52,9 +52,11 @@
 
 ### 2.1 调研记录
 
-调研正文放入 `docs/agent_updates/`，推荐命名：
+**调研开工前必读 `agent_log/discovery.md`，确认是否已有同主题调研，避免重复劳动。**
 
-- `YYYY-MM-DD-HHMM-<short-task-slug>-discovery.md`
+调研正文放入 `agent_log/discovery/`，推荐命名：
+
+- `YYYY-MM-DD-HHMM-<short-task-slug>.md`
 
 调研正文开头必须写清楚：
 
@@ -70,7 +72,7 @@
 - 可借鉴点
 - 风险或不确定项
 
-调研结束后维护 `docs/DISCOVERYLOG.md`。索引条目使用这种结构：
+调研结束后维护 `agent_log/discovery.md`。索引条目使用这种结构：
 
 ```markdown
 ---
@@ -82,7 +84,7 @@
 
 ### 2.2 实现记录
 
-实现正文放入 `docs/agent_updates/`，推荐命名：
+实现正文放入 `agent_log/updates/`，推荐命名：
 
 - `YYYY-MM-DD-HHMM-<short-task-slug>-changelog.md`
 
@@ -101,7 +103,7 @@
 - 验证或测试结果
 - 剩余风险或未完成项
 
-实现结束后维护 `docs/CHANGELOG.md`。索引条目使用这种结构：
+实现结束后维护 `agent_log/changelog.md`。索引条目使用这种结构：
 
 ```markdown
 ---
@@ -202,6 +204,6 @@ skill 自己负责**怎么做**。
 - 当前规则和工程事实：更新 `docs/` 根目录里的 `Canonical` 文档
 - 解释型补充：放进 `docs/guides/`
 - 历史材料：放进 `docs/archive/`
-- 单次任务记录：放进 `docs/agent_updates/`
-- 调研索引：更新 `docs/DISCOVERYLOG.md`
-- 实现索引：更新 `docs/CHANGELOG.md`
+- 单次任务记录：放进 `agent_log/updates/`
+- 调研索引：更新 `agent_log/discovery.md`
+- 实现索引：更新 `agent_log/changelog.md`

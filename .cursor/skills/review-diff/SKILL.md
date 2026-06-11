@@ -15,7 +15,7 @@ Review only the current change set: the current diff, recently edited files, or 
 
 Do not turn this into a repository-wide audit unless the user explicitly asks for full codebase review.
 
-For this repository, after the review is complete and any important findings are fixed, write a concise task update note into `docs/agent_updates/`.
+For this repository, after the review is complete and any important findings are fixed, write a concise task update note into `agent_log/updates/`.
 
 When reporting findings, prioritize:
 
@@ -201,15 +201,15 @@ If there are no meaningful issues, say so explicitly and still mention what was 
 
 ## Required update note
 
-After completing the review and applying any necessary fixes, create one markdown note in `docs/agent_updates/` and update the appropriate task index:
+After completing the review and applying any necessary fixes, create one markdown note in `agent_log/updates/` and update the appropriate task index:
 
-- implementation tasks update `docs/CHANGELOG.md`
-- discovery / research tasks update `docs/DISCOVERYLOG.md`
+- implementation tasks update `agent_log/changelog.md`
+- discovery / research tasks update `agent_log/discovery.md`
 
 If the task continues earlier work, the note must explicitly include:
 
 - `## 承接关系`
-- a link to the predecessor handoff / task note in `docs/agent_updates/`
+- a link to the predecessor handoff / task note in `agent_log/updates/`
 - one short explanation of what this note adds beyond the predecessor note
 
 The note must also include a newcomer-ready handoff section such as:
