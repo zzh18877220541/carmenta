@@ -8,244 +8,245 @@
 #       render_hints: [<string>, ...]                # 可选
 #
 # 注意：
-# - proc_setup_school_pickup 只适用于 parent tag 的 profile
-# - 不同 profile 的步骤内容应符合其具体通勤/生活场景
+# - profile_truth_pack.yaml 存在时它是主源，本文件作为 fallback，内容需与 truth_pack 保持一致
+# - proc_setup_school_pickup 只适用于 parent tag 的 profile（p003/p004/p007/p008）
+# - road_trip 检查电量(electric)或油量(fuel/phev)按车型动力
 
 # ==================== 早间上车流程 ====================
 
 proc_setup_morning:
   p001:
     canonical_steps:
-      - "先把空调调到22度"
-      - "然后播放早间歌单"
-      - "开始导航到公司，选避开高架的路线"
+      - "First set the AC to 22 degrees"
+      - "Then play my morning playlist"
+      - "Start navigation to the office, avoiding the overpasses"
     update_replacements:
-      - - "先把空调调到24度"
-        - "播放轻音乐"
-        - "导航到公司，走最快路线"
+      - - "First set the AC to 24 degrees"
+        - "Play some light music"
+        - "Navigate to the office on the fastest route"
     render_hints:
-      - "按顺序描述，像在教人一样"
+      - "describe in order, like teaching someone"
   p002:
     canonical_steps:
-      - "先开自动驾驶模式"
-      - "调音量到30%"
-      - "播放每日新闻播报"
+      - "First switch on autopilot mode"
+      - "Set the volume to 30%"
+      - "Play the daily news briefing"
     render_hints:
-      - "简洁描述"
+      - "describe concisely"
   p003:
     canonical_steps:
-      - "先把空调调到26度"
-      - "打开坐垫加热"
-      - "然后播放古典音乐"
-      - "开始导航到公司"
+      - "First set the AC to 26 degrees"
+      - "Turn on the seat heating"
+      - "Then play classical music"
+      - "Start navigation to the office"
     update_replacements:
-      - - "先把空调调到25度"
-        - "播放轻音乐"
-        - "导航到公司，走最快路线"
+      - - "First set the AC to 25 degrees"
+        - "Play some light music"
+        - "Navigate to the office on the fastest route"
     render_hints:
-      - "依次说出步骤，语气自然"
+      - "state the steps in order, natural tone"
   p004:
     canonical_steps:
-      - "直接开导航到公司"
-      - "顺便播放今日新闻"
+      - "Just start navigation to the office"
+      - "And play today's news"
     render_hints:
-      - "简短直接"
+      - "short and direct"
   p005:
     canonical_steps:
-      - "先把空调调到24度"
-      - "然后播放早间歌单"
-      - "开始导航到公司，选最快路线"
+      - "First set the AC to 24 degrees"
+      - "Then play my morning playlist"
+      - "Start navigation to the office on the fastest route"
     render_hints:
-      - "依次描述"
+      - "describe in order"
   p006:
     canonical_steps:
-      - "先开空调调到26度"
-      - "播放国风音乐"
-      - "开始导航到公司"
+      - "First set the AC to 26 degrees"
+      - "Play some acoustic music"
+      - "Start navigation to the office"
     update_replacements:
-      - - "先开空调调到25度"
-        - "播放新闻"
-        - "导航到公司"
+      - - "First set the AC to 25 degrees"
+        - "Play the news"
+        - "Navigate to the office"
     render_hints:
-      - "按顺序说"
+      - "state in order"
   p007:
     canonical_steps:
-      - "先播放粤语歌"
-      - "调空调到24度"
-      - "开始导航到公司"
+      - "First play some indie rock"
+      - "Set the AC to 24 degrees"
+      - "Start navigation to the office"
     render_hints:
-      - "轻松描述"
+      - "describe in a relaxed way"
   p008:
     canonical_steps:
-      - "直接导航到公司"
-      - "顺便开音乐，随机播放"
+      - "Just navigate to the office"
+      - "And play music on shuffle"
     render_hints:
-      - "简短，随意"
+      - "short and casual"
   p009:
     canonical_steps:
-      - "先把空调调到26度"
-      - "打开坐垫加热"
-      - "播放古典音乐"
-      - "开始导航到单位"
+      - "First set the AC to 26 degrees"
+      - "Turn on the seat heating"
+      - "Play classical music"
+      - "Start navigation to work"
     update_replacements:
-      - - "先把空调调到25度"
-        - "播放轻音乐"
-        - "导航到单位，走最快路线"
+      - - "First set the AC to 25 degrees"
+        - "Play some light music"
+        - "Navigate to work on the fastest route"
     render_hints:
-      - "依次说出，语气认真"
+      - "state the steps in order, earnest tone"
 
 # ==================== 晚间下班流程 ====================
 
 proc_setup_evening:
   p001:
     canonical_steps:
-      - "先播放轻音乐放松一下"
-      - "然后开始导航回家"
-      - "快到家时把蓝牙关掉"
+      - "First play some light music to unwind"
+      - "Then start navigation home"
+      - "Turn off Bluetooth as I get close to home"
     update_replacements:
-      - - "先导航回家"
-        - "路上播放播客"
-        - "到家前打开车库门"
+      - - "First navigate home"
+        - "Play a podcast on the way"
+        - "Open the garage door before I arrive"
     render_hints:
-      - "放松的语气描述"
+      - "relaxed tone"
   p002:
     canonical_steps:
-      - "播放流行歌单"
-      - "导航回家，选最快路线"
+      - "Play the pop playlist"
+      - "Navigate home on the fastest route"
     render_hints:
-      - "简洁"
+      - "concise"
   p003:
     canonical_steps:
-      - "先关掉车内音乐静一会"
-      - "然后导航回家"
-      - "快到家提前10分钟发消息给老婆说快到了"
+      - "First turn off the music and have a quiet moment"
+      - "Then navigate home"
+      - "Text my wife 10 minutes before arriving to say I'm almost there"
     render_hints:
-      - "有点仪式感地描述"
+      - "describe it with a bit of ritual"
   p004:
     canonical_steps:
-      - "直接导航回家，走最快"
-      - "播放电子音乐"
+      - "Navigate straight home on the fastest route"
+      - "Play electronic music"
     render_hints:
-      - "简短直接"
+      - "short and direct"
   p005:
     canonical_steps:
-      - "先播放轻音乐放松一下"
-      - "然后开始导航回家"
-      - "快到家时把蓝牙关掉"
+      - "First play some light music to unwind"
+      - "Then start navigation home"
+      - "Turn off Bluetooth as I get close to home"
     render_hints:
-      - "放松语气"
+      - "relaxed tone"
   p006:
     canonical_steps:
-      - "先播放国风音乐"
-      - "导航回家，选路短的路线"
-      - "到家前提醒接孩子"
+      - "First play some acoustic music"
+      - "Navigate home on the shortest route"
+      - "Remind me to pick up groceries before I arrive"
     update_replacements:
-      - - "先导航回家"
-        - "路上播放播客"
-        - "快到家前静音"
+      - - "First navigate home"
+        - "Play a podcast on the way"
+        - "Mute the audio just before arriving"
     render_hints:
-      - "有安排感地说"
+      - "say it with a sense of planning"
   p007:
     canonical_steps:
-      - "开粤语歌单"
-      - "导航回家"
+      - "Put on the indie rock playlist"
+      - "Navigate home"
     render_hints:
-      - "轻描淡写"
+      - "say it offhandedly"
   p008:
     canonical_steps:
-      - "随机播放说唱"
-      - "导航回家，走最快"
+      - "Shuffle some indie tracks"
+      - "Navigate home on the fastest route"
     render_hints:
-      - "直接随性"
+      - "direct and easygoing"
   p009:
     canonical_steps:
-      - "先播放古典音乐放松"
-      - "导航回家"
-      - "快到家时提醒孩子出来接我"
+      - "First play classical music to unwind"
+      - "Navigate home"
+      - "Turn off Bluetooth as I get close to home"
     update_replacements:
-      - - "先导航回家"
-        - "路上播放播客"
-        - "到家前关蓝牙"
+      - - "First navigate home"
+        - "Play a podcast on the way"
+        - "Turn off Bluetooth before arriving"
     render_hints:
-      - "有条理地说"
+      - "say it in an orderly way"
   p010:
     canonical_steps:
-      - "先播放轻音乐"
-      - "导航回家，走主干道"
-      - "途中提醒接孩子放学时间"
+      - "First play some light music"
+      - "Navigate home on the main roads"
+      - "Remind me of the grocery run on the way"
     render_hints:
-      - "有安排地描述"
+      - "describe it with a sense of planning"
 
 # ==================== 接娃放学流程（仅适用于 parent tag 的 profile：p003 / p004 / p007 / p008）====================
 
 proc_setup_school_pickup:
   p003:
     canonical_steps:
-      - "提前20分钟出发去幼儿园"
-      - "到了告知门卫接孩子"
-      - "上车后给孩子播放儿童故事"
+      - "Leave 20 minutes early for the kindergarten"
+      - "Tell the gate staff I'm here to pick up my child"
+      - "Play a kids' audiobook once he's in the car"
     render_hints:
-      - "认真交代"
+      - "giving careful instructions"
   p004:
     canonical_steps:
-      - "提前15分钟导航到学校门口"
-      - "到了先在校门口等，不要催孩子"
-      - "孩子上车后先确认书包和水杯都带好了"
+      - "Navigate to the school gate 15 minutes early"
+      - "Wait at the gate when I arrive, don't rush my kid"
+      - "Once she's in the car, check she has her backpack and water bottle"
     render_hints:
-      - "像在安排一件熟悉的家务事"
+      - "like arranging a familiar household chore"
   p007:
     canonical_steps:
-      - "提前15分钟导航到学校"
-      - "到了发微信告诉孩子我到了"
-      - "上车后给孩子放儿童故事或者儿歌"
+      - "Navigate to the school 15 minutes early"
+      - "Text my kid that I've arrived"
+      - "Play a kids' audiobook or nursery songs once he's in the car"
     update_replacements:
-      - - "提前20分钟出发"
-        - "到了直接等在校门口"
-        - "上车后播放儿歌"
+      - - "Leave 20 minutes early"
+        - "Wait right at the school gate when I arrive"
+        - "Play nursery songs once he's in the car"
     render_hints:
-      - "有爱的语气"
+      - "affectionate tone"
   p008:
     canonical_steps:
-      - "提前15分钟导航到学校"
-      - "到了发消息给孩子说我到了"
-      - "上车后不要开太吵的音乐，让孩子先缓一缓"
+      - "Navigate to the school 15 minutes early"
+      - "Text my kid that I've arrived"
+      - "Keep the music quiet once he's in so he can settle down"
     update_replacements:
-      - - "提前10分钟出发"
-        - "到了在校门口等"
-        - "上车后播放古典音乐陪孩子做作业"
+      - - "Leave 10 minutes early"
+        - "Wait at the school gate when I arrive"
+        - "Play classical music so he can do homework"
     render_hints:
-      - "认真描述"
+      - "describe it carefully"
 
 # ==================== 自驾游出发准备 ====================
 
 proc_setup_road_trip:
   p001:
     canonical_steps:
-      - "先检查电量，不够的话先充到80%"
-      - "设定导航到目的地，选风景好的路线"
-      - "调座椅到舒适模式"
-      - "播放旅行歌单"
+      - "First check the fuel level and top up if it's low"
+      - "Set navigation to the destination on the most scenic route"
+      - "Adjust the seat to comfort mode"
+      - "Play the road-trip playlist"
     render_hints:
-      - "兴奋地描述"
+      - "describe it excitedly"
   p003:
     canonical_steps:
-      - "先检查油量"
-      - "给导航设定好目的地"
-      - "打开车内香薰"
-      - "播放古典音乐"
+      - "First check the battery level"
+      - "Set the destination in navigation"
+      - "Turn on the cabin fragrance"
+      - "Play classical music"
     render_hints:
-      - "有仪式感地说"
+      - "say it with a sense of ritual"
   p005:
     canonical_steps:
-      - "先检查电量"
-      - "导航到目的地，选最快路线"
-      - "播放旅行歌单"
+      - "First check the fuel level"
+      - "Navigate to the destination on the fastest route"
+      - "Play the road-trip playlist"
     render_hints:
-      - "简洁说出"
+      - "say it concisely"
   p007:
     canonical_steps:
-      - "先检查油量和胎压"
-      - "设定导航"
-      - "播放粤语歌单"
+      - "First check the battery level and tire pressure"
+      - "Set up the navigation"
+      - "Play the indie rock playlist"
     render_hints:
-      - "随意说出"
+      - "say it casually"

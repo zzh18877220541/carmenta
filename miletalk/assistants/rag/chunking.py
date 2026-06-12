@@ -39,11 +39,11 @@ def chunk_turn(
     metadata: Optional[Dict] = None,
 ) -> List[Chunk]:
     """
-    将一个 user+assistant 轮次合并为一个 chunk
+    Combine one user+assistant turn into a single chunk.
 
-    论文参考：BEAM 按 user-assistant turn pair 作为 retrieval 单元
+    Paper reference: BEAM uses user-assistant turn pairs as retrieval units.
     """
-    text = f"用户: {user_msg}\n助手: {assistant_msg}"
+    text = f"User: {user_msg}\nAssistant: {assistant_msg}"
     meta = dict(metadata or {})
     meta["chunk_strategy"] = "turn"
     return [Chunk(text=text, metadata=meta)]
@@ -59,7 +59,7 @@ def chunk_session(
     metadata: Optional[Dict] = None,
 ) -> List[Chunk]:
     """
-    将整个会话合并为一个 chunk
+    Combine the entire session into a single chunk.
 
     session_history: [{"role": "user"/"assistant", "content": "..."}]
     """
@@ -67,7 +67,7 @@ def chunk_session(
         return []
     parts = []
     for msg in session_history:
-        role = "用户" if msg["role"] == "user" else "助手"
+        role = "User" if msg["role"] == "user" else "Assistant"
         parts.append(f"{role}: {msg['content']}")
     text = "\n".join(parts)
     meta = dict(metadata or {})
@@ -82,11 +82,9 @@ def chunk_session(
 
 
 def _estimate_tokens(text: str) -> int:
-    """粗略估算 token 数（中文约 1 字 = 1.5 token，英文约 1 词 = 1.3 token）"""
-    cn_chars = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
-    remaining = len(text) - cn_chars
-    words = remaining / 5
-    return int(cn_chars * 1.5 + words * 1.3)
+    """Rough token estimate for English text: ~1.3 tokens per word."""
+    words = len(text.split())
+    return int(words * 1.3)
 
 
 def chunk_fixed_token(
@@ -96,9 +94,9 @@ def chunk_fixed_token(
     chunk_overlap: int = 64,
 ) -> List[Chunk]:
     """
-    将会话按固定 token 大小分块
+    Split a session into fixed-token chunks with overlap.
 
-    论文参考：
+    References:
     - MemoryAgentBench: 512 / 4096 tokens
     - LongBench: 200 / 500 words
     - AMA-Bench (MemoRAG): 512 tokens
@@ -108,7 +106,7 @@ def chunk_fixed_token(
 
     parts = []
     for msg in session_history:
-        role = "用户" if msg["role"] == "user" else "助手"
+        role = "User" if msg["role"] == "user" else "Assistant"
         parts.append(f"{role}: {msg['content']}")
     full_text = "\n".join(parts)
 

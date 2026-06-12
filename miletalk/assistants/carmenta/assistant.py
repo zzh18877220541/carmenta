@@ -373,11 +373,7 @@ class CarmentaAssistant(AssistantInterface):
         
         current_date = context.get("current_date", _format_date_only(datetime.now()))
         skill_instructions = skill.instructions.replace("{current_date}", current_date)
-        from miletalk.configs.language import LANGUAGE
-        if LANGUAGE == "zh":
-            skill_instructions += f"\n\n## 当前时间\n当前日期: {current_date}"
-        else:
-            skill_instructions += f"\n\n## Current Time\nCurrent date: {current_date}"
+        skill_instructions += f"\n\n## Current Time\nCurrent date: {current_date}"
         
         messages = [
             SystemMessage(content=skill_instructions),

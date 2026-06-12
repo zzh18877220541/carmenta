@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "Ironvale Fitness (Merrowvale Branch)",
+    "Ironvale Fitness (Briar Branch)",
+    "Ironvale Fitness (Ulverton Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00001",
+    "poi_caldwater_00002",
+    "poi_caldwater_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Apexform Gym (Hartwell Branch)",
+    "Apexform Gym (Kembleton Branch)",
+    "Apexform Gym (Briar Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00004",
+    "poi_caldwater_00005",
+    "poi_caldwater_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Embercup Cafe (Snelgrove Branch)",
+    "Embercup Cafe (Marlow Branch)",
+    "Embercup Cafe (Wrenmoor Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00007",
+    "poi_caldwater_00008",
+    "poi_caldwater_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Corvella Coffee (Briar Branch)",
+    "Corvella Coffee (Farthing Branch)",
+    "Corvella Coffee (Dovemead Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00010",
+    "poi_caldwater_00011",
+    "poi_caldwater_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Mistgrove Coffee (Harbledon Branch)",
+    "Mistgrove Coffee (Iselbrook Branch)",
+    "Mistgrove Coffee (Snelgrove Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00013",
+    "poi_caldwater_00014",
+    "poi_caldwater_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Freshden Market (Iselbrook Branch)",
+    "Freshden Market (Ashby Branch)",
+    "Freshden Market (Norwell Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00016",
+    "poi_caldwater_00017",
+    "poi_caldwater_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Granary Foods (Farthing Branch)",
+    "Granary Foods (Marlow Branch)",
+    "Granary Foods (Merrowvale Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00019",
+    "poi_caldwater_00020",
+    "poi_caldwater_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Brightway Market (Wrenmoor Branch)",
+    "Brightway Market (Holloway Branch)",
+    "Brightway Market (Pomfret Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00022",
+    "poi_caldwater_00023",
+    "poi_caldwater_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Welbridge Pharmacy (Ipsden Branch)",
+    "Welbridge Pharmacy (Dunmore Branch)",
+    "Welbridge Pharmacy (Pomfret Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00025",
+    "poi_caldwater_00026",
+    "poi_caldwater_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Anvale Pharmacy (Cranleigh Branch)",
+    "Anvale Pharmacy (Marlow Branch)",
+    "Anvale Pharmacy (Briar Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00028",
+    "poi_caldwater_00029",
+    "poi_caldwater_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Wharfside Noodle Bar (Ipsden Branch)",
+    "Wharfside Noodle Bar (Farthing Branch)",
+    "Wharfside Noodle Bar (Iselbrook Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00031",
+    "poi_caldwater_00032",
+    "poi_caldwater_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Emberlane Grill (Norwell Branch)",
+    "Emberlane Grill (Aldous Branch)",
+    "Emberlane Grill (Marlow Branch)"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00034",
+    "poi_caldwater_00035",
+    "poi_caldwater_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Junewood Thistledown Heights",
+    "Junewood Goldleaf Residences"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00037",
+    "poi_caldwater_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Primrose Riverstone Residences",
+    "Primrose Sablewood Quarter"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00039",
+    "poi_caldwater_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Oakmere Ravenscourt Gardens",
+    "Oakmere Meadowbrook Hollow"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00041",
+    "poi_caldwater_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Thornbury Brightwater Court",
+    "Thornbury Orchardvale Hollow"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00043",
+    "poi_caldwater_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Lindenhurst Harborview Court",
+    "Lindenhurst Glenmoor Mews"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00045",
+    "poi_caldwater_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Maple Stonehaven Terrace",
+    "Maple Riverstone Heights"
+   ],
+   "poi_ids": [
+    "poi_caldwater_00047",
+    "poi_caldwater_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "Aldous Way",
+  "Ashby Road",
+  "Briar Street",
+  "Calder Avenue",
+  "Cranleigh Lane",
+  "Dovemead Street",
+  "Dunmore Road",
+  "Farthing Road",
+  "Harbledon Street",
+  "Hartwell Avenue",
+  "Holloway Street",
+  "Ipsden Way",
+  "Iselbrook Road",
+  "Kelvedon Lane",
+  "Kembleton Street",
+  "Marlow Avenue",
+  "Merrowvale Way",
+  "Mosswell Way",
+  "Norwell Avenue",
+  "Pendle Road",
+  "Pomfret Road",
+  "Snelgrove Boulevard",
+  "Ulverton Road",
+  "Wrenmoor Avenue"
+ ]
+}

@@ -132,10 +132,10 @@ class MemoryTools:
         normalized_content, modified, replacements = normalize_memory_time(content, ref_date)
         
         if modified:
-            print(f"🕐 [时间规范化] 检测到相对时间表达，已转换:")
+            print(f"🕐 [time normalization] detected relative-time expressions, converted:")
             for r in replacements:
                 print(f"    [{r['original']}] → [{r['replaced']}]")
-        
+
         memory = Memory(
             content=normalized_content,
             retention_type=retention_type,  # type: ignore
@@ -184,10 +184,10 @@ class MemoryTools:
         normalized_content, modified, replacements = normalize_memory_time(content, ref_date)
         
         if modified:
-            print(f"🕐 [时间规范化] 检测到相对时间表达，已转换:")
+            print(f"🕐 [time normalization] detected relative-time expressions, converted:")
             for r in replacements:
                 print(f"    [{r['original']}] → [{r['replaced']}]")
-        
+
         memory = self._memories[memory_id]
         memory.content = normalized_content
         memory.retention_type = retention_type  # type: ignore

@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "Vimora Fitness (Coldharrow Branch)",
+    "Vimora Fitness (Ashby Branch)",
+    "Vimora Fitness (Eldenhall Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00001",
+    "poi_quillborough_00002",
+    "poi_quillborough_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Ironvale Fitness (Penhallow Branch)",
+    "Ironvale Fitness (Velmore Branch)",
+    "Ironvale Fitness (Calder Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00004",
+    "poi_quillborough_00005",
+    "poi_quillborough_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Pennylane Cafe (Kembleton Branch)",
+    "Pennylane Cafe (Iselbrook Branch)",
+    "Pennylane Cafe (Rookhurst Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00007",
+    "poi_quillborough_00008",
+    "poi_quillborough_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Embercup Cafe (Ashby Branch)",
+    "Embercup Cafe (Vexley Branch)",
+    "Embercup Cafe (Jarvon Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00010",
+    "poi_quillborough_00011",
+    "poi_quillborough_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Bramblebrew Coffee (Radcliffe Branch)",
+    "Bramblebrew Coffee (Kembleton Branch)",
+    "Bramblebrew Coffee (Netherby Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00013",
+    "poi_quillborough_00014",
+    "poi_quillborough_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Granary Foods (Ashby Branch)",
+    "Granary Foods (Vexley Branch)",
+    "Granary Foods (Garrowby Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00016",
+    "poi_quillborough_00017",
+    "poi_quillborough_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Freshden Market (Vandermill Branch)",
+    "Freshden Market (Calder Branch)",
+    "Freshden Market (Kelvedon Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00019",
+    "poi_quillborough_00020",
+    "poi_quillborough_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Brightway Market (Jarvon Branch)",
+    "Brightway Market (Adderstone Branch)",
+    "Brightway Market (Vandermill Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00022",
+    "poi_quillborough_00023",
+    "poi_quillborough_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Cardinal Apothecary (Tinmouth Branch)",
+    "Cardinal Apothecary (Kembleton Branch)",
+    "Cardinal Apothecary (Adderstone Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00025",
+    "poi_quillborough_00026",
+    "poi_quillborough_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Anvale Pharmacy (Coldharrow Branch)",
+    "Anvale Pharmacy (Eldenhall Branch)",
+    "Anvale Pharmacy (Penhallow Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00028",
+    "poi_quillborough_00029",
+    "poi_quillborough_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Wharfside Noodle Bar (Rookhurst Branch)",
+    "Wharfside Noodle Bar (Tinmouth Branch)",
+    "Wharfside Noodle Bar (Jarvon Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00031",
+    "poi_quillborough_00032",
+    "poi_quillborough_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Emberlane Grill (Tinmouth Branch)",
+    "Emberlane Grill (Jarvon Branch)",
+    "Emberlane Grill (Ashby Branch)"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00034",
+    "poi_quillborough_00035",
+    "poi_quillborough_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Larchmont Willow Heights",
+    "Larchmont Brackenfell Crescent"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00037",
+    "poi_quillborough_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Oakmere Driftmere Hollow",
+    "Oakmere Maple Residences"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00039",
+    "poi_quillborough_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Cedar Stonehaven Gardens",
+    "Cedar Primrose Terrace"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00041",
+    "poi_quillborough_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Wildwood Eastlake Manor",
+    "Wildwood Crestwood Crescent"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00043",
+    "poi_quillborough_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Mistral Ashford Hollow",
+    "Mistral Eastlake Quarter"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00045",
+    "poi_quillborough_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Brookhollow Underhill Heights",
+    "Brookhollow Elmgrove Residences"
+   ],
+   "poi_ids": [
+    "poi_quillborough_00047",
+    "poi_quillborough_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "Adderstone Road",
+  "Ashby Road",
+  "Calder Road",
+  "Coldharrow Way",
+  "Eldenhall Way",
+  "Garrowby Way",
+  "Inglewood Road",
+  "Ipsden Street",
+  "Iselbrook Lane",
+  "Jarvon Avenue",
+  "Kelvedon Street",
+  "Kembleton Avenue",
+  "Netherby Lane",
+  "Othbury Avenue",
+  "Ottersley Street",
+  "Penhallow Avenue",
+  "Radcliffe Street",
+  "Rookhurst Way",
+  "Rushmere Street",
+  "Tinmouth Street",
+  "Vandermill Boulevard",
+  "Velmore Lane",
+  "Vexley Way",
+  "Westbourne Way"
+ ]
+}

@@ -1,56 +1,57 @@
 # benchmark/coverage_targets.yaml
-# Benchmark 覆盖率目标配置，供 BenchmarkAuditor 检查每个 WorkloadBundle 是否达标。
-# 值为"最少出现的 case 数"，0 表示不要求。
+# Benchmark coverage targets, consumed by BenchmarkAuditor to check whether each
+# WorkloadBundle meets the bar. Values are the minimum number of cases that must
+# appear; 0 means no requirement.
 
-# ==================== capability 级别覆盖 ====================
+# ==================== capability-level coverage ====================
 capability_targets:
-  # 情节记忆（schedule/temporal event recall）
+  # Episodic memory (schedule / temporal event recall)
   memory: 1
-  # 偏好记忆（preference setup + recall）
+  # Preference memory (preference setup + recall)
   preference: 1
-  # 程序性记忆（procedural setup + recall）
+  # Procedural memory (procedural setup + recall)
   procedural: 1
-  # 回避类（hallucination refusal）
+  # Avoidance (hallucination refusal)
   avoidance: 1
-  # 导航推理
+  # Navigation reasoning
   navigation: 1
-  # 偏好推理（多子偏好 → 超类别）
+  # Preference reasoning (multiple sub-preferences -> super category)
   reasoning: 0
 
-# ==================== lifecycle 分布 ====================
+# ==================== lifecycle distribution ====================
 lifecycle_targets:
   setup: 1
   recall: 1
-  update: 0   # update 是可选加分项
-  verify: 0   # verify 依赖 update，同为可选
+  update: 0   # update is an optional bonus
+  verify: 0   # verify depends on update, also optional
 
-# ==================== case type 分布 ====================
+# ==================== case type distribution ====================
 case_type_targets:
-  # 时间冲突类（用户给出错误时间，助手纠正）
+  # Temporal conflict (user gives a wrong time, assistant corrects it)
   temporal_conflict: 0
-  # 标准日程回忆
+  # Standard schedule recall
   schedule: 1
-  # 偏好回忆（recall阶段）
+  # Preference recall (recall stage)
   preference_recall: 1
-  # 程序性记忆回忆
+  # Procedural memory recall
   procedural_recall: 1
-  # 回避（虚假记忆拒绝）
+  # Avoidance (false-memory refusal)
   avoidance: 1
-  # 偏好推理（多跳）
+  # Preference reasoning (multi-hop)
   preference_reasoning: 0
-  # 记忆更新（replace 语义）
+  # Memory update (replace semantics)
   memory_update: 0
-  # 更新验证
+  # Update verification
   memory_update_verify: 0
 
-# ==================== profile 维度覆盖（整套 benchmark 合计）====================
-# 要求整套 benchmark 中至少有 N 个 bundle 包含对应 tag 相关 case
+# ==================== profile-dimension coverage (whole benchmark) ====================
+# Require at least N bundles across the whole benchmark to cover cases related to the tag.
 profile_dimension_targets:
-  # 至少 2 个 bundle 覆盖有孩子场景
+  # At least 2 bundles cover the with-children scenario
   parent: 2
-  # 至少 2 个 bundle 覆盖上班族通勤
+  # At least 2 bundles cover commuting employed users
   employed: 2
-  # 至少 1 个 bundle 覆盖电动车专属 topic
+  # At least 1 bundle covers an electric-car-only topic
   electric: 1
-  # 至少 1 个 bundle 覆盖燃油车专属 topic
+  # At least 1 bundle covers a fuel-car-only topic
   fuel: 1

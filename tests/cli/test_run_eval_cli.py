@@ -95,7 +95,7 @@ class TestBenchmarkGenerateProfilesCommand:
 
         output_path = tmp_path / "profiles.yaml"
         output_path.write_text(
-            "# header\n\n- id: p001\n  user_profile:\n    name: 已有\n    gender: 男\n    home_address: 某地\n    metadata: {}\n  tags: [fuel]\n",
+            "# header\n\n- id: p001\n  user_profile:\n    name: Existing User\n    gender: Male\n    home_address: 14 Garrowby Boulevard, Bramleigh\n    metadata: {}\n  tags: [fuel]\n",
             encoding="utf-8",
         )
 
@@ -103,12 +103,12 @@ class TestBenchmarkGenerateProfilesCommand:
         profile_generator_mod = importlib.import_module("miletalk.evaluation.agents.profile_generator")
 
         dummy_profile = UserProfile(
-            name="新用户",
-            gender="女",
-            home_address="西溪花园",
-            work_address="阿里巴巴园区",
-            car_model="特斯拉 Model Y",
-            metadata={"occupation": "工程师"},
+            name="New User",
+            gender="female",
+            home_address="7 Ellesmere Way, Costermere",
+            work_address="Northgate Business Park",
+            car_model="Veltrix Model E",
+            metadata={"occupation": "Engineer"},
         )
 
         monkeypatch.setattr(
@@ -126,7 +126,7 @@ class TestBenchmarkGenerateProfilesCommand:
         assert content.count("- id: p001") == 1
 
     def test_diversity_hint_is_passed_to_generate_profile(self, tmp_path, monkeypatch):
-        """每次调用 generate_profile 时应传入非空的 diversity_hint。"""
+        """Every call to generate_profile should pass a non-empty diversity_hint."""
         run_eval = _load_run_eval_module()
 
         output_path = tmp_path / "profiles.yaml"
@@ -134,11 +134,11 @@ class TestBenchmarkGenerateProfilesCommand:
         profile_generator_mod = importlib.import_module("miletalk.evaluation.agents.profile_generator")
 
         dummy_profile = UserProfile(
-            name="王大明",
-            gender="男",
-            home_address="北京朝阳区",
-            car_model="奔驰E级",
-            metadata={"occupation": "工程师"},
+            name="Alex Carter",
+            gender="male",
+            home_address="14 Garrowby Boulevard, Calbridge District, Bramleigh",
+            car_model="Vorenza Sedan 2.0",
+            metadata={"occupation": "Engineer"},
         )
 
         hints_captured: list[str] = []
@@ -161,15 +161,16 @@ class TestBenchmarkGenerateProfilesCommand:
         genders = []
         cities = []
         for h in hints_captured:
-            for gender in ["男", "女"]:
-                if f"性别：{gender}" in h:
+            for gender in ["male", "female"]:
+                if f"gender: {gender}" in h:
                     genders.append(gender)
-            for city in ["北京", "上海", "广州", "深圳", "成都", "武汉", "西安", "南京", "杭州", "重庆"]:
-                if f"所在城市：{city}" in h:
-                    cities.append(city)
-        assert genders, "diversity_hint 里应包含性别约束"
-        assert cities, "diversity_hint 里应包含城市约束"
-        assert len(set(cities)) > 1, "3 个 profile 的城市约束应该不同"
+            from miletalk.world.schema import CITY_REGISTRY
+            for slug in CITY_REGISTRY:
+                if slug in h:
+                    cities.append(slug)
+        assert genders, "diversity_hint should contain a gender constraint"
+        assert cities, "diversity_hint should contain a city constraint"
+        assert len(set(cities)) > 1, "3 profiles should have different city constraints"
 
 
 class TestBuildWorkloadThreeStage:

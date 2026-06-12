@@ -19,7 +19,7 @@ from miletalk.core.vehicle_state import VehicleState
 
 _navigation_tools: Optional[NavigationTools] = None
 _current_time: Optional[datetime] = None
-_user_city: str = "未知"
+_user_city: str = "Unknown"
 _scenario_description: str = ""
 _recent_conversation: str = ""
 _world_knowledge_agent = None
@@ -48,10 +48,10 @@ def get_current_time() -> datetime:
     return _current_time or datetime.now()
 
 
-def set_world_context(user_city: str = "未知", scenario_description: str = "") -> None:
+def set_world_context(user_city: str = "Unknown", scenario_description: str = "") -> None:
     """设置场景上下文（由 pipeline 在每个 session 开始时注入）"""
     global _user_city, _scenario_description
-    _user_city = user_city or "未知"
+    _user_city = user_city or "Unknown"
     _scenario_description = scenario_description or ""
 
 
@@ -71,7 +71,7 @@ def set_recent_conversation(turns_or_text) -> None:
     recent = turns_or_text[-4:]
     lines = []
     for t in recent:
-        speaker = "用户" if getattr(t, "speaker", "") == "user" else "助手"
+        speaker = "User" if getattr(t, "speaker", "") == "user" else "Assistant"
         text = getattr(t, "text", "") or ""
         if text:
             lines.append(f"{speaker}: {text}")
@@ -218,24 +218,6 @@ def _find_contacts_by_name(name: str) -> List[Dict]:
 # 辅助函数
 # ============================================================
 
-def _parse_days_ago_or_later(text: str, reference_date: datetime) -> Optional[datetime]:
-    """解析 "N天前" 或 "N天后" 格式的相对时间"""
-    pattern_ago = r"(\d+)\s*天前"
-    pattern_later = r"(\d+)\s*天后"
-
-    match_ago = re.search(pattern_ago, text)
-    if match_ago:
-        days = int(match_ago.group(1))
-        return reference_date - timedelta(days=days)
-
-    match_later = re.search(pattern_later, text)
-    if match_later:
-        days = int(match_later.group(1))
-        return reference_date + timedelta(days=days)
-
-    return None
-
-
 def _error_response(
     error: str,
     *,
@@ -267,7 +249,7 @@ def _normalize_text(value: Optional[str]) -> str:
 
 def _validate_non_empty_string(value: Any, field: str, label: Optional[str] = None) -> Optional[str]:
     if not isinstance(value, str) or not value.strip():
-        return _error_response(f"{label or field} 不能为空", field=field)
+        return _error_response(f"{label or field} cannot be empty", field=field)
     return None
 
 
@@ -281,31 +263,31 @@ def _validate_integer_range(
 ) -> Optional[str]:
     if isinstance(value, bool) or not isinstance(value, int):
         return _error_response(
-            f"{label or field} 必须是整数",
+            f"{label or field} must be an integer",
             field=field,
             value=value,
         )
     if value < min_value or value > max_value:
         return _error_response(
-            f"{label or field} 超出允许范围",
+            f"{label or field} is out of allowed range",
             field=field,
             value=value,
-            suggestion=f"请使用 {min_value}-{max_value} 之间的整数",
+            suggestion=f"Use an integer between {min_value} and {max_value}",
         )
     return None
 
 
 def _validate_coordinate_string(location: Any, field: str = "location") -> Optional[str]:
     if not isinstance(location, str) or not location.strip():
-        return _error_response("坐标不能为空", field=field)
+        return _error_response("Coordinates cannot be empty", field=field)
 
     parts = location.split(",")
     if len(parts) != 2:
         return _error_response(
-            "坐标格式无效",
+            "Invalid coordinate format",
             field=field,
             value=location,
-            suggestion='请使用 "经度,纬度" 格式',
+            suggestion='Use "longitude,latitude" format',
         )
 
     try:
@@ -313,15 +295,15 @@ def _validate_coordinate_string(location: Any, field: str = "location") -> Optio
         lat = float(parts[1].strip())
     except ValueError:
         return _error_response(
-            "坐标格式无效",
+            "Invalid coordinate format",
             field=field,
             value=location,
-            suggestion='请使用 "经度,纬度" 格式',
+            suggestion='Use "longitude,latitude" format',
         )
 
     if not (-180 <= lng <= 180 and -90 <= lat <= 90):
         return _error_response(
-            "坐标超出有效范围",
+            "Coordinates out of valid range",
             field=field,
             value=location,
         )
@@ -331,17 +313,17 @@ def _validate_coordinate_string(location: Any, field: str = "location") -> Optio
 def _validate_phone_number(phone: Any, field: str = "phone") -> Optional[str]:
     if not isinstance(phone, str) or not re.fullmatch(r"1\d{10}", phone.strip()):
         return _error_response(
-            "手机号格式无效",
+            "Invalid phone number format",
             field=field,
             value=phone,
-            suggestion="请使用 11 位中国大陆手机号",
+            suggestion="Use an 11-digit mainland China mobile number",
         )
     return None
 
 
 def _validate_wechat_id(wechat: Any, field: str = "wechat") -> Optional[str]:
     if not isinstance(wechat, str) or not wechat.strip():
-        return _error_response("微信号不能为空", field=field)
+        return _error_response("WeChat ID cannot be empty", field=field)
 
     text = wechat.strip()
     if re.fullmatch(r"1\d{10}", text):
@@ -349,21 +331,21 @@ def _validate_wechat_id(wechat: Any, field: str = "wechat") -> Optional[str]:
     if re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{5,31}", text):
         return None
     return _error_response(
-        "微信号格式无效",
+        "Invalid WeChat ID format",
         field=field,
         value=wechat,
-        suggestion="请使用合法微信号，或绑定手机号作为微信号",
+        suggestion="Use a valid WeChat ID, or a bound phone number as the WeChat ID",
     )
 
 
 def _validate_ip_address(ip: Any, field: str = "ip") -> Optional[str]:
     if not isinstance(ip, str) or not ip.strip():
-        return _error_response("IP 地址不能为空", field=field)
+        return _error_response("IP address cannot be empty", field=field)
     try:
         ipaddress.ip_address(ip.strip())
     except ValueError:
         return _error_response(
-            "IP 地址格式无效",
+            "Invalid IP address format",
             field=field,
             value=ip,
         )
@@ -378,20 +360,20 @@ def _validate_string_list(
     max_items: Optional[int] = None,
 ) -> Optional[str]:
     if not isinstance(values, list):
-        return _error_response(f"{field} 必须是字符串列表", field=field, value=values)
+        return _error_response(f"{field} must be a list of strings", field=field, value=values)
     if not allow_empty and not values:
-        return _error_response(f"{field} 不能为空", field=field)
+        return _error_response(f"{field} cannot be empty", field=field)
     if max_items is not None and len(values) > max_items:
         return _error_response(
-            f"{field} 数量超出限制",
+            f"{field} exceeds item limit",
             field=field,
             value=len(values),
-            suggestion=f"最多允许 {max_items} 项",
+            suggestion=f"Maximum {max_items} items allowed",
         )
     for item in values:
         if not isinstance(item, str) or not item.strip():
             return _error_response(
-                f"{field} 中包含无效项",
+                f"{field} contains invalid items",
                 field=field,
                 value=values,
             )

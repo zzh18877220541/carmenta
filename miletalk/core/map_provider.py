@@ -9,7 +9,7 @@ Phase 6 已移除高德路径，本仓库只走离线沙盒（data/world/）。
 
     if is_map_available():
         client = get_map_provider()
-        pois = client.search_poi(keywords="健身房", city="杭州")
+        pois = client.search_poi(keywords="gym", city="bramleigh")
 
 客户端方法面：search_poi / search_poi_by_type / search_poi_around /
 geocode / plan_driving_route，返回 POIResult / RouteResult。

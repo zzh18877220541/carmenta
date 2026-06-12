@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  112.411759,
+  34.583191,
+  112.496302,
+  34.657123
+ ],
+ "center": [
+  112.454,
+  34.62
+ ],
+ "city_name": "Ostmere",
+ "city_slug": "ostmere",
+ "content_hash": "a495fa96ba37d295e222a477e602fc59d5fb2a2d22fbc5a1764211d5cd2d846d",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 222
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

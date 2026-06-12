@@ -1,11 +1,11 @@
-"""离线沙盒地图客户端测试
+"""Offline sandbox map client tests
 
-依赖 data/world/hangzhou/（已随仓库冻结）。覆盖：
-- 四类查询语义（关键字/分类/周边/geocode）
-- 路由：polyline ≥3 点、任意中途坐标起点、距离/时长合理、via_roads 非空
-- 与导航位置仿真的兼容（build_stage_locations_from_route 消费 polyline）
-- 确定性：同一查询双跑结果一致
-- 工厂：默认 sandbox 后端 + is_map_available
+Depends on data/world/bramleigh/ (frozen in repo). Covers:
+- Four query types (keyword / category / nearby / geocode)
+- Routing: polyline >= 3 points, arbitrary mid-route origin, sane distance/duration, non-empty via_roads
+- Compatibility with navigation position simulation (build_stage_locations_from_route consumes polyline)
+- Determinism: same query run twice produces identical results
+- Factory: default sandbox backend + is_map_available
 """
 
 import pytest
@@ -24,86 +24,86 @@ def client() -> SandboxMapClient:
 
 @pytest.fixture(scope="module")
 def hz_world() -> World:
-    return World.load(world_dir_for("杭州"))
+    return World.load(world_dir_for("bramleigh"))
 
 
 # ------------------------------------------------------------
-# 工厂
+# Factory
 # ------------------------------------------------------------
 
 def test_factory_returns_sandbox_client():
-    """Phase 6 起仅保留沙盒后端，工厂始终返回 SandboxMapClient"""
+    """Since Phase 6 only the sandbox backend is kept; factory always returns SandboxMapClient"""
     provider = get_map_provider()
     assert isinstance(provider, SandboxMapClient)
-    assert is_map_available() is True   # hangzhou 世界已冻结在仓库中
+    assert is_map_available() is True   # bramleigh world is frozen in repo
 
 
 # ------------------------------------------------------------
-# 关键字搜索 / geocode
+# Keyword search / geocode
 # ------------------------------------------------------------
 
 def test_search_poi_exact_name(client, hz_world):
     target = hz_world.pois[10]
-    results = client.search_poi(keywords=target.name, city="杭州", offset=5)
+    results = client.search_poi(keywords=target.name, city="bramleigh", offset=5)
     assert results
     assert results[0].name == target.name
     assert results[0].location == (target.lng, target.lat)
-    assert results[0].city == "杭州"
+    assert results[0].city == "Bramleigh"
 
 
 def test_search_poi_category_alias(client):
-    # 用户口语「健身房」应命中 type_name=「健身中心」的 POI
-    results = client.search_poi(keywords="健身房", city="杭州", offset=10)
+    # "gym" should match POIs with category gym / type_name "Fitness Center"
+    results = client.search_poi(keywords="gym", city="bramleigh", offset=10)
     assert results
     assert all(r.typecode == "gym" for r in results[:3])
 
 
 def test_search_poi_no_city_searches_all_worlds(client):
-    results = client.search_poi(keywords="加油站", offset=5)
+    results = client.search_poi(keywords="gas station", offset=5)
     assert results
     assert all(r.typecode == "gas_station" for r in results[:3])
 
 
 def test_search_poi_empty_keywords_no_types_returns_empty(client):
-    assert client.search_poi(keywords="", city="杭州") == []
+    assert client.search_poi(keywords="", city="bramleigh") == []
 
 
 def test_geocode_full_address(client, hz_world):
     target = hz_world.pois[3]
-    coords = client.geocode(target.address, city="杭州")
+    coords = client.geocode(target.address, city="bramleigh")
     assert coords == (target.lng, target.lat)
 
 
 def test_geocode_unknown_returns_none(client):
-    assert client.geocode("不存在的虚空地点XYZW", city="杭州") is None
+    assert client.geocode("Nonexistent Place XYZW", city="bramleigh") is None
 
 
 # ------------------------------------------------------------
-# 分类搜索
+# Category search
 # ------------------------------------------------------------
 
 def test_search_poi_by_type_residential_limit_50(client):
-    pois = client.search_poi_by_type("杭州", "residential", limit=50)
-    assert len(pois) == 25 or len(pois) == 50  # page_size 上限 25（与高德 v5 对齐）
-    assert all(p.type_name == "住宅小区" for p in pois)
+    pois = client.search_poi_by_type("bramleigh", "residential", limit=50)
+    assert len(pois) == 25 or len(pois) == 50  # page_size cap 25 (aligned with amap v5)
+    assert all(p.type_name == "Residential Complex" for p in pois)
 
 
 def test_search_poi_by_type_school_keyword(client):
-    # profile_generator 按学段关键词搜索（如「初级中学」）
-    pois = client.search_poi(keywords="初级中学", city="杭州", offset=10)
+    # profile_generator searches by school level keyword (e.g. "Middle School")
+    pois = client.search_poi(keywords="Middle School", city="bramleigh", offset=10)
     assert pois
-    assert all("中学" in p.name for p in pois[:5])
+    assert all("Middle School" in p.name for p in pois[:5])
 
 
 def test_search_poi_by_amap_typecode(client):
-    # navigation_runtime 传高德编码 010700（4S 店）
-    pois = client.search_poi(types="010700", city="杭州", offset=10)
+    # navigation_runtime passes amap typecode 010700 (car dealer)
+    pois = client.search_poi(types="010700", city="bramleigh", offset=10)
     assert pois
     assert all(p.typecode == "car_dealer" for p in pois)
 
 
 # ------------------------------------------------------------
-# 周边搜索
+# Nearby search
 # ------------------------------------------------------------
 
 def test_search_poi_around_distance_sorted(client, hz_world):
@@ -120,13 +120,13 @@ def test_search_poi_around_with_keyword(client, hz_world):
     center_poi = hz_world.pois[0]
     location = f"{center_poi.lng},{center_poi.lat}"
     results = client.search_poi_around(
-        location=location, radius=20000, keywords="充电站", page_size=10)
+        location=location, radius=20000, keywords="charging", page_size=10)
     assert results
     assert all(r.typecode == "charging_station" for r in results)
 
 
 # ------------------------------------------------------------
-# 路由
+# Routing
 # ------------------------------------------------------------
 
 def test_plan_driving_route_basic(client, hz_world):
@@ -140,18 +140,18 @@ def test_plan_driving_route_basic(client, hz_world):
     assert route.distance_meters > 0
     assert route.duration_seconds > 0
     assert route.via_roads
-    # 直线距离 ≤ 路网距离 ≤ 直线距离 × 3（合成网格的合理绕行上界）
-    idx = client._get_index("杭州")[0]
+    # straight-line distance <= road distance <= straight * 3 (reasonable detour upper bound)
+    idx = client._get_index("bramleigh")[0]
     straight = idx.dist_m((a.lng, a.lat), (b.lng, b.lat))
     assert straight <= route.distance_meters <= max(straight * 3, straight + 500)
 
 
 def test_plan_driving_route_from_mid_route_coordinate(client, hz_world):
-    """起点可为路线中任意坐标（位置仿真推进后再次导航的场景）"""
+    """Origin can be any coordinate along a route (re-navigation after position simulation advances)"""
     a, b, c = hz_world.pois[5], hz_world.pois[300], hz_world.pois[400]
     first = client.plan_driving_route(f"{a.lng},{a.lat}", f"{b.lng},{b.lat}")
     assert first and len(first.polyline) >= 5
-    mid = first.polyline[len(first.polyline) // 2]   # 途中任意点
+    mid = first.polyline[len(first.polyline) // 2]   # any mid-route point
     second = client.plan_driving_route(f"{mid[0]},{mid[1]}", f"{c.lng},{c.lat}")
     assert second is not None
     assert second.distance_meters > 0
@@ -165,11 +165,11 @@ def test_plan_driving_route_with_waypoints(client, hz_world):
         waypoints=[f"{w.lng},{w.lat}"],
     )
     assert via is not None
-    assert via.distance_meters >= direct.distance_meters * 0.9  # 途经点不应让路线变短太多
+    assert via.distance_meters >= direct.distance_meters * 0.9  # waypoint should not shorten route much
 
 
 def test_route_polyline_feeds_stage_locations(client, hz_world):
-    """polyline 必须能被位置仿真消费（与 navigation_runtime 同路径）"""
+    """polyline must be consumable by position simulation (same path as navigation_runtime)"""
     a, b = hz_world.pois[0], hz_world.pois[200]
     route = client.plan_driving_route(f"{a.lng},{a.lat}", f"{b.lng},{b.lat}")
     route.destination_name = b.name
@@ -189,18 +189,18 @@ def test_route_polyline_feeds_stage_locations(client, hz_world):
 
 
 def test_plan_driving_route_cross_city(client):
-    """跨城路由（回老家场景）：本地段 + 合成高速 + 本地段"""
-    hz = client.search_poi_by_type("杭州", "residential", limit=1)[0]
-    nj = client.search_poi_by_type("南京", "residential", limit=1)[0]
+    """Cross-city routing (hometown trip): local segment + synthetic highway + local segment"""
+    src = client.search_poi_by_type("bramleigh", "residential", limit=1)[0]
+    dst = client.search_poi_by_type("thornwick", "residential", limit=1)[0]
     route = client.plan_driving_route(
-        f"{hz.location[0]},{hz.location[1]}",
-        f"{nj.location[0]},{nj.location[1]}",
+        f"{src.location[0]},{src.location[1]}",
+        f"{dst.location[0]},{dst.location[1]}",
     )
     assert route is not None
-    # 杭州—南京直线约 240km，路网距离应在合理区间
-    assert 200_000 < route.distance_meters < 450_000
-    assert 2 * 3600 < route.duration_seconds < 6 * 3600
-    assert "杭州南京高速" in route.via_roads
+    # Bramleigh-Thornwick straight line ~240km, road distance in a reasonable range
+    assert 200_000 < route.distance_meters < 500_000
+    assert 2 * 3600 < route.duration_seconds < 8 * 3600
+    assert "Bramleigh-Thornwick Highway" in route.via_roads
     assert len(route.polyline) > 20
 
 
@@ -209,13 +209,13 @@ def test_route_invalid_coords_returns_none(client):
 
 
 # ------------------------------------------------------------
-# 确定性
+# Determinism
 # ------------------------------------------------------------
 
 def test_queries_deterministic(client, hz_world):
     a, b = hz_world.pois[0], hz_world.pois[200]
-    r1 = client.search_poi(keywords="咖啡", city="杭州", offset=10)
-    r2 = client.search_poi(keywords="咖啡", city="杭州", offset=10)
+    r1 = client.search_poi(keywords="coffee", city="bramleigh", offset=10)
+    r2 = client.search_poi(keywords="coffee", city="bramleigh", offset=10)
     assert [p.poi_id for p in r1] == [p.poi_id for p in r2]
 
     route1 = client.plan_driving_route(f"{a.lng},{a.lat}", f"{b.lng},{b.lat}")

@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  116.642442,
+  23.316653,
+  116.721356,
+  23.391456
+ ],
+ "center": [
+  116.682,
+  23.354
+ ],
+ "city_name": "Sedgemoor",
+ "city_slug": "sedgemoor",
+ "content_hash": "eefb76d5b824d744e130422690d11a1dad025ca09c7853015a4296eae438d280",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 222
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

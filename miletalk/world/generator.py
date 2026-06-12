@@ -6,15 +6,23 @@
 - Stage 2 semantic：分区模型放置 POI（住宅/商务/混合/城郊四类分区），
   词库组合命名（零 LLM），并构造 anchor manifest（可混淆 POI 对）
 
+全面英文化（防预训练污染）：城市名、路名、区名、POI 名均为纯虚构英文，
+词库切换为 en_lexicon.yaml。地址格式固定为跨模块契约：
+    "{number} {RoadName}, {DistrictName} District, {CityName}"
+路名格式："{Stem} Avenue"（主干道，后缀取 road_suffixes_avenue）/
+         "{Stem} Street"（普通街，后缀取 road_suffixes_street）。
+区名以 stem 存储于 _District.name，展示与落盘（WorldPOI.district）均为
+"{Stem} District"——保证 POI 名 / 地址 / 区字段三者一致（midpoint cell 决定 edge_district）。
+
 确定性保证：
 - world_seed 决定路网几何，semantic_seed 决定 POI / 命名
-- 词库（data/world/lexicons/zh_lexicon.yaml）属于世界版本的一部分
+- 词库（data/world/lexicons/en_lexicon.yaml）属于世界版本的一部分
 - 同 (city, world_seed, semantic_seed, lexicon, generator_version) → 字节级一致产物
 
 使用：
     from miletalk.world.generator import generate_world
-    world = generate_world("杭州", world_seed=42, semantic_seed=43)
-    world.save(Path("data/world/hangzhou"))
+    world = generate_world("Bramleigh", world_seed=42, semantic_seed=43)
+    world.save(Path("data/world/bramleigh"))
 """
 
 from __future__ import annotations
@@ -41,7 +49,7 @@ from miletalk.world.schema import (
     resolve_city,
 )
 
-LEXICON_PATH = DATA_DIR / "world" / "lexicons" / "zh_lexicon.yaml"
+LEXICON_PATH = DATA_DIR / "world" / "lexicons" / "en_lexicon.yaml"
 
 # ============================================================
 # 生成参数（属于 generator_version 的一部分，改动需升版本号）
@@ -81,29 +89,29 @@ CATEGORY_COUNTS: Dict[str, int] = {
     "railway_station": 2,
 }
 
-# 中文分类显示名（对齐 POIResult.type_name 的消费习惯）
+# 英文分类显示名（对齐 POIResult.type_name 的消费习惯）
 CATEGORY_TYPE_NAMES: Dict[str, str] = {
-    "residential": "住宅小区",
-    "office": "写字楼",
-    "restaurant": "餐厅",
-    "cafe": "咖啡厅",
-    "supermarket": "超市",
-    "mall": "购物中心",
-    "gym": "健身中心",
-    "hospital": "医院",
-    "pharmacy": "药店",
-    "school": "学校",
-    "training": "培训机构",
-    "cinema": "电影院",
-    "park": "公园",
-    "bank": "银行",
-    "car_dealer": "汽车销售4S店",
-    "gas_station": "加油站",
-    "charging_station": "充电站",
-    "scenic": "风景名胜",
-    "hotel": "酒店",
-    "airport": "机场",
-    "railway_station": "火车站",
+    "residential": "Residential Complex",
+    "office": "Office Building",
+    "restaurant": "Restaurant",
+    "cafe": "Cafe",
+    "supermarket": "Supermarket",
+    "mall": "Shopping Mall",
+    "gym": "Fitness Center",
+    "hospital": "Hospital",
+    "pharmacy": "Pharmacy",
+    "school": "School",
+    "training": "Training Center",
+    "cinema": "Cinema",
+    "park": "Park",
+    "bank": "Bank",
+    "car_dealer": "Auto Dealership",
+    "gas_station": "Gas Station",
+    "charging_station": "Charging Station",
+    "scenic": "Scenic Spot",
+    "hotel": "Hotel",
+    "airport": "Airport",
+    "railway_station": "Railway Station",
 }
 
 # 分区 → 各类 POI 的放置权重（0 表示不放）
@@ -139,10 +147,10 @@ ZONE_AFFINITY: Dict[str, Dict[str, float]] = {
 }
 
 SCHOOL_SUBTYPE_PLAN: List[Tuple[str, int]] = [
-    ("幼儿园", 12),
-    ("小学", 10),
-    ("初级中学", 8),
-    ("高级中学", 6),
+    ("Kindergarten", 12),
+    ("Primary School", 10),
+    ("Middle School", 8),
+    ("High School", 6),
 ]
 
 # 同品牌多分店连锁计划：category → (品牌数, 每品牌分店数)
@@ -309,13 +317,16 @@ def _is_connected(nodes: Sequence[RoadNode], edges: Sequence[RoadEdge]) -> bool:
 
 @dataclass
 class _District:
-    name: str
+    name: str               # 区名 stem（展示 / 落盘为 "{name} District"）
     zone: str               # business | residential | mixed | suburban
     cell_range: Tuple[int, int, int, int]  # (ix_min, ix_max, iy_min, iy_max) 含端点，按"格"计
 
 
 def _make_road_names(rng: random.Random, lexicon: dict) -> Dict[str, List[str]]:
-    """为 NS / EW 两个走向生成不重复道路名；主干道倾向用「大道」"""
+    """为 NS / EW 两个走向生成不重复道路名；主干道倾向用大道后缀。
+
+    路名格式："{Stem} {Suffix}"（如 "Ashby Avenue" / "Briar Street"）。
+    """
     stems = list(lexicon["road_stems"])
     rng.shuffle(stems)
     if len(stems) < GRID_LINES * 2:
@@ -327,14 +338,34 @@ def _make_road_names(rng: random.Random, lexicon: dict) -> Dict[str, List[str]]:
     for i in range(GRID_LINES * 2):
         arterial = (i % GRID_LINES) % ARTERIAL_EVERY == 0
         sfx = rng.choice(av_sfx) if arterial and rng.random() < 0.6 else rng.choice(st_sfx)
-        names.append(f"{stems[i]}{sfx}")
+        names.append(f"{stems[i]} {sfx}")
     return {"ns": names[:GRID_LINES], "ew": names[GRID_LINES:]}
 
 
-def _make_districts(rng: random.Random, lexicon: dict) -> List[_District]:
-    """网格切五区：中央商务区 + 四个象限"""
-    stems = list(lexicon["district_stems"])
-    rng.shuffle(stems)
+def _district_display(stem: str) -> str:
+    """区名展示/落盘形式（与地址模板共用，保证三者一致）"""
+    return f"{stem} District"
+
+
+def _format_address(city: CityInfo, district_stem: str, road_name: str, number: int) -> str:
+    """跨模块地址契约：'{number} {RoadName}, {DistrictName} District, {CityName}'"""
+    return f"{number} {road_name}, {_district_display(district_stem)}, {city.name}"
+
+
+def _make_districts(rng: random.Random, lexicon: dict, city_ordinal: int) -> List[_District]:
+    """网格切五区：中央商务区 + 四个象限。
+
+    区名 stem 跨城零重复：用固定 seed 打乱全池后，按城市在注册表中的序号
+    切出互不相交的 5 个 stem（city_ordinal*5 起的连续块）。池容量需 ≥ 城市数*5。
+    """
+    pool = list(lexicon["district_stems"])
+    # 固定 seed 打乱（与 city/semantic_seed 无关），保证切块顺序稳定且确定性
+    random.Random("district_pool:v2").shuffle(pool)
+    base = city_ordinal * 5
+    if base + 5 > len(pool):
+        raise ValueError("district_stems 词库不足以为所有城市分配互不相交的区名")
+    stems = pool[base:base + 5]
+    rng.shuffle(stems)                      # 城内顺序（决定哪个 stem 落到哪个 zone）随 semantic rng
     n = GRID_LINES - 1                     # 格数
     mid_lo, mid_hi = n // 2 - 2, n // 2 + 1
     quadrant_zones = ["residential", "residential", "mixed", "suburban"]
@@ -344,10 +375,10 @@ def _make_districts(rng: random.Random, lexicon: dict) -> List[_District]:
         (0, half, 0, half), (half + 1, n - 1, 0, half),
         (0, half, half + 1, n - 1), (half + 1, n - 1, half + 1, n - 1),
     ]
-    districts = [_District(name=f"{stems[0]}区", zone="business",
+    districts = [_District(name=stems[0], zone="business",
                            cell_range=(mid_lo, mid_hi, mid_lo, mid_hi))]
     for i, quad in enumerate(quads):
-        districts.append(_District(name=f"{stems[i + 1]}区", zone=quadrant_zones[i], cell_range=quad))
+        districts.append(_District(name=stems[i + 1], zone=quadrant_zones[i], cell_range=quad))
     return districts
 
 
@@ -408,61 +439,63 @@ class _SemanticStage:
                   district: _District, brand: Optional[str]) -> str:
         lex = self.lexicon
         rng = self.rng
-        road_stem = road_name.rstrip("大道街路")
-        if brand:                          # 连锁分店：品牌(路名店)
-            return f"{brand}({road_stem}店)"
+        # 路名形如 "{Stem} {Suffix}"，店名锚定取 stem（后缀均为单词）
+        road_stem = road_name.rsplit(" ", 1)[0]
+        district_stem = district.name
+        if brand:                          # 连锁分店：Brand (Road Branch)
+            return f"{brand} ({road_stem} Branch)"
         if category == "residential":
             r = lex["residential"]
             if rng.random() < 0.45:
-                return f"{rng.choice(r['developers'])}·{self._imagery()}{rng.choice(r['suffixes'])}"
-            return f"{self._imagery()}{rng.choice(r['suffixes'])}"
+                return f"{rng.choice(r['developers'])} {self._imagery()} {rng.choice(r['suffixes'])}"
+            return f"{self._imagery()} {rng.choice(r['suffixes'])}"
         if category == "office":
-            return f"{self._imagery()}{rng.choice(lex['office']['suffixes'])}"
+            return f"{self._imagery()} {rng.choice(lex['office']['suffixes'])}"
         if category == "school":
-            stem = district.name.removesuffix("区")
-            if subtype == "幼儿园":
-                return f"{self._imagery()}幼儿园"
-            if subtype == "小学":
+            if subtype == "Kindergarten":
+                return f"{self._imagery()} Kindergarten"
+            if subtype == "Primary School":
                 if rng.random() < 0.5:
-                    return f"{stem}第{rng.randint(1, 9)}小学"
-                return f"{self._imagery()}实验小学"
-            return f"{stem if rng.random() < 0.5 else self._imagery()}{subtype}"
+                    return f"{district_stem} No.{rng.randint(1, 9)} Primary School"
+                return f"{self._imagery()} Primary School"
+            base = district_stem if rng.random() < 0.5 else self._imagery()
+            return f"{base} {subtype}"
         if category == "restaurant":
             r = lex["restaurant"]
             cuisine = subtype or rng.choice(r["cuisines"])
             prefix = rng.choice(r["prefixes"])
-            return f"{prefix}·{cuisine}" if rng.random() < 0.4 else f"{prefix}{cuisine}"
+            return f"{prefix} {cuisine}"
         if category == "hospital":
-            stem = district.name.removesuffix("区")
             roll = rng.random()
             if roll < 0.3:
-                return f"{stem}人民医院"
+                return f"{district_stem} People's Hospital"
             if roll < 0.5:
-                return f"{stem}第{rng.randint(1, 9)}医院"
-            specialty = rng.choice(["", "", "口腔", "骨科", "中医", "妇产", "眼科"])
-            return f"{rng.choice(lex['brands']['hospital'])}{specialty}医院"
+                return f"{district_stem} No.{rng.randint(1, 9)} Hospital"
+            specialty = rng.choice(["", "", "Dental", "Orthopedic", "Wellness", "Maternity", "Eye"])
+            brand_name = rng.choice(lex['brands']['hospital'])
+            return f"{brand_name} {specialty} Hospital".replace("  ", " ")
         if category == "park":
-            return f"{self._imagery()}公园"
+            return f"{self._imagery()} Park"
         if category == "scenic":
-            kind = rng.choice(["山", "湖", "古镇", "湿地", "溪谷"])
-            return f"{self._imagery()}{kind}景区"
+            kind = rng.choice(["Hills", "Lake", "Old Town", "Wetlands", "Glen"])
+            return f"{self._imagery()} {kind}"
         if category == "bank":
-            return f"{rng.choice(lex['brands']['bank'])}({road_stem}支行)"
+            return f"{rng.choice(lex['brands']['bank'])} ({road_stem} Branch)"
         if category == "car_dealer":
-            return f"{rng.choice(lex['brands']['car_dealer'])}汽车4S店({road_stem}店)"
+            return f"{rng.choice(lex['brands']['car_dealer'])} Auto Dealership ({road_stem})"
         if category == "gas_station":
-            return f"{rng.choice(lex['brands']['gas_station'])}加油站({road_stem}站)"
+            return f"{rng.choice(lex['brands']['gas_station'])} ({road_stem} Station)"
         if category == "charging_station":
-            return f"{rng.choice(lex['brands']['charging_station'])}充电站({road_stem}站)"
+            return f"{rng.choice(lex['brands']['charging_station'])} ({road_stem} Station)"
         if category == "training":
-            return f"{rng.choice(lex['brands']['training'])}({road_stem}校区)"
+            return f"{rng.choice(lex['brands']['training'])} ({road_stem} Campus)"
         if category == "airport":
-            return f"{self.city.name_zh}{self._imagery()}国际机场"
+            return f"{self.city.name} {self._imagery()} International Airport"
         if category == "railway_station":
-            return f"{self.city.name_zh}{rng.choice(['东', '南', '西', '北'])}站"
+            return f"{self.city.name} {rng.choice(['East', 'South', 'West', 'North'])} Station"
         if category in lex["brands"]:      # mall/cinema/gym/cafe/supermarket/pharmacy/hotel 单店
-            return f"{rng.choice(lex['brands'][category])}({road_stem}店)"
-        return f"{self._imagery()}{CATEGORY_TYPE_NAMES[category]}"
+            return f"{rng.choice(lex['brands'][category])} ({road_stem})"
+        return f"{self._imagery()} {CATEGORY_TYPE_NAMES[category]}"
 
     # ---- 放置 ----
     def _pick_edge(self, category: str) -> RoadEdge:
@@ -528,8 +561,8 @@ class _SemanticStage:
             name=name,
             category=category,
             type_name=CATEGORY_TYPE_NAMES[category],
-            district=district.name,
-            address=f"{self.city.name_zh}市{district.name}{edge.name}{number}号",
+            district=_district_display(district.name),
+            address=_format_address(self.city, district.name, edge.name, number),
             lng=lng, lat=lat,
             edge_id=edge.id, road_name=edge.name,
             aliases=aliases, subtype=subtype, brand=brand,
@@ -568,7 +601,7 @@ class _SemanticStage:
             tail_a, tail_b = self.rng.sample(imagery_pool[SIMILAR_NAME_PAIRS:], 2)
             pair = []
             for tail, sfx in ((tail_a, sfx_a), (tail_b, sfx_b)):
-                name = f"{shared}{tail}{sfx}"
+                name = f"{shared} {tail} {sfx}"
                 if name in self.used_names:
                     continue
                 self.used_names.add(name)
@@ -580,8 +613,8 @@ class _SemanticStage:
                     id=f"poi_{self.city.slug}_{self._poi_seq:05d}",
                     name=name, category="residential",
                     type_name=CATEGORY_TYPE_NAMES["residential"],
-                    district=district.name,
-                    address=f"{self.city.name_zh}市{district.name}{edge.name}{number}号",
+                    district=_district_display(district.name),
+                    address=_format_address(self.city, district.name, edge.name, number),
                     lng=lng, lat=lat, edge_id=edge.id, road_name=edge.name,
                     aliases=list(self.lexicon["category_aliases"]["residential"]),
                     tel=f"{self.city.area_code}-{self.rng.randint(20000000, 89999999)}",
@@ -630,15 +663,20 @@ def generate_world(
     """生成一座城市的离线世界（确定性）
 
     Args:
-        city: 城市中文名或 slug（见 CITY_REGISTRY）
+        city: 虚构英文城市名或 slug（见 CITY_REGISTRY，大小写不敏感）
         world_seed: 路网几何 seed
         semantic_seed: POI/命名 seed，默认 world_seed + 1
         scale: POI 数量缩放系数
-        lexicon_path: 自定义词库路径（默认 data/world/lexicons/zh_lexicon.yaml）
+        lexicon_path: 自定义词库路径（默认 data/world/lexicons/en_lexicon.yaml）
     """
     info = resolve_city(city)
     semantic_seed = world_seed + 1 if semantic_seed is None else semantic_seed
     lexicon = load_lexicon(lexicon_path)
+
+    # 城市在注册表中的序号 → 区名词池的互不相交切块（跨城零重名）
+    from miletalk.world.schema import CITY_REGISTRY
+    slug_order = [v.slug for v in CITY_REGISTRY.values()]
+    city_ordinal = slug_order.index(info.slug)
 
     # seed 带城市盐：同一 seed 下不同城市的路网与命名彼此独立，
     # 避免「每座城都长一样 / 道路同名」的跨城污染
@@ -647,7 +685,7 @@ def generate_world(
 
     road_names = _make_road_names(sem_rng, lexicon)
     geo = _build_geometry(geo_rng, info, road_names)
-    districts = _make_districts(sem_rng, lexicon)
+    districts = _make_districts(sem_rng, lexicon, city_ordinal)
 
     sem = _SemanticStage(sem_rng, info, geo, districts, lexicon)
     sem.run(scale)
@@ -655,7 +693,7 @@ def generate_world(
     lngs = [n.lng for n in geo.nodes]
     lats = [n.lat for n in geo.nodes]
     meta = WorldMeta(
-        city_name=info.name_zh,
+        city_name=info.name,
         city_slug=info.slug,
         center=info.center,
         world_seed=world_seed,

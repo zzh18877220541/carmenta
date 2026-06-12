@@ -6,6 +6,7 @@
 
 from miletalk.world.schema import (
     CITY_REGISTRY,
+    SUPPORTED_SLUGS,
     AnchorEntry,
     CityInfo,
     RoadEdge,
@@ -19,6 +20,7 @@ from miletalk.world.generator import generate_world, world_dir_for
 
 __all__ = [
     "CITY_REGISTRY",
+    "SUPPORTED_SLUGS",
     "AnchorEntry",
     "CityInfo",
     "RoadEdge",

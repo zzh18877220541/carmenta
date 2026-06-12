@@ -23,7 +23,6 @@
 | 调助手默认类型、端点、超时 | `miletalk/configs/assistant.py`, `miletalk/assistants/registry.py` |
 | 调各 agent 使用的 provider / 温度 | `miletalk/configs/llm.py` |
 | 调普通 `general/tool` 话题密度 | `miletalk/configs/topic.py` |
-| 切换语言 | `miletalk/configs/language.py` 或环境变量 `MILETALK_LANGUAGE` |
 
 ---
 
@@ -95,7 +94,6 @@ CLI --schedule-layout > miletalk/configs/pipeline.py 中的默认值
 
 这些由环境变量控制：
 
-- `MILETALK_LANGUAGE`
 - `MILETALK_TOKEN_TRACKING`
 - `MILETALK_PROFILING`
 
@@ -252,9 +250,9 @@ fallback 仍使用既有配置：
 
 ```text
 data/world/
-├── lexicons/zh_lexicon.yaml        # 中文命名词库（属于世界版本的一部分）
-├── hangzhou/ shanghai/ beijing/ ...  # 6 个评测主城（POI ≈ 548 个/城）
-└── nanjing/ dalian/ shantou/ ...     # 8 个老家城（POI ≈ 222 个/城）
+├── lexicons/en_lexicon.yaml          # 英文虚构命名词库（属于世界版本的一部分）
+├── bramleigh/ costermere/ aldermere/ veldpost/ marrowden/ pellmont/  # 6 个评测主城（POI ≈ 548 个/城）
+└── thornwick/ caldwater/ sedgemoor/ ...                              # 8 个老家城（POI ≈ 222 个/城）
 ```
 
 每个城市目录有 4 个文件：`world_meta.json`（seed/hash/bbox）、`roads.json`（路网）、`pois.json`（POI 列表）、`anchors.json`（可混淆 POI 对清单）。
@@ -301,7 +299,6 @@ data/runtime/<assistant>/
 | 环境变量 | 作用 |
 | --- | --- |
 | `MILETALK_ASSISTANT_TYPE` | 覆盖默认 assistant 类型 |
-| `MILETALK_LANGUAGE` | 切换 `zh` / `en` 提示词 |
 | `MILETALK_TOKEN_TRACKING` | 默认开启；设 `0` 可关闭 |
 | `MILETALK_PROFILING` | 设 `1` 开启 profiling |
 | `RAG_EMBEDDING_BACKEND` | RAG embedding backend |

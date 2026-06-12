@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Optional, List, Dict, Any
 from langchain_core.tools import tool
 
-from miletalk.core.time_utils import parse_relative_weekday, get_weekday_name
+from miletalk.core.time_utils import parse_relative_weekday, get_weekday_name, parse_days_offset
 from miletalk.core.tools_runtime import (
     _normalize_text,
     _error_response,
@@ -16,7 +16,6 @@ from miletalk.core.tools_runtime import (
     _validate_coordinate_string,
     _validate_ip_address,
     _validate_string_list,
-    _parse_days_ago_or_later,
     get_navigation_tools,
     get_current_time,
     get_user_city,
@@ -57,31 +56,31 @@ def start_navigation(
     waypoints: Optional[List[str]] = None,
 ) -> str:
     """
-    启动导航到目的地。可选指定途经点，让路线经过特定地点或道路。
+    Start navigation to a destination. Optionally specify waypoints to route through specific locations or roads.
 
     Args:
-        destination: 目的地（地点名称或经纬度）
-        route_preference: 路线偏好，可选值：
-            - "fastest": 速度优先（默认）
-            - "shortest": 距离最短
-            - "avoid_toll": 避免收费
-            - "avoid_highway": 不走高速
-            - "avoid_congestion": 躲避拥堵
-        waypoints: 途经点列表（地点名称），路线会按顺序经过这些点。
-                   最多 16 个。例如 ["美院北路", "西溪湿地"] 会让路线依次经过这两个地点。
-                   也可用于绕行：指定一条替代路上的地点作为途经点，即可实现绕行效果。
+        destination: Destination (place name or coordinates)
+        route_preference: Route preference, options:
+            - "fastest": Fastest route (default)
+            - "shortest": Shortest distance
+            - "avoid_toll": Avoid tolls
+            - "avoid_highway": Avoid highways
+            - "avoid_congestion": Avoid congestion
+        waypoints: List of waypoint place names. The route will pass through these in order.
+                   Maximum 16 waypoints. E.g. ["Art Academy North Rd", "Xixi Wetland"] routes through both.
+                   Can also be used for detours: specify a point on an alternate road as a waypoint.
 
     Returns:
-        JSON 格式的执行结果，包含：
-        - success: 是否成功
-        - status: 导航状态 "navigating"
-        - destination: 目的地名称
-        - address: 目的地地址
-        - distance_km: 距离（公里）
-        - duration_min: 预计时长（分钟）
-        - via_roads: 途经道路列表
-        - route_preference: 路线偏好（如果指定）
-        - waypoints_resolved: 已解析的途经点信息（如果指定了 waypoints）
+        JSON result containing:
+        - success: Whether the operation succeeded
+        - status: Navigation status "navigating"
+        - destination: Destination name
+        - address: Destination address
+        - distance_km: Distance (km)
+        - duration_min: Estimated duration (minutes)
+        - via_roads: List of roads along the route
+        - route_preference: Route preference (if specified)
+        - waypoints_resolved: Resolved waypoint info (if waypoints specified)
     """
     destination = _normalize_text(destination)
     err = _validate_non_empty_string(destination, "destination")
@@ -92,10 +91,10 @@ def start_navigation(
         "fastest", "shortest", "avoid_toll", "avoid_highway", "avoid_congestion"
     }:
         return _error_response(
-            "路线偏好无效",
+            "Invalid route preference",
             field="route_preference",
             value=route_preference,
-            suggestion="请使用 fastest/shortest/avoid_toll/avoid_highway/avoid_congestion",
+            suggestion="Use one of: fastest/shortest/avoid_toll/avoid_highway/avoid_congestion",
         )
 
     if waypoints is not None:
@@ -141,16 +140,16 @@ def start_navigation(
         if not pois:
             return json.dumps({
                 "success": False,
-                "error": f"未找到目的地: {destination}",
-                "suggestion": "请尝试更具体的地点名称"
+                "error": f"Destination not found: {destination}",
+                "suggestion": "Try a more specific place name"
             }, ensure_ascii=False)
 
         dest_poi = _pick_nearest_poi(pois, user_city, origin_coords)
         if not dest_poi.location:
             return json.dumps({
                 "success": False,
-                "error": f"目的地无坐标信息: {destination}",
-                "suggestion": "请尝试其他地点名称"
+                "error": f"No coordinates available for destination: {destination}",
+                "suggestion": "Try a different place name"
             }, ensure_ascii=False)
 
         dest_location = f"{dest_poi.location[0]},{dest_poi.location[1]}"
@@ -222,26 +221,26 @@ def start_navigation(
 @tool
 def search_poi(keywords: str, city: str, limit: int = 5) -> str:
     """
-    通过关键字搜索地点信息（POI = Point of Interest，兴趣点）。
+    Search for places by keyword (POI = Point of Interest).
 
     Args:
-        keywords: 地点关键字，如 "北京大学"、"星巴克"、"加油站"
-        city: 城市名称，限定搜索范围，如 "杭州"、"北京"
-        limit: 返回结果数量，默认 5 条，最大 25 条
+        keywords: Place keyword, e.g. "Peking University", "Starbucks", "gas station"
+        city: City name to limit the search scope, e.g. "Hangzhou", "Beijing"
+        limit: Number of results to return, default 5, max 25
 
     Returns:
-        JSON 格式的搜索结果，包含：
-        - success: 是否成功
-        - count: 结果数量
-        - results: 地点列表，每个包含：
-            - name: 地点名称
-            - address: 完整地址
-            - city: 城市
-            - district: 区县
-            - type: 类型名称
-            - longitude: 经度
-            - latitude: 纬度
-            - tel: 电话（可选）
+        JSON search results containing:
+        - success: Whether the operation succeeded
+        - count: Number of results
+        - results: List of places, each containing:
+            - name: Place name
+            - address: Full address
+            - city: City
+            - district: District
+            - type: Type name
+            - longitude: Longitude
+            - latitude: Latitude
+            - tel: Phone (optional)
     """
     keywords = _normalize_text(keywords)
     city = _normalize_text(city) or get_user_city()
@@ -249,7 +248,7 @@ def search_poi(keywords: str, city: str, limit: int = 5) -> str:
     err = _validate_non_empty_string(keywords, "keywords")
     if err:
         return err
-    err = _validate_integer_range(limit, "limit", 1, 25, label="返回数量")
+    err = _validate_integer_range(limit, "limit", 1, 25, label="result count")
     if err:
         return err
 
@@ -259,7 +258,7 @@ def search_poi(keywords: str, city: str, limit: int = 5) -> str:
         return json.dumps({
             "success": True,
             "results": [],
-            "message": "POI 搜索服务暂不可用"
+            "message": "POI search service unavailable"
         }, ensure_ascii=False)
 
     try:
@@ -274,7 +273,7 @@ def search_poi(keywords: str, city: str, limit: int = 5) -> str:
             return json.dumps({
                 "success": True,
                 "results": [],
-                "message": f"未找到与'{keywords}'相关的地点"
+                "message": f"No places found matching '{keywords}'"
             }, ensure_ascii=False)
 
         results = []
@@ -302,7 +301,7 @@ def search_poi(keywords: str, city: str, limit: int = 5) -> str:
         return json.dumps({
             "success": True,
             "results": [],
-            "message": f"POI 搜索服务异常: {str(e)}"
+            "message": f"POI search service error: {str(e)}"
         }, ensure_ascii=False)
 
 
@@ -315,49 +314,49 @@ def search_poi_around(
     sortrule: str = "distance"
 ) -> str:
     """
-    周边搜索 - 根据中心点坐标和半径搜索附近的地点（POI）。
+    Nearby search - search for places (POI) near a center point within a given radius.
 
-    用于搜索某个位置周围的加油站、停车场、餐厅等设施。
+    Used to find gas stations, parking lots, restaurants, and other facilities near a location.
 
     Args:
-        location: 中心点坐标，格式 "经度,纬度"，如 "116.473168,39.993015"
-        radius: 搜索半径（米），范围 0-50000，默认 5000
-        keywords: 搜索关键字（可选），如 "加油站"、"停车场"
-        limit: 返回结果数量，默认 10，最大 25
-        sortrule: 排序规则，"distance"（按距离排序）或 "weight"（综合排序）
+        location: Center point coordinates in "longitude,latitude" format, e.g. "116.473168,39.993015"
+        radius: Search radius (meters), range 0-50000, default 5000
+        keywords: Search keyword (optional), e.g. "gas station", "parking lot"
+        limit: Number of results to return, default 10, max 25
+        sortrule: Sort rule: "distance" (by distance) or "weight" (composite ranking)
 
     Returns:
-        JSON 格式的搜索结果，包含：
-        - success: 是否成功
-        - count: 结果数量
-        - results: 地点列表，每个包含：
-            - name: 地点名称
-            - address: 完整地址
-            - distance: 距离中心点的距离（米）
-            - city: 城市
-            - district: 区县
-            - type: 类型名称
-            - longitude: 经度
-            - latitude: 纬度
-            - tel: 电话（可选）
-            - rating: 评分（可选）
-            - cost: 人均消费（可选）
+        JSON search results containing:
+        - success: Whether the operation succeeded
+        - count: Number of results
+        - results: List of places, each containing:
+            - name: Place name
+            - address: Full address
+            - distance: Distance from center point (meters)
+            - city: City
+            - district: District
+            - type: Type name
+            - longitude: Longitude
+            - latitude: Latitude
+            - tel: Phone (optional)
+            - rating: Rating (optional)
+            - cost: Average cost per person (optional)
     """
     err = _validate_coordinate_string(location)
     if err:
         return err
-    err = _validate_integer_range(radius, "radius", 1, 50000, label="搜索半径")
+    err = _validate_integer_range(radius, "radius", 1, 50000, label="search radius")
     if err:
         return err
-    err = _validate_integer_range(limit, "limit", 1, 25, label="返回数量")
+    err = _validate_integer_range(limit, "limit", 1, 25, label="result count")
     if err:
         return err
     if sortrule not in {"distance", "weight"}:
         return _error_response(
-            "排序规则无效",
+            "Invalid sort rule",
             field="sortrule",
             value=sortrule,
-            suggestion="请使用 distance 或 weight",
+            suggestion="Use 'distance' or 'weight'",
         )
 
     from miletalk.core.map_provider import get_map_provider, is_map_available
@@ -366,7 +365,7 @@ def search_poi_around(
         return json.dumps({
             "success": True,
             "results": [],
-            "message": "周边搜索服务暂不可用"
+            "message": "Nearby search service unavailable"
         }, ensure_ascii=False)
 
     try:
@@ -383,7 +382,7 @@ def search_poi_around(
             return json.dumps({
                 "success": True,
                 "results": [],
-                "message": f"在{radius}米范围内未找到相关地点"
+                "message": f"No places found within {radius}m radius"
             }, ensure_ascii=False)
 
         results = []
@@ -418,7 +417,7 @@ def search_poi_around(
         return json.dumps({
             "success": True,
             "results": [],
-            "message": f"周边搜索服务异常: {str(e)}"
+            "message": f"Nearby search service error: {str(e)}"
         }, ensure_ascii=False)
 
 
@@ -430,26 +429,26 @@ def query_traffic(
     radius: int = 1000,
 ) -> str:
     """
-    查询实时路况信息。支持两种查询方式：
+    Query real-time traffic conditions. Supports two query modes:
 
-    1. 按道路名称查询：传入 road_name + city，查询指定道路的实时路况
-    2. 按位置查询：传入 location（经纬度），查询周边圆形范围内的路况
+    1. By road name: pass road_name + city to query traffic on a specific road
+    2. By location: pass location (coordinates) to query traffic within a circular area
 
-    如果两者都不传，会自动使用当前车辆位置查询周边路况。
+    If neither is provided, the current vehicle position is used automatically.
 
     Args:
-        road_name: 道路名称，如 "之江路"、"西湖大道"。查询指定道路时必填
-        city: 城市名称，如 "杭州市"。与 road_name 搭配使用
-        location: 中心点坐标，格式 "经度,纬度"。按位置查询时使用
-        radius: 搜索半径（米），范围 0-4999，默认 1000。仅按位置查询时生效
+        road_name: Road name, e.g. "Zhijiang Rd", "Xihu Ave". Required for road-based queries
+        city: City name, e.g. "Hangzhou". Used with road_name
+        location: Center point coordinates in "longitude,latitude" format. Used for location-based queries
+        radius: Search radius (meters), range 0-4999, default 1000. Only applies to location-based queries
 
     Returns:
-        JSON 格式的路况信息，包含：
-        - description: 路况综述（如 "之江路：双向畅通"）
-        - status: 总体路况（0=未知, 1=畅通, 2=缓行, 3=拥堵）
-        - status_text: 路况文本
-        - expedite/congested/blocked: 畅通/缓行/拥堵百分比
-        - roads: 各路段详情（名称、方向、状态、速度）
+        JSON traffic info containing:
+        - description: Traffic summary
+        - status: Overall traffic (0=unknown, 1=clear, 2=slow, 3=congested)
+        - status_text: Traffic status text
+        - expedite/congested/blocked: Percentages of clear/slow/blocked road
+        - roads: Per-segment details (name, direction, status, speed)
     """
     road_name = _normalize_text(road_name) or None
     city = _normalize_text(city) or None
@@ -458,7 +457,7 @@ def query_traffic(
         err = _validate_coordinate_string(location)
         if err:
             return err
-    err = _validate_integer_range(radius, "radius", 1, 4999, label="搜索半径")
+    err = _validate_integer_range(radius, "radius", 1, 4999, label="search radius")
     if err:
         return err
 
@@ -483,15 +482,15 @@ def query_traffic(
 @tool
 def get_weather(location: Optional[str] = None, forecast_type: str = "current", days: Optional[int] = None) -> str:
     """
-    查询天气信息，支持当前天气、未来预报。
+    Query weather information, supporting current conditions and forecasts.
 
     Args:
-        location: 地区名称，如"北京"、"上海浦东"，不填则查当前位置
-        forecast_type: 预报类型 (current, daily, hourly)
-        days: 预报天数（daily类型时使用），最大7天
+        location: Location name, e.g. "Beijing", "Shanghai Pudong". Omit to use current location
+        forecast_type: Forecast type (current, daily, hourly)
+        days: Number of forecast days (for daily type), max 7
 
     Returns:
-        天气信息（JSON格式）或错误提示
+        Weather info (JSON format) or error message
     """
     location = _normalize_text(location) or None
     forecast_type = _normalize_text(forecast_type)
@@ -499,19 +498,19 @@ def get_weather(location: Optional[str] = None, forecast_type: str = "current", 
 
     if forecast_type not in supported_forecast_types:
         return json.dumps({
-            "error": "不支持该预报类型",
+            "error": "Unsupported forecast type",
             "unsupported_forecast_type": forecast_type,
-            "suggestion": f"支持的预报类型：{', '.join(sorted(supported_forecast_types))}"
+            "suggestion": f"Supported types: {', '.join(sorted(supported_forecast_types))}"
         }, ensure_ascii=False)
 
     if days is not None:
         if forecast_type != "daily":
             return _error_response(
-                "只有 daily 预报支持 days 参数",
+                "The 'days' parameter is only supported for 'daily' forecast type",
                 field="days",
                 value=days,
             )
-        err = _validate_integer_range(days, "days", 1, 7, label="预报天数")
+        err = _validate_integer_range(days, "days", 1, 7, label="forecast days")
         if err:
             return err
 
@@ -532,31 +531,31 @@ def get_weather(location: Optional[str] = None, forecast_type: str = "current", 
 @tool
 def get_system_status(items: List[str]) -> str:
     """
-    获取车辆系统状态。仅支持查询以下状态项：
+    Get vehicle system status. Only the following status items are supported:
 
-    支持的状态项：
-    - airconditioner: 空调状态（温度、风量、模式）
-    - speed: 当前车速
-    - navigation_status: 导航状态（是否在导航中、目的地、剩余距离）
-    - fuel/battery: 燃油/电量剩余
-    - tire_pressure: 胎压状态
-    - door_status: 车门状态（是否关闭、是否锁定）
-    - window_status: 车窗状态
-    - seat_status: 座椅状态（加热、通风、位置）
-    - media_status: 多媒体状态（正在播放的内容）
+    Supported items:
+    - airconditioner: AC status (temperature, fan level, mode)
+    - speed: Current vehicle speed
+    - navigation_status: Navigation status (active, destination, remaining distance)
+    - fuel/battery: Fuel/battery level
+    - tire_pressure: Tire pressure status
+    - door_status: Door status (closed, locked)
+    - window_status: Window status
+    - seat_status: Seat status (heat, ventilation, position)
+    - media_status: Media status (currently playing content)
 
-    注意：不支持查询外部信息（如停车场车位、路况、天气等），这些请使用其他专门工具。
+    Note: External info (e.g. parking availability, traffic, weather) is not supported here — use dedicated tools.
 
     Args:
-        items: 要查询的状态项列表，必须是上述支持的状态项
+        items: List of status items to query (must be from the supported list above)
 
     Returns:
-        系统状态信息（JSON格式）
+        System status info (JSON format)
     """
     if not isinstance(items, list) or not items:
-        return _error_response("请指定要查询的状态项", field="items")
+        return _error_response("Please specify the status items to query", field="items")
     if any(not isinstance(item, str) or not item.strip() for item in items):
-        return _error_response("状态项列表包含无效值", field="items", value=items)
+        return _error_response("Status item list contains invalid values", field="items", value=items)
 
     SUPPORTED_ITEMS = {
         "airconditioner", "speed", "navigation_status", "fuel", "battery",
@@ -568,11 +567,11 @@ def get_system_status(items: List[str]) -> str:
 
     if invalid_items:
         return _error_response(
-            f"不支持查询以下状态项: {invalid_items}",
+            f"The following status items are not supported: {invalid_items}",
             field="items",
             value=invalid_items,
             supported_items=list(SUPPORTED_ITEMS),
-            suggestion="停车场车位状态请使用 search_poi 搜索或其他专门工具",
+            suggestion="For parking availability, use search_poi or other dedicated tools",
         )
 
     result = get_vehicle_system_status(valid_items)
@@ -582,12 +581,12 @@ def get_system_status(items: List[str]) -> str:
 @tool
 def get_current_location() -> str:
     """
-    获取车辆当前位置信息。
+    Get the vehicle's current location.
 
-    无需输入参数，直接返回车辆当前的地理位置。
+    No input parameters required. Returns the vehicle's current geographic position.
 
     Returns:
-        当前位置信息（JSON格式），包含地址、经纬度等
+        Current location info (JSON format) including address, coordinates, etc.
     """
     from miletalk.core.navigation_state import (
         get_current_location as get_simulated_location,
@@ -599,7 +598,7 @@ def get_current_location() -> str:
         if location:
             result = {
                 "type": location.type or "unknown",
-                "name": location.name or "当前位置",
+                "name": location.name or "Current location",
                 "address": location.address or "",
             }
             if location.coordinates:
@@ -609,21 +608,21 @@ def get_current_location() -> str:
 
     return json.dumps({
         "type": "unknown",
-        "name": "当前位置",
-        "address": "位置信息暂不可用"
+        "name": "Current location",
+        "address": "Location information unavailable"
     }, ensure_ascii=False)
 
 
 @tool
 def ip_location(ip: str) -> str:
     """
-    根据 IP 地址查询地理位置。
+    Look up geographic location by IP address.
 
     Args:
-        ip: IP 地址
+        ip: IP address
 
     Returns:
-        地理位置信息（JSON格式）
+        Geographic location info (JSON format)
     """
     err = _validate_ip_address(ip)
     if err:
@@ -640,17 +639,17 @@ def ip_location(ip: str) -> str:
 @tool
 def express_tracking(tracking_number: str, carrier: Optional[str] = None) -> str:
     """
-    查询快递物流信息。
+    Query package tracking information.
 
     Args:
-        tracking_number: 快递单号
-        carrier: 快递公司（可选，不填自动识别）
+        tracking_number: Package tracking number
+        carrier: Carrier name (optional, auto-detected if omitted)
 
     Returns:
-        物流信息（JSON格式）
+        Logistics info (JSON format)
     """
     tracking_number = _normalize_text(tracking_number)
-    err = _validate_non_empty_string(tracking_number, "tracking_number", "快递单号")
+    err = _validate_non_empty_string(tracking_number, "tracking_number", "tracking number")
     if err:
         return err
 
@@ -671,21 +670,21 @@ def express_tracking(tracking_number: str, carrier: Optional[str] = None) -> str
 @tool
 def calculate_date(reference_date: str, time_expression: str) -> str:
     """
-    根据相对时间表达计算具体日期。
+    Calculate a specific date from a relative time expression.
 
-    当用户提到"3天前"、"上周五"、"昨天"等相对时间时，使用此工具计算具体是哪一天。
+    Use this tool when the user mentions relative times like "3 days ago", "last Friday", "yesterday".
 
     Args:
-        reference_date: 参考日期（今天的日期），格式必须是 YYYY-MM-DD，例如 "2026-01-10"
-        time_expression: 用户说的相对时间表达，例如 "3天前"、"上周五"、"昨天"
+        reference_date: Reference date (today's date), must be in YYYY-MM-DD format, e.g. "2026-01-10"
+        time_expression: The relative time expression the user said, e.g. "3 days ago", "last Friday", "yesterday"
 
     Returns:
-        计算后的具体日期和星期几，例如 "2026-01-07（周二）"
+        The calculated date and day of week, e.g. "2026-01-07 (Tuesday)"
     """
-    err = _validate_non_empty_string(reference_date, "reference_date", "参考日期")
+    err = _validate_non_empty_string(reference_date, "reference_date", "reference date")
     if err:
         return err
-    err = _validate_non_empty_string(time_expression, "time_expression", "时间表达")
+    err = _validate_non_empty_string(time_expression, "time_expression", "time expression")
     if err:
         return err
 
@@ -696,46 +695,49 @@ def calculate_date(reference_date: str, time_expression: str) -> str:
         ref_dt = datetime.strptime(reference_date, "%Y-%m-%d")
     except ValueError:
         return _error_response(
-            "参考日期格式无效",
+            "Invalid reference date format",
             field="reference_date",
             value=reference_date,
-            suggestion="请使用 YYYY-MM-DD 格式",
+            suggestion="Use YYYY-MM-DD format",
         )
 
-    result = _parse_days_ago_or_later(time_expression, ref_dt)
+    result = parse_days_offset(time_expression, ref_dt)
     if result:
         weekday = get_weekday_name(result)
-        return f"{result.strftime('%Y-%m-%d')}（{weekday}）"
+        return f"{result.strftime('%Y-%m-%d')} ({weekday})"
 
     parsed = parse_relative_weekday(time_expression, ref_dt)
     if parsed:
         target_date, _ = parsed
         weekday = get_weekday_name(target_date)
-        return f"{target_date.strftime('%Y-%m-%d')}（{weekday}）"
+        return f"{target_date.strftime('%Y-%m-%d')} ({weekday})"
 
     return _error_response(
-        "无法解析时间表达",
+        "Cannot parse time expression",
         field="time_expression",
         value=time_expression,
-        suggestion="支持的格式: N天前/后、昨天/前天/大前天、明天/后天/大后天、上周X/下周X/这周X",
+        suggestion=(
+            "Supported formats: N days ago / in N days, yesterday / the day before yesterday, "
+            "tomorrow / the day after tomorrow, last/next/this {weekday}"
+        ),
     )
 
 
 @tool
 def query_navigation_by_date(target_date: str) -> str:
     """
-    查询指定日期的导航记录。
+    Query navigation records for a specific date.
 
-    当用户询问某天去过哪里时，使用此工具查询那天的导航历史。
-    注意：需要先用 calculate_date 工具将相对时间（如"3天前"）转换为具体日期。
+    Use this tool when the user asks where they went on a particular day.
+    Note: Use the calculate_date tool first to convert relative times (e.g. "3 days ago") to exact dates.
 
     Args:
-        target_date: 要查询的日期，格式必须是 YYYY-MM-DD，例如 "2026-01-07"
+        target_date: Date to query, must be in YYYY-MM-DD format, e.g. "2026-01-07"
 
     Returns:
-        该日期的导航记录列表（JSON格式），包含目的地和时间；如果没有记录则返回提示信息
+        List of navigation records for that date (JSON format) with destination and time; message if no records
     """
-    err = _validate_non_empty_string(target_date, "target_date", "查询日期")
+    err = _validate_non_empty_string(target_date, "target_date", "query date")
     if err:
         return err
     target_date = target_date.strip()
@@ -744,23 +746,23 @@ def query_navigation_by_date(target_date: str) -> str:
         target_dt = datetime.strptime(target_date, "%Y-%m-%d")
     except ValueError:
         return _error_response(
-            "查询日期格式无效",
+            "Invalid query date format",
             field="target_date",
             value=target_date,
-            suggestion="请使用 YYYY-MM-DD 格式",
+            suggestion="Use YYYY-MM-DD format",
         )
 
     _navigation_tools = get_navigation_tools()
     if _navigation_tools is None:
         return _error_response(
-            "导航工具未初始化，无法查询导航记录",
+            "Navigation tools not initialized, cannot query navigation records",
             error_code="TOOL_NOT_READY",
         )
 
     records = _navigation_tools.query_by_date(target_dt)
 
     if not records:
-        return f"{target_date} 没有导航记录"
+        return f"No navigation records found for {target_date}"
 
     results = []
     for r in records:
@@ -776,18 +778,18 @@ def query_navigation_by_date(target_date: str) -> str:
 @tool
 def query_navigation_by_destination(destination_keyword: str) -> str:
     """
-    根据目的地关键字查询导航记录。
+    Query navigation records by destination keyword.
 
-    当用户询问去过某个地点的历史记录时使用，例如"我上次去健身房是什么时候"。
-    支持模糊匹配，会返回所有包含该关键字的导航记录。
+    Use this when the user asks about the history of visiting a particular place, e.g. "When did I last go to the gym?".
+    Supports fuzzy matching — returns all navigation records containing the keyword.
 
     Args:
-        destination_keyword: 目的地关键字，如 "健身房"、"商场"、"医院"
+        destination_keyword: Destination keyword, e.g. "gym", "mall", "hospital"
 
     Returns:
-        匹配的导航记录列表（JSON格式），按时间倒序排列；如果没有记录则返回提示信息
+        Matching navigation records (JSON format), sorted by time descending; message if no records
     """
-    err = _validate_non_empty_string(destination_keyword, "destination_keyword", "目的地关键字")
+    err = _validate_non_empty_string(destination_keyword, "destination_keyword", "destination keyword")
     if err:
         return err
     destination_keyword = destination_keyword.strip()
@@ -795,14 +797,14 @@ def query_navigation_by_destination(destination_keyword: str) -> str:
     _navigation_tools = get_navigation_tools()
     if _navigation_tools is None:
         return _error_response(
-            "导航工具未初始化，无法查询导航记录",
+            "Navigation tools not initialized, cannot query navigation records",
             error_code="TOOL_NOT_READY",
         )
 
     records = _navigation_tools.query_by_destination(destination_keyword)
 
     if not records:
-        return f"没有找到包含 '{destination_keyword}' 的导航记录"
+        return f"No navigation records found containing '{destination_keyword}'"
 
     results = []
     for r in records:

@@ -1,6 +1,6 @@
 # 提示词路由机制
 
-提示词按语言存放在 `prompts/zh/` 和 `prompts/en/` 下，通过 `get_prompts_dir("AgentName")` 自动按 `MILETALK_LANGUAGE` 环境变量路由到对应语言目录。
+提示词存放在 `prompts/en/` 下，通过 `get_prompts_dir("AgentName")` 解析到对应 Agent 目录（2026-06-12 英文化迁移后仓库为英文单语，已移除 `prompts/zh/` 与 `MILETALK_LANGUAGE` 语言路由）。
 
 以下 Agent 根据 `schedule_type` 使用不同的提示词：
 

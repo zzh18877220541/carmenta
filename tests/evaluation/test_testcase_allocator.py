@@ -37,9 +37,9 @@ def _make_skeletons(*scene_ids: str) -> list:
 
 def _benchmark_user_profile(profile_id: str = "p001") -> UserProfile:
     return UserProfile(
-        name="测试用户",
-        gender="男",
-        home_address="西溪花园",
+        name="Test User",
+        gender="male",
+        home_address="12 Garrowby Boulevard, Bramleigh",
         metadata={"benchmark_profile_id": profile_id},
     )
 

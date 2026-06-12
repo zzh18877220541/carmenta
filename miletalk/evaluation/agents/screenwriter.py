@@ -19,7 +19,7 @@ from langchain_core.output_parsers import JsonOutputParser
 
 # 导入配置和模型
 from miletalk.configs import (
-    get_prompts_dir, LOGS_DIR, colorize, get_verbose_scheduler
+    get_prompts_dir, colorize, get_verbose_scheduler
 )
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
@@ -87,17 +87,17 @@ def _resolve_reasoning_payload(schedule: ScriptSchedule) -> Optional[dict]:
 def _reasoning_prompt_label(case_payload: Optional[dict]) -> str:
     """Return a coarse-grained label for screenwriter wording without leaking the answer."""
     if not case_payload:
-        return "某个方面"
+        return "a certain interest"
     domain_name = case_payload.get("domain_name") or ""
     if domain_name:
         return domain_name
     group = case_payload.get("reasoning_group") or ""
     mapping = {
-        "classical_music_group": "音乐",
-        "anime_group": "文娱内容",
-        "outdoor_sports_group": "运动和休闲活动",
+        "classical_music_group": "music",
+        "anime_group": "entertainment content",
+        "outdoor_sports_group": "sports and leisure activities",
     }
-    return mapping.get(group, "某个方面")
+    return mapping.get(group, "a certain interest")
 
 
 def _expected_prefixed_stage_counts(schedule_type: str, topic_assignments: list) -> dict[str, int]:
@@ -192,8 +192,8 @@ def _normalize_schedule_recall_stage(
         text = (stage.user_description or stage.description or "").strip()
         spec = match_stage_prefix(text)
         if spec and spec.prefix == SCHEDULE_RECALL_PREFIX:
-            stage.description = "schedule_recall: 你唤醒面壁同学"
-            stage.user_description = "schedule_recall: 你唤醒面壁同学"
+            stage.description = "schedule_recall: You wake up Mibi"
+            stage.user_description = "schedule_recall: You wake up Mibi"
             return
 
 
@@ -260,22 +260,12 @@ def random_select_topics(
     )
 
 PROMPTS_DIR = get_prompts_dir("Screenwriter")
-LOG_FILE = LOGS_DIR / "screenwriter.log"
 
 
 def _log(message: str, tone: str = "detail") -> None:
-    """输出日志（控制台受 verbose_scheduler 开关控制，日志文件始终写入）"""
-    lines = message.splitlines() or [""]
-    
-    # 只有在 verbose 模式下才输出到控制台
     if get_verbose_scheduler():
-        for line in lines:
+        for line in message.splitlines() or [""]:
             print(colorize(line, tone))
-
-    # 日志文件始终写入
-    with LOG_FILE.open("a", encoding="utf-8") as fp:
-        for raw_line in lines:
-            fp.write(f"{raw_line}\n")
 
 
 class ScreenwriterAgent:
@@ -344,7 +334,7 @@ class ScreenwriterAgent:
                     ensure_ascii=False,
                     indent=2
                 ) if x.get("memory_topics") else "[]",
-                "memory_topic_time": lambda x: x.get("memory_topic_time") or "未提供",
+                "memory_topic_time": lambda x: x.get("memory_topic_time") or "Not provided",
             }
             | prompt
             | self.llm
@@ -486,12 +476,12 @@ class ScreenwriterAgent:
         end_time = time_result["end_time"]
         result_memory_topic_time = time_result.get("memory_topic_time")
 
-        memory_topic_time_for_llm = "未提供"
+        memory_topic_time_for_llm = "Not provided"
         effective_mtt = result_memory_topic_time or (
             self.memory_topic_time if schedule_type == "memory" else None
         )
         if effective_mtt:
-            memory_topic_time_for_llm = effective_mtt.strftime("%Y年%m月%d日 %H:%M")
+            memory_topic_time_for_llm = effective_mtt.strftime("%Y-%m-%d %H:%M")
 
         # --- invoke screenwriter LLM ---
         payload = {
@@ -594,8 +584,8 @@ class ScreenwriterAgent:
             cat = _reasoning_prompt_label(a.case_payload)
             return {
                 "type": "reasoning_recall",
-                "name": f"偏好推理-{cat}",
-                "description": f"用户要求助手总结自己在「{cat}」方面的偏好或兴趣。",
+                "name": f"Preference Reasoning - {cat}",
+                "description": f"The user asks the assistant to summarize their preferences or interests in '{cat}'.",
                 "lifecycle_stage": "recall",
             }
 
@@ -658,8 +648,8 @@ class ScreenwriterAgent:
             ref_date = self.pre_time + timedelta(days=1) if self.pre_time else datetime.now()
         user_date = ref_date - timedelta(days=schedule.pre_link_number)
         week_expression = format_relative_weekday(user_date, ref_date)
-        date_str = user_date.strftime("%Y年%m月%d日")
-        time_full_expression = f"{user_time}（{week_expression}，{date_str}）"
+        date_str = user_date.strftime("%Y-%m-%d")
+        time_full_expression = f"{user_time} ({week_expression}, {date_str})"
         nav_description = (schedule.scenario.description or "").replace(
             "[用户说的时间]", time_full_expression,
         ).replace("[用户说的地方]", destination)

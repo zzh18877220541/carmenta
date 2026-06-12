@@ -55,6 +55,8 @@ def test_get_llm_prefers_llm_center_when_configured(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_CENTER_API_KEY", "test-center-key")
     monkeypatch.setenv("LLM_CENTER_BASE_URL", "https://center.example/llm/v1")
     monkeypatch.setenv("LLM_CENTER_MODEL", "center-model")
+    # Remove provider-specific override so LLM_CENTER_MODEL is used
+    monkeypatch.delenv("LLM_CENTER_DEEPSEEK", raising=False)
     monkeypatch.setenv("LLM_CENTER_STATE_PATH", str(tmp_path / "state.json"))
 
     llm = get_llm("DEEPSEEK")

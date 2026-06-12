@@ -31,31 +31,31 @@ def add_contact(
     relationship: Optional[str] = None
 ) -> str:
     """
-    添加联系人到通讯录。
+    Add a contact to the address book.
 
-    当用户提供了新联系人信息时，使用此工具保存到通讯录。
-    至少需要提供电话号码或微信号之一。
+    Use this tool when the user provides new contact information to save.
+    At least one of phone number or WeChat ID must be provided.
 
     Args:
-        name: 联系人姓名，如"张伟"、"老婆"
-        phone: 电话号码（用于打电话和发短信）
-        wechat: 微信号（用于发微信，如果不填则用电话号码作为微信号）
-        relationship: 关系描述（可选），如"同事"、"朋友"
+        name: Contact name, e.g. "Zhang Wei", "Wife"
+        phone: Phone number (for calls and SMS)
+        wechat: WeChat ID (for WeChat messages; defaults to phone number if omitted)
+        relationship: Relationship description (optional), e.g. "colleague", "friend"
 
     Returns:
-        添加结果
+        Result of the add operation
     """
     name = _normalize_text(name)
     relationship = _normalize_text(relationship) or None
 
-    err = _validate_non_empty_string(name, "name", "联系人姓名")
+    err = _validate_non_empty_string(name, "name", "contact name")
     if err:
         return err
 
     if not phone and not wechat:
         return json.dumps({
             "success": False,
-            "message": "请至少提供电话号码或微信号"
+            "message": "Please provide at least a phone number or WeChat ID"
         }, ensure_ascii=False)
 
     if phone:
@@ -74,26 +74,26 @@ def add_contact(
         if phone and c.get("phone") == phone:
             return json.dumps({
                 "success": False,
-                "message": f'通讯录中已存在"{name}"（电话：{phone}）'
+                "message": f'"{name}" already exists in contacts (phone: {phone})'
             }, ensure_ascii=False)
         if wechat and c.get("wechat") == wechat:
             return json.dumps({
                 "success": False,
-                "message": f'通讯录中已存在"{name}"（微信：{wechat}）'
+                "message": f'"{name}" already exists in contacts (WeChat: {wechat})'
             }, ensure_ascii=False)
 
     new_contact = _add_contact(name, phone, wechat, relationship)
 
     info_parts = []
     if phone:
-        info_parts.append(f"电话：{phone}")
+        info_parts.append(f"phone: {phone}")
     if wechat:
-        info_parts.append(f"微信：{wechat}")
-    info_str = "，".join(info_parts)
+        info_parts.append(f"WeChat: {wechat}")
+    info_str = ", ".join(info_parts)
 
     return json.dumps({
         "success": True,
-        "message": f'已将"{name}"添加到通讯录（{info_str}）',
+        "message": f'"{name}" has been added to contacts ({info_str})',
         "contact": new_contact
     }, ensure_ascii=False)
 
@@ -106,26 +106,26 @@ def make_phone_call(
     save_to_contacts: bool = True
 ) -> str:
     """
-    拨打电话。
+    Make a phone call.
 
-    驾驶时的安全通话功能。
-    - 如果通讯录中有该联系人，直接拨打
-    - 如果有重名，需要用户确认
-    - 如果通讯录中没有，需要用户提供电话号码
+    Safe calling feature while driving.
+    - If the contact is in the address book, dial directly
+    - If there are multiple contacts with the same name, ask user to confirm
+    - If not in the address book, ask user for the phone number
 
     Args:
-        contact_name: 联系人姓名，如"老婆"、"张伟"、"爸爸"
-        phone_number: 电话号码（当通讯录中没有该联系人时，由用户提供）
-        contact_id: 联系人ID（当有重名时，用户确认后传入此参数）
-        save_to_contacts: 是否将新号码保存到通讯录，默认 True
+        contact_name: Contact name, e.g. "Wife", "Zhang Wei", "Dad"
+        phone_number: Phone number (provided by user when contact is not in address book)
+        contact_id: Contact ID (provided after user confirms when there are duplicate names)
+        save_to_contacts: Whether to save the new number to contacts, default True
 
     Returns:
-        拨打结果或需要用户提供信息的提示
+        Call result or prompt for user to provide information
     """
     contact_name = _normalize_text(contact_name)
     contact_id = _normalize_text(contact_id) or None
 
-    err = _validate_non_empty_string(contact_name, "contact_name", "联系人姓名")
+    err = _validate_non_empty_string(contact_name, "contact_name", "contact name")
     if err:
         return err
     if phone_number:
@@ -147,7 +147,7 @@ def make_phone_call(
                 "name": contact_name,
                 "phone": phone_number,
             },
-            "message": f"正在拨打 {contact_name}（{phone_number}）..."
+            "message": f"Calling {contact_name} ({phone_number})..."
         }, ensure_ascii=False)
 
     if contact_id:
@@ -162,11 +162,11 @@ def make_phone_call(
                     "phone": contact["phone"],
                     "relationship": contact.get("relationship", ""),
                 },
-                "message": f"正在拨打 {contact['name']} 的电话..."
+                "message": f"Calling {contact['name']}..."
             }, ensure_ascii=False)
         else:
             return _error_response(
-                "未找到对应联系人",
+                "Contact not found",
                 field="contact_id",
                 value=contact_id,
                 error_code="NOT_FOUND",
@@ -178,8 +178,8 @@ def make_phone_call(
         return json.dumps({
             "needs_phone_number": True,
             "contact_name": contact_name,
-            "message": f'通讯录中没有"{contact_name}"的号码',
-            "hint": "请询问用户电话号码，获取后再次调用时传入 phone_number 参数"
+            "message": f'No phone number for "{contact_name}" in contacts',
+            "hint": "Ask the user for their phone number, then call again with the phone_number parameter"
         }, ensure_ascii=False)
 
     if len(matches) == 1:
@@ -192,7 +192,7 @@ def make_phone_call(
                 "phone": contact["phone"],
                 "relationship": contact.get("relationship", ""),
             },
-            "message": f'正在拨打 {contact["name"]} 的电话...'
+            "message": f'Calling {contact["name"]}...'
         }, ensure_ascii=False)
 
     options = []
@@ -209,9 +209,9 @@ def make_phone_call(
 
     return json.dumps({
         "needs_confirmation": True,
-        "message": f'找到 {len(matches)} 个"{contact_name}"，请确认要拨打哪一个：',
+        "message": f'Found {len(matches)} contacts named "{contact_name}", please confirm which one to call:',
         "options": options,
-        "hint": "请告诉用户有多个重名联系人，让用户选择后再次调用时传入 contact_id"
+        "hint": "Tell the user there are multiple contacts with the same name, ask them to choose, then call again with contact_id"
     }, ensure_ascii=False)
 
 
@@ -225,39 +225,39 @@ def send_message(
     phone_number: Optional[str] = None
 ) -> str:
     """
-    发送消息给联系人。
+    Send a message to a contact.
 
-    驾驶时的安全消息发送功能。发送前需要向用户复述确认消息内容。
-    - 如果通讯录中没有该联系人，需要用户提供电话号码
-    - 发送前需要复述确认
+    Safe messaging feature while driving. Must read back the message content for user confirmation before sending.
+    - If the contact is not in the address book, ask user for the phone number
+    - Requires user confirmation before sending
 
     Args:
-        contact_name: 联系人姓名
-        content: 消息内容
-        app: 发送渠道，"wechat"（微信）或"sms"（短信）
-        confirmed: 是否已经过用户确认（首次调用为 False，复述后用户确认再调用时为 True）
-        contact_id: 联系人ID（当有重名时使用）
-        phone_number: 电话号码（当通讯录中没有该联系人时使用）
+        contact_name: Contact name
+        content: Message content
+        app: Messaging channel, "wechat" or "sms"
+        confirmed: Whether the user has confirmed (False on first call; True after user confirms the readback)
+        contact_id: Contact ID (used when there are duplicate names)
+        phone_number: Phone number (used when contact is not in address book)
 
     Returns:
-        发送结果或需要确认的提示
+        Send result or confirmation prompt
     """
     contact_name = _normalize_text(contact_name)
     content = _normalize_text(content)
     contact_id = _normalize_text(contact_id) or None
 
-    err = _validate_non_empty_string(contact_name, "contact_name", "联系人姓名")
+    err = _validate_non_empty_string(contact_name, "contact_name", "contact name")
     if err:
         return err
-    err = _validate_non_empty_string(content, "content", "消息内容")
+    err = _validate_non_empty_string(content, "content", "message content")
     if err:
         return err
     if app not in {"wechat", "sms"}:
         return _error_response(
-            "消息渠道无效",
+            "Invalid messaging channel",
             field="app",
             value=app,
-            suggestion="请使用 wechat 或 sms",
+            suggestion="Use 'wechat' or 'sms'",
         )
     if phone_number:
         err = _validate_phone_number(phone_number, "phone_number")
@@ -265,21 +265,21 @@ def send_message(
             return err
         phone_number = phone_number.strip()
 
-    app_name = "微信" if app == "wechat" else "短信"
+    app_name = "WeChat" if app == "wechat" else "SMS"
 
     if phone_number:
         if not confirmed:
             return json.dumps({
                 "needs_confirmation": True,
                 "confirmation_type": "content_confirmation",
-                "message": f'您要通过{app_name}发送给 {contact_name}（{phone_number}）："{content}"，确认发送吗？',
+                "message": f'Sending via {app_name} to {contact_name} ({phone_number}): "{content}" — confirm?',
                 "pending": {
                     "contact_name": contact_name,
                     "phone_number": phone_number,
                     "content": content,
                     "app": app
                 },
-                "hint": "请向用户复述消息内容，用户确认后再次调用并设置 confirmed=True"
+                "hint": "Read back the message content to the user; call again with confirmed=True after confirmation"
             }, ensure_ascii=False)
 
         existing = _find_contacts_by_name(contact_name)
@@ -295,7 +295,7 @@ def send_message(
                 "app": app_name,
                 "content": content,
             },
-            "message": f"已通过{app_name}发送给 {contact_name}"
+            "message": f"Message sent via {app_name} to {contact_name}"
         }, ensure_ascii=False)
 
     if contact_id:
@@ -310,8 +310,8 @@ def send_message(
             "contact_name": contact_name,
             "content": content,
             "app": app,
-            "message": f'通讯录中没有"{contact_name}"的号码',
-            "hint": "请询问用户电话号码，获取后再次调用时传入 phone_number 参数"
+            "message": f'No phone number for "{contact_name}" in contacts',
+            "hint": "Ask the user for their phone number, then call again with the phone_number parameter"
         }, ensure_ascii=False)
 
     if len(matches) > 1 and not contact_id:
@@ -329,25 +329,25 @@ def send_message(
         return json.dumps({
             "needs_confirmation": True,
             "confirmation_type": "contact_selection",
-            "message": f'找到 {len(matches)} 个"{contact_name}"，请确认要发给哪一个：',
+            "message": f'Found {len(matches)} contacts named "{contact_name}", please confirm which one to send to:',
             "options": options
         }, ensure_ascii=False)
 
     contact = matches[0]
-    app_name = "微信" if app == "wechat" else "短信"
+    app_name = "WeChat" if app == "wechat" else "SMS"
 
     if not confirmed:
         return json.dumps({
             "needs_confirmation": True,
             "confirmation_type": "content_confirmation",
-            "message": f'您要通过{app_name}发送给 {contact["name"]}："{content}"，确认发送吗？',
+            "message": f'Sending via {app_name} to {contact["name"]}: "{content}" — confirm?',
             "pending": {
                 "contact_name": contact["name"],
                 "contact_id": contact["id"],
                 "content": content,
                 "app": app
             },
-            "hint": "请向用户复述消息内容，用户确认后再次调用并设置 confirmed=True"
+            "hint": "Read back the message content to the user; call again with confirmed=True after confirmation"
         }, ensure_ascii=False)
 
     return json.dumps({
@@ -358,20 +358,20 @@ def send_message(
             "app": app_name,
             "content": content,
         },
-        "message": f"已通过{app_name}发送给 {contact['name']}"
+        "message": f"Message sent via {app_name} to {contact['name']}"
     }, ensure_ascii=False)
 
 
 @tool
 def read_latest_message() -> str:
     """
-    播报未读消息。
+    Read aloud the latest unread messages.
 
-    驾驶时安全地获取最新未读消息，直接播报给用户。
-    无需参数，自动读取所有未读消息。
+    Safely retrieves and reads out the latest unread messages while driving.
+    No parameters required; automatically reads all unread messages.
 
     Returns:
-        未读消息内容，包含发送人、时间和内容
+        Unread message content including sender, time, and content
     """
     agent = _get_world_knowledge_agent()
     result = agent.generate_result(
@@ -393,23 +393,23 @@ def order_takeout(
     provider: str = "meituan",
 ) -> str:
     """
-    创建虚拟外卖下单请求。
+    Create a virtual food delivery order.
 
-    当前用于 workload 中的饮品/奶茶偏好执行，默认 provider 为美团。
-    该工具不接入真实平台，只返回结构化的虚拟下单结果，便于评估动作执行链路。
+    Used for beverage/bubble tea preference execution in the workload. Default provider is meituan.
+    This tool does not connect to a real platform; it returns a structured virtual order result for evaluating action execution.
 
     Args:
-        item_name: 商品名称，如"黑糖珍珠奶茶"
-        quantity: 数量，默认 1
-        merchant: 商家名称（可选）
-        remark: 订单备注，如"不要辣"、"少冰三分糖"、"多放醋"等用户特殊要求
-        options: 结构化选项，如甜度、冰量、加料
-        delivery_address: 配送地址（可选）
-        scheduled_time: 预约送达时间（可选）
-        provider: 平台提供方，当前仅支持 meituan
+        item_name: Item name, e.g. "Brown Sugar Pearl Milk Tea"
+        quantity: Quantity, default 1
+        merchant: Merchant name (optional)
+        remark: Order notes, e.g. "no spice", "less ice, 30% sugar", "extra vinegar"
+        options: Structured options such as sweetness, ice level, toppings
+        delivery_address: Delivery address (optional)
+        scheduled_time: Scheduled delivery time (optional)
+        provider: Platform provider, currently only meituan is supported
 
     Returns:
-        虚拟下单结果（JSON格式）
+        Virtual order result (JSON format)
     """
     item_name = _normalize_text(item_name)
     merchant = _normalize_text(merchant) or None
@@ -418,21 +418,21 @@ def order_takeout(
     scheduled_time = _normalize_text(scheduled_time) or None
     provider = _normalize_text(provider) or "meituan"
 
-    err = _validate_non_empty_string(item_name, "item_name", "商品名称")
+    err = _validate_non_empty_string(item_name, "item_name", "item name")
     if err:
         return err
-    err = _validate_integer_range(quantity, "quantity", 1, 20, label="商品数量")
+    err = _validate_integer_range(quantity, "quantity", 1, 20, label="item quantity")
     if err:
         return err
     if merchant is not None and not merchant:
-        return _error_response("商家名称不能为空", field="merchant")
+        return _error_response("Merchant name cannot be empty", field="merchant")
     if delivery_address is not None and not delivery_address:
-        return _error_response("配送地址不能为空", field="delivery_address")
+        return _error_response("Delivery address cannot be empty", field="delivery_address")
     if scheduled_time is not None and not scheduled_time:
-        return _error_response("预约时间不能为空", field="scheduled_time")
+        return _error_response("Scheduled time cannot be empty", field="scheduled_time")
     if provider != "meituan":
         return _error_response(
-            "当前仅支持 meituan 作为 provider",
+            "Only 'meituan' is currently supported as provider",
             field="provider",
             value=provider,
         )
@@ -462,24 +462,24 @@ def order_takeout(
         "provider": provider,
         "mode": "virtual",
         "order": order_payload,
-        "message": f"已创建虚拟外卖订单：{item_name}",
+        "message": f"Virtual delivery order created: {item_name}",
     }, ensure_ascii=False)
 
 
 @tool
 def take_picture(purpose: str = "general") -> str:
     """
-    使用车载摄像头拍照。
+    Take a photo using the vehicle's built-in camera.
 
-    用于识别周围环境，如停车位、地锁、路标等。
+    Used to recognize the surrounding environment, such as parking spots, ground locks, road signs, etc.
 
     Args:
-        purpose: 拍照目的，描述要识别什么，如"识别前方地锁"、"查看停车位"、"识别路标"
+        purpose: Description of what to recognize, e.g. "identify ground lock ahead", "check parking spot", "read road sign"
 
     Returns:
-        拍照结果和识别内容
+        Photo result and recognized content
     """
-    err = _validate_non_empty_string(purpose, "purpose", "拍照目的")
+    err = _validate_non_empty_string(purpose, "purpose", "photo purpose")
     if err:
         return err
     purpose = purpose.strip()

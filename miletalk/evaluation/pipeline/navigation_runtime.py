@@ -16,22 +16,28 @@ from miletalk.evaluation.pipeline.helpers import _pipeline_log
 def _city_center_fallback(city: Optional[str]) -> Tuple[float, float]:
     """地图查询失败时的兜底坐标 = 该城市世界中心点（沙盒注册表）
 
-    未识别城市退回杭州中心。
+    未识别城市退回第一个注册主城中心。
     """
-    from miletalk.world.schema import CITY_REGISTRY
-    if city and city in CITY_REGISTRY:
-        return CITY_REGISTRY[city].center
-    return CITY_REGISTRY["杭州"].center
+    from miletalk.world.schema import CITY_REGISTRY, SUPPORTED_SLUGS, resolve_city
+    if city:
+        try:
+            info = resolve_city(city)
+            return info.center
+        except ValueError:
+            pass
+    # 退回第一个主城
+    fallback_slug = SUPPORTED_SLUGS[0]
+    return CITY_REGISTRY[fallback_slug].center
 
 
 class NavigationRuntimeMixin:
     """导航运行时：起点选择、途径点填充"""
 
     def _infer_city_from_profile(self, user_profile: Optional[UserProfile]) -> str:
-        """从用户档案中推断城市"""
+        """从用户档案中推断城市 slug"""
         if not user_profile:
             return get_random_city()
-        
+
         if user_profile.city and user_profile.city in SUPPORTED_CITIES:
             return user_profile.city
 
@@ -40,10 +46,11 @@ class NavigationRuntimeMixin:
             user_profile.work_address or "",
         ]
 
-        for city in SUPPORTED_CITIES:
+        # 地址文本中按 slug（英文）匹配
+        for slug in SUPPORTED_CITIES:
             for text in candidates:
-                if city and city in text:
-                    return city
+                if slug and slug.lower() in text.lower():
+                    return slug
 
         return get_random_city()
     

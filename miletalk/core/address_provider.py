@@ -5,10 +5,10 @@
 
 使用方式：
     from miletalk.core.address_provider import get_address_provider
-    
+
     provider = get_address_provider()
-    home = provider.get_residential_address("杭州")
-    work = provider.get_office_address("杭州")
+    home = provider.get_residential_address("bramleigh")
+    work = provider.get_office_address("bramleigh")
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from abc import ABC, abstractmethod
 
 from miletalk.core.map_provider import get_map_provider
 from miletalk.core.map_types import POIResult
+from miletalk.world.schema import SUPPORTED_SLUGS
 
 
 logger = logging.getLogger(__name__)
@@ -34,13 +35,13 @@ logger = logging.getLogger(__name__)
 class Address:
     """
     地址数据模型
-    
+
     Attributes:
-        name: 地点名称（如 "绿城西溪诚园"）
-        address: 完整地址（如 "杭州市西湖区文三路199号"）
-        city: 城市名称
+        name: 地点名称
+        address: 完整地址（英文格式，如 "180 Garrowby Boulevard, Roxholme District, Bramleigh"）
+        city: 城市 slug
         district: 区县名称
-        type_name: 类型名称（如 "住宅小区"、"写字楼"）
+        type_name: 类型名称（如 "residential", "office"）
         location: 经纬度元组 (lng, lat)，可选
     """
     name: str
@@ -53,32 +54,32 @@ class Address:
     def to_full_address(self) -> str:
         """
         返回完整地址字符串
-        
+
         Returns:
-            完整地址，如果 address 为空则拼接 city + district + name
+            完整地址；如果 address 为空则拼接 name + city
         """
-        return self.address if self.address else f"{self.city}{self.district}{self.name}"
+        return self.address if self.address else f"{self.name}, {self.city}"
     
     def to_named_address(self) -> str:
         """
         返回带名称的地址字符串
-        
+
         Returns:
-            格式：名称（地址），如 "西溪花园（凌波路5号）"
+            格式：{name} ({address})
         """
-        addr = self.address if self.address else f"{self.city}{self.district}"
-        return f"{self.name}（{addr}）"
+        addr = self.address if self.address else f"{self.district}, {self.city}"
+        return f"{self.name} ({addr})"
     
     def to_dict(self) -> dict:
         """
         转换为字典格式
-        
+
         Returns:
             包含 name 和 address 的字典
         """
         return {
             "name": self.name,
-            "address": self.address if self.address else f"{self.city}{self.district}",
+            "address": self.address if self.address else f"{self.district}, {self.city}",
         }
 
 
@@ -93,12 +94,9 @@ class AddressProviderInterface(ABC):
     def get_residential_address(self, city: str) -> Optional[Address]:
         """
         获取住宅地址
-        
+
         Args:
-            city: 城市名称
-            
-        Returns:
-            Address 对象，如果未找到则返回 None
+            city: 城市 slug 或英文名
         """
         pass
     
@@ -106,12 +104,9 @@ class AddressProviderInterface(ABC):
     def get_office_address(self, city: str) -> Optional[Address]:
         """
         获取办公地址
-        
+
         Args:
-            city: 城市名称
-            
-        Returns:
-            Address 对象，如果未找到则返回 None
+            city: 城市 slug 或英文名
         """
         pass
     
@@ -145,23 +140,22 @@ class AddressProviderInterface(ABC):
 class SandboxAddressProvider(AddressProviderInterface):
     """
     沙盒地址提供者
-    
+
     通过 map_provider 工厂搜索 POI（基于 data/world/ 离线沙盒）。
-    
+
     使用方式：
         provider = SandboxAddressProvider()
-        
+
         # 获取住宅地址
-        home = provider.get_residential_address("杭州")
-        
+        home = provider.get_residential_address("bramleigh")
+
         # 获取办公地址
-        office = provider.get_office_address("上海")
-        
+        office = provider.get_office_address("costermere")
+
         # 搜索 POI
         restaurants = provider.search_poi_candidates(
-            city="深圳",
+            city="costermere",
             category="restaurant",
-            keywords="火锅",
             limit=10
         )
     """
@@ -195,53 +189,37 @@ class SandboxAddressProvider(AddressProviderInterface):
     def get_residential_address(self, city: str) -> Optional[Address]:
         """
         获取住宅地址
-        
+
         从地图服务搜索住宅小区，随机返回一个。
-        
+
         Args:
-            city: 城市名称（如 "杭州"、"北京"）
-            
+            city: 城市 slug 或英文名
+
         Returns:
-            Address 对象，包含：
-            - name: 小区名称
-            - address: 完整地址
-            - city: 城市
-            - district: 区县
-            - type_name: "住宅小区"
-            - location: 经纬度
-            
-            如果未找到则返回 None
+            Address 对象；如果未找到则返回 None
         """
         pois = self._client.search_poi_by_type(city, "residential", limit=50)
         if pois:
             poi = random.choice(pois)
-            return self._poi_to_address(poi, "住宅小区")
+            return self._poi_to_address(poi, "residential")
         return None
-    
+
     def get_office_address(self, city: str) -> Optional[Address]:
         """
         获取办公地址
-        
+
         从地图服务搜索写字楼，随机返回一个。
-        
+
         Args:
-            city: 城市名称（如 "杭州"、"上海"）
-            
+            city: 城市 slug 或英文名
+
         Returns:
-            Address 对象，包含：
-            - name: 写字楼名称
-            - address: 完整地址
-            - city: 城市
-            - district: 区县
-            - type_name: "写字楼"
-            - location: 经纬度
-            
-            如果未找到则返回 None
+            Address 对象；如果未找到则返回 None
         """
         pois = self._client.search_poi_by_type(city, "office", limit=50)
         if pois:
             poi = random.choice(pois)
-            return self._poi_to_address(poi, "写字楼")
+            return self._poi_to_address(poi, "office")
         return None
     
     def search_poi_candidates(
@@ -268,7 +246,7 @@ class SandboxAddressProvider(AddressProviderInterface):
                 - "park": 公园
                 - "hospital": 医院
                 - "bank": 银行
-            keywords: 额外的搜索关键词（如 "火锅"、"星巴克"）
+            keywords: 额外的搜索关键词（如 "hotpot"、"Corvella"）
             limit: 返回数量，默认 5，最大 10
             
         Returns:
@@ -319,36 +297,36 @@ def get_address_provider() -> SandboxAddressProvider:
 # 辅助函数
 # ============================================================
 
-# 支持的城市列表
-SUPPORTED_CITIES = ["杭州", "上海", "北京", "深圳", "广州", "成都"]
+# 支持的城市 slug 列表（主城，来自 world.schema.SUPPORTED_SLUGS）
+SUPPORTED_CITIES = SUPPORTED_SLUGS
 
 
 def get_random_city() -> str:
     """
-    获取随机城市
-    
+    获取随机城市 slug
+
     Returns:
-        随机城市名称
+        随机城市 slug
     """
     return random.choice(SUPPORTED_CITIES)
 
 
 # 类别显示名称映射
 CATEGORY_DISPLAY_NAMES = {
-    "gym": "健身房",
-    "supermarket": "超市",
-    "restaurant": "餐厅",
-    "cafe": "咖啡厅",
-    "mall": "商场",
-    "cinema": "电影院",
-    "park": "公园",
-    "hospital": "医院",
-    "bank": "银行",
-    "food": "餐饮",
-    "shopping": "购物",
-    "entertainment": "娱乐",
-    "residential": "住宅",
-    "office": "办公",
+    "gym": "Gym",
+    "supermarket": "Supermarket",
+    "restaurant": "Restaurant",
+    "cafe": "Cafe",
+    "mall": "Shopping Mall",
+    "cinema": "Cinema",
+    "park": "Park",
+    "hospital": "Hospital",
+    "bank": "Bank",
+    "food": "Food & Dining",
+    "shopping": "Shopping",
+    "entertainment": "Entertainment",
+    "residential": "Residential",
+    "office": "Office",
 }
 
 

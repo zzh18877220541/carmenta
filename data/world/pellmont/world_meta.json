@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  104.025891,
+  30.539057,
+  104.10602,
+  30.606954
+ ],
+ "center": [
+  104.066,
+  30.573
+ ],
+ "city_name": "Pellmont",
+ "city_slug": "pellmont",
+ "content_hash": "3f66de9520aea2bc2ff6ff9a52c22a656a32c62c09f2bba19ba1246d6ca3e9e3",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 548
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

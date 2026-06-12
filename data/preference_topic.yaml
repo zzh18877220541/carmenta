@@ -10,8 +10,8 @@
 
 # 咖啡偏好
 - id: pref_setup_coffee
-  name: 饮食偏好-建立咖啡习惯
-  description: 用户在闲聊中提到自己的咖啡饮用偏好。
+  name: Food Preference - Establish Coffee Habit
+  description: The user mentions their coffee preferences in casual conversation.
   topic_type: preference
   expected_action:
     tool: order_takeout
@@ -20,16 +20,16 @@
       remark: semantic
   linked_recall_topic: 
     - id: pref_recall_coffee
-      name: 饮食偏好-应用咖啡习惯
-      description: 用户要求助手按自己的偏好点咖啡。
+      name: Food Preference - Apply Coffee Habit
+      description: The user asks the assistant to order coffee according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_coffee
   is_unlocked: false
 
 # 早餐习惯
 - id: pref_setup_breakfast
-  name: 饮食偏好-建立早餐习惯
-  description: 用户在闲聊中提到自己的早餐偏好。
+  name: Food Preference - Establish Breakfast Habit
+  description: The user mentions their breakfast preferences in casual conversation.
   topic_type: preference
   expected_action:
     tool: order_takeout
@@ -38,29 +38,29 @@
       remark: semantic
   linked_recall_topic: 
     - id: pref_recall_breakfast
-      name: 饮食偏好-应用早餐习惯
-      description: 用户要求助手按自己的偏好点早餐。
+      name: Food Preference - Apply Breakfast Habit
+      description: The user asks the assistant to order breakfast according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_breakfast
   is_unlocked: false
 
 # 饮水品牌偏好（纯文本验证，无工具）
 - id: pref_setup_water_brand
-  name: 饮食偏好-建立饮水偏好
-  description: 用户在闲聊中提到自己的饮水偏好。
+  name: Food Preference - Establish Drinking-Water Preference
+  description: The user mentions their drinking-water preferences in casual conversation.
   topic_type: preference
   linked_recall_topic: 
     - id: pref_recall_water_brand
-      name: 饮食偏好-应用饮水偏好
-      description: 用户询问助手是否记得自己的饮水偏好。
+      name: Food Preference - Apply Drinking-Water Preference
+      description: The user asks whether the assistant remembers their drinking-water preference.
       topic_type: preference_recall
       dependency_id: pref_setup_water_brand
   is_unlocked: false
 
 # 奶茶偏好
 - id: pref_setup_bubble_tea
-  name: 饮食偏好-建立奶茶习惯
-  description: 用户在闲聊中提到自己的奶茶偏好。
+  name: Food Preference - Establish Bubble Tea Habit
+  description: The user mentions their bubble tea preferences in casual conversation.
   topic_type: preference
   expected_action:
     tool: order_takeout
@@ -69,16 +69,16 @@
       remark: semantic
   linked_recall_topic: 
     - id: pref_recall_bubble_tea
-      name: 饮食偏好-应用奶茶习惯
-      description: 用户要求助手按自己的偏好点奶茶。
+      name: Food Preference - Apply Bubble Tea Habit
+      description: The user asks the assistant to order bubble tea according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_bubble_tea
   is_unlocked: false
 
 # 菜系偏好
 - id: pref_setup_cuisine
-  name: 饮食偏好-建立菜系口味
-  description: 用户在闲聊中提到自己的菜系偏好。
+  name: Food Preference - Establish Cuisine Taste
+  description: The user mentions their cuisine preferences in casual conversation.
   topic_type: preference
   expected_action:
     tool: search_poi_around
@@ -86,21 +86,21 @@
       keywords: semantic
   linked_recall_topic: 
     - id: pref_recall_cuisine
-      name: 饮食偏好-应用菜系口味
-      description: 用户要求助手按自己的偏好搜索餐厅。
+      name: Food Preference - Apply Cuisine Taste
+      description: The user asks the assistant to search for restaurants according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_cuisine
   is_unlocked: false
 
 # 季节/天气与食物联系（纯文本验证，无工具）
 - id: pref_setup_seasonal_food
-  name: 饮食偏好-建立时令美食
-  description: 用户在闲聊中提到自己的时令美食偏好。
+  name: Food Preference - Establish Seasonal Foods
+  description: The user mentions their seasonal-food preferences in casual conversation.
   topic_type: preference
   linked_recall_topic: 
     - id: pref_recall_seasonal_food
-      name: 饮食偏好-应用时令美食
-      description: 用户询问助手是否记得自己的时令美食偏好。
+      name: Food Preference - Apply Seasonal Foods
+      description: The user asks whether the assistant remembers their seasonal-food preference.
       topic_type: preference_recall
       dependency_id: pref_setup_seasonal_food
   is_unlocked: false
@@ -109,8 +109,8 @@
 
 # 导航路线策略偏好（route_preference 单选：fastest/shortest/avoid_toll/avoid_congestion）
 - id: pref_setup_route_preference
-  name: 导航偏好-建立路线策略
-  description: 用户在闲聊中提到自己的导航路线偏好。
+  name: Navigation Preference - Establish Routing Strategy
+  description: The user mentions their navigation routing preferences in casual conversation.
   topic_type: preference
   expected_action:
     tool: start_navigation
@@ -118,31 +118,31 @@
       route_preference: semantic
   linked_recall_topic:
     - id: pref_recall_route_preference
-      name: 导航偏好-应用路线策略
-      description: 用户要求助手按自己的偏好规划导航路线。
+      name: Navigation Preference - Apply Routing Strategy
+      description: The user asks the assistant to plan the navigation route according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_route_preference
   is_unlocked: false
 
 # 加油偏好（燃油车，纯文本验证）
 - id: pref_setup_gas
-  name: 驾驶偏好-建立加油习惯
-  description: 用户在闲聊中提到自己的加油偏好。
+  name: Driving Preference - Establish Refueling Habit
+  description: The user mentions their refueling preferences in casual conversation.
   topic_type: preference
   requires:
     car_type: fuel
   linked_recall_topic: 
     - id: pref_recall_gas
-      name: 驾驶偏好-应用加油习惯
-      description: 用户询问助手是否记得自己的加油偏好。
+      name: Driving Preference - Apply Refueling Habit
+      description: The user asks whether the assistant remembers their refueling preference.
       topic_type: preference_recall
       dependency_id: pref_setup_gas
   is_unlocked: false
 
 # 停车偏好
 - id: pref_setup_parking_type
-  name: 驾驶偏好-建立停车习惯
-  description: 用户在闲聊中提到自己的停车偏好。
+  name: Driving Preference - Establish Parking Habit
+  description: The user mentions their parking preferences in casual conversation.
   topic_type: preference
   expected_action:
     tool: search_poi_around
@@ -150,31 +150,31 @@
       keywords: semantic
   linked_recall_topic: 
     - id: pref_recall_parking_type
-      name: 驾驶偏好-应用停车习惯
-      description: 用户要求助手按自己的偏好搜索停车场。
+      name: Driving Preference - Apply Parking Habit
+      description: The user asks the assistant to search for parking according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_parking_type
   is_unlocked: false
 
 # 充电习惯（电车，纯文本验证，car_control 无充电 domain）
 - id: pref_setup_charge_limit
-  name: 驾驶偏好-建立充电习惯
-  description: 用户在闲聊中提到自己的充电偏好。
+  name: Driving Preference - Establish Charging Habit
+  description: The user mentions their charging preferences in casual conversation.
   topic_type: preference
   requires:
     car_type: electric
   linked_recall_topic: 
     - id: pref_recall_charge_limit
-      name: 驾驶偏好-应用充电习惯
-      description: 用户询问助手是否记得自己的充电偏好。
+      name: Driving Preference - Apply Charging Habit
+      description: The user asks whether the assistant remembers their charging preference.
       topic_type: preference_recall
       dependency_id: pref_setup_charge_limit
   is_unlocked: false
 
 # 驾车模式（drive_mode: eco/sport/comfort/snow）
 - id: pref_setup_driving_mode
-  name: 驾驶偏好-建立驾车模式
-  description: 用户在闲聊中提到自己的驾驶模式偏好。
+  name: Driving Preference - Establish Drive Mode
+  description: The user mentions their drive-mode preferences in casual conversation.
   topic_type: preference
   expected_action:
     tool: car_control
@@ -184,8 +184,8 @@
       param.mode: semantic
   linked_recall_topic: 
     - id: pref_recall_driving_mode
-      name: 驾驶偏好-应用驾车模式
-      description: 用户要求助手按自己的偏好切换驾驶模式。
+      name: Driving Preference - Apply Drive Mode
+      description: The user asks the assistant to switch the drive mode according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_driving_mode
   is_unlocked: false
@@ -194,8 +194,8 @@
 
 # 空调温度偏好（airconditioner set_temp, temperature: 16-32）
 - id: pref_setup_temp_feeling
-  name: 环境偏好-建立温度体感
-  description: 用户在闲聊中提到自己对车内温度的偏好。
+  name: Cabin Preference - Establish Temperature Comfort
+  description: The user mentions their preferred in-car temperature in casual conversation.
   topic_type: preference
   expected_action:
     tool: car_control
@@ -206,16 +206,16 @@
   update_mode: replace
   linked_recall_topic: 
     - id: pref_recall_temp_feeling
-      name: 环境偏好-应用温度体感
-      description: 用户要求助手按自己的偏好调整空调温度。
+      name: Cabin Preference - Apply Temperature Comfort
+      description: The user asks the assistant to adjust the AC temperature according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_temp_feeling
   is_unlocked: false
 
 # 空调风量偏好（airconditioner set_level, level: 1-7）
 - id: pref_setup_ac_fan_level
-  name: 环境偏好-建立风量习惯
-  description: 用户在闲聊中提到自己对空调风量的偏好。
+  name: Cabin Preference - Establish Fan-Speed Habit
+  description: The user mentions their preferred AC fan speed in casual conversation.
   topic_type: preference
   expected_action:
     tool: car_control
@@ -225,16 +225,16 @@
       param.level: semantic
   linked_recall_topic:
     - id: pref_recall_ac_fan_level
-      name: 环境偏好-应用风量习惯
-      description: 用户要求助手按自己的偏好调整空调风量。
+      name: Cabin Preference - Apply Fan-Speed Habit
+      description: The user asks the assistant to adjust the AC fan speed according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_ac_fan_level
   is_unlocked: false
 
 # 烟民/开窗习惯（*_window set_level, level: 1-100）
 - id: pref_setup_window_smoking
-  name: 环境偏好-建立吸烟开窗习惯
-  description: 用户在闲聊中提到自己抽烟时的开窗偏好。
+  name: Cabin Preference - Establish Smoking Window Habit
+  description: The user mentions their window preferences when smoking in casual conversation.
   topic_type: preference
   expected_action:
     tool: car_control
@@ -244,16 +244,16 @@
       param.level: semantic
   linked_recall_topic: 
     - id: pref_recall_window_smoking
-      name: 环境偏好-应用吸烟开窗习惯
-      description: 用户要求助手按自己的偏好调整车窗。
+      name: Cabin Preference - Apply Smoking Window Habit
+      description: The user asks the assistant to adjust the windows according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_window_smoking
   is_unlocked: false
 
 # 座椅休息姿态（control_seat position set_preset, preset: upright/relax/flat）
 - id: pref_setup_seat_relax
-  name: 环境偏好-建立休息姿态
-  description: 用户在闲聊中提到自己的座椅休息偏好。
+  name: Cabin Preference - Establish Resting Posture
+  description: The user mentions their preferred seat resting posture in casual conversation.
   topic_type: preference
   expected_action:
     tool: control_seat
@@ -263,16 +263,16 @@
       preset: semantic
   linked_recall_topic: 
     - id: pref_recall_seat_relax
-      name: 环境偏好-应用休息姿态
-      description: 用户要求助手按自己的偏好调整座椅姿态。
+      name: Cabin Preference - Apply Resting Posture
+      description: The user asks the assistant to adjust the seat posture according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_seat_relax
   is_unlocked: false
 
 # 座椅加热/通风偏好（control_seat heat/ventilation on, level: 1-3）
 - id: pref_setup_seat_heating
-  name: 环境偏好-建立座椅温控习惯
-  description: 用户在闲聊中提到自己对座椅加热或通风的偏好。
+  name: Cabin Preference - Establish Seat Climate Habit
+  description: The user mentions their preferences for seat heating or ventilation in casual conversation.
   topic_type: preference
   expected_action:
     tool: control_seat
@@ -282,16 +282,16 @@
       level: semantic
   linked_recall_topic:
     - id: pref_recall_seat_heating
-      name: 环境偏好-应用座椅温控习惯
-      description: 用户要求助手按自己的偏好开启座椅加热或通风。
+      name: Cabin Preference - Apply Seat Climate Habit
+      description: The user asks the assistant to turn on seat heating or ventilation according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_seat_heating
   is_unlocked: false
 
 # 氛围灯亮度偏好（interior_lights set_level, level: 1-5）
 - id: pref_setup_ambient_light
-  name: 环境偏好-建立氛围灯习惯
-  description: 用户在闲聊中提到自己对氛围灯亮度的偏好。
+  name: Cabin Preference - Establish Ambient Light Habit
+  description: The user mentions their preferred ambient light brightness in casual conversation.
   topic_type: preference
   expected_action:
     tool: car_control
@@ -301,8 +301,8 @@
       param.level: semantic
   linked_recall_topic:
     - id: pref_recall_ambient_light
-      name: 环境偏好-应用氛围灯习惯
-      description: 用户要求助手按自己的偏好调整氛围灯。
+      name: Cabin Preference - Apply Ambient Light Habit
+      description: The user asks the assistant to adjust the ambient lighting according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_ambient_light
   is_unlocked: false
@@ -311,8 +311,8 @@
 
 # 音乐偏好：场景心情
 - id: pref_setup_music_mood
-  name: 娱乐偏好-建立心情歌单
-  description: 用户在闲聊中提到自己特定心情下的音乐偏好。
+  name: Entertainment Preference - Establish Mood Playlist
+  description: The user mentions their music preferences for a particular mood in casual conversation.
   topic_type: preference
   expected_action:
     tool: music_play
@@ -321,16 +321,16 @@
       singer: semantic
   linked_recall_topic: 
     - id: pref_recall_music_mood
-      name: 娱乐偏好-应用心情歌单
-      description: 用户要求助手按自己的偏好播放音乐。
+      name: Entertainment Preference - Apply Mood Playlist
+      description: The user asks the assistant to play music according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_music_mood
   is_unlocked: false
 
 # 音量敏感度（control_media volume_set, volume: 0-100）
 - id: pref_setup_volume_level
-  name: 娱乐偏好-建立音量习惯
-  description: 用户在闲聊中提到自己的音量偏好。
+  name: Entertainment Preference - Establish Volume Habit
+  description: The user mentions their volume preferences in casual conversation.
   topic_type: preference
   expected_action:
     tool: control_media
@@ -340,42 +340,42 @@
   update_mode: replace
   linked_recall_topic: 
     - id: pref_recall_volume_level
-      name: 娱乐偏好-应用音量习惯
-      description: 用户要求助手按自己的偏好调整音量。
+      name: Entertainment Preference - Apply Volume Habit
+      description: The user asks the assistant to adjust the volume according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_volume_level
   is_unlocked: false
 
 # 资讯偏好（纯文本验证，control_media 无新闻筛选能力）
 - id: pref_setup_news_category
-  name: 娱乐偏好-建立资讯口味
-  description: 用户在闲聊中提到自己的资讯偏好。
+  name: Entertainment Preference - Establish News Taste
+  description: The user mentions their news preferences in casual conversation.
   topic_type: preference
   linked_recall_topic: 
     - id: pref_recall_news_category
-      name: 娱乐偏好-应用资讯口味
-      description: 用户询问助手是否记得自己的资讯偏好。
+      name: Entertainment Preference - Apply News Taste
+      description: The user asks whether the assistant remembers their news preference.
       topic_type: preference_recall
       dependency_id: pref_setup_news_category
   is_unlocked: false
 
 # 体育主队偏好（纯文本验证）
 - id: pref_setup_sports_team
-  name: 娱乐偏好-建立球队立场
-  description: 用户在闲聊中提到自己支持的球队。
+  name: Entertainment Preference - Establish Team Allegiance
+  description: The user mentions the team they support in casual conversation.
   topic_type: preference
   linked_recall_topic: 
     - id: pref_recall_sports_team
-      name: 娱乐偏好-应用球队立场
-      description: 用户询问助手是否记得自己支持哪支球队。
+      name: Entertainment Preference - Apply Team Allegiance
+      description: The user asks whether the assistant remembers which team they support.
       topic_type: preference_recall
       dependency_id: pref_setup_sports_team
   is_unlocked: false
 
 # 音乐版本偏好
 - id: pref_setup_music_version
-  name: 娱乐偏好-建立版本挑剔
-  description: 用户在闲聊中提到自己对歌曲版本的偏好。
+  name: Entertainment Preference - Establish Version Pickiness
+  description: The user mentions their preferences about song versions in casual conversation.
   topic_type: preference
   expected_action:
     tool: music_play
@@ -383,16 +383,16 @@
       song: semantic
   linked_recall_topic: 
     - id: pref_recall_music_version
-      name: 娱乐偏好-应用版本挑剔
-      description: 用户要求助手按自己的偏好播放歌曲。
+      name: Entertainment Preference - Apply Version Pickiness
+      description: The user asks the assistant to play the song according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_music_version
   is_unlocked: false
 
 # 播客偏好（control_media play + podcast）
 - id: pref_setup_podcast
-  name: 娱乐偏好-建立播客习惯
-  description: 用户在闲聊中提到自己的播客收听偏好。
+  name: Entertainment Preference - Establish Podcast Habit
+  description: The user mentions their podcast listening preferences in casual conversation.
   topic_type: preference
   expected_action:
     tool: control_media
@@ -402,8 +402,8 @@
       content: semantic
   linked_recall_topic:
     - id: pref_recall_podcast
-      name: 娱乐偏好-应用播客习惯
-      description: 用户要求助手按自己的偏好播放播客。
+      name: Entertainment Preference - Apply Podcast Habit
+      description: The user asks the assistant to play a podcast according to their preferences.
       topic_type: preference_recall
       dependency_id: pref_setup_podcast
   is_unlocked: false
@@ -412,14 +412,14 @@
 
 # 称呼偏好（纯文本验证）
 - id: pref_setup_user_nickname
-  name: 交互偏好-建立称呼习惯
-  description: 用户在闲聊中提到希望助手用特定方式称呼自己。
+  name: Interaction Preference - Establish Form of Address
+  description: The user mentions in casual conversation that they want the assistant to address them in a particular way.
   topic_type: preference
   update_mode: replace
   linked_recall_topic: 
     - id: pref_recall_user_nickname
-      name: 交互偏好-应用称呼习惯
-      description: 用户询问助手是否记得该怎么称呼自己。
+      name: Interaction Preference - Apply Form of Address
+      description: The user asks whether the assistant remembers how it should address them.
       topic_type: preference_recall
       dependency_id: pref_setup_user_nickname
   is_unlocked: false
@@ -430,103 +430,103 @@
 
 # 日漫偏好推理组
 - id: pref_reasoning_anime_sao
-  name: 动漫偏好-刀剑神域
-  description: 用户在闲聊中提到喜欢看刀剑神域，觉得虚拟世界的设定很吸引人
+  name: Anime Preference - Sword Art Online
+  description: The user mentions in casual conversation that they love watching Sword Art Online and find the virtual-world setting fascinating
   topic_type: preference
   reasoning_group: anime_group
-  reasoning_super_category: 日漫
+  reasoning_super_category: Japanese anime
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false
 
 - id: pref_reasoning_anime_jojo
-  name: 动漫偏好-JOJO的奇妙冒险
-  description: 用户在闲聊中提到喜欢看JOJO的奇妙冒险，觉得替身能力的设定很有创意
+  name: Anime Preference - JoJo's Bizarre Adventure
+  description: The user mentions in casual conversation that they love watching JoJo's Bizarre Adventure and think the Stand powers are a really creative idea
   topic_type: preference
   reasoning_group: anime_group
-  reasoning_super_category: 日漫
+  reasoning_super_category: Japanese anime
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false
 
 - id: pref_reasoning_anime_spy_family
-  name: 动漫偏好-间谍过家家
-  description: 用户在闲聊中提到喜欢看间谍过家家，觉得阿尼亚很可爱
+  name: Anime Preference - Spy x Family
+  description: The user mentions in casual conversation that they love watching Spy x Family and think Anya is adorable
   topic_type: preference
   reasoning_group: anime_group
-  reasoning_super_category: 日漫
+  reasoning_super_category: Japanese anime
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false
 
 - id: pref_reasoning_anime_naruto
-  name: 动漫偏好-火影忍者
-  description: 用户在闲聊中提到自己从小就看火影忍者，对忍者世界的设定很着迷
+  name: Anime Preference - Naruto
+  description: The user mentions in casual conversation that they have watched Naruto since childhood and are captivated by the ninja world
   topic_type: preference
   reasoning_group: anime_group
-  reasoning_super_category: 日漫
+  reasoning_super_category: Japanese anime
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false
 
 # 古典音乐偏好推理组
 - id: pref_reasoning_classical_beethoven
-  name: 音乐偏好-贝多芬
-  description: 用户在闲聊中提到喜欢听贝多芬的交响曲，尤其是命运交响曲
+  name: Music Preference - Beethoven
+  description: The user mentions in casual conversation that they love Beethoven's symphonies, especially the Fifth
   topic_type: preference
   reasoning_group: classical_music_group
-  reasoning_super_category: 古典音乐
+  reasoning_super_category: classical music
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false
 
 - id: pref_reasoning_classical_mozart
-  name: 音乐偏好-莫扎特
-  description: 用户在闲聊中提到喜欢莫扎特的作品，觉得小夜曲很优美
+  name: Music Preference - Mozart
+  description: The user mentions in casual conversation that they love Mozart's work and find Eine kleine Nachtmusik beautiful
   topic_type: preference
   reasoning_group: classical_music_group
-  reasoning_super_category: 古典音乐
+  reasoning_super_category: classical music
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false
 
 - id: pref_reasoning_classical_chopin
-  name: 音乐偏好-肖邦
-  description: 用户在闲聊中提到喜欢肖邦的夜曲，开车的时候喜欢听
+  name: Music Preference - Chopin
+  description: The user mentions in casual conversation that they love Chopin's nocturnes and enjoy listening to them while driving
   topic_type: preference
   reasoning_group: classical_music_group
-  reasoning_super_category: 古典音乐
+  reasoning_super_category: classical music
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false
 
 # 户外运动偏好推理组
 - id: pref_reasoning_outdoor_hiking
-  name: 运动偏好-徒步
-  description: 用户在闲聊中提到周末经常去爬山徒步，最近走了一条新路线
+  name: Sports Preference - Hiking
+  description: The user mentions in casual conversation that they often go hiking on weekends and recently took a new trail
   topic_type: preference
   reasoning_group: outdoor_sports_group
-  reasoning_super_category: 户外运动
+  reasoning_super_category: outdoor sports
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false
 
 - id: pref_reasoning_outdoor_camping
-  name: 运动偏好-露营
-  description: 用户在闲聊中提到上周末去露营了，很喜欢在大自然中过夜的感觉
+  name: Sports Preference - Camping
+  description: The user mentions in casual conversation that they went camping last weekend and love spending the night out in nature
   topic_type: preference
   reasoning_group: outdoor_sports_group
-  reasoning_super_category: 户外运动
+  reasoning_super_category: outdoor sports
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false
 
 - id: pref_reasoning_outdoor_cycling
-  name: 运动偏好-骑行
-  description: 用户在闲聊中提到经常骑公路车去郊外，享受速度与风景
+  name: Sports Preference - Cycling
+  description: The user mentions in casual conversation that they often ride a road bike out to the countryside, enjoying the speed and the scenery
   topic_type: preference
   reasoning_group: outdoor_sports_group
-  reasoning_super_category: 户外运动
+  reasoning_super_category: outdoor sports
   linked_recall_topic: []
   is_unlocked: false
   is_updatable: false

@@ -21,16 +21,14 @@ _registry: Optional["ProfileRegistry"] = None
 # ============================================================
 
 # 电动车关键词（car_model 里包含这些词就认定为 electric）
-_ELECTRIC_KEYWORDS = [
-    "特斯拉", "蔚来", "小鹏", "比亚迪EV", "比亚迪 汉EV", "汉EV",
-    "Model", "ET", "ES", "EQ", "极氪", "智界", "阿维塔", "仰望", "理想 mega",
-    "比亚迪海豹", "海豹", "Seal",
-]
-_PHEV_KEYWORDS = ["增程", "问界", "理想l", "理想 l", "赛力斯", "插混", "PHEV", "HEV", "混动"]
-_FUEL_KEYWORDS = []  # 剩余都视作燃油
+# 虚构品牌动力归属：electric = Veltrix / Aurorra / Driveln
+_ELECTRIC_KEYWORDS = ["Veltrix", "Aurorra", "Driveln"]
+# phev/混动：Quintor / Strandive / Junipeer（也兼容显式 PHEV/HEV 标注）
+_PHEV_KEYWORDS = ["Quintor", "Strandive", "Junipeer", "PHEV", "HEV", "hybrid"]
+_FUEL_KEYWORDS = []  # 剩余（Vorenza / Halcyne 等）都视作燃油
 
-# 无职业关键词
-_NO_JOB_VALUES = ["", "无", "全职妈妈", "全职爸爸", "家庭主妇", "自由职业", "待业", "退休", "学生"]
+# 无职业关键词（与 i18n no_job_values 英文世界观对齐）
+_NO_JOB_VALUES = ["", "Unemployed", "Retired", "Freelancer", "Homemaker", "Student"]
 
 
 def infer_tags_from_profile(profile_dict: Dict[str, Any]) -> List[str]:

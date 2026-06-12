@@ -1,7 +1,7 @@
 # benchmark/profiles.yaml
 # 此文件由 benchmark-generate-profiles 命令自动生成，请勿手动编辑。
 # 生成命令：
-#   python scripts/run_eval.py benchmark-generate-profiles --count 10 --output /Users/zhouzihao/dev/agent_memory_evaluation/data/benchmark/profiles.yaml
+#   python scripts/run_eval.py benchmark-generate-profiles --count 10 --output data/benchmark/profiles.yaml
 #
 # tag 规范（由生成器从 user_profile 字段自动推断）：
 #   employed        - 有正式工作
@@ -15,29 +15,30 @@
 
 - id: p001
   user_profile:
-    name: 张宇航
-    gender: 男
+    name: Callum Reed
+    gender: male
     age: 27
-    city: 北京
-    home_address: 翠微湾（曲江区德胜街163号）
-    work_address: 梅坞总部楼（曲江区双桥街168号）
-    hometown_city: 大连
-    hometown_address: 江南·樵风城（云栖区银杏大街296号）
+    city: bramleigh
+    home_address: Heathrow Highmarsh Residences (332 Bexworth Lane, Calbridge District, Bramleigh)
+    work_address: Oakmere Pavilion (207 Adderstone Street, Ashbridge District, Bramleigh)
+    hometown_city: Wrenfield
+    hometown_address: Edenhall Foxglove Quarter (490 Merrowvale Road, Rushwold District, Wrenfield)
     child_name: null
     child_age: null
     child_school_type: null
     child_school_address: null
-    music_preference: 摇滚乐与嘻哈音乐
-    driving_style: 激进，追求动力响应
-    car_model: 宝马3系
-    plate_number: 京N·B2931
+    music_preference: Indie rock and late-90s alternative
+    driving_style: Smooth and measured, but likes open-road driving on weekends
+    car_model: Vorenza V60
+    plate_number: 4JXR582
     metadata:
-      occupation: 后端开发工程师
-      family_status: 单身
+      occupation: Graphic designer
+      family_status: Single, no children
       hobbies:
-      - 健身
-      - 滑雪
-      - 数码评测
+      - photography
+      - running
+      - coffee shops
+      - vinyl collecting
   tags:
   - employed
   - no_parent
@@ -46,29 +47,29 @@
   notes: 'auto-generated profile #1'
 - id: p002
   user_profile:
-    name: 林婉清
-    gender: 女
+    name: Tessa Marlowe
+    gender: female
     age: 32
-    city: 上海
-    home_address: 听潮居（青枫区德胜路83号）
-    work_address: 锦麟中心（汇川区春晖街151号）
-    hometown_city: 杭州
-    hometown_address: 御景·栖云城（栖霞岭区银杏街276号）
+    city: costermere
+    home_address: Hawthorn Glenmoor Mews (434 Jessamy Avenue, Stourbeck District, Costermere)
+    work_address: Frostvale Exchange (509 Grindle Avenue, Stourbeck District, Costermere)
+    hometown_city: Larkholt
+    hometown_address: Junewood Birchwood Hollow (292 Nethercott Lane, Veldmere District, Larkholt)
     child_name: null
     child_age: null
     child_school_type: null
     child_school_address: null
-    music_preference: 爵士乐和中文流行
-    driving_style: 稳健，注重行车舒适性
-    car_model: 别克君越
-    plate_number: 沪AF3928
+    music_preference: Indie pop, mellow folk, and 90s alternative rock
+    driving_style: Calm and practical, prefers smooth traffic flow over speed
+    car_model: Vorenza V40
+    plate_number: 6JTR482
     metadata:
-      occupation: 外企人力资源主管
-      family_status: 已婚，无孩子
+      occupation: Brand consultant
+      family_status: Married, no children
       hobbies:
-      - 瑜伽
-      - 探店
-      - 普拉提
+      - weekend cycling
+      - home cooking
+      - interior styling
   tags:
   - employed
   - no_parent
@@ -77,26 +78,30 @@
   notes: 'auto-generated profile #2'
 - id: p003
   user_profile:
-    name: 陈志强
-    gender: 男
-    age: 38
-    city: 广州
-    home_address: 风华·青枫园（望舒区清波路432号）
-    work_address: 灯塔国际中心（汇川区银杏路241号）
-    hometown_city: 汕头
-    hometown_address: 鸿翔·星汉公馆（月泉区观澜路218号）
-    child_name: 陈梓睿
+    name: Jonathan Vale
+    gender: male
+    age: 39
+    city: aldermere
+    home_address: Thistledown Crestwood Quarter (490 Briar Boulevard, Othenby District, Aldermere)
+    work_address: Harborview House (241 Hartwell Way, Fenwold District, Aldermere)
+    hometown_city: Wrenfield
+    hometown_address: Heathrow Residences (329 Quenby Road, Rushwold District, Wrenfield)
+    child_name: Noah Vale
     child_age: 4
-    child_school_type: 幼儿园
-    child_school_address: 荷塘幼儿园（望舒区观澜路290号）
-    music_preference: 粤语经典流行、儿童故事音频
-    driving_style: 稳健，习惯开启强动能回收模式
-    car_model: 小鹏P7
-    plate_number: 粤AD82931
+    child_school_type: Kindergarten
+    child_school_address: Oakmere Kindergarten (502 Hartwell Way, Oslemere District, Aldermere)
+    music_preference: Indie folk and 90s alternative rock
+    driving_style: Calm, efficient, and safety-focused
+    car_model: Aurorra Crest
+    plate_number: 4JTX582
     metadata:
-      occupation: 跨境电商运营总监
-      family_status: 已婚，育有一子（幼儿园在读）
-      daily_routine: 早晨负责送孩子去幼儿园，晚上下班后习惯在车内静坐10分钟再上楼
+      occupation: Operations manager at a logistics firm
+      family_status: Married, has a preschool-age child
+      hobbies:
+      - weekend cycling
+      - home woodworking
+      - park outings with family
+      daily_routine: Commutes to work on weekdays, does school-run errands, and charges the car overnight at home
   tags:
   - employed
   - parent
@@ -105,26 +110,29 @@
   notes: 'auto-generated profile #3'
 - id: p004
   user_profile:
-    name: 周雅琴
-    gender: 女
-    age: 45
-    city: 深圳
-    home_address: 望廷·竹溪公馆（鹭洲区观澜路464号）
-    work_address: 杏坛创意园（汇川区楠溪街291号）
-    hometown_city: 杭州
-    hometown_address: 听潮芦雪公馆（曲江区国祺大街494号）
-    child_name: 徐梓睿
-    child_age: 10
-    child_school_type: 小学
-    child_school_address: 鹭洲第1小学（鹭洲区春晖路322号）
-    music_preference: 经典粤语流行、电台广播、舒缓轻音乐
-    driving_style: 稳健，习惯开启辅助驾驶系统
-    car_model: 理想L8 Max
-    plate_number: 粤B8D529
+    name: Clara Wren
+    gender: female
+    age: 47
+    city: veldpost
+    home_address: Stonehaven Primrose Residences (183 Velmore Lane, Eldermarsh District, Veldpost)
+    work_address: Silverbeck Spire (237 Netherby Boulevard, Eldermarsh District, Veldpost)
+    hometown_city: Hollantry
+    hometown_address: Elmgrove Wildwood Crescent (327 Quarrendon Lane, Quillmere District, Hollantry)
+    child_name: Maya Wren
+    child_age: 8
+    child_school_type: Primary School
+    child_school_address: Riverstone Primary School (216 Penhallow Road, Astonwold District, Veldpost)
+    music_preference: Soft indie folk and 90s pop
+    driving_style: Calm and practical, keeps a smooth pace and plans routes ahead
+    car_model: Junipeer J9 PHEV
+    plate_number: 6HRT284
     metadata:
-      occupation: 三甲医院科室副主任医师
-      family_status: 已婚，育有一子（小学四年级）
-      daily_routine: 接送孩子上下学，周末带家人近郊露营
+      occupation: Primary school administrator
+      family_status: Married, has a primary-school-age child
+      hobbies:
+      - weekend gardening
+      - baking
+      - reading historical fiction
   tags:
   - employed
   - parent
@@ -133,25 +141,31 @@
   notes: 'auto-generated profile #4'
 - id: p005
   user_profile:
-    name: 赵瑞霖
-    gender: 男
+    name: Dylan Mercer
+    gender: male
     age: 27
-    city: 成都
-    home_address: 望廷·半山庭（沁源区香樟路318号）
-    work_address: 鹭洲科技园（月泉区安澜街374号）
-    hometown_city: 西安
-    hometown_address: 锦麟·紫薇公馆（云栖区楠溪大道317号）
+    city: marrowden
+    home_address: Vantor Amberlyn Place (490 Inglewood Road, Orrelwood District, Marrowden)
+    work_address: Junewood Tower (141 Farthing Avenue, Tarnbury District, Marrowden)
+    hometown_city: Larkholt
+    hometown_address: Junewood Sablewood Residences (120 Velmore Boulevard, Veldmere District, Larkholt)
     child_name: null
     child_age: null
     child_school_type: null
     child_school_address: null
-    music_preference: 摇滚乐和说唱音乐
-    driving_style: 激进，追求操控感
-    car_model: 宝马3系
-    plate_number: 川A·R6S88
+    music_preference: Indie rock, synth-pop, and late-night radio mixes
+    driving_style: Calm and efficient, but enjoys open-road driving on weekends
+    car_model: Halcyne H5
+    plate_number: 4JRM582
     metadata:
-      occupation: 游戏架构师
-      family_status: 单身
+      occupation: Junior graphic designer
+      family_status: Single, no children
+      hobbies:
+      - photography
+      - gaming
+      - coffee shop sketching
+      daily_routine: Commutes to the studio on weekdays, stops for groceries after work, and often takes evening drives to
+        clear his head
   tags:
   - employed
   - no_parent
@@ -160,29 +174,31 @@
   notes: 'auto-generated profile #5'
 - id: p006
   user_profile:
-    name: 孙晓曼
-    gender: 女
-    age: 32
-    city: 上海
-    home_address: 中海·拾光府（汇川区枫林大道367号）
-    work_address: 烟柳国际中心（曲江区通汇街221号）
-    hometown_city: 宜昌
-    hometown_address: 清晏樵风园（望舒区拱辰路198号）
+    name: Nina Prescott
+    gender: female
+    age: 33
+    city: pellmont
+    home_address: Primrose Park (162 Quarrendon Street, Faldmere District, Pellmont)
+    work_address: Cedar Plaza (254 Wrenmoor Lane, Greywick District, Pellmont)
+    hometown_city: Hollantry
+    hometown_address: Vantor Larchmont Terrace (217 Tinmouth Road, Brentmoor District, Hollantry)
     child_name: null
     child_age: null
     child_school_type: null
     child_school_address: null
-    music_preference: 爵士乐和华语流行歌
-    driving_style: 稳健，习惯开启自动驻车
-    car_model: 丰田凯美瑞
-    plate_number: 鄂A·M8Q27
+    music_preference: Indie folk and classic soul
+    driving_style: Calm and practical, prefers smooth acceleration
+    car_model: Vorenza V40
+    plate_number: 6RHT284
     metadata:
-      occupation: 三甲医院科室主治医师
-      family_status: 已婚，丁克家庭
+      occupation: Marketing account manager
+      family_status: Married, no children
       hobbies:
-      - 瑜伽
-      - 烘焙
-      - 自驾周边游
+      - weekend gardening
+      - book clubs
+      - cooking new recipes
+      daily_routine: Commutes to the office on weekdays and usually drives out for errands or dinner with her spouse in the
+        evenings
   tags:
   - employed
   - no_parent
@@ -191,25 +207,31 @@
   notes: 'auto-generated profile #6'
 - id: p007
   user_profile:
-    name: 郭德峰
-    gender: 男
-    age: 38
-    city: 广州
-    home_address: 烟柳渔歌居（青枫区观澜路248号）
-    work_address: 海棠科技园（汇川区梧桐路393号）
-    hometown_city: 洛阳
-    hometown_address: 澜湾紫薇轩（汇川区九溪街114号）
-    child_name: 郭小宇
+    name: Gareth Ellison
+    gender: male
+    age: 39
+    city: bramleigh
+    home_address: Brookhollow Eastlake Mews (437 Adderstone Street, Ashbridge District, Bramleigh)
+    work_address: Maple Exchange (248 Ipsden Road, Larchwell District, Bramleigh)
+    hometown_city: Larkholt
+    hometown_address: Ivybridge Place (106 Velmore Boulevard, Veldmere District, Larkholt)
+    child_name: Owen Ellison
     child_age: 4
-    child_school_type: 幼儿园
-    child_school_address: 紫薇幼儿园（月泉区云潮街231号）
-    music_preference: 摇滚乐和有声书
-    driving_style: 稳健，习惯动能回收强模式
-    car_model: 比亚迪海豹650km四驱性能版
-    plate_number: 陕AD12688
+    child_school_type: Kindergarten
+    child_school_address: Fernlea Kindergarten (169 Cranleigh Avenue, Ashbridge District, Bramleigh)
+    music_preference: Indie rock and mellow electronic music
+    driving_style: Calm, steady, and efficiency-focused
+    car_model: Aurorra Crest
+    plate_number: 8JRM462
     metadata:
-      occupation: 软件架构师
-      family_status: 已婚，育有一子（幼儿园中班）
+      occupation: Operations manager at a logistics firm
+      family_status: Married, has a preschool-age child
+      hobbies:
+      - weekend cycling
+      - home gardening
+      - woodworking
+      daily_routine: Commutes to work early, handles school and nursery drop-offs, and uses the car mostly for family errands
+        and weekend outings
   tags:
   - employed
   - parent
@@ -218,26 +240,31 @@
   notes: 'auto-generated profile #7'
 - id: p008
   user_profile:
-    name: 许慧娟
-    gender: 女
-    age: 46
-    city: 广州
-    home_address: 叠翠半山园（望舒区梧桐路324号）
-    work_address: 渔歌创意园（汇川区锦绣大街370号）
-    hometown_city: 扬州
-    hometown_address: 竹溪小区（青枫区临平路487号）
-    child_name: 陆子涵
-    child_age: 10
-    child_school_type: 小学
-    child_school_address: 月泉实验小学（青枫区五常街401号）
-    music_preference: 电台广播和怀旧经典金曲
-    driving_style: 稳健，注重平顺性，严格遵守限速
-    car_model: 理想L8
-    plate_number: 苏A8D612
+    name: Fiona Barrett
+    gender: female
+    age: 47
+    city: costermere
+    home_address: Harborview Lindenhurst Court (75 Marlow Street, Greymoor District, Costermere)
+    work_address: Elmgrove House (172 Norwell Street, Ulmsby District, Costermere)
+    hometown_city: Hollantry
+    hometown_address: Heathrow Residences (323 Yarrow Lane, Morholt District, Hollantry)
+    child_name: Evan Barrett
+    child_age: 9
+    child_school_type: Primary School
+    child_school_address: Sunmere Primary School (149 Rushmere Lane, Greymoor District, Costermere)
+    music_preference: Soft rock, singer-songwriters, and 90s acoustic pop
+    driving_style: Calm and patient, prefers smooth acceleration and early braking
+    car_model: Junipeer J9 PHEV
+    plate_number: 4HRT628
     metadata:
-      occupation: 三甲医院主任医师
-      family_status: 已婚，育有一子，目前读小学四年级
-      daily_scenario: 工作日通勤及接送孩子课外班，周末常带家人郊游
+      occupation: Primary school administrator
+      family_status: Married, has one child
+      hobbies:
+      - weekend gardening
+      - baking
+      - school volunteering
+      - family day trips
+      daily_routine: Does the school run in the morning, commutes to work, and usually charges the car at home overnight
   tags:
   - employed
   - parent
@@ -246,29 +273,30 @@
   notes: 'auto-generated profile #8'
 - id: p009
   user_profile:
-    name: 陆子豪
-    gender: 男
-    age: 27
-    city: 杭州
-    home_address: 风华·碧潭小区（鹭洲区德胜街328号）
-    work_address: 暮山广场A座（月泉区云潮街518号）
-    hometown_city: 南京
-    hometown_address: 临江里（鹭洲区长乐路116号）
+    name: Ethan Blythe
+    gender: male
+    age: 29
+    city: aldermere
+    home_address: Mistral Terrace (156 Adderstone Street, Oslemere District, Aldermere)
+    work_address: Crestwood Center (335 Hartwell Way, Fenwold District, Aldermere)
+    hometown_city: Wrenfield
+    hometown_address: Crownmere Brightwater Park (428 Merrowvale Road, Quennmoor District, Wrenfield)
     child_name: null
     child_age: null
     child_school_type: null
     child_school_address: null
-    music_preference: 说唱与摇滚乐
-    driving_style: 激进，追求动力反馈
-    car_model: 宝马3系
-    plate_number: 浙A7M9J2
+    music_preference: Indie rock and alternative folk, especially live acoustic sets
+    driving_style: Calm and efficient, but enjoys open-road driving on weekends
+    car_model: Halcyne H5
+    plate_number: 6JTR284
     metadata:
-      occupation: 资深前端开发工程师
-      family_status: 单身
+      occupation: Graphic designer
+      family_status: Single, no children
       hobbies:
-      - 健身
-      - 剧本杀
-      - 自驾游
+      - photography
+      - cycling
+      - coffee roasting
+      - attending small concerts
   tags:
   - employed
   - no_parent
@@ -277,26 +305,31 @@
   notes: 'auto-generated profile #9'
 - id: p010
   user_profile:
-    name: 吴梦瑶
-    gender: 女
-    age: 32
-    city: 成都
-    home_address: 松云紫薇居（月泉区锦绣大街168号）
-    work_address: 兰亭商务楼（月泉区德胜路466号）
-    hometown_city: 宜宾
-    hometown_address: 翠微月泉里（云栖区长乐街402号）
+    name: Sophie Lennox
+    gender: female
+    age: 33
+    city: veldpost
+    home_address: Brightway Sablewood Hollow (248 Netherby Boulevard, Eldermarsh District, Veldpost)
+    work_address: Meadowbrook House (387 Ottersley Lane, Grimsdale District, Veldpost)
+    hometown_city: Wrenfield
+    hometown_address: Crownmere Eastlake Manor (111 Adderstone Road, Quennmoor District, Wrenfield)
     child_name: null
     child_age: null
     child_school_type: null
     child_school_address: null
-    music_preference: 爵士乐和华语流行
-    driving_style: 稳健，对复杂山城路况应对自如
-    car_model: 马自达CX-5
-    plate_number: 渝A6C821
+    music_preference: Indie folk and soft acoustic pop
+    driving_style: Calm and measured, prefers smooth driving over speed
+    car_model: Vorenza V40
+    plate_number: 4HJT682
     metadata:
-      occupation: 室内设计师
-      family_status: 已婚，丁克家庭
-      hobby: 探店、摄影、自驾游
+      occupation: Marketing account manager
+      family_status: Married, no children
+      hobbies:
+      - weekend baking
+      - gardening
+      - gallery visits
+      daily_routine: Commutes to the office on weekdays and often drives out for errands or dinner with her spouse in the
+        evenings
   tags:
   - employed
   - no_parent

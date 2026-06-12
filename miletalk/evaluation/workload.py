@@ -183,7 +183,7 @@ class WorkloadMetadata(BaseModel):
     """workload 元信息"""
     format_version: str = WORKLOAD_FORMAT_VERSION
     created_at: str = Field(default_factory=lambda: datetime.now().isoformat())
-    language: str = "zh"
+    language: str = "en"
     seed: Optional[int] = None
     generator_version: str = ""
     description: str = ""

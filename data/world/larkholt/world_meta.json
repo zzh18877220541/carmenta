@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  104.602287,
+  28.716142,
+  104.683556,
+  28.787752
+ ],
+ "center": [
+  104.643,
+  28.752
+ ],
+ "city_name": "Larkholt",
+ "city_slug": "larkholt",
+ "content_hash": "e44ed0cfa202d6c1b56a7f33e76db6366a9064bc7200b968e124088785af6687",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 222
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

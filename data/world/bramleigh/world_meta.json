@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  120.113101,
+  30.237354,
+  120.19691,
+  30.31054
+ ],
+ "center": [
+  120.155,
+  30.274
+ ],
+ "city_name": "Bramleigh",
+ "city_slug": "bramleigh",
+ "content_hash": "9632e599722052ea3a1f5b420c89ce08aeda151343ef9a4d8813def43215b96d",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 548
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

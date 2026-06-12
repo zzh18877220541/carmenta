@@ -304,11 +304,11 @@ def test_reviewer_known_preferences_uses_updated_truth(tmp_path, monkeypatch):
     )
     conversation = Conversation(id=1, sessions=[session])
     user_profile = UserProfile(
-        name="张伟",
-        gender="男",
-        city="上海",
-        home_address="家",
-        work_address="公司",
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
     )
 
     reviewer.review(

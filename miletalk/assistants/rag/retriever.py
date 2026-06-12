@@ -110,17 +110,10 @@ class FAISSStore:
 # BM25 稀疏检索
 # ============================================================
 
-# CJK Unicode 范围，用于中文分词
-_CJK_RE = re.compile(
-    r"([\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff])"
-)
-
 
 def _tokenize(text: str) -> List[str]:
-    """简易中英混合分词：CJK 字符逐字切分，其余按空格/标点切分"""
-    text = text.lower()
-    text = _CJK_RE.sub(r" \1 ", text)
-    tokens = re.findall(r"\w+", text)
+    """Tokenize text for BM25: lowercase and split on whitespace/punctuation."""
+    tokens = re.findall(r"\w+", text.lower())
     return [t for t in tokens if len(t) > 0]
 
 

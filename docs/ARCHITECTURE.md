@@ -16,7 +16,7 @@ MileTalk 当前是一个**冻结 workload 驱动**的评测框架。
 - `WorkloadBundle` 是 build 阶段和 eval 阶段之间的冻结契约。
 - `reviews.json` 的 session 级统计不等于正式评分；正式评分看 `scoring_report.json`。
 - 默认分层是 `core/` → `evaluation/` → `presentation/`。
-- 任何影响 LLM 行为的改动，都要同时检查 `prompts/zh/`、`prompts/en/` 与 `miletalk/i18n.py`。
+- 任何影响 LLM 行为的改动，都要同时检查 `prompts/en/` 与 `miletalk/i18n.py`；进入 LLM 上下文或评测产物的字符串必须是英文。
 
 ---
 
@@ -29,7 +29,7 @@ MileTalk 当前是一个**冻结 workload 驱动**的评测框架。
 | Assistants | `miletalk/assistants/` | 被评估助手的统一接口、工厂、协议适配层 |
 | Presentation | `miletalk/presentation/` | CLI 输出、HTML 报告、run/workload 产物写盘 |
 | Configs | `miletalk/configs/` | 路径、profile、环境变量、语言和助手配置 |
-| Prompts | `prompts/` | 各 agent 的双语 markdown 提示词 |
+| Prompts | `prompts/` | 各 agent 的英文 markdown 提示词（`en/`） |
 | World | `miletalk/world/` | 离线世界沙盒生成器与静态地图数据（合成路网 + POI） |
 
 ---
@@ -276,12 +276,14 @@ Reviewer 输出的是：
 | `data/world/<city_slug>/roads.json` | 路网节点 + 边（含确定性道路名 / 等级 / 限速） |
 | `data/world/<city_slug>/pois.json` | POI 列表（含 category / 别名 / 评分 / 电话） |
 | `data/world/<city_slug>/anchors.json` | 可混淆 POI 对清单（same_brand / similar_name） |
-| `data/world/lexicons/zh_lexicon.yaml` | 中文命名词库（属于世界版本的一部分） |
+| `data/world/lexicons/en_lexicon.yaml` | 英文虚构命名词库（属于世界版本的一部分；纯虚构地名/品牌，防预训练污染） |
 
 注册城市分两档：
 
-- **main**（6 城）：杭州 / 上海 / 北京 / 深圳 / 广州 / 成都 —— 评测主城，POI ≈ 548 个
-- **hometown**（8 城）：南京 / 大连 / 汕头 / 西安 / 宜昌 / 洛阳 / 扬州 / 宜宾 —— 回老家终点城，POI ≈ 222 个
+- **main**（6 城）：Bramleigh / Costermere / Aldermere / Veldpost / Marrowden / Pellmont —— 评测主城，POI ≈ 548 个（slug 即小写城市名，亦是 `SUPPORTED_SLUGS`）
+- **hometown**（8 城）：Thornwick / Caldwater / Sedgemoor / Hollantry / Wrenfield / Ostmere / Quillborough / Larkholt —— 回老家终点城，POI ≈ 222 个
+
+全部城市为纯虚构英文命名（2026-06-12 英文化迁移，generator v2.0.0），`resolve_city` 接受英文名或 slug（大小写不敏感）。
 
 ### 7.3 生成器
 
@@ -322,10 +324,7 @@ Phase 6 已删除：
 
 ## 8. Prompt、Stage 前缀与数据流
 
-提示词目录通过 `get_prompts_dir("AgentName")` 按语言路由到：
-
-- `prompts/zh/<Agent>/`
-- `prompts/en/<Agent>/`
+提示词目录通过 `get_prompts_dir("AgentName")` 解析到 `prompts/en/<Agent>/`（仓库已英文单语化，无语言路由）。
 
 Stage 前缀不仅影响 prompt 语义，也影响 answer capture 和 trigger 判定。
 在当前 V2 主路径里，更新后的检查点仍使用 `preference_recall:` / `procedural_recall_*:` 触发；

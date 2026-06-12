@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "Pulsefit Gym (Quarrendon Branch)",
+    "Pulsefit Gym (Tarleton Branch)",
+    "Pulsefit Gym (Pendle Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00001",
+    "poi_ostmere_00002",
+    "poi_ostmere_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Kinetix Gym (Tewksby Branch)",
+    "Kinetix Gym (Ipsden Branch)",
+    "Kinetix Gym (Vexley Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00004",
+    "poi_ostmere_00005",
+    "poi_ostmere_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Bramblebrew Coffee (Farthing Branch)",
+    "Bramblebrew Coffee (Penhallow Branch)",
+    "Bramblebrew Coffee (Othbury Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00007",
+    "poi_ostmere_00008",
+    "poi_ostmere_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Corvella Coffee (Pomfret Branch)",
+    "Corvella Coffee (Farthing Branch)",
+    "Corvella Coffee (Tarleton Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00010",
+    "poi_ostmere_00011",
+    "poi_ostmere_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Pennylane Cafe (Pendle Branch)",
+    "Pennylane Cafe (Fennimore Branch)",
+    "Pennylane Cafe (Ottersley Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00013",
+    "poi_ostmere_00014",
+    "poi_ostmere_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Granary Foods (Merrowvale Branch)",
+    "Granary Foods (Pendle Branch)",
+    "Granary Foods (Vandermill Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00016",
+    "poi_ostmere_00017",
+    "poi_ostmere_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Freshden Market (Lowdham Branch)",
+    "Freshden Market (Othbury Branch)",
+    "Freshden Market (Vexley Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00019",
+    "poi_ostmere_00020",
+    "poi_ostmere_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Brightway Market (Lowdham Branch)",
+    "Brightway Market (Rookhurst Branch)",
+    "Brightway Market (Penhallow Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00022",
+    "poi_ostmere_00023",
+    "poi_ostmere_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Anvale Pharmacy (Pendle Branch)",
+    "Anvale Pharmacy (Merrowvale Branch)",
+    "Anvale Pharmacy (Fennimore Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00025",
+    "poi_ostmere_00026",
+    "poi_ostmere_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Welbridge Pharmacy (Quarrendon Branch)",
+    "Welbridge Pharmacy (Rookhurst Branch)",
+    "Welbridge Pharmacy (Lowdham Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00028",
+    "poi_ostmere_00029",
+    "poi_ostmere_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Wharfside Noodle Bar (Vexley Branch)",
+    "Wharfside Noodle Bar (Yelverton Branch)",
+    "Wharfside Noodle Bar (Tewksby Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00031",
+    "poi_ostmere_00032",
+    "poi_ostmere_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Emberlane Grill (Vexley Branch)",
+    "Emberlane Grill (Merrowvale Branch)",
+    "Emberlane Grill (Edgemond Branch)"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00034",
+    "poi_ostmere_00035",
+    "poi_ostmere_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Heathrow Brackenfell Hollow",
+    "Heathrow Brightwater Place"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00037",
+    "poi_ostmere_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Underhill Crestwood Gardens",
+    "Underhill Harborview Crescent"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00039",
+    "poi_ostmere_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Junewood Sablewood Terrace",
+    "Junewood Orchardvale Hollow"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00041",
+    "poi_ostmere_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Willow Mistral Gardens",
+    "Willow Goldleaf Mews"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00043",
+    "poi_ostmere_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Sunmere Brightwater Crescent",
+    "Sunmere Brackenfell Park"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00045",
+    "poi_ostmere_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Driftmere Kestrelmere Quarter",
+    "Driftmere Lakemont Heights"
+   ],
+   "poi_ids": [
+    "poi_ostmere_00047",
+    "poi_ostmere_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "Calder Lane",
+  "Edgemond Avenue",
+  "Farthing Road",
+  "Fennimore Lane",
+  "Grindle Way",
+  "Ipsden Road",
+  "Iselbrook Way",
+  "Lanthorne Boulevard",
+  "Lowdham Boulevard",
+  "Merrowvale Road",
+  "Othbury Avenue",
+  "Ottersley Way",
+  "Pendle Road",
+  "Penhallow Road",
+  "Pomfret Street",
+  "Quarrendon Way",
+  "Quenby Road",
+  "Rookhurst Lane",
+  "Tarleton Road",
+  "Tewksby Boulevard",
+  "Tinmouth Road",
+  "Vandermill Lane",
+  "Vexley Lane",
+  "Yelverton Street"
+ ]
+}

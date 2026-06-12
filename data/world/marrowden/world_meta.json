@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  113.227057,
+  23.093808,
+  113.301088,
+  23.164268
+ ],
+ "center": [
+  113.264,
+  23.129
+ ],
+ "city_name": "Marrowden",
+ "city_slug": "marrowden",
+ "content_hash": "d01ce072b6f070593b0a49394b181b3dceb34079dde2a72838c5d4a155643ec5",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 548
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

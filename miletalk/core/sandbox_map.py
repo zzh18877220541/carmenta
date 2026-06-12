@@ -581,7 +581,7 @@ class SandboxMapClient:
         hw_straight = _haversine_m(exit_coord, entry_coord)
         hw_dist = hw_straight * HIGHWAY_DETOUR_FACTOR
         hw_dur = hw_dist / (HIGHWAY_SPEED_KMH / 3.6)
-        hw_name = f"{idx_a.city_name}{idx_b.city_name}高速"
+        hw_name = f"{idx_a.city_name}-{idx_b.city_name} Highway"
         # 高速段 polyline：直线均匀采样
         n_samples = max(2, int(hw_straight / HIGHWAY_SAMPLE_M))
         hw_poly = [

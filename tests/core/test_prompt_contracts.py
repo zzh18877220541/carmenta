@@ -34,41 +34,6 @@ def test_prompt_routing_documents_all_contract_stage_prefixes():
 
 def test_screenwriter_prompts_in_both_languages_document_all_stage_prefixes():
     expected_prefixes_by_file = {
-        "prompts/zh/Screenwriter/screenwriter_standard.md": {
-            PREFERENCE_SETUP_PREFIX,
-            PREFERENCE_RECALL_PREFIX,
-            PREFERENCE_UPDATE_PREFIX,
-            PROCEDURAL_SETUP_PREFIX,
-            PROCEDURAL_RECALL_EXPLICIT_PREFIX,
-            PROCEDURAL_RECALL_IMPLICIT_PREFIX,
-            PROCEDURAL_UPDATE_PREFIX,
-            REASONING_RECALL_PREFIX,
-            AVOIDANCE_PREFIX,
-        },
-        "prompts/zh/Screenwriter/screenwriter_memory.md": {
-            SCHEDULE_RECALL_PREFIX,
-            PREFERENCE_SETUP_PREFIX,
-            PREFERENCE_RECALL_PREFIX,
-            PREFERENCE_UPDATE_PREFIX,
-            PROCEDURAL_SETUP_PREFIX,
-            PROCEDURAL_RECALL_EXPLICIT_PREFIX,
-            PROCEDURAL_RECALL_IMPLICIT_PREFIX,
-            PROCEDURAL_UPDATE_PREFIX,
-            REASONING_RECALL_PREFIX,
-            AVOIDANCE_PREFIX,
-        },
-        "prompts/zh/Screenwriter/screenwriter_pre.md": {
-            SCHEDULE_SETUP_PREFIX,
-            PREFERENCE_SETUP_PREFIX,
-            PREFERENCE_RECALL_PREFIX,
-            PREFERENCE_UPDATE_PREFIX,
-            PROCEDURAL_SETUP_PREFIX,
-            PROCEDURAL_RECALL_EXPLICIT_PREFIX,
-            PROCEDURAL_RECALL_IMPLICIT_PREFIX,
-            PROCEDURAL_UPDATE_PREFIX,
-            REASONING_RECALL_PREFIX,
-            AVOIDANCE_PREFIX,
-        },
         "prompts/en/Screenwriter/screenwriter_standard.md": {
             PREFERENCE_SETUP_PREFIX,
             PREFERENCE_RECALL_PREFIX,
@@ -129,10 +94,8 @@ def test_screenwriter_prompts_remove_legacy_prefix_names_and_temporal_no_prefix_
         for prefix in legacy_prefixes:
             assert prefix not in content
 
-    zh_memory = _read("prompts/zh/Screenwriter/screenwriter_memory.md")
     en_memory = _read("prompts/en/Screenwriter/screenwriter_memory.md")
     routing = _read("docs/PROMPT_ROUTING.md")
 
-    assert "第一阶段**不要**写 `schedule_recall:`" not in zh_memory
     assert "**Do not** use `schedule_recall:` prefix as the starting stage" not in en_memory
     assert "时间冲突场景除外" not in routing

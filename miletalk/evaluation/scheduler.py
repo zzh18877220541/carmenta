@@ -1810,8 +1810,8 @@ class ScriptScheduleFactory:
                 from miletalk.core.models import Scenario as _Scenario
                 trigger_scenario = _Scenario(
                     id="scene_preference_reasoning_fallback",
-                    name="偏好推理测试",
-                    description="测试助手能否从多个子偏好推理出超类别",
+                    name="Preference Reasoning Test",
+                    description="Test whether the assistant can infer a super-category from multiple sub-preferences",
                     interval=30,
                 )
 
@@ -2033,8 +2033,8 @@ class ScriptScheduleFactory:
                 from miletalk.core.models import Scenario as _Scenario
                 trigger_scenario = _Scenario(
                     id="scene_preference_reasoning_fallback",
-                    name="偏好推理测试",
-                    description="测试助手能否从多个子偏好推理出超类别",
+                    name="Preference Reasoning Test",
+                    description="Test whether the assistant can infer a super-category from multiple sub-preferences",
                     interval=30,
                 )
 

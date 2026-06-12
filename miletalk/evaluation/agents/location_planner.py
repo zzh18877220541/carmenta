@@ -21,6 +21,7 @@ from typing import Optional, Tuple, TYPE_CHECKING
 from langchain_core.output_parsers import JsonOutputParser
 
 from miletalk.configs import get_prompts_dir
+from miletalk.world.schema import SUPPORTED_SLUGS
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     UserProfile, 
@@ -78,7 +79,7 @@ class LocationPlannerAgent:
     def _format_time(self, dt) -> str:
         """格式化时间"""
         if dt is None:
-            return "未指定"
+            return "Not specified"
         if hasattr(dt, 'strftime'):
             return dt.strftime("%Y-%m-%d %H:%M:%S (%A)")
         return str(dt)
@@ -214,20 +215,20 @@ class LocationPlannerAgent:
             coords = self._geocode_address(user_profile.home_address, user_profile.city)
             return Location(
                 type="home",
-                name="家",
+                name="Home",
                 address=user_profile.home_address,
                 coordinates=coords,
             )
-        
+
         elif origin_type == "work" and user_profile.work_address:
             coords = self._geocode_address(user_profile.work_address, user_profile.city)
             return Location(
                 type="work",
-                name="公司",
+                name="Work",
                 address=user_profile.work_address,
                 coordinates=coords,
             )
-        
+
         elif origin_type == "hometown" and user_profile.hometown_address:
             coords = self._geocode_address(
                 user_profile.hometown_address,
@@ -235,7 +236,7 @@ class LocationPlannerAgent:
             )
             return Location(
                 type="hometown",
-                name="老家",
+                name="Hometown",
                 address=user_profile.hometown_address,
                 coordinates=coords,
             )
@@ -244,14 +245,14 @@ class LocationPlannerAgent:
             return self._get_nearby_4s_location(user_profile)
         
         elif origin_type == "random":
-            return self._get_random_location(user_profile.city or "杭州")
+            return self._get_random_location(user_profile.city or SUPPORTED_SLUGS[0])
         
-        # 默认返回家的位置
+        # default: return home location
         if user_profile.home_address:
             coords = self._geocode_address(user_profile.home_address, user_profile.city)
             return Location(
                 type="home",
-                name="家",
+                name="Home",
                 address=user_profile.home_address,
                 coordinates=coords,
             )
@@ -280,34 +281,34 @@ class LocationPlannerAgent:
             coords = self._geocode_address(user_profile.child_school_address, user_profile.city)
             return Location(
                 type="destination",
-                name=f"孩子的{user_profile.child_school_type or '学校'}",
+                name=f"the child's {user_profile.child_school_type or 'school'}",
                 address=user_profile.child_school_address,
                 coordinates=coords,
             )
-        
+
         elif destination_type == "hometown" and user_profile.hometown_address:
             coords = self._geocode_address(user_profile.hometown_address, user_profile.hometown_city)
             return Location(
                 type="destination",
-                name="老家",
+                name="Hometown",
                 address=user_profile.hometown_address,
                 coordinates=coords,
             )
-        
+
         elif destination_type == "home" and user_profile.home_address:
             coords = self._geocode_address(user_profile.home_address, user_profile.city)
             return Location(
                 type="destination",
-                name="家",
+                name="Home",
                 address=user_profile.home_address,
                 coordinates=coords,
             )
-        
+
         elif destination_type == "work" and user_profile.work_address:
             coords = self._geocode_address(user_profile.work_address, user_profile.city)
             return Location(
                 type="destination",
-                name="公司",
+                name="Work",
                 address=user_profile.work_address,
                 coordinates=coords,
             )
@@ -352,7 +353,7 @@ class LocationPlannerAgent:
                 return None
             
             client = get_map_provider()
-            city = user_profile.city or "杭州"
+            city = user_profile.city or SUPPORTED_SLUGS[0]
             
             # 优先：基于用户家的坐标做周边搜索
             if user_profile.home_address:
@@ -432,7 +433,7 @@ class LocationPlannerAgent:
                 return None
 
             client = get_map_provider()
-            city = user_profile.city or "杭州"
+            city = user_profile.city or SUPPORTED_SLUGS[0]
 
             if user_profile.home_address:
                 home_coords = self._geocode_address(user_profile.home_address, city)

@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "Pulsefit Gym (Glaston Branch)",
+    "Pulsefit Gym (Lowdham Branch)",
+    "Pulsefit Gym (Calder Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00001",
+    "poi_marrowden_00002",
+    "poi_marrowden_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Ironvale Fitness (Upwell Branch)",
+    "Ironvale Fitness (Calder Branch)",
+    "Ironvale Fitness (Jessamy Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00004",
+    "poi_marrowden_00005",
+    "poi_marrowden_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Embercup Cafe (Rookhurst Branch)",
+    "Embercup Cafe (Nethercott Branch)",
+    "Embercup Cafe (Upwell Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00007",
+    "poi_marrowden_00008",
+    "poi_marrowden_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Pennylane Cafe (Wrenmoor Branch)",
+    "Pennylane Cafe (Aldous Branch)",
+    "Pennylane Cafe (Faircross Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00010",
+    "poi_marrowden_00011",
+    "poi_marrowden_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Bramblebrew Coffee (Lowdham Branch)",
+    "Bramblebrew Coffee (Rookhurst Branch)",
+    "Bramblebrew Coffee (Faircross Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00013",
+    "poi_marrowden_00014",
+    "poi_marrowden_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Brightway Market (Dovemead Branch)",
+    "Brightway Market (Kelvedon Branch)",
+    "Brightway Market (Nethercott Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00016",
+    "poi_marrowden_00017",
+    "poi_marrowden_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Granary Foods (Nethercott Branch)",
+    "Granary Foods (Wrenmoor Branch)",
+    "Granary Foods (Lowdham Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00019",
+    "poi_marrowden_00020",
+    "poi_marrowden_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Freshden Market (Dovemead Branch)",
+    "Freshden Market (Eldenhall Branch)",
+    "Freshden Market (Inglewood Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00022",
+    "poi_marrowden_00023",
+    "poi_marrowden_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Anvale Pharmacy (Rookhurst Branch)",
+    "Anvale Pharmacy (Calder Branch)",
+    "Anvale Pharmacy (Kelvedon Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00025",
+    "poi_marrowden_00026",
+    "poi_marrowden_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Cardinal Apothecary (Wrenmoor Branch)",
+    "Cardinal Apothecary (Yarrow Branch)",
+    "Cardinal Apothecary (Faircross Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00028",
+    "poi_marrowden_00029",
+    "poi_marrowden_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Emberlane Grill (Aldous Branch)",
+    "Emberlane Grill (Jessamy Branch)",
+    "Emberlane Grill (Wrenmoor Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00031",
+    "poi_marrowden_00032",
+    "poi_marrowden_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Wharfside Noodle Bar (Upwell Branch)",
+    "Wharfside Noodle Bar (Aldous Branch)",
+    "Wharfside Noodle Bar (Lowdham Branch)"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00034",
+    "poi_marrowden_00035",
+    "poi_marrowden_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Highmarsh Ashford Crescent",
+    "Highmarsh Ravenscourt Quarter"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00037",
+    "poi_marrowden_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Cedar Whitfield Heights",
+    "Cedar Heathrow Gardens"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00039",
+    "poi_marrowden_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Pinecrest Primrose Hollow",
+    "Pinecrest Northgate Place"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00041",
+    "poi_marrowden_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Brookhollow Foxglove Terrace",
+    "Brookhollow Stonehaven Residences"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00043",
+    "poi_marrowden_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Harborview Wildwood Court",
+    "Harborview Birchwood Quarter"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00045",
+    "poi_marrowden_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Quietbrook Lakemont Crescent",
+    "Quietbrook Birchwood Hollow"
+   ],
+   "poi_ids": [
+    "poi_marrowden_00047",
+    "poi_marrowden_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "Aldous Lane",
+  "Briar Street",
+  "Calder Road",
+  "Dovemead Street",
+  "Dunmore Way",
+  "Eldenhall Way",
+  "Faircross Avenue",
+  "Farthing Avenue",
+  "Glaston Road",
+  "Inglewood Road",
+  "Jessamy Road",
+  "Kelvedon Avenue",
+  "Kembleton Boulevard",
+  "Langton Way",
+  "Lowdham Avenue",
+  "Mosswell Road",
+  "Nethercott Way",
+  "Pomfret Street",
+  "Rookhurst Avenue",
+  "Sallowfield Road",
+  "Tinmouth Boulevard",
+  "Upwell Street",
+  "Wrenmoor Street",
+  "Yarrow Street"
+ ]
+}

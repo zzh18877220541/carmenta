@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  121.432739,
+  31.191888,
+  121.515461,
+  31.268178
+ ],
+ "center": [
+  121.474,
+  31.23
+ ],
+ "city_name": "Costermere",
+ "city_slug": "costermere",
+ "content_hash": "56b690762527f21dc0e78e1f7ad4db9a97967c79377ce368245da7b36b81aecb",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 548
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

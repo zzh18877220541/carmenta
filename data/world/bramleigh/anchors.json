@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "Vimora Fitness (Radcliffe Branch)",
+    "Vimora Fitness (Bexworth Branch)",
+    "Vimora Fitness (Pomfret Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00001",
+    "poi_bramleigh_00002",
+    "poi_bramleigh_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Pulsefit Gym (Garrowby Branch)",
+    "Pulsefit Gym (Cranleigh Branch)",
+    "Pulsefit Gym (Ormsby Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00004",
+    "poi_bramleigh_00005",
+    "poi_bramleigh_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Corvella Coffee (Garrowby Branch)",
+    "Corvella Coffee (Wickfen Branch)",
+    "Corvella Coffee (Eldenhall Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00007",
+    "poi_bramleigh_00008",
+    "poi_bramleigh_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Bramblebrew Coffee (Adderstone Branch)",
+    "Bramblebrew Coffee (Garrowby Branch)",
+    "Bramblebrew Coffee (Lanthorne Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00010",
+    "poi_bramleigh_00011",
+    "poi_bramleigh_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Embercup Cafe (Glaston Branch)",
+    "Embercup Cafe (Wickfen Branch)",
+    "Embercup Cafe (Kelvedon Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00013",
+    "poi_bramleigh_00014",
+    "poi_bramleigh_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Vellmart (Bexworth Branch)",
+    "Vellmart (Kelvedon Branch)",
+    "Vellmart (Faircross Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00016",
+    "poi_bramleigh_00017",
+    "poi_bramleigh_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Granary Foods (Lowdham Branch)",
+    "Granary Foods (Ipsden Branch)",
+    "Granary Foods (Adderstone Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00019",
+    "poi_bramleigh_00020",
+    "poi_bramleigh_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Brightway Market (Mosswell Branch)",
+    "Brightway Market (Norwell Branch)",
+    "Brightway Market (Cranleigh Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00022",
+    "poi_bramleigh_00023",
+    "poi_bramleigh_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Herbalux Pharmacy (Wickfen Branch)",
+    "Herbalux Pharmacy (Rushmere Branch)",
+    "Herbalux Pharmacy (Faircross Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00025",
+    "poi_bramleigh_00026",
+    "poi_bramleigh_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Welbridge Pharmacy (Ipsden Branch)",
+    "Welbridge Pharmacy (Wickfen Branch)",
+    "Welbridge Pharmacy (Rookhurst Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00028",
+    "poi_bramleigh_00029",
+    "poi_bramleigh_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Wharfside Noodle Bar (Velmore Branch)",
+    "Wharfside Noodle Bar (Norwell Branch)",
+    "Wharfside Noodle Bar (Cranleigh Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00031",
+    "poi_bramleigh_00032",
+    "poi_bramleigh_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Emberlane Grill (Pomfret Branch)",
+    "Emberlane Grill (Wickfen Branch)",
+    "Emberlane Grill (Velmore Branch)"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00034",
+    "poi_bramleigh_00035",
+    "poi_bramleigh_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Frostvale Amberlyn Quarter",
+    "Frostvale Oakmere Court"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00037",
+    "poi_bramleigh_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Larchmont Driftmere Gardens",
+    "Larchmont Amberlyn Court"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00039",
+    "poi_bramleigh_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Junewood Harborview Manor",
+    "Junewood Elmgrove Hollow"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00041",
+    "poi_bramleigh_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Brookhollow Orchardvale Crescent",
+    "Brookhollow Eastlake Mews"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00043",
+    "poi_bramleigh_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Goldleaf Amberlyn Court",
+    "Goldleaf Rosewood Manor"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00045",
+    "poi_bramleigh_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Heathrow Highmarsh Residences",
+    "Heathrow Stonehaven Place"
+   ],
+   "poi_ids": [
+    "poi_bramleigh_00047",
+    "poi_bramleigh_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "Adderstone Street",
+  "Ashby Avenue",
+  "Bexworth Lane",
+  "Cranleigh Avenue",
+  "Dunmore Street",
+  "Eldenhall Lane",
+  "Faircross Lane",
+  "Garrowby Boulevard",
+  "Glaston Street",
+  "Inglewood Avenue",
+  "Ipsden Road",
+  "Kelvedon Road",
+  "Lanthorne Lane",
+  "Lowdham Lane",
+  "Mosswell Way",
+  "Norwell Lane",
+  "Ormsby Way",
+  "Pendle Street",
+  "Pomfret Way",
+  "Radcliffe Lane",
+  "Rookhurst Road",
+  "Rushmere Road",
+  "Velmore Way",
+  "Wickfen Road"
+ ]
+}

@@ -6,7 +6,7 @@
 
 # 路径配置
 from .paths import (
-    PROJECT_ROOT, ENV_FILE, PROMPTS_DIR, LOGS_DIR, DATA_DIR, OUTPUT_DIR,
+    PROJECT_ROOT, ENV_FILE, PROMPTS_DIR, DATA_DIR, OUTPUT_DIR,
     RUNTIME_DIR, MEMORY_FILE, NAVIGATION_FILE, ANSWER_STORE_DIR,
     get_prompts_dir,
 )
@@ -64,5 +64,3 @@ from .topic import (
     FIXED_DESTINATIONS,
 )
 
-# 语言配置
-from .language import LANGUAGE

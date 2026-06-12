@@ -160,7 +160,7 @@ skill 自己负责**怎么做**。
 | Assistant / 协议接入 | `miletalk/assistants/`, `miletalk/assistants/interface.py`, `server_launcher.py`, `generic/adapter.py` | `docs/ASSISTANT_PROTOCOL.md`, `docs/CONFIGURATION_GUIDE.md`, `docs/ARCHITECTURE.md` | 对应 adapter / server 测试 |
 | Core 模型 / 静态数据 / registry | `miletalk/core/models.py`, `miletalk/registry.py`, `data/*.yaml` | `docs/ARCHITECTURE.md`, `docs/CONFIGURATION_GUIDE.md` | 相关模型和 workload 测试 |
 | 输出 / CLI / HTML 报告 | `miletalk/presentation/output_manager.py`, `html_report.py`, `workload_report.py`, `presentation/formatters/console.py` | `docs/EVALUATION_SYSTEM.md`, `docs/TESTING_GUIDE.md` | `tests/presentation/`, `tests/cli/` |
-| 提示词 / i18n | `prompts/zh/`, `prompts/en/`, `miletalk/configs/paths.py`, `miletalk/i18n.py` | `docs/PROMPT_ROUTING.md`, `docs/CONFIGURATION_GUIDE.md` | 相关 prompt / agent 行为测试 |
+| 提示词 / i18n | `prompts/en/`, `miletalk/configs/paths.py`, `miletalk/i18n.py` | `docs/PROMPT_ROUTING.md`, `docs/CONFIGURATION_GUIDE.md` | 相关 prompt / agent 行为测试 |
 
 ---
 
@@ -173,7 +173,7 @@ skill 自己负责**怎么做**。
 
 ### 6.2 Prompt 与 i18n 联动
 
-- 任何影响 LLM 行为的改动，都要检查 `prompts/zh/` 与 `prompts/en/` 是否需要镜像更新。
+- 任何影响 LLM 行为的改动，都要检查 `prompts/en/` 是否需要同步更新；进入 LLM 上下文或评测产物的字符串必须是英文（日志与代码注释可用中文）。
 - 新增面向 LLM 的硬编码字符串时，优先走 `miletalk/i18n.py` / `t()`。
 
 ### 6.3 Workload / 序列化兼容

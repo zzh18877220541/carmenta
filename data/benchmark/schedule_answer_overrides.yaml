@@ -13,7 +13,8 @@
 #
 # 说明：
 # - person/location/identifier/note 是常用 slot key
-# - location 仍支持 {city} 占位符
+# - location 仍支持 {city} 占位符（编译时替换为 user_profile.city，首字母大写城市名）
+# - 航司/车次/医院/地名均使用虚构名称，与 schedule_answer_pool.yaml 风格一致
 
 # ==================== 接机类 ====================
 
@@ -21,27 +22,27 @@ airport_pickup_person:
   p001:
     mode: replace
     canonical_slots:
-      person: "我妈"
-      identifier: "东方航空 MU5101"
-      note: "让助手提醒我提前半小时出发"
+      person: "my mom"
+      identifier: "Meridian Air MA5101"
+      note: "remind me to leave half an hour early"
     render_hints:
-      - "随口说出航班信息"
+      - "mention the flight info casually"
   p003:
     mode: replace
     canonical_slots:
-      person: "我老婆"
-      identifier: "国航 CA1803"
-      note: "T3航站楼出口"
+      person: "my wife"
+      identifier: "Skybridge SB1803"
+      note: "pick her up at the Terminal 3 exit"
     render_hints:
-      - "提前做好安排"
+      - "plan it out in advance"
   p005:
     mode: replace
     canonical_slots:
-      person: "我闺女"
-      identifier: "川航 3U8613"
-      note: "到了发消息联系"
+      person: "my sister"
+      identifier: "Coastline Air CL8613"
+      note: "text her once I arrive"
     render_hints:
-      - "略带期待的语气"
+      - "slightly expectant tone"
 
 # ==================== 送机类 ====================
 
@@ -49,19 +50,19 @@ airport_dropoff_person:
   p002:
     mode: replace
     canonical_slots:
-      person: "我男朋友"
-      identifier: "东方航空 MU2170"
-      note: "值机截止时间前两小时到"
+      person: "my partner"
+      identifier: "Meridian Air MA2170"
+      note: "get there two hours before check-in closes"
     render_hints:
-      - "有些担心时间不够"
+      - "a bit worried about the timing"
   p007:
     mode: replace
     canonical_slots:
-      person: "我爸"
-      identifier: "南方航空 CZ8888"
-      note: "提前两小时出发，别迟到"
+      person: "my dad"
+      identifier: "Northstar Airlines NS8888"
+      note: "leave two hours early, don't be late"
     render_hints:
-      - "交代清楚时间要求"
+      - "spell out the timing clearly"
 
 # ==================== 接站类（火车）====================
 
@@ -69,72 +70,72 @@ train_pickup_person:
   p001:
     mode: replace
     canonical_slots:
-      person: "我弟"
-      identifier: "G104次"
-      note: "4号出口等他"
+      person: "my brother"
+      identifier: "train R104"
+      note: "wait for him at Exit 4"
     render_hints:
-      - "顺口说出车次"
+      - "mention the train number in passing"
   p009:
     mode: replace
     canonical_slots:
-      person: "我妈"
-      identifier: "G8013次"
-      note: "要去2号出口接"
+      person: "my mom"
+      identifier: "train D8013"
+      note: "head to Exit 2 to meet her"
     render_hints:
-      - "提醒自己"
+      - "reminding myself"
 
 # ==================== 医院预约类 ====================
 
 hospital_appointment:
-  p001:
-    mode: replace
-    canonical_slots:
-      location: "杭州市儿童医院"
-      identifier: "儿科，预约号D057"
-      note: "给孩子挂的号，记得带医保卡"
-    render_hints:
-      - "提到给孩子看病"
   p003:
     mode: replace
     canonical_slots:
-      location: "北京儿童医院"
-      identifier: "儿科，预约号E033"
-      note: "给儿子挂的，带上病历本"
+      location: "{city} Children's Hospital"
+      identifier: "Pediatrics, appointment E033"
+      note: "it's for my son, bring his medical records"
     render_hints:
-      - "为孩子挂号"
+      - "booking for the child"
+  p008:
+    mode: replace
+    canonical_slots:
+      location: "{city} Children's Hospital"
+      identifier: "Pediatrics, appointment F012"
+      note: "the appointment is for my kid"
+    render_hints:
+      - "mention the child's appointment"
   p009:
     mode: replace
     canonical_slots:
-      location: "南京市儿童医院"
-      identifier: "儿科，预约号F012"
-      note: "给孩子挂的号"
+      location: "{city} Carevista Hospital"
+      identifier: "Internal Medicine, appointment A083"
+      note: "remember to bring my ID"
     render_hints:
-      - "提到孩子就诊"
+      - "going to see the doctor myself"
   p004:
     mode: replace
     canonical_slots:
-      location: "深圳市人民医院"
-      identifier: "内科，预约号A083"
-      note: "记得带身份证"
+      location: "{city} Mercian Hospital"
+      identifier: "Orthopedics, appointment B221"
+      note: "remember to bring my ID"
     render_hints:
-      - "自己看病"
+      - "going to see the doctor myself"
 
 # ==================== 公园出游类 ====================
 
 park_outing_plan:
-  p001:
+  p003:
     mode: replace
     canonical_slots:
-      location: "杭州西溪湿地"
-      person: "老婆和孩子"
-      note: "带孩子一起，顺路午饭"
+      location: "Wildwood Park"
+      person: "my wife and son"
+      note: "bring the kid along, grab lunch on the way"
     render_hints:
-      - "家庭出游，轻松提及"
-  p010:
+      - "family outing, mention it lightly"
+  p008:
     mode: replace
     canonical_slots:
-      location: "杭州西湖"
-      person: "孩子和保姆"
-      note: "带孩子玩一天，记得带好吃的"
+      location: "Riverstone Park"
+      person: "my kid"
+      note: "spend the day out with the kid, remember to pack snacks"
     render_hints:
-      - "全职妈妈带娃出门"
+      - "taking the child out for the day"

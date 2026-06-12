@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  108.895963,
+  34.305442,
+  108.984029,
+  34.376594
+ ],
+ "center": [
+  108.94,
+  34.341
+ ],
+ "city_name": "Hollantry",
+ "city_slug": "hollantry",
+ "content_hash": "4f3ed27ae0068af19c5308f73caedde384e9f1b9a75016dfac3094d81be39ecb",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 222
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

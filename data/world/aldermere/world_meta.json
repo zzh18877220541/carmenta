@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  116.352595,
+  39.873803,
+  116.441425,
+  39.942195
+ ],
+ "center": [
+  116.397,
+  39.908
+ ],
+ "city_name": "Aldermere",
+ "city_slug": "aldermere",
+ "content_hash": "21201320c31015f2a95ef1c7155bd493de139d4fd56be4dcc0beb25feb95a5eb",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 548
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

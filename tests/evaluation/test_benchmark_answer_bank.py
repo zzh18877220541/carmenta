@@ -35,14 +35,14 @@ from miletalk.evaluation.benchmark.schema import (
 # Helpers
 # ============================================================
 
-def _make_profile(pid="p001", car="特斯拉 Model Y", child_name=None, child_age=None,
-                  work_address="阿里巴巴园区", occupation="工程师", hometown_city="绍兴"):
+def _make_profile(pid="p001", car="Veltrix Model E", child_name=None, child_age=None,
+                  work_address="Northgate Business Park", occupation="Engineer", hometown_city="thornwick"):
     return {
         "id": pid,
         "user_profile": {
-            "name": "测试用户",
-            "gender": "男",
-            "home_address": "西溪花园",
+            "name": "Test User",
+            "gender": "Male",
+            "home_address": "12 Garrowby Boulevard, Calbridge District, Bramleigh",
             "work_address": work_address,
             "car_model": car,
             "child_name": child_name,
@@ -51,15 +51,15 @@ def _make_profile(pid="p001", car="特斯拉 Model Y", child_name=None, child_ag
             "metadata": {"occupation": occupation},
         },
         "tags": infer_tags_from_profile({
-            "name": "测试用户", "gender": "男",
-            "home_address": "西溪花园",
+            "name": "Test User", "gender": "Male",
+            "home_address": "12 Garrowby Boulevard, Calbridge District, Bramleigh",
             "work_address": work_address,
             "car_model": car,
             "child_name": child_name, "child_age": child_age,
             "hometown_city": hometown_city,
             "metadata": {"occupation": occupation},
         }),
-        "notes": "临时测试 profile",
+        "notes": "temporary test profile",
     }
 
 
@@ -100,8 +100,8 @@ class TestProfileRegistryUnit:
     def test_filter_by_tag(self, tmp_path):
         p = tmp_path / "profiles.yaml"
         profiles = [
-            _make_profile("p001", car="特斯拉 Model Y"),  # electric
-            _make_profile("p002", car="宝马 5系"),         # fuel
+            _make_profile("p001", car="Veltrix Model E"),   # electric
+            _make_profile("p002", car="Vorenza Sedan 2.0"), # fuel
         ]
         p.write_text(yaml.dump(profiles, allow_unicode=True), encoding="utf-8")
         reg = ProfileRegistry(path=p)
@@ -119,19 +119,19 @@ class TestProfileRegistryUnit:
 
     def test_get_car_type_electric(self, tmp_path):
         p = tmp_path / "profiles.yaml"
-        p.write_text(yaml.dump([_make_profile("p001", car="特斯拉 Model Y")], allow_unicode=True), encoding="utf-8")
+        p.write_text(yaml.dump([_make_profile("p001", car="Veltrix Model E")], allow_unicode=True), encoding="utf-8")
         reg = ProfileRegistry(path=p)
         assert reg.get("p001").get_car_type() == "electric"
 
     def test_get_car_type_fuel(self, tmp_path):
         p = tmp_path / "profiles.yaml"
-        p.write_text(yaml.dump([_make_profile("p002", car="宝马 5系")], allow_unicode=True), encoding="utf-8")
+        p.write_text(yaml.dump([_make_profile("p002", car="Vorenza Coupe")], allow_unicode=True), encoding="utf-8")
         reg = ProfileRegistry(path=p)
         assert reg.get("p002").get_car_type() == "fuel"
 
     def test_get_car_type_phev(self, tmp_path):
         p = tmp_path / "profiles.yaml"
-        p.write_text(yaml.dump([_make_profile("p003", car="问界 M5 增程版")], allow_unicode=True), encoding="utf-8")
+        p.write_text(yaml.dump([_make_profile("p003", car="Quintor Crossover PHEV")], allow_unicode=True), encoding="utf-8")
         reg = ProfileRegistry(path=p)
         assert reg.get("p003").get_car_type() == "phev"
 
@@ -143,12 +143,12 @@ class TestProfileRegistryUnit:
 class TestInferTagsFromProfile:
     def test_electric_employed_parent(self):
         d = {
-            "home_address": "西溪花园",
-            "work_address": "阿里巴巴园区",
-            "car_model": "特斯拉 Model Y",
-            "child_name": "张小晨", "child_age": 8,
-            "hometown_city": "绍兴",
-            "metadata": {"occupation": "工程师"},
+            "home_address": "12 Garrowby Boulevard, Calbridge District, Bramleigh",
+            "work_address": "Northgate Business Park",
+            "car_model": "Veltrix Model E",
+            "child_name": "Alice", "child_age": 8,
+            "hometown_city": "thornwick",
+            "metadata": {"occupation": "Engineer"},
         }
         tags = infer_tags_from_profile(d)
         assert "employed" in tags
@@ -159,11 +159,11 @@ class TestInferTagsFromProfile:
 
     def test_fuel_not_employed_parent(self):
         d = {
-            "home_address": "良渚",
+            "home_address": "7 Ellesmere Way, Pembridge District, Costermere",
             "work_address": None,
-            "car_model": "宝马 X5",
-            "child_name": "张子涵", "child_age": 4,
-            "metadata": {"occupation": "全职妈妈"},
+            "car_model": "Halcyne SUV 2.0",
+            "child_name": "Oliver", "child_age": 4,
+            "metadata": {"occupation": "Homemaker"},
         }
         tags = infer_tags_from_profile(d)
         assert "not_employed" in tags
@@ -172,51 +172,51 @@ class TestInferTagsFromProfile:
 
     def test_phev_employed_no_parent(self):
         d = {
-            "home_address": "光谷",
-            "work_address": "光谷软件园",
-            "car_model": "问界 M5 增程版",
-            "metadata": {"occupation": "产品经理"},
+            "home_address": "3 Mosswell Way, Aldermere",
+            "work_address": "Aldermere Tech Campus",
+            "car_model": "Quintor Crossover PHEV",
+            "metadata": {"occupation": "Product Manager"},
         }
         tags = infer_tags_from_profile(d)
         assert "phev" in tags
         assert "no_parent" in tags
         assert "employed" in tags
 
-    def test_li_auto_l_series_is_phev_not_electric(self):
+    def test_strandive_series_is_phev_not_electric(self):
         d = {
-            "home_address": "鼓楼",
-            "work_address": "新街口",
-            "car_model": "理想 L9",
-            "metadata": {"occupation": "公务员"},
+            "home_address": "8 Quarrendon Road, Veldpost",
+            "work_address": "Veldpost Harbor Office",
+            "car_model": "Strandive Touring HEV",
+            "metadata": {"occupation": "Civil Servant"},
         }
         tags = infer_tags_from_profile(d)
         assert "phev" in tags
         assert "electric" not in tags
 
     def test_no_hometown(self):
-        d = {"home_address": "某地", "metadata": {}}
+        d = {"home_address": "somewhere", "metadata": {}}
         tags = infer_tags_from_profile(d)
         assert "has_hometown" not in tags
 
-    def test_electric_model3(self):
-        d = {"home_address": "x", "car_model": "特斯拉 Model 3", "metadata": {}}
+    def test_electric_driveln(self):
+        d = {"home_address": "x", "car_model": "Driveln Compact EV", "metadata": {}}
         tags = infer_tags_from_profile(d)
         assert "electric" in tags
 
-    def test_nio_et5(self):
-        d = {"home_address": "x", "car_model": "蔚来 ET5", "metadata": {}}
+    def test_aurorra_electric(self):
+        d = {"home_address": "x", "car_model": "Aurorra Sport EV", "metadata": {}}
         tags = infer_tags_from_profile(d)
         assert "electric" in tags
 
-    def test_byd_han_ev(self):
-        d = {"home_address": "x", "car_model": "比亚迪 汉EV 四驱版", "metadata": {}}
+    def test_veltrix_electric(self):
+        d = {"home_address": "x", "car_model": "Veltrix Touring 400", "metadata": {}}
         tags = infer_tags_from_profile(d)
         assert "electric" in tags
 
-    def test_byd_seal_is_electric(self):
-        d = {"home_address": "x", "car_model": "比亚迪海豹650km四驱性能版", "metadata": {}}
+    def test_junipeer_is_phev(self):
+        d ={"home_address": "x", "car_model": "Junipeer Hybrid Wagon", "metadata": {}}
         tags = infer_tags_from_profile(d)
-        assert "electric" in tags
+        assert "phev" in tags
         assert "fuel" not in tags
 
 

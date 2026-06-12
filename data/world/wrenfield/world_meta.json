@@ -1,0 +1,25 @@
+{
+ "bbox": [
+  111.244784,
+  30.657986,
+  111.327259,
+  30.726145
+ ],
+ "center": [
+  111.286,
+  30.692
+ ],
+ "city_name": "Wrenfield",
+ "city_slug": "wrenfield",
+ "content_hash": "18b38cb283e5655756cf64a8a38db8686bcf7eec91ebe553f10e3a8b84dc81e3",
+ "counts": {
+  "anchors": 18,
+  "edges": 249,
+  "nodes": 144,
+  "pois": 222
+ },
+ "generator_version": "2.0.0",
+ "schema_version": "1",
+ "semantic_seed": 43,
+ "world_seed": 42
+}

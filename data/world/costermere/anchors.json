@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "Vimora Fitness (Radcliffe Branch)",
+    "Vimora Fitness (Kelvedon Branch)",
+    "Vimora Fitness (Dovemead Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00001",
+    "poi_costermere_00002",
+    "poi_costermere_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Apexform Gym (Radcliffe Branch)",
+    "Apexform Gym (Rushmere Branch)",
+    "Apexform Gym (Ipsden Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00004",
+    "poi_costermere_00005",
+    "poi_costermere_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Embercup Cafe (Grindle Branch)",
+    "Embercup Cafe (Ipsden Branch)",
+    "Embercup Cafe (Othbury Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00007",
+    "poi_costermere_00008",
+    "poi_costermere_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Corvella Coffee (Ipsden Branch)",
+    "Corvella Coffee (Radcliffe Branch)",
+    "Corvella Coffee (Dovemead Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00010",
+    "poi_costermere_00011",
+    "poi_costermere_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Mistgrove Coffee (Ormsby Branch)",
+    "Mistgrove Coffee (Wickfen Branch)",
+    "Mistgrove Coffee (Jessamy Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00013",
+    "poi_costermere_00014",
+    "poi_costermere_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Freshden Market (Grindle Branch)",
+    "Freshden Market (Kelvedon Branch)",
+    "Freshden Market (Iselbrook Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00016",
+    "poi_costermere_00017",
+    "poi_costermere_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Vellmart (Dovemead Branch)",
+    "Vellmart (Yarrow Branch)",
+    "Vellmart (Upwell Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00019",
+    "poi_costermere_00020",
+    "poi_costermere_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Granary Foods (Cranleigh Branch)",
+    "Granary Foods (Harbledon Branch)",
+    "Granary Foods (Dovemead Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00022",
+    "poi_costermere_00023",
+    "poi_costermere_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Cardinal Apothecary (Grindle Branch)",
+    "Cardinal Apothecary (Pomfret Branch)",
+    "Cardinal Apothecary (Marlow Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00025",
+    "poi_costermere_00026",
+    "poi_costermere_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Anvale Pharmacy (Upwell Branch)",
+    "Anvale Pharmacy (Cranleigh Branch)",
+    "Anvale Pharmacy (Grindle Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00028",
+    "poi_costermere_00029",
+    "poi_costermere_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Emberlane Grill (Tewksby Branch)",
+    "Emberlane Grill (Yarrow Branch)",
+    "Emberlane Grill (Rookhurst Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00031",
+    "poi_costermere_00032",
+    "poi_costermere_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Wharfside Noodle Bar (Upwell Branch)",
+    "Wharfside Noodle Bar (Wickfen Branch)",
+    "Wharfside Noodle Bar (Dovemead Branch)"
+   ],
+   "poi_ids": [
+    "poi_costermere_00034",
+    "poi_costermere_00035",
+    "poi_costermere_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Harborview Ashford Place",
+    "Harborview Lindenhurst Court"
+   ],
+   "poi_ids": [
+    "poi_costermere_00037",
+    "poi_costermere_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Stonehaven Eastlake Mews",
+    "Stonehaven Frostvale Terrace"
+   ],
+   "poi_ids": [
+    "poi_costermere_00039",
+    "poi_costermere_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Pinecrest Lindenhurst Residences",
+    "Pinecrest Westcliffe Mews"
+   ],
+   "poi_ids": [
+    "poi_costermere_00041",
+    "poi_costermere_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Amberlyn Underhill Hollow",
+    "Amberlyn Driftmere Terrace"
+   ],
+   "poi_ids": [
+    "poi_costermere_00043",
+    "poi_costermere_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Hawthorn Riverstone Place",
+    "Hawthorn Glenmoor Mews"
+   ],
+   "poi_ids": [
+    "poi_costermere_00045",
+    "poi_costermere_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Sunmere Ravenscourt Park",
+    "Sunmere Birchwood Heights"
+   ],
+   "poi_ids": [
+    "poi_costermere_00047",
+    "poi_costermere_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "Aldous Avenue",
+  "Briar Street",
+  "Cranleigh Lane",
+  "Dovemead Road",
+  "Grindle Avenue",
+  "Harbledon Way",
+  "Ipsden Avenue",
+  "Iselbrook Lane",
+  "Jarvon Street",
+  "Jessamy Avenue",
+  "Kelvedon Street",
+  "Marlow Street",
+  "Norwell Street",
+  "Ormsby Way",
+  "Othbury Boulevard",
+  "Pomfret Way",
+  "Radcliffe Lane",
+  "Rookhurst Road",
+  "Rushmere Lane",
+  "Tewksby Road",
+  "Upwell Lane",
+  "Wickfen Way",
+  "Wrenmoor Road",
+  "Yarrow Lane"
+ ]
+}

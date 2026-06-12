@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "Kinetix Gym (Tarleton Branch)",
+    "Kinetix Gym (Dunmore Branch)",
+    "Kinetix Gym (Pendle Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00001",
+    "poi_thornwick_00002",
+    "poi_thornwick_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Pulsefit Gym (Velmore Branch)",
+    "Pulsefit Gym (Branscombe Branch)",
+    "Pulsefit Gym (Merrowvale Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00004",
+    "poi_thornwick_00005",
+    "poi_thornwick_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Embercup Cafe (Adderstone Branch)",
+    "Embercup Cafe (Velmore Branch)",
+    "Embercup Cafe (Faircross Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00007",
+    "poi_thornwick_00008",
+    "poi_thornwick_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Mistgrove Coffee (Adderstone Branch)",
+    "Mistgrove Coffee (Pendle Branch)",
+    "Mistgrove Coffee (Faircross Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00010",
+    "poi_thornwick_00011",
+    "poi_thornwick_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Pennylane Cafe (Ellesmere Branch)",
+    "Pennylane Cafe (Denmead Branch)",
+    "Pennylane Cafe (Lowdham Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00013",
+    "poi_thornwick_00014",
+    "poi_thornwick_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Freshden Market (Denmead Branch)",
+    "Freshden Market (Ellesmere Branch)",
+    "Freshden Market (Garrowby Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00016",
+    "poi_thornwick_00017",
+    "poi_thornwick_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Granary Foods (Jarvon Branch)",
+    "Granary Foods (Tewksby Branch)",
+    "Granary Foods (Tarleton Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00019",
+    "poi_thornwick_00020",
+    "poi_thornwick_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Nearlea Grocers (Pendle Branch)",
+    "Nearlea Grocers (Branscombe Branch)",
+    "Nearlea Grocers (Vandermill Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00022",
+    "poi_thornwick_00023",
+    "poi_thornwick_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Welbridge Pharmacy (Velmore Branch)",
+    "Welbridge Pharmacy (Branscombe Branch)",
+    "Welbridge Pharmacy (Pomfret Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00025",
+    "poi_thornwick_00026",
+    "poi_thornwick_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Anvale Pharmacy (Quarrendon Branch)",
+    "Anvale Pharmacy (Branscombe Branch)",
+    "Anvale Pharmacy (Iselbrook Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00028",
+    "poi_thornwick_00029",
+    "poi_thornwick_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Emberlane Grill (Wickfen Branch)",
+    "Emberlane Grill (Pomfret Branch)",
+    "Emberlane Grill (Kembleton Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00031",
+    "poi_thornwick_00032",
+    "poi_thornwick_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Wharfside Noodle Bar (Iselbrook Branch)",
+    "Wharfside Noodle Bar (Ellesmere Branch)",
+    "Wharfside Noodle Bar (Vandermill Branch)"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00034",
+    "poi_thornwick_00035",
+    "poi_thornwick_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Riverstone Pinecrest Crescent",
+    "Riverstone Goldleaf Heights"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00037",
+    "poi_thornwick_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Ravenscourt Highmarsh Residences",
+    "Ravenscourt Silverbeck Mews"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00039",
+    "poi_thornwick_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Driftmere Highmarsh Crescent",
+    "Driftmere Harborview Residences"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00041",
+    "poi_thornwick_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Glenmoor Fernlea Quarter",
+    "Glenmoor Pinecrest Heights"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00043",
+    "poi_thornwick_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Primrose Junewood Manor",
+    "Primrose Whitfield Hollow"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00045",
+    "poi_thornwick_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Frostvale Brookhollow Terrace",
+    "Frostvale Crestwood Residences"
+   ],
+   "poi_ids": [
+    "poi_thornwick_00047",
+    "poi_thornwick_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "Adderstone Lane",
+  "Bexworth Lane",
+  "Branscombe Avenue",
+  "Coldharrow Street",
+  "Denmead Street",
+  "Dunmore Street",
+  "Ellesmere Way",
+  "Faircross Avenue",
+  "Farthing Lane",
+  "Garrowby Street",
+  "Inglewood Lane",
+  "Iselbrook Lane",
+  "Jarvon Road",
+  "Kembleton Road",
+  "Lowdham Way",
+  "Merrowvale Lane",
+  "Pendle Lane",
+  "Pomfret Way",
+  "Quarrendon Road",
+  "Tarleton Street",
+  "Tewksby Way",
+  "Vandermill Lane",
+  "Velmore Avenue",
+  "Wickfen Avenue"
+ ]
+}

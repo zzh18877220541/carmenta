@@ -509,20 +509,28 @@ def cmd_benchmark_generate_profiles(args):
     start_index = _next_benchmark_profile_index(output_path) if args.append else 1
 
     # 多样性网格：预计算 count 个格位，每格指定硬约束，保证跨 batch 分布均匀。
-    _GENDERS = ["男", "女"]
-    _CITIES = ["北京", "上海", "广州", "深圳", "成都", "武汉", "西安", "南京", "杭州", "重庆"]
-    _FAMILY = ["单身，无孩子", "已婚，无孩子", "已婚，有孩子（学龄前）", "已婚，有孩子（小学生）"]
+    # 英文虚构世界观：性别/家庭/车型/年龄均为英文，车品牌取自 en_lexicon brands.car_dealer 8 个虚构品牌。
+    _GENDERS = ["male", "female"]
+    from miletalk.world.schema import SUPPORTED_SLUGS as _SUPPORTED_SLUGS
+    _CITIES = _SUPPORTED_SLUGS  # 使用注册表 slug，不硬编码城市名
+    _FAMILY = [
+        "Single, no children",
+        "Married, no children",
+        "Married, has a preschool-age child",
+        "Married, has a primary-school-age child",
+    ]
+    # 车型类别与动力类型绑定到虚构品牌，确保 infer_tags 能正确推断 electric/phev/fuel。
     _CAR_TYPES = [
-        "燃油车（如奔驰E级、宝马5系、大众帕萨特、本田雅阁等）",
-        "燃油车（如丰田凯美瑞、马自达CX-5、别克君越等）",
-        "纯电动车（如特斯拉Model 3/Y、比亚迪海豹/EV、小鹏P7、零跑C11等，注意不要选蔚来）",
-        "增程/插混车（如理想L7/L8/L9、问界M5/M7、深蓝S7等）",
+        "a fuel (gasoline) car, brand must be Vorenza or Halcyne (e.g. 'Vorenza V60', 'Halcyne H5')",
+        "a fuel (gasoline) car, brand must be Vorenza or Halcyne (e.g. 'Halcyne H7', 'Vorenza V40')",
+        "a battery electric car, brand must be Veltrix, Aurorra or Driveln (e.g. 'Veltrix E5', 'Aurorra Crest', 'Driveln D3')",
+        "a plug-in hybrid (PHEV) car, brand must be Quintor, Strandive or Junipeer (e.g. 'Quintor Q7 PHEV', 'Strandive S6 PHEV', 'Junipeer J9 PHEV')",
     ]
     _AGES = [
-        "25-30岁",
-        "30-35岁",
-        "35-42岁",
-        "42-52岁",
+        "25-30 years old",
+        "30-35 years old",
+        "35-42 years old",
+        "42-52 years old",
     ]
     diversity_grid = [
         {
@@ -541,19 +549,19 @@ def cmd_benchmark_generate_profiles(args):
         profile_id = f"p{start_index + i - 1:03d}"
         slot = diversity_grid[i - 1]
         used_names_note = (
-            f"本批次已用姓名（禁止重复）：{', '.join(used_names)}。\n" if used_names else ""
+            f"Names already used in this batch (must NOT repeat): {', '.join(used_names)}.\n" if used_names else ""
         )
         diversity_hint = (
-            f"请严格按照以下约束生成这个用户（这是第 {i}/{count} 个 benchmark profile，"
-            f"请确保与其他 profile 有明显区分）：\n"
-            f"- 性别：{slot['gender']}\n"
-            f"- 所在城市：{slot['city']}\n"
-            f"- 家庭状态：{slot['family']}\n"
-            f"- 车型类别：{slot['car_type']}\n"
-            f"- 年龄段：{slot['age_range']}\n"
+            f"Generate this user strictly under the following constraints "
+            f"(this is benchmark profile {i}/{count}; make it clearly distinct from the others):\n"
+            f"- gender: {slot['gender']}\n"
+            f"- current city (use this exact slug for `city` and embed it in `home_address`): {slot['city']}\n"
+            f"- family status: {slot['family']}\n"
+            f"- car: {slot['car_type']}\n"
+            f"- age range: {slot['age_range']}\n"
             f"{used_names_note}"
-            f"姓名必须是该性别常见的中国姓名，且必须与上述已用姓名完全不同。"
-            f"严格遵守上述约束，仍然只输出 JSON。"
+            f"The name must be a fictional English name matching the gender, and must differ from all names listed above. "
+            f"Obey every constraint above and still output ONLY JSON."
         )
         print(f"  [{i}/{count}] 正在生成 {profile_id} "
               f"({slot['gender']} / {slot['city']} / {slot['family'][:4]} / {slot['car_type'][:6]})...",
@@ -781,13 +789,13 @@ def cmd_world_build(args):
         cities = [resolve_city(args.city)]
 
     for info in cities:
-        world_dir = world_dir_for(info.name_zh)
+        world_dir = world_dir_for(info.slug)
         if world_dir.exists() and any(world_dir.iterdir()) and not args.force:
             print(f"错误: {world_dir} 已存在，使用 --force 覆盖")
             sys.exit(1)
 
     console.print(Panel(
-        f"cities: {', '.join(i.name_zh for i in cities)}\n"
+        f"cities: {', '.join(i.name for i in cities)}\n"
         f"world_seed: {args.seed}  semantic_seed: {args.semantic_seed or args.seed + 1}\n"
         f"scale: main={args.scale} / hometown={args.scale * HOMETOWN_SCALE:.2f}",
         title="[bold]world-build[/]", subtitle="离线世界沙盒生成", border_style="blue",
@@ -797,16 +805,16 @@ def cmd_world_build(args):
     for info in cities:
         scale = args.scale * (HOMETOWN_SCALE if info.tier == "hometown" else 1.0)
         world = generate_world(
-            info.name_zh,
+            info.slug,
             world_seed=args.seed,
             semantic_seed=args.semantic_seed,
             scale=scale,
         )
-        world_dir = world_dir_for(info.name_zh)
+        world_dir = world_dir_for(info.slug)
         world.save(world_dir)
         last_world = world
         meta = world.meta
-        print(f"[world-build] {info.name_zh}({info.tier}): "
+        print(f"[world-build] {info.name}({info.tier}): "
               f"{meta.counts['nodes']}节点/{meta.counts['edges']}边/"
               f"{meta.counts['pois']}POI/{meta.counts['anchors']}anchor "
               f"hash={meta.content_hash[:12]} → {world_dir}")
@@ -915,7 +923,7 @@ def main():
         help="[World] 生成离线世界沙盒数据（合成路网 + POI），写入 data/world/<city>/",
     )
     p_world.add_argument("--city", type=str, required=True,
-                         help="城市（中文名或 slug，如 杭州 / hangzhou；all = 全部注册城市）")
+                         help="城市 slug 或英文名（如 hangzhou / eldoria；all = 全部注册城市）")
     p_world.add_argument("--seed", type=int, default=42, help="world seed（默认 42）")
     p_world.add_argument("--semantic-seed", type=int, default=None,
                          help="semantic seed（默认 seed+1）")

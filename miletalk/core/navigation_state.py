@@ -170,7 +170,7 @@ def build_stage_locations_from_route(
         for i, coords in enumerate(waypoints):
             locations.append(Location(
                 type="waypoint",
-                name=f"途中{i + 1}",
+                name=f"Waypoint {i + 1}",
                 coordinates=coords,
             ))
 
@@ -178,7 +178,7 @@ def build_stage_locations_from_route(
     while len(locations) < stage_count - 1:
         locations.append(Location(
             type="waypoint",
-            name="途中",
+            name="En route",
             coordinates=None,
         ))
 

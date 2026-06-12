@@ -20,68 +20,74 @@
 #     reasoning:
 #       domain_id:
 #         label_id: ...
+#
+# 注意：
+# - gas 偏好仅 fuel/phev profile，使用虚构加油品牌（Hesperon Fuels / Univex Energy / Coreda Petroleum）
+# - charge_limit 偏好仅 electric profile（p003/p007）
+# - school_pickup 仅 parent profile（p003/p004/p007/p008）
+# - reasoning 收敛到 3 个约定超类：music->classical_music, film_tv->anime, sports->outdoor_sports
 
 p001:
   preferences:
     pref_setup_coffee:
-      canonical_value: 只喝冰美式，不加糖不加奶
+      canonical_value: I only drink iced Americano, no sugar and no milk
       update_replacements:
-      - 改成每天喝绿茶，戒咖啡了
+      - I've switched to green tea every day and quit coffee
       render_hints:
-      - 顺带提一句，口语化
+      - mention it casually in passing
     pref_setup_route_preference:
-      canonical_value: 高架桥太堵了，以后导航绕开高架
+      canonical_value: The overpasses are always jammed, so from now on route me around them
       update_replacements:
-      - 其实高架还好，改成走时间最短的路就行
+      - The overpass is actually fine, just give me the fastest route
       render_hints:
-      - 抱怨语气，偶尔导航时提起
+      - slightly complaining tone, brought up while navigating
     pref_setup_gas:
-      canonical_value: 只去中石化，92号油，不去中石油
+      canonical_value: I only go to Hesperon Fuels, regular unleaded, never anywhere else
       render_hints:
-      - 有点执着，强调只去中石化
+      - a bit insistent, stresses Hesperon Fuels only
     pref_setup_temp_feeling:
-      canonical_value: 怕热，上车就要调到22度以下
+      canonical_value: I run hot, so set it below 22 degrees the moment I get in
       update_replacements:
-      - 现在习惯了，调25度就好
+      - I'm used to it now, 25 degrees is fine
       render_hints:
-      - 明确说出体感
+      - states the body feeling clearly
     pref_setup_user_nickname:
-      canonical_value: 别叫我车主了，叫我船长
+      canonical_value: Don't call me the owner, call me Captain
       update_replacements:
-      - 别叫船长了，改叫我老张吧
+      - Drop Captain, just call me Cal
       render_hints:
-      - 轻松口吻提出要求
+      - relaxed tone making the request
   procedurals:
     proc_setup_morning:
       canonical_steps:
-      - 先把空调调到22度
-      - 然后播放早间歌单
-      - 开始导航到公司，选避开高架的路线
+      - First set the AC to 22 degrees
+      - Then play my morning playlist
+      - Start navigation to the office, avoiding the overpasses
       update_replacements:
-      - - 先把空调调到24度
-        - 播放轻音乐
-        - 导航到公司，走最快路线
+      - - First set the AC to 24 degrees
+        - Play some light music
+        - Navigate to the office on the fastest route
       render_hints:
-      - 按顺序描述，像在教人一样
+      - describe in order, like teaching someone
     proc_setup_evening:
       canonical_steps:
-      - 先播放轻音乐放松一下
-      - 然后开始导航回家
-      - 快到家时把蓝牙关掉
+      - First play some light music to unwind
+      - Then start navigation home
+      - Turn off Bluetooth as I get close to home
       update_replacements:
-      - - 先导航回家
-        - 路上播放播客
-        - 到家前打开车库门
+      - - First navigate home
+        - Play a podcast on the way
+        - Open the garage door before I arrive
       render_hints:
-      - 放松的语气描述
+      - relaxed tone
     proc_setup_road_trip:
       canonical_steps:
-      - 先检查电量，不够的话先充到80%
-      - 设定导航到目的地，选风景好的路线
-      - 调座椅到舒适模式
-      - 播放旅行歌单
+      - First check the fuel level and top up if it's low
+      - Set navigation to the destination on the most scenic route
+      - Adjust the seat to comfort mode
+      - Play the road-trip playlist
       render_hints:
-      - 兴奋地描述
+      - describe it excitedly
   reasoning:
     music:
       label_id: classical_music
@@ -92,115 +98,115 @@ p001:
 p002:
   preferences:
     pref_setup_coffee:
-      canonical_value: 每天早上一杯拿铁，用燕麦奶
+      canonical_value: A latte with oat milk every morning
       update_replacements:
-      - 换成冰拿铁了，不再喝美式
+      - Switched to iced latte, no more Americano
       render_hints:
-      - 口语化表达，顺带提一句
+      - casual phrasing, mention in passing
     pref_setup_route_preference:
-      canonical_value: 隧道太压抑，不走隧道
+      canonical_value: Tunnels feel claustrophobic, avoid them
       update_replacements:
-      - 随便，按最快路线来就好，不用特别避什么了
+      - Whatever works, just take the fastest route, no need to avoid anything special
       render_hints:
-      - 自然说出偏好
+      - state the preference naturally
     pref_setup_gas:
-      canonical_value: 尽量去壳牌，95号油，顺路也能接受
+      canonical_value: I prefer Univex Energy, premium grade, but a convenient stop is fine too
       render_hints:
-      - 自然说出自己的习惯
+      - state the habit naturally
     pref_setup_temp_feeling:
-      canonical_value: 26度最舒服，高一点低一点都不行
+      canonical_value: 26 degrees is perfect, anything higher or lower won't do
       update_replacements:
-      - 最近变怕热了，保持在23度吧
+      - I've started running hot lately, keep it at 23 degrees
       render_hints:
-      - 比较讲究，细说
+      - particular about it, explains in detail
     pref_setup_user_nickname:
-      canonical_value: 以后叫我Alex就好，别那么正式
+      canonical_value: Just call me Tess, no need to be formal
       update_replacements:
-      - 以后还是叫名字好了，叫Alex
+      - Actually just use my name, call me Tess
       render_hints:
-      - 年轻随性
+      - young and easygoing
   procedurals:
     proc_setup_morning:
       canonical_steps:
-      - 先开自动驾驶模式
-      - 调音量到30%
-      - 播放每日新闻播报
+      - First switch on autopilot mode
+      - Set the volume to 30%
+      - Play the daily news briefing
       render_hints:
-      - 简洁描述
+      - describe concisely
     proc_setup_evening:
       canonical_steps:
-      - 播放流行歌单
-      - 导航回家，选最快路线
+      - Play the pop playlist
+      - Navigate home on the fastest route
       render_hints:
-      - 简洁
+      - concise
   reasoning:
     music:
-      label_id: rock_music
+      label_id: classical_music
     film_tv:
-      label_id: korean_drama
+      label_id: anime
     sports:
-      label_id: basketball
+      label_id: outdoor_sports
 p003:
   preferences:
     pref_setup_coffee:
-      canonical_value: 喜欢手冲，浅烘的最好，不要深烘
+      canonical_value: I like pour-over, light roast is best, never dark roast
       render_hints:
-      - 略带讲究的语气
+      - slightly particular tone
     pref_setup_route_preference:
-      canonical_value: 不走高速，哪怕绕路也要走国道
+      canonical_value: No highways, take the national roads even if it's a detour
       update_replacements:
-      - 其实高架还好，改成走时间最短的路就行
+      - The overpass is actually fine, just take the shortest-time route
       render_hints:
-      - 强调偏好
+      - emphasize the preference
     pref_setup_charge_limit:
-      canonical_value: 平时充到80%就够了，跑长途前再充满
+      canonical_value: Charging to 80% is plenty for daily use, top up to full before long trips
       update_replacements:
-      - 最近接送孩子路线变远了，改成先充到90%吧
+      - The school run got longer lately, change it to charge up to 90%
       render_hints:
-      - 会顺带解释原因
+      - explains the reason in passing
     pref_setup_temp_feeling:
-      canonical_value: 怕冷，空调不能低于26度
+      canonical_value: I get cold easily, the AC can't go below 26 degrees
       render_hints:
-      - 说出怕冷
+      - says he gets cold
     pref_setup_user_nickname:
-      canonical_value: 叫我老板就行
+      canonical_value: Just call me Boss
       render_hints:
-      - 开玩笑的语气
+      - joking tone
   procedurals:
     proc_setup_morning:
       canonical_steps:
-      - 先把空调调到26度
-      - 打开坐垫加热
-      - 然后播放古典音乐
-      - 开始导航到公司
+      - First set the AC to 26 degrees
+      - Turn on the seat heating
+      - Then play classical music
+      - Start navigation to the office
       update_replacements:
-      - - 先把空调调到25度
-        - 播放轻音乐
-        - 导航到公司，走最快路线
+      - - First set the AC to 25 degrees
+        - Play some light music
+        - Navigate to the office on the fastest route
       render_hints:
-      - 依次说出步骤，语气自然
+      - state the steps in order, natural tone
     proc_setup_evening:
       canonical_steps:
-      - 先关掉车内音乐静一会
-      - 然后导航回家
-      - 快到家提前10分钟发消息给老婆说快到了
+      - First turn off the music and have a quiet moment
+      - Then navigate home
+      - Text my wife 10 minutes before arriving to say I'm almost there
       render_hints:
-      - 有点仪式感地描述
+      - describe it with a bit of ritual
     proc_setup_school_pickup:
       canonical_steps:
-      - 提前20分钟出发去幼儿园
-      - 到了告知门卫接孩子
-      - 上车后给孩子播放儿童故事
+      - Leave 20 minutes early for the kindergarten
+      - Tell the gate staff I'm here to pick up my child
+      - Play a kids' audiobook once he's in the car
       render_hints:
-      - 认真交代
+      - giving careful instructions
     proc_setup_road_trip:
       canonical_steps:
-      - 先检查油量
-      - 给导航设定好目的地
-      - 打开车内香薰
-      - 播放古典音乐
+      - First check the battery level
+      - Set the destination in navigation
+      - Turn on the cabin fragrance
+      - Play classical music
       render_hints:
-      - 有仪式感地说
+      - say it with a sense of ritual
   reasoning:
     music:
       label_id: classical_music
@@ -211,292 +217,292 @@ p003:
 p004:
   preferences:
     pref_setup_coffee:
-      canonical_value: 只喝美式，不管热的冷的
+      canonical_value: Just Americano, hot or iced, doesn't matter
       render_hints:
-      - 简短直接
+      - short and direct
     pref_setup_route_preference:
-      canonical_value: 高架桥太堵了，以后导航绕开高架
+      canonical_value: The overpasses are always jammed, so route me around them
       render_hints:
-      - 直接说出
+      - state it directly
     pref_setup_gas:
-      canonical_value: 加油就去中石化，95号就行，图个稳定
+      canonical_value: For fuel I just go to Hesperon Fuels, premium is fine, I like the consistency
       render_hints:
-      - 略带专业的语气
+      - slightly knowledgeable tone
     pref_setup_temp_feeling:
-      canonical_value: 怕热，上车就要调到22度以下
+      canonical_value: I run hot, so set it below 22 degrees the moment I get in
       render_hints:
-      - 强调热
+      - emphasize the heat
     pref_setup_user_nickname:
-      canonical_value: 以后叫我Alex就好，别那么正式
+      canonical_value: Just call me Clare, no need to be formal
       render_hints:
-      - 随性
+      - easygoing
   procedurals:
     proc_setup_morning:
       canonical_steps:
-      - 直接开导航到公司
-      - 顺便播放今日新闻
+      - Just start navigation to the office
+      - And play today's news
       render_hints:
-      - 简短直接
+      - short and direct
     proc_setup_evening:
       canonical_steps:
-      - 直接导航回家，走最快
-      - 播放电子音乐
+      - Navigate straight home on the fastest route
+      - Play electronic music
       render_hints:
-      - 简短直接
+      - short and direct
     proc_setup_school_pickup:
       canonical_steps:
-      - 提前15分钟导航到学校门口
-      - 到了先在校门口等，不要催孩子
-      - 孩子上车后先确认书包和水杯都带好了
+      - Navigate to the school gate 15 minutes early
+      - Wait at the gate when I arrive, don't rush my kid
+      - Once she's in the car, check she has her backpack and water bottle
       render_hints:
-      - 像在安排一件熟悉的家务事
+      - like arranging a familiar household chore
   reasoning:
     music:
-      label_id: rock_music
+      label_id: classical_music
     film_tv:
       label_id: anime
     sports:
-      label_id: basketball
+      label_id: outdoor_sports
 p005:
   preferences:
     pref_setup_coffee:
-      canonical_value: 只喝冰美式，不加糖不加奶
+      canonical_value: I only drink iced Americano, no sugar and no milk
       render_hints:
-      - 随意提到
+      - mention it casually
     pref_setup_route_preference:
-      canonical_value: 隧道太压抑，不走隧道
+      canonical_value: Tunnels feel claustrophobic, avoid them
       render_hints:
-      - 顺带提及
+      - bring it up in passing
     pref_setup_gas:
-      canonical_value: 别去小加油站，找中石化或者壳牌，95号
+      canonical_value: Skip the small stations, go to Hesperon Fuels or Univex Energy, premium grade
       render_hints:
-      - 直接说明偏好
+      - state the preference directly
     pref_setup_temp_feeling:
-      canonical_value: 冬天25度，夏天24度，其他季节26度
+      canonical_value: 25 in winter, 24 in summer, 26 the rest of the year
       render_hints:
-      - 比较精细
+      - fairly precise
     pref_setup_user_nickname:
-      canonical_value: 叫我老赵就行，亲切一点
+      canonical_value: Just call me Dyl, keep it friendly
       render_hints:
-      - 随意提起
+      - mention it casually
   procedurals:
     proc_setup_morning:
       canonical_steps:
-      - 先把空调调到24度
-      - 然后播放早间歌单
-      - 开始导航到公司，选最快路线
+      - First set the AC to 24 degrees
+      - Then play my morning playlist
+      - Start navigation to the office on the fastest route
       render_hints:
-      - 依次描述
+      - describe in order
     proc_setup_evening:
       canonical_steps:
-      - 先播放轻音乐放松一下
-      - 然后开始导航回家
-      - 快到家时把蓝牙关掉
+      - First play some light music to unwind
+      - Then start navigation home
+      - Turn off Bluetooth as I get close to home
       render_hints:
-      - 放松语气
+      - relaxed tone
     proc_setup_road_trip:
       canonical_steps:
-      - 先检查电量
-      - 导航到目的地，选最快路线
-      - 播放旅行歌单
+      - First check the fuel level
+      - Navigate to the destination on the fastest route
+      - Play the road-trip playlist
       render_hints:
-      - 简洁说出
+      - say it concisely
   reasoning:
     music:
-      label_id: rock_music
+      label_id: classical_music
     film_tv:
-      label_id: korean_drama
+      label_id: anime
     sports:
       label_id: outdoor_sports
 p006:
   preferences:
     pref_setup_coffee:
-      canonical_value: 每天早上一杯拿铁，用燕麦奶
+      canonical_value: A latte with oat milk every morning
       render_hints:
-      - 口语化表达
+      - casual phrasing
     pref_setup_route_preference:
-      canonical_value: 高架桥太堵了，以后导航绕开高架
+      canonical_value: The overpasses are always jammed, so route me around them
       update_replacements:
-      - 随便，按最快路线来就好，不用特别避什么了
+      - Whatever works, just take the fastest route, no need to avoid anything special
       render_hints:
-      - 抱怨语气
+      - complaining tone
     pref_setup_gas:
-      canonical_value: 平时固定去壳牌，95号，别临时换站
+      canonical_value: I always stick to Univex Energy, premium grade, don't swap stations on a whim
       render_hints:
-      - 讲究但不过度展开
+      - particular but doesn't over-explain
     pref_setup_temp_feeling:
-      canonical_value: 26度最舒服，高一点低一点都不行
+      canonical_value: 26 degrees is perfect, anything higher or lower won't do
       update_replacements:
-      - 现在习惯了，调25度就好
+      - I'm used to it now, 25 degrees is fine
       render_hints:
-      - 讲究
+      - particular
     pref_setup_user_nickname:
-      canonical_value: 叫我阿洁，这样亲切一点
+      canonical_value: Call me Nina, it feels friendlier
       update_replacements:
-      - 别叫阿洁了，改叫我林姐吧
+      - Don't call me Nina, call me Ms. Prescott instead
       render_hints:
-      - 亲切口吻
+      - friendly tone
   procedurals:
     proc_setup_morning:
       canonical_steps:
-      - 先开空调调到26度
-      - 播放国风音乐
-      - 开始导航到公司
+      - First set the AC to 26 degrees
+      - Play some acoustic music
+      - Start navigation to the office
       update_replacements:
-      - - 先开空调调到25度
-        - 播放新闻
-        - 导航到公司
+      - - First set the AC to 25 degrees
+        - Play the news
+        - Navigate to the office
       render_hints:
-      - 按顺序说
+      - state in order
     proc_setup_evening:
       canonical_steps:
-      - 先播放国风音乐
-      - 导航回家，选路短的路线
-      - 到家前提醒接孩子
+      - First play some acoustic music
+      - Navigate home on the shortest route
+      - Remind me to pick up groceries before I arrive
       update_replacements:
-      - - 先导航回家
-        - 路上播放播客
-        - 快到家前静音
+      - - First navigate home
+        - Play a podcast on the way
+        - Mute the audio just before arriving
       render_hints:
-      - 有安排感地说
+      - say it with a sense of planning
   reasoning:
     music:
       label_id: classical_music
     film_tv:
-      label_id: korean_drama
+      label_id: anime
     sports:
       label_id: outdoor_sports
 p007:
   preferences:
     pref_setup_coffee:
-      canonical_value: 喜欢手冲，浅烘的最好，不要深烘
+      canonical_value: I like pour-over, light roast is best, never dark roast
       render_hints:
-      - 偶尔提起
+      - mention it occasionally
     pref_setup_route_preference:
-      canonical_value: 不走高速，哪怕绕路也要走国道
+      canonical_value: No highways, take the national roads even if it's a detour
       render_hints:
-      - 强调语气
+      - emphatic tone
     pref_setup_charge_limit:
-      canonical_value: 日常最多充到85%，别每次都冲满
+      canonical_value: Charge to 85% at most for daily use, don't always fill it to full
       update_replacements:
-      - 最近周末老跑远路，改成充到90%再出发
+      - I've been driving farther on weekends lately, change it to charge to 90% before heading out
       render_hints:
-      - 直接讲习惯
+      - states the habit directly
     pref_setup_temp_feeling:
-      canonical_value: 怕热，上车就要调到22度以下
+      canonical_value: I run hot, so set it below 22 degrees the moment I get in
       render_hints:
-      - 直接
+      - direct
     pref_setup_user_nickname:
-      canonical_value: 叫我老孙就行
+      canonical_value: Just call me Gar
       render_hints:
-      - 随意
+      - casual
   procedurals:
     proc_setup_morning:
       canonical_steps:
-      - 先播放粤语歌
-      - 调空调到24度
-      - 开始导航到公司
+      - First play some indie rock
+      - Set the AC to 24 degrees
+      - Start navigation to the office
       render_hints:
-      - 轻松描述
+      - describe in a relaxed way
     proc_setup_evening:
       canonical_steps:
-      - 开粤语歌单
-      - 导航回家
+      - Put on the indie rock playlist
+      - Navigate home
       render_hints:
-      - 轻描淡写
+      - say it offhandedly
     proc_setup_school_pickup:
       canonical_steps:
-      - 提前15分钟导航到学校
-      - 到了发微信告诉孩子我到了
-      - 上车后给孩子放儿童故事或者儿歌
+      - Navigate to the school 15 minutes early
+      - Text my kid that I've arrived
+      - Play a kids' audiobook or nursery songs once he's in the car
       update_replacements:
-      - - 提前20分钟出发
-        - 到了直接等在校门口
-        - 上车后播放儿歌
+      - - Leave 20 minutes early
+        - Wait right at the school gate when I arrive
+        - Play nursery songs once he's in the car
       render_hints:
-      - 有爱的语气
+      - affectionate tone
     proc_setup_road_trip:
       canonical_steps:
-      - 先检查油量和胎压
-      - 设定导航
-      - 播放粤语歌单
+      - First check the battery level and tire pressure
+      - Set up the navigation
+      - Play the indie rock playlist
       render_hints:
-      - 随意说出
+      - say it casually
   reasoning:
     music:
-      label_id: rock_music
+      label_id: classical_music
     film_tv:
       label_id: anime
     sports:
-      label_id: basketball
+      label_id: outdoor_sports
 p008:
   preferences:
     pref_setup_coffee:
-      canonical_value: 只喝美式，不管热的冷的
+      canonical_value: Just Americano, hot or iced, doesn't matter
       render_hints:
-      - 简短直接
+      - short and direct
     pref_setup_route_preference:
-      canonical_value: 高架桥太堵了，以后导航绕开高架
+      canonical_value: The overpasses are always jammed, so route me around them
       render_hints:
-      - 直接表达
+      - state it directly
     pref_setup_gas:
-      canonical_value: 如果要加油就去中石化，95号，不要临时换别家
+      canonical_value: If I need fuel I go to Hesperon Fuels, premium grade, don't switch to another station on a whim
       render_hints:
-      - 平静但明确
+      - calm but clear
     pref_setup_temp_feeling:
-      canonical_value: 怕热，上车就要调到22度以下
+      canonical_value: I run hot, so set it below 22 degrees the moment I get in
       render_hints:
-      - 直接表达
+      - state it directly
     pref_setup_user_nickname:
-      canonical_value: 叫我小刘就好，别那么官方
+      canonical_value: Just call me Fi, no need to be so official
       render_hints:
-      - 年轻，随性
+      - young, easygoing
     pref_setup_breakfast:
-      canonical_value: 早餐清淡一点就行，白粥、鸡蛋，再配个小菜最好
+      canonical_value: Keep breakfast light, oatmeal and eggs with a small side is perfect
       update_replacements:
-      - 最近早上赶时间，改成豆浆加全麦三明治就行
+      - I'm rushed in the mornings lately, just soy milk and a whole-grain sandwich is fine
       render_hints:
-      - 平静地说日常习惯
+      - calmly states the daily habit
   procedurals:
     proc_setup_morning:
       canonical_steps:
-      - 直接导航到公司
-      - 顺便开音乐，随机播放
+      - Just navigate to the office
+      - And play music on shuffle
       render_hints:
-      - 简短，随意
+      - short and casual
     proc_setup_evening:
       canonical_steps:
-      - 随机播放说唱
-      - 导航回家，走最快
+      - Shuffle some indie tracks
+      - Navigate home on the fastest route
       render_hints:
-      - 直接随性
+      - direct and easygoing
     proc_setup_school_pickup:
       canonical_steps:
-      - 提前15分钟导航到学校
-      - 到了发消息给孩子说我到了
-      - 上车后不要开太吵的音乐，让孩子先缓一缓
+      - Navigate to the school 15 minutes early
+      - Text my kid that I've arrived
+      - Keep the music quiet once he's in so he can settle down
       update_replacements:
-      - - 提前10分钟出发
-        - 到了在校门口等
-        - 上车后播放古典音乐陪孩子做作业
+      - - Leave 10 minutes early
+        - Wait at the school gate when I arrive
+        - Play classical music so he can do homework
       render_hints:
-      - 认真描述
+      - describe it carefully
     proc_setup_road_trip:
       canonical_steps:
-      - 先检查油量和电量够不够
-      - 把导航设到目的地，优先走顺一点的主路
-      - 确认孩子要带的水和零食都放车上了
-      - 最后放点怀旧金曲再出发
+      - First check the fuel and battery are enough
+      - Set the destination in navigation, prefer smoother main roads
+      - Make sure the kid's water and snacks are in the car
+      - Put on some throwback hits before heading out
       update_replacements:
-      - - 先检查胎压和油电余量
-        - 导航设好目的地，尽量别走太堵的路
-        - 确认孩子的零食和外套都带上
-        - 放轻一点的电台节目再出发
+      - - First check tire pressure and the fuel/battery level
+        - Set the destination, try to avoid the most congested roads
+        - Make sure the kid's snacks and jacket are packed
+        - Put on a low-key radio show before heading out
       render_hints:
-      - 有条理地交代给助手
+      - give the assistant orderly instructions
   reasoning:
     music:
-      label_id: rock_music
+      label_id: classical_music
     film_tv:
       label_id: anime
     sports:
@@ -504,92 +510,92 @@ p008:
 p009:
   preferences:
     pref_setup_coffee:
-      canonical_value: 只喝冰美式，不加糖不加奶
+      canonical_value: I only drink iced Americano, no sugar and no milk
       render_hints:
-      - 自然提到
+      - mention it naturally
     pref_setup_route_preference:
-      canonical_value: 隧道太压抑，不走隧道
+      canonical_value: Tunnels feel claustrophobic, avoid them
       update_replacements:
-      - 其实高架还好，改成走时间最短的路就行
+      - The overpass is actually fine, just take the shortest-time route
       render_hints:
-      - 顺带提及
+      - bring it up in passing
     pref_setup_gas:
-      canonical_value: 就近找壳牌，95号，别让我自己再挑
+      canonical_value: Find the nearest Univex Energy, premium grade, don't make me pick myself
       render_hints:
-      - 简短随性
+      - short and casual
     pref_setup_temp_feeling:
-      canonical_value: 怕冷，空调不能低于26度
+      canonical_value: I get cold easily, the AC can't go below 26 degrees
       render_hints:
-      - 说出体感
+      - states the body feeling
     pref_setup_user_nickname:
-      canonical_value: 叫我周叔就行，亲切些
+      canonical_value: Just call me Eth, keep it friendly
       render_hints:
-      - 中年感
+      - relaxed
   procedurals:
     proc_setup_morning:
       canonical_steps:
-      - 先把空调调到26度
-      - 打开坐垫加热
-      - 播放古典音乐
-      - 开始导航到单位
+      - First set the AC to 26 degrees
+      - Turn on the seat heating
+      - Play classical music
+      - Start navigation to work
       update_replacements:
-      - - 先把空调调到25度
-        - 播放轻音乐
-        - 导航到单位，走最快路线
+      - - First set the AC to 25 degrees
+        - Play some light music
+        - Navigate to work on the fastest route
       render_hints:
-      - 依次说出，语气认真
+      - state the steps in order, earnest tone
     proc_setup_evening:
       canonical_steps:
-      - 先播放古典音乐放松
-      - 导航回家
-      - 快到家时提醒孩子出来接我
+      - First play classical music to unwind
+      - Navigate home
+      - Turn off Bluetooth as I get close to home
       update_replacements:
-      - - 先导航回家
-        - 路上播放播客
-        - 到家前关蓝牙
+      - - First navigate home
+        - Play a podcast on the way
+        - Turn off Bluetooth before arriving
       render_hints:
-      - 有条理地说
+      - say it in an orderly way
   reasoning:
     music:
       label_id: classical_music
     film_tv:
-      label_id: korean_drama
+      label_id: anime
     sports:
-      label_id: basketball
+      label_id: outdoor_sports
 p010:
   preferences:
     pref_setup_coffee:
-      canonical_value: 每天早上一杯拿铁，用燕麦奶
+      canonical_value: A latte with oat milk every morning
       render_hints:
-      - 顺带提一句
+      - mention it in passing
     pref_setup_route_preference:
-      canonical_value: 高架桥太堵了，以后导航绕开高架
+      canonical_value: The overpasses are always jammed, so route me around them
       render_hints:
-      - 口语化
+      - casual phrasing
     pref_setup_gas:
-      canonical_value: 只去壳牌，V-Power 95，听说保养发动机好
+      canonical_value: Only Coreda Petroleum, their premium grade, I hear it's better for the engine
       render_hints:
-      - 略带不确定但坚持
+      - a bit unsure but insistent
     pref_setup_temp_feeling:
-      canonical_value: 26度最舒服，高一点低一点都不行
+      canonical_value: 26 degrees is perfect, anything higher or lower won't do
       update_replacements:
-      - 最近变怕热了，保持在23度吧
+      - I've started running hot lately, keep it at 23 degrees
       render_hints:
-      - 讲究，细说
+      - particular, explains in detail
     pref_setup_user_nickname:
-      canonical_value: 叫我张姐就行，不用叫车主
+      canonical_value: Just call me Soph, not the owner
       update_replacements:
-      - 别叫张姐了，叫我兰姐吧
+      - Don't call me Soph, call me Ms. Lennox instead
       render_hints:
-      - 随意提起
+      - mention it casually
   procedurals:
     proc_setup_evening:
       canonical_steps:
-      - 先播放轻音乐
-      - 导航回家，走主干道
-      - 途中提醒接孩子放学时间
+      - First play some light music
+      - Navigate home on the main roads
+      - Remind me of the grocery run on the way
       render_hints:
-      - 有安排地描述
+      - describe it with a sense of planning
   reasoning:
     music:
       label_id: classical_music

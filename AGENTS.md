@@ -35,7 +35,7 @@ agent_memory_evaluation/
 │   ├── presentation/     # CLI / HTML / 报告输出
 │   ├── configs/          # 配置与路径、语言路由
 │   └── utils/            # profiler / token tracker 等
-├── prompts/              # `zh/` 与 `en/` 双语提示词
+├── prompts/              # 英文提示词（`en/`；zh 已于 2026-06-12 英文化迁移中移除）
 ├── data/                 # 场景、话题、benchmark、runtime 数据
 ├── tests/                # 回归测试与行为验证
 ├── docs/                 # Canonical / guides / archive / research / task indexes
@@ -48,7 +48,7 @@ agent_memory_evaluation/
 
 - `scenario` 的编排权在框架侧，不要把助手写成 workload / scenario 的拥有者。
 - 默认分层是 `core/` → `evaluation/` → `presentation/`，不要制造反向依赖。
-- 任何影响 LLM 行为的改动，都要同步检查 `prompts/zh/`、`prompts/en/` 与 `miletalk/i18n.py`。
+- 任何影响 LLM 行为的改动，都要同步检查 `prompts/en/` 与 `miletalk/i18n.py`；进入 LLM 上下文或评测产物的字符串必须是英文。
 - 任何影响 CLI、HTML、报告输出的改动，都要同步检查 `miletalk/presentation/`。
 - 任何影响 workload、`test_chains` 或序列化结构的改动，都要检查 round-trip 兼容。
 - 重要输出和日志沿用项目机制，不要随手 `print()` 或绕过既有输出路径。
@@ -66,4 +66,4 @@ agent_memory_evaluation/
 - 变更总索引：`agent_log/changelog.md`
 - 调研总索引：`agent_log/discovery.md`
 
-*最后更新：2026-05-31*
+*最后更新：2026-06-12*

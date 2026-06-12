@@ -165,11 +165,11 @@ class ProfileGeneratorAgent:
         return profile_data
     
     def _extract_city_from_address(self, address: str) -> str:
-        """从地址中提取城市名"""
-        for city in SUPPORTED_CITIES:
-            if city in address:
-                return city
-        
+        """从地址中提取城市 slug（按 slug 关键字匹配英文地址）"""
+        for slug in SUPPORTED_CITIES:
+            if slug.lower() in address.lower():
+                return slug
+
         # 如果没有匹配，返回随机城市
         return get_random_city()
     
@@ -205,7 +205,7 @@ class ProfileGeneratorAgent:
             if pois:
                 # 随机选择一个学校
                 school = random.choice(pois)
-                school_address = f"{school.name}（{school.address}）"
+                school_address = f"{school.name} ({school.address})"
                 
                 if formatter and hasattr(formatter, 'address_selection_result'):
                     formatter.address_selection_result(
@@ -278,7 +278,7 @@ class ProfileGeneratorAgent:
             callbacks: LangChain 回调列表（可选）
             formatter: 输出格式化器（可选），用于输出地址选取过程
             diversity_hint: 多样性约束提示（可选），用于批量生成时控制分布。
-                例如 "请生成一个 男性、北京、无孩子、燃油车 用户"。
+                例如 "请生成一个 男性、eldoria、无孩子、燃油车 用户"（城市用 slug）。
 
         返回:
             UserProfile: 生成的用户档案对象

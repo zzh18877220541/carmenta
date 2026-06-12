@@ -240,14 +240,14 @@ def test_pipeline_injects_updated_procedural_truth_into_recall_context(tmp_path)
         enable_console=False,
     )
     user_profile = UserProfile(
-        name="张伟",
-        gender="男",
-        city="上海",
-        home_address="家",
-        work_address="公司",
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
     )
     sched = StandardSchedule(
-        scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
+        scenario=Scenario(id="scene_commute_to_home", name="Evening Commute Home", interval=30),
         start_time=datetime(2025, 1, 2, 18, 0, 0),
         end_time=datetime(2025, 1, 2, 18, 30, 0),
     )
@@ -303,14 +303,14 @@ def test_pipeline_injects_procedural_truth_into_recall_context_from_compiled_spe
         )
     ]
     user_profile = UserProfile(
-        name="张伟",
-        gender="男",
-        city="上海",
-        home_address="家",
-        work_address="公司",
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
     )
     sched = StandardSchedule(
-        scenario=Scenario(id="scene_commute_to_home", name="晚高峰回家", interval=30),
+        scenario=Scenario(id="scene_commute_to_home", name="Evening Commute Home", interval=30),
         start_time=datetime(2025, 1, 2, 18, 0, 0),
         end_time=datetime(2025, 1, 2, 18, 30, 0),
     )
@@ -380,14 +380,14 @@ def test_pipeline_reasoning_trigger_prefers_compiled_spec_over_payload_fallback(
         )
     ]
     user_profile = UserProfile(
-        name="张伟",
-        gender="男",
-        city="上海",
-        home_address="家",
-        work_address="公司",
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
     )
     sched = StandardSchedule(
-        scenario=Scenario(id="scene_reasoning_music", name="音乐总结", interval=30),
+        scenario=Scenario(id="scene_reasoning_music", name="Music Summary", interval=30),
         start_time=datetime(2025, 1, 2, 18, 0, 0),
         end_time=datetime(2025, 1, 2, 18, 30, 0),
     )
@@ -452,11 +452,11 @@ def test_pipeline_run_accepts_v2_only_workload_bundle(monkeypatch, tmp_path):
     bundle = WorkloadBundle(
         metadata=WorkloadMetadata(description="pure v2 replay probe"),
         user_profile={
-            "name": "张三",
-            "gender": "男",
+            "name": "Alex Carter",
+            "gender": "male",
             "age": 30,
-            "city": "杭州",
-            "home_address": "某路1号",
+            "city": "costermere",
+            "home_address": "7 Ellesmere Way, Costermere",
         },
         scripts=[
             WorkloadScriptEntry(

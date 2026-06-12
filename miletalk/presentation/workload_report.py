@@ -392,7 +392,7 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
 
     # ==================== Header ====================
     parts.append(f"""<!DOCTYPE html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">

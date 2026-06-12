@@ -1,0 +1,381 @@
+# 离线世界沙盒 - 纯虚构英文命名词库 (English lexicon)
+#
+# 用途：world generator 的 semantic 阶段从这里抽词组合生成道路 / 区 / POI 名称。
+# 设计原则：
+#   1. 纯虚构：所有词根、品牌、后缀均为构造词或通用英文意象词，
+#      不使用任何真实品牌（Starbucks / Walmart 等一律禁止）、
+#      真实道路名、真实地标、真实城市/区名 —— benchmark 防预训练污染。
+#   2. 规模足够大：road_stems / district_stems / POI 命名组合空间都远超
+#      generator 的硬性下限，保证跨城重复率低、_add_poi 不耗尽命名空间。
+#   3. 词库属于世界版本：修改本文件会改变 content_hash，必须同步 bump
+#      generator_version（见 schema.GENERATOR_VERSION）。
+#   4. 组合逻辑（模式 / 数量 / 去重）在 miletalk/world/generator.py，本文件只提供素材。
+
+# ---- 通用意象词（小区 / 公园 / 学校 / 写字楼 / 近似名小区 共用） ----
+# 全部为单 token 英文意象/自然/构造词，组合时拼为多词名称。
+imagery:
+  - Maple
+  - Cedar
+  - Willow
+  - Birchwood
+  - Hawthorn
+  - Larchmont
+  - Elmgrove
+  - Rosewood
+  - Ashford
+  - Brackenfell
+  - Foxglove
+  - Heathrow      # 注：作为意象词使用，非机场指代
+  - Meadowbrook
+  - Stonehaven
+  - Glenmoor
+  - Brightwater
+  - Silverbeck
+  - Pinecrest
+  - Fernlea
+  - Oakmere
+  - Riverstone
+  - Highmarsh
+  - Westcliffe
+  - Brookhollow
+  - Lindenhurst
+  - Thornbury
+  - Wildwood
+  - Sablewood
+  - Amberlyn
+  - Crestwood
+  - Driftmere
+  - Eastlake
+  - Frostvale
+  - Goldleaf
+  - Harborview
+  - Ivybridge
+  - Junewood
+  - Kestrelmere
+  - Lakemont
+  - Mistral
+  - Northgate
+  - Orchardvale
+  - Primrose
+  - Quietbrook
+  - Ravenscourt
+  - Sunmere
+  - Thistledown
+  - Underhill
+  - Vellamoor
+  - Whitfield
+
+# ---- 道路词根（与意象池部分重叠是刻意的：路名常来自地物） ----
+# 需求 ≥ 60（硬下限 GRID_LINES*2 = 24）。
+road_stems:
+  - Ashby
+  - Briar
+  - Calder
+  - Dunmore
+  - Ellesmere
+  - Faircross
+  - Garrowby
+  - Hartwell
+  - Inglewood
+  - Jessamy
+  - Kelvedon
+  - Langton
+  - Marlow
+  - Netherby
+  - Ormsby
+  - Pendle
+  - Quenby
+  - Radcliffe
+  - Sefton
+  - Tarleton
+  - Ulverton
+  - Vexley
+  - Wrenmoor
+  - Yarrow
+  - Aldous
+  - Bexworth
+  - Cranleigh
+  - Dovemead
+  - Eldenhall
+  - Farthing
+  - Grindle
+  - Holloway      # 构造词，刻意去 a 与真实姓氏区分
+  - Iselbrook
+  - Jarvon
+  - Kembleton
+  - Lowdham
+  - Merrowvale
+  - Norwell
+  - Othbury
+  - Pomfret
+  - Quillane
+  - Rookhurst
+  - Sallowfield
+  - Tinmouth
+  - Upwell
+  - Velmore
+  - Westbourne
+  - Yelverton
+  - Adderstone
+  - Branscombe
+  - Coldharrow
+  - Denmead
+  - Edgemond
+  - Fennimore
+  - Glaston
+  - Harbledon
+  - Ipsden
+  - Knowlbury
+  - Lanthorne
+  - Mosswell
+  - Nethercott
+  - Ottersley
+  - Penhallow
+  - Quarrendon
+  - Rushmere
+  - Snelgrove
+  - Tewksby
+  - Vandermill
+  - Wickfen
+
+road_suffixes_avenue: [Avenue, Boulevard]
+road_suffixes_street: [Street, Road, Lane, Way]
+# 同一走向的长路可加方位分段（生成器按需取用）
+road_section_words: [East, West, South, North, Central]
+
+# ---- 合成区名词根（展示为 "{Stem} District"） ----
+# 需求 ≥ 80（每城抽 5，14 城期望近乎不重复）。
+district_stems:
+  - Abberton
+  - Brindlecombe
+  - Castermill
+  - Dunwarren
+  - Estmere
+  - Fallowby
+  - Garnholt
+  - Hadleigh
+  - Iverwick
+  - Jorenfield
+  - Kelmscott
+  - Lornedale
+  - Marrowby
+  - Norbridge
+  - Ostlewood
+  - Pemberton
+  - Quenmarsh
+  - Roxholme
+  - Saltwick
+  - Tarnbury
+  - Underwold
+  - Vexmoor
+  - Warrenby
+  - Yardley
+  - Ashendell
+  - Blythmere
+  - Corbridge
+  - Dramwell
+  - Eldermarsh
+  - Farnholt
+  - Grimsdale
+  - Halberton
+  - Inglemoor
+  - Jaspermead
+  - Kinverly
+  - Larchwell
+  - Mornhill
+  - Nettleby
+  - Orrelwood
+  - Pellbrook
+  - Quillmere
+  - Rendlesham
+  - Stourbeck
+  - Tollerton
+  - Ulwick
+  - Verrowby
+  - Whitmarsh
+  - Yexley
+  - Almsworth
+  - Brackmere
+  - Crowmarsh
+  - Darnholt
+  - Edreswick
+  - Forncett
+  - Greywick
+  - Harlowmere
+  - Isperton
+  - Jollesby
+  - Kembermoor
+  - Lanwick
+  - Methersham
+  - Norrowgate
+  - Othenby
+  - Penmarrow
+  - Quoyle
+  - Rathmore
+  - Selbergh
+  - Trentholm
+  - Urswick
+  - Veldonby
+  - Warrowmere
+  - Yelloway
+  - Astonfen
+  - Brockholt
+  - Calderwick
+  - Dunscombe
+  - Errismore
+  - Faldenby
+  - Glentworth
+  - Harrowdean
+  - Ilbury
+  - Jenholme
+  - Kestermoor
+  - Lockmere
+  - Maplewick
+  - Norholt
+  - Ashbridge
+  - Brentmoor
+  - Caldermere
+  - Dunholt
+  - Esholt
+  - Falbrook
+  - Garnwick
+  - Holmsby
+  - Iremoor
+  - Jarrowby
+  - Kembleby
+  - Larnwick
+  - Morholt
+  - Netherwold
+  - Oslemere
+  - Pendholt
+  - Quarmby
+  - Rookbridge
+  - Salmere
+  - Tarnwick
+  - Ulmsby
+  - Velbrook
+  - Warholt
+  - Yensby
+  - Adlermoor
+  - Brownmere
+  - Coldmere
+  - Darbywick
+  - Eastholt
+  - Fenwold
+  - Grisby
+  - Harbeck
+  - Inglewold
+  - Jossmere
+  - Kellholt
+  - Lowmere
+  - Merrowgate
+  - Northwold
+  - Orrelmere
+  - Penbeck
+  - Quennby
+  - Rushwold
+  - Snaleby
+  - Tewkmere
+  - Velmsby
+  - Warbeck
+  - Yelmoor
+  - Astbury
+  - Brockmere
+  - Calbridge
+  - Dunmere
+  - Errolby
+  - Faldmere
+  - Glenholt
+  - Harnby
+  - Ilswick
+  - Jorenby
+  - Kestbridge
+  - Lanmere
+  - Methwold
+  - Norbeck
+  - Othmere
+  - Penwold
+  - Quennmoor
+  - Rathwick
+  - Selby
+  - Trenmoor
+  - Urmsby
+  - Veldmere
+  - Warnby
+  - Yexbury
+  - Astonwold
+  - Brackby
+  - Crowmere
+  - Darnby
+  - Edreholt
+  - Forneby
+  - Greymoor
+  - Harlowby
+  - Ispenmoor
+  - Jollemere
+  - Kemberby
+  - Lanholt
+  - Methbridge
+  - Norrowby
+  - Othby
+  - Penmoor
+
+# ---- 住宅小区 ----
+residential:
+  # 虚构开发商品牌
+  developers: [Vantor, Aldecrest, Brightway, Crownmere, Edenhall, Forthwell, Greybourne, Halcyon, Norwynd, Ravelle]
+  # 小区类型后缀（拼为 "{Imagery} {Suffix}" 或 "{Developer} {Imagery} {Suffix}"）
+  suffixes: [Court, Gardens, Residences, Mews, Place, Heights, Terrace, Manor, Quarter, Park, Crescent, Hollow]
+
+# ---- 写字楼 / 商务 ----
+office:
+  suffixes: [Tower, Center, Plaza, House, Business Park, Exchange, Works, Pavilion, Quay, Spire]
+
+# ---- 虚构品牌（按品类） ----
+brands:
+  gym: [Pulsefit Gym, Ironvale Fitness, Apexform Gym, Vimora Fitness, Kinetix Gym]
+  cafe: [Corvella Coffee, Mistgrove Coffee, Pennylane Cafe, Bramblebrew Coffee, Embercup Cafe]
+  supermarket: [Brightway Market, Freshden Market, Nearlea Grocers, Vellmart, Granary Foods]
+  pharmacy: [Welbridge Pharmacy, Cardinal Apothecary, Herbalux Pharmacy, Anvale Pharmacy]
+  mall: [Goldfield Galleria, Aurelia Center, Southmere Mall, Cloudvale Center, Tidemark Plaza]
+  cinema: [Lumiscape Cinema, Starfold Cinema, Reelhaven Cinema, Velvet Reel Cinema]
+  bank: [Citybridge Bank, Harwen Bank, Tunwell Bank, Merrowtrust Bank, Polvance Bank]
+  car_dealer: [Veltrix, Strandive, Aurorra, Quintor, Driveln, Vorenza, Halcyne, Junipeer]
+  gas_station: [Hesperon Fuels, Univex Energy, Coreda Petroleum]
+  charging_station: [Voltline, GreenArc Charge, Azurevolt]
+  training: [Brightpath Academy, Ascendia Tutoring, Lyceum Learning, Cogniva Education, Resonance Arts]
+  hospital: [Mercian, Welborne, Carevista, Anvale]
+  hotel: [Wayfarer Hotel, Cloudrest Hotel, Maridian Hotel]
+
+# ---- 餐饮 ----
+restaurant:
+  # 餐厅前缀（虚构招牌词），拼为 "{Prefix} {Cuisine}"
+  prefixes: [The Copper Spoon, Hearthstone, Saltwick, Gildedfork, Emberlane, Wharfside, Olivetree, Maplecrest, Verdant, Sablewood, The Brass Lantern, Tidewater, Ashen Oak, Marrow & Vine, Quillfeather]
+  # 虚构菜系/品类（不指代真实国家菜系，纯构造类别）
+  cuisines: [Grillhouse, Noodle Bar, Bistro, Brasserie, Seafood House, Steakhouse, Dumpling House, Curry House, Tavern, Rotisserie, Vegetarian Kitchen]
+  # 连锁餐饮（用于 anchor manifest 同品牌多分店）
+  chain_brands: [Emberlane Grill, Wharfside Noodle Bar]
+
+# ---- 检索别名（category → 用户可能说出的关键词，英文） ----
+category_aliases:
+  residential: [residential complex, apartments, housing estate]
+  office: [office building, business tower, workplace]
+  gym: [fitness center, gym, workout]
+  supermarket: [supermarket, grocery, convenience store]
+  mall: [shopping mall, shopping center, galleria]
+  restaurant: [restaurant, diner, eatery, dining]
+  cafe: [coffee shop, cafe, coffeehouse, coffee]
+  hospital: [hospital, clinic, medical center]
+  pharmacy: [pharmacy, drugstore, apothecary]
+  school: [school]
+  training: [tutoring center, training center, academy, learning center]
+  cinema: [cinema, movie theater, theater]
+  park: [park, green space]
+  bank: [bank, branch]
+  car_dealer: [dealership, auto dealer, car sales, car shop]
+  gas_station: [gas station, fuel station, petrol station]
+  charging_station: [charging station, ev charger]
+  scenic: [scenic spot, attraction, sightseeing]
+  hotel: [hotel, inn]
+  airport: [airport, terminal]
+  railway_station: [railway station, train station, station]

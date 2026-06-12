@@ -1,0 +1,252 @@
+{
+ "confusable_pairs": [
+  {
+   "kind": "same_brand",
+   "names": [
+    "Ironvale Fitness (Bexworth Branch)",
+    "Ironvale Fitness (Hartwell Branch)",
+    "Ironvale Fitness (Penhallow Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00001",
+    "poi_hollantry_00002",
+    "poi_hollantry_00003"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Kinetix Gym (Aldous Branch)",
+    "Kinetix Gym (Bexworth Branch)",
+    "Kinetix Gym (Garrowby Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00004",
+    "poi_hollantry_00005",
+    "poi_hollantry_00006"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Mistgrove Coffee (Quarrendon Branch)",
+    "Mistgrove Coffee (Jessamy Branch)",
+    "Mistgrove Coffee (Tewksby Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00007",
+    "poi_hollantry_00008",
+    "poi_hollantry_00009"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Corvella Coffee (Tinmouth Branch)",
+    "Corvella Coffee (Harbledon Branch)",
+    "Corvella Coffee (Coldharrow Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00010",
+    "poi_hollantry_00011",
+    "poi_hollantry_00012"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Embercup Cafe (Harbledon Branch)",
+    "Embercup Cafe (Hartwell Branch)",
+    "Embercup Cafe (Snelgrove Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00013",
+    "poi_hollantry_00014",
+    "poi_hollantry_00015"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Freshden Market (Kembleton Branch)",
+    "Freshden Market (Ashby Branch)",
+    "Freshden Market (Inglewood Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00016",
+    "poi_hollantry_00017",
+    "poi_hollantry_00018"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Vellmart (Aldous Branch)",
+    "Vellmart (Yarrow Branch)",
+    "Vellmart (Snelgrove Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00019",
+    "poi_hollantry_00020",
+    "poi_hollantry_00021"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Nearlea Grocers (Upwell Branch)",
+    "Nearlea Grocers (Snelgrove Branch)",
+    "Nearlea Grocers (Pomfret Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00022",
+    "poi_hollantry_00023",
+    "poi_hollantry_00024"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Cardinal Apothecary (Ottersley Branch)",
+    "Cardinal Apothecary (Hartwell Branch)",
+    "Cardinal Apothecary (Quarrendon Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00025",
+    "poi_hollantry_00026",
+    "poi_hollantry_00027"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Herbalux Pharmacy (Upwell Branch)",
+    "Herbalux Pharmacy (Cranleigh Branch)",
+    "Herbalux Pharmacy (Snelgrove Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00028",
+    "poi_hollantry_00029",
+    "poi_hollantry_00030"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Emberlane Grill (Harbledon Branch)",
+    "Emberlane Grill (Hartwell Branch)",
+    "Emberlane Grill (Pomfret Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00031",
+    "poi_hollantry_00032",
+    "poi_hollantry_00033"
+   ]
+  },
+  {
+   "kind": "same_brand",
+   "names": [
+    "Wharfside Noodle Bar (Snelgrove Branch)",
+    "Wharfside Noodle Bar (Garrowby Branch)",
+    "Wharfside Noodle Bar (Radcliffe Branch)"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00034",
+    "poi_hollantry_00035",
+    "poi_hollantry_00036"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Thornbury Sablewood Residences",
+    "Thornbury Willow Crescent"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00037",
+    "poi_hollantry_00038"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Northgate Heathrow Terrace",
+    "Northgate Ravenscourt Residences"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00039",
+    "poi_hollantry_00040"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Silverbeck Mistral Residences",
+    "Silverbeck Crestwood Crescent"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00041",
+    "poi_hollantry_00042"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Eastlake Lakemont Quarter",
+    "Eastlake Foxglove Court"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00043",
+    "poi_hollantry_00044"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Elmgrove Wildwood Crescent",
+    "Elmgrove Maple Residences"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00045",
+    "poi_hollantry_00046"
+   ]
+  },
+  {
+   "kind": "similar_name",
+   "names": [
+    "Highmarsh Ashford Court",
+    "Highmarsh Sunmere Crescent"
+   ],
+   "poi_ids": [
+    "poi_hollantry_00047",
+    "poi_hollantry_00048"
+   ]
+  }
+ ],
+ "road_names": [
+  "Aldous Boulevard",
+  "Ashby Road",
+  "Bexworth Boulevard",
+  "Coldharrow Street",
+  "Cranleigh Boulevard",
+  "Faircross Street",
+  "Garrowby Boulevard",
+  "Harbledon Lane",
+  "Hartwell Street",
+  "Inglewood Street",
+  "Jessamy Road",
+  "Kelvedon Way",
+  "Kembleton Street",
+  "Ottersley Lane",
+  "Penhallow Road",
+  "Pomfret Boulevard",
+  "Quarrendon Lane",
+  "Radcliffe Boulevard",
+  "Snelgrove Boulevard",
+  "Tewksby Boulevard",
+  "Tinmouth Road",
+  "Upwell Road",
+  "Wrenmoor Lane",
+  "Yarrow Lane"
+ ]
+}

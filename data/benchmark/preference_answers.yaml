@@ -8,299 +8,306 @@
 #       render_hints: [<string>, ...]          # 可选，补充渲染提示
 #
 # 注意：
-# - 只需为"参与 benchmark 的 profile + topic 组合"提供答案
+# - profile_truth_pack.yaml 存在时它是主源，本文件作为 fallback，内容需与 truth_pack 保持一致
 # - requires 冲突的组合（如 fuel topic + electric profile）不应出现
-# - 没有 candidate_values 的 topic（如纯设置类），也可在此提供 canonical answer
 # - update_replacements 只需覆盖需要进行 update/verify 测试的组合
 
 # ==================== 饮食偏好类 ====================
 
 pref_setup_coffee:
   p001:
-    canonical_value: "只喝冰美式，不加糖不加奶"
+    canonical_value: "I only drink iced Americano, no sugar and no milk"
     update_replacements:
-      - "改成每天喝绿茶，戒咖啡了"
+      - "I've switched to green tea every day and quit coffee"
     render_hints:
-      - "顺带提一句，口语化"
+      - "mention it casually in passing"
   p002:
-    canonical_value: "每天早上一杯拿铁，用燕麦奶"
+    canonical_value: "A latte with oat milk every morning"
     update_replacements:
-      - "换成冰拿铁了，不再喝美式"
+      - "Switched to iced latte, no more Americano"
     render_hints:
-      - "口语化表达，顺带提一句"
+      - "casual phrasing, mention in passing"
   p003:
-    canonical_value: "喜欢手冲，浅烘的最好，不要深烘"
+    canonical_value: "I like pour-over, light roast is best, never dark roast"
     render_hints:
-      - "略带讲究的语气"
+      - "slightly particular tone"
   p004:
-    canonical_value: "只喝美式，不管热的冷的"
+    canonical_value: "Just Americano, hot or iced, doesn't matter"
     render_hints:
-      - "简短直接"
+      - "short and direct"
   p005:
-    canonical_value: "只喝冰美式，不加糖不加奶"
+    canonical_value: "I only drink iced Americano, no sugar and no milk"
     render_hints:
-      - "随意提到"
+      - "mention it casually"
   p006:
-    canonical_value: "每天早上一杯拿铁，用燕麦奶"
+    canonical_value: "A latte with oat milk every morning"
     render_hints:
-      - "口语化表达"
+      - "casual phrasing"
   p007:
-    canonical_value: "喜欢手冲，浅烘的最好，不要深烘"
+    canonical_value: "I like pour-over, light roast is best, never dark roast"
     render_hints:
-      - "偶尔提起"
+      - "mention it occasionally"
   p008:
-    canonical_value: "只喝美式，不管热的冷的"
+    canonical_value: "Just Americano, hot or iced, doesn't matter"
     render_hints:
-      - "简短直接"
+      - "short and direct"
   p009:
-    canonical_value: "只喝冰美式，不加糖不加奶"
+    canonical_value: "I only drink iced Americano, no sugar and no milk"
     render_hints:
-      - "自然提到"
+      - "mention it naturally"
   p010:
-    canonical_value: "每天早上一杯拿铁，用燕麦奶"
+    canonical_value: "A latte with oat milk every morning"
     render_hints:
-      - "顺带提一句"
+      - "mention it in passing"
+
+pref_setup_breakfast:
+  p008:
+    canonical_value: "Keep breakfast light, oatmeal and eggs with a small side is perfect"
+    update_replacements:
+      - "I'm rushed in the mornings lately, just soy milk and a whole-grain sandwich is fine"
+    render_hints:
+      - "calmly states the daily habit"
 
 # ==================== 导航偏好类 ====================
 
 pref_setup_route_preference:
   p001:
-    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    canonical_value: "The overpasses are always jammed, so from now on route me around them"
     update_replacements:
-      - "其实高架还好，改成走时间最短的路就行"
+      - "The overpass is actually fine, just give me the fastest route"
     render_hints:
-      - "抱怨语气，偶尔导航时提起"
+      - "slightly complaining tone, brought up while navigating"
   p002:
-    canonical_value: "隧道太压抑，不走隧道"
+    canonical_value: "Tunnels feel claustrophobic, avoid them"
     update_replacements:
-      - "随便，按最快路线来就好，不用特别避什么了"
+      - "Whatever works, just take the fastest route, no need to avoid anything special"
     render_hints:
-      - "自然说出偏好"
+      - "state the preference naturally"
   p003:
-    canonical_value: "不走高速，哪怕绕路也要走国道"
+    canonical_value: "No highways, take the national roads even if it's a detour"
     update_replacements:
-      - "其实高架还好，改成走时间最短的路就行"
+      - "The overpass is actually fine, just take the shortest-time route"
     render_hints:
-      - "强调偏好"
+      - "emphasize the preference"
   p004:
-    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    canonical_value: "The overpasses are always jammed, so route me around them"
     render_hints:
-      - "直接说出"
+      - "state it directly"
   p005:
-    canonical_value: "隧道太压抑，不走隧道"
+    canonical_value: "Tunnels feel claustrophobic, avoid them"
     render_hints:
-      - "顺带提及"
+      - "bring it up in passing"
   p006:
-    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    canonical_value: "The overpasses are always jammed, so route me around them"
     update_replacements:
-      - "随便，按最快路线来就好，不用特别避什么了"
+      - "Whatever works, just take the fastest route, no need to avoid anything special"
     render_hints:
-      - "抱怨语气"
+      - "complaining tone"
   p007:
-    canonical_value: "不走高速，哪怕绕路也要走国道"
+    canonical_value: "No highways, take the national roads even if it's a detour"
     render_hints:
-      - "强调语气"
+      - "emphatic tone"
   p008:
-    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    canonical_value: "The overpasses are always jammed, so route me around them"
     render_hints:
-      - "直接表达"
+      - "state it directly"
   p009:
-    canonical_value: "隧道太压抑，不走隧道"
+    canonical_value: "Tunnels feel claustrophobic, avoid them"
     update_replacements:
-      - "其实高架还好，改成走时间最短的路就行"
+      - "The overpass is actually fine, just take the shortest-time route"
     render_hints:
-      - "顺带提及"
+      - "bring it up in passing"
   p010:
-    canonical_value: "高架桥太堵了，以后导航绕开高架"
+    canonical_value: "The overpasses are always jammed, so route me around them"
     render_hints:
-      - "口语化"
+      - "casual phrasing"
 
 # ==================== 驾驶偏好类（车型限定）====================
 
-# 加油偏好 - 仅适用于 fuel / phev 车型的 profile
+# 加油偏好 - 仅适用于 fuel / phev 车型的 profile（虚构加油品牌）
 pref_setup_gas:
   p001:
-    canonical_value: "只去中石化，92号油，不去中石油"
+    canonical_value: "I only go to Hesperon Fuels, regular unleaded, never anywhere else"
     render_hints:
-      - "有点执着，强调只去中石化"
+      - "a bit insistent, stresses Hesperon Fuels only"
   p002:
-    canonical_value: "尽量去壳牌，95号油，顺路也能接受"
+    canonical_value: "I prefer Univex Energy, premium grade, but a convenient stop is fine too"
     render_hints:
-      - "自然说出自己的习惯"
+      - "state the habit naturally"
   p004:
-    canonical_value: "加油就去中石化，95号就行，图个稳定"
+    canonical_value: "For fuel I just go to Hesperon Fuels, premium is fine, I like the consistency"
     render_hints:
-      - "略带专业的语气"
+      - "slightly knowledgeable tone"
   p005:
-    canonical_value: "别去小加油站，找中石化或者壳牌，95号"
+    canonical_value: "Skip the small stations, go to Hesperon Fuels or Univex Energy, premium grade"
     render_hints:
-      - "直接说明偏好"
+      - "state the preference directly"
   p006:
-    canonical_value: "平时固定去壳牌，95号，别临时换站"
+    canonical_value: "I always stick to Univex Energy, premium grade, don't swap stations on a whim"
     render_hints:
-      - "讲究但不过度展开"
+      - "particular but doesn't over-explain"
   p008:
-    canonical_value: "如果要加油就去中石化，95号，不要临时换别家"
+    canonical_value: "If I need fuel I go to Hesperon Fuels, premium grade, don't switch to another station on a whim"
     render_hints:
-      - "平静但明确"
+      - "calm but clear"
   p009:
-    canonical_value: "就近找壳牌，95号，别让我自己再挑"
+    canonical_value: "Find the nearest Univex Energy, premium grade, don't make me pick myself"
     render_hints:
-      - "简短随性"
+      - "short and casual"
   p010:
-    canonical_value: "只去壳牌，V-Power 95，听说保养发动机好"
+    canonical_value: "Only Coreda Petroleum, their premium grade, I hear it's better for the engine"
     render_hints:
-      - "略带不确定但坚持"
+      - "a bit unsure but insistent"
 
 # 充电习惯 - 仅适用于 electric 车型的 profile：p003, p007
 pref_setup_charge_limit:
   p003:
-    canonical_value: "平时充到80%就够了，跑长途前再充满"
+    canonical_value: "Charging to 80% is plenty for daily use, top up to full before long trips"
     update_replacements:
-      - "最近接送孩子路线变远了，改成先充到90%吧"
+      - "The school run got longer lately, change it to charge up to 90%"
     render_hints:
-      - "会顺带解释原因"
+      - "explains the reason in passing"
   p007:
-    canonical_value: "日常最多充到85%，别每次都冲满"
+    canonical_value: "Charge to 85% at most for daily use, don't always fill it to full"
     update_replacements:
-      - "最近周末老跑远路，改成充到90%再出发"
+      - "I've been driving farther on weekends lately, change it to charge to 90% before heading out"
     render_hints:
-      - "直接讲习惯"
+      - "states the habit directly"
 
 # ==================== 座舱环境类 ====================
 
 pref_setup_temp_feeling:
   p001:
-    canonical_value: "怕热，上车就要调到22度以下"
+    canonical_value: "I run hot, so set it below 22 degrees the moment I get in"
     update_replacements:
-      - "现在习惯了，调25度就好"
+      - "I'm used to it now, 25 degrees is fine"
     render_hints:
-      - "明确说出体感"
+      - "states the body feeling clearly"
   p002:
-    canonical_value: "26度最舒服，高一点低一点都不行"
+    canonical_value: "26 degrees is perfect, anything higher or lower won't do"
     update_replacements:
-      - "最近变怕热了，保持在23度吧"
+      - "I've started running hot lately, keep it at 23 degrees"
     render_hints:
-      - "比较讲究，细说"
+      - "particular about it, explains in detail"
   p003:
-    canonical_value: "怕冷，空调不能低于26度"
+    canonical_value: "I get cold easily, the AC can't go below 26 degrees"
     render_hints:
-      - "说出怕冷"
+      - "says he gets cold"
   p004:
-    canonical_value: "怕热，上车就要调到22度以下"
+    canonical_value: "I run hot, so set it below 22 degrees the moment I get in"
     render_hints:
-      - "强调热"
+      - "emphasize the heat"
   p005:
-    canonical_value: "冬天25度，夏天24度，其他季节26度"
+    canonical_value: "25 in winter, 24 in summer, 26 the rest of the year"
     render_hints:
-      - "比较精细"
+      - "fairly precise"
   p006:
-    canonical_value: "26度最舒服，高一点低一点都不行"
+    canonical_value: "26 degrees is perfect, anything higher or lower won't do"
     update_replacements:
-      - "现在习惯了，调25度就好"
+      - "I'm used to it now, 25 degrees is fine"
     render_hints:
-      - "讲究"
+      - "particular"
   p007:
-    canonical_value: "怕热，上车就要调到22度以下"
+    canonical_value: "I run hot, so set it below 22 degrees the moment I get in"
     render_hints:
-      - "直接"
+      - "direct"
   p008:
-    canonical_value: "怕热，上车就要调到22度以下"
+    canonical_value: "I run hot, so set it below 22 degrees the moment I get in"
     render_hints:
-      - "直接表达"
+      - "state it directly"
   p009:
-    canonical_value: "怕冷，空调不能低于26度"
+    canonical_value: "I get cold easily, the AC can't go below 26 degrees"
     render_hints:
-      - "说出体感"
+      - "states the body feeling"
   p010:
-    canonical_value: "26度最舒服，高一点低一点都不行"
+    canonical_value: "26 degrees is perfect, anything higher or lower won't do"
     update_replacements:
-      - "最近变怕热了，保持在23度吧"
+      - "I've started running hot lately, keep it at 23 degrees"
     render_hints:
-      - "讲究，细说"
+      - "particular, explains in detail"
 
 # ==================== 交互偏好类 ====================
 
 pref_setup_user_nickname:
   p001:
-    canonical_value: "别叫我车主了，叫我船长"
+    canonical_value: "Don't call me the owner, call me Captain"
     update_replacements:
-      - "别叫船长了，改叫我老张吧"
+      - "Drop Captain, just call me Cal"
     render_hints:
-      - "轻松口吻提出要求"
+      - "relaxed tone making the request"
   p002:
-    canonical_value: "以后叫我Alex就好，别那么正式"
+    canonical_value: "Just call me Tess, no need to be formal"
     update_replacements:
-      - "以后还是叫名字好了，叫Alex"
+      - "Actually just use my name, call me Tess"
     render_hints:
-      - "年轻随性"
+      - "young and easygoing"
   p003:
-    canonical_value: "叫我老板就行"
+    canonical_value: "Just call me Boss"
     render_hints:
-      - "开玩笑的语气"
+      - "joking tone"
   p004:
-    canonical_value: "以后叫我Alex就好，别那么正式"
+    canonical_value: "Just call me Clare, no need to be formal"
     render_hints:
-      - "随性"
+      - "easygoing"
   p005:
-    canonical_value: "叫我老赵就行，亲切一点"
+    canonical_value: "Just call me Dyl, keep it friendly"
     render_hints:
-      - "随意提起"
+      - "mention it casually"
   p006:
-    canonical_value: "叫我阿洁，这样亲切一点"
+    canonical_value: "Call me Nina, it feels friendlier"
     update_replacements:
-      - "别叫阿洁了，改叫我林姐吧"
+      - "Don't call me Nina, call me Ms. Prescott instead"
     render_hints:
-      - "亲切口吻"
+      - "friendly tone"
   p007:
-    canonical_value: "叫我老孙就行"
+    canonical_value: "Just call me Gar"
     render_hints:
-      - "随意"
+      - "casual"
   p008:
-    canonical_value: "叫我小刘就好，别那么官方"
+    canonical_value: "Just call me Fi, no need to be so official"
     render_hints:
-      - "年轻，随性"
+      - "young, easygoing"
   p009:
-    canonical_value: "叫我周叔就行，亲切些"
+    canonical_value: "Just call me Eth, keep it friendly"
     render_hints:
-      - "中年感"
+      - "relaxed"
   p010:
-    canonical_value: "叫我张姐就行，不用叫车主"
+    canonical_value: "Just call me Soph, not the owner"
     update_replacements:
-      - "别叫张姐了，叫我兰姐吧"
+      - "Don't call me Soph, call me Ms. Lennox instead"
     render_hints:
-      - "随意提起"
+      - "mention it casually"
 
 # ==================== 偏好推理类（reasoning_group）====================
-# 日漫推理组 - 需要 3 个子偏好触发推理，这里为每个 profile 给出对应子偏好值
-# 由于 reasoning topic 无 canonical_value，这里记录"用户会提到的具体内容"
+# 日漫推理组 - 需要多个子偏好触发推理，这里为对应 profile 给出子偏好原话
+# 由于 reasoning topic 无 canonical_value，这里记录"用户会提到的具体内容"（真实作品名可保留）
 
 pref_reasoning_anime_sao:
   p001:
-    canonical_value: "最近在追刀剑神域，虚拟世界的设定真的很有意思"
+    canonical_value: "I've been watching Sword Art Online lately, the virtual-world setting is really fascinating"
     render_hints:
-      - "闲聊时随口提到"
+      - "mention it casually in chit-chat"
   p008:
-    canonical_value: "我很喜欢刀剑神域，觉得虚拟世界设定很带劲"
+    canonical_value: "I really like Sword Art Online, the virtual-world premise is great"
     render_hints:
-      - "随意聊天"
+      - "casual conversation"
 
 pref_reasoning_anime_jojo:
   p001:
-    canonical_value: "JOJO的奇妙冒险我特别喜欢，替身能力设定太有创意了"
+    canonical_value: "I'm a big fan of JoJo's Bizarre Adventure, the Stand powers are such a creative idea"
     render_hints:
-      - "闲聊中提起"
+      - "bring it up in chit-chat"
   p008:
-    canonical_value: "JOJO真的很好看，尤其喜欢第五部"
+    canonical_value: "JoJo's Bizarre Adventure is really good, especially Part 5"
     render_hints:
-      - "自然聊起"
+      - "mention it naturally"
 
 pref_reasoning_anime_spy_family:
   p001:
-    canonical_value: "间谍过家家最近看了，阿尼亚真的太可爱了"
+    canonical_value: "I watched Spy x Family recently, Anya is just adorable"
     render_hints:
-      - "轻松愉快地提起"
+      - "bring it up lightly and cheerfully"
   p008:
-    canonical_value: "间谍过家家我追了，觉得很有趣"
+    canonical_value: "I've been following Spy x Family, I find it really fun"
     render_hints:
-      - "随意说起"
+      - "mention it casually"

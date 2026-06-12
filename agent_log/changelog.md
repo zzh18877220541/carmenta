@@ -17,6 +17,23 @@
 
 ---
 
+## 2026-06-12
+
+### 英文化迁移：纯虚构英文世界全栈切换
+
+---
+本文档的索引：用户决定 ICLR 投稿采用英文单语 + 纯虚构命名防预训练污染，要求按 6 步顺序多 subagent 并行执行全栈迁移
+最终的成果：14 个虚构英文城市上线（generator v2.0.0，跨城区名重复 0），prompts/zh 与语言路由删除，time_utils 重写为英文解析，静态数据池与 benchmark 数据全部英文再生，benchmark-build smoke 端到端 Auditor 通过且 workload 中文字符清零，pytest 319 passed
+---
+
+- 任务记录：`agent_log/updates/2026-06-12-1900-english-migration-changelog.md`
+- 主要结果：
+  - 新建 `data/world/lexicons/en_lexicon.yaml`（虚构词库），14 城世界数据按 slug 重新生成，`CityInfo.name_zh` → `name`、`CITY_REGISTRY` 以 slug 为 key
+  - `miletalk/core/time_utils.py` 英文相对时间解析重写（周边界语义与中文版逐一对齐）
+  - `data/*.yaml` 静态池与 `data/benchmark/` 全套英文重写，profiles p001–p010 LLM 重生成并冻结
+  - 删除 `prompts/zh/`、`configs/language.py`、RAG CJK 分词；LLM-facing 字符串全仓英文化
+  - 遗留：GeoNames/GNIS 虚构名碰撞校验、电话/坐标化石、`rich` 缺 pyproject 声明（详见任务记录）
+
 ## 2026-05-09
 
 ### 车辆状态单独集成

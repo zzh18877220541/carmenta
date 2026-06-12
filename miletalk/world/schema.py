@@ -25,7 +25,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 SCHEMA_VERSION = "1"
-GENERATOR_VERSION = "1.0.0"
+# 英文化迁移：词库切换为 en_lexicon + 命名模板全面英文化，bump 至 2.0.0
+GENERATOR_VERSION = "2.0.0"
 
 
 # ============================================================
@@ -34,44 +35,62 @@ GENERATOR_VERSION = "1.0.0"
 
 @dataclass(frozen=True)
 class CityInfo:
-    """支持的城市（真实城市名做语义锚点，内容全合成）"""
-    name_zh: str          # 中文名（与 SUPPORTED_CITIES / profiles 对齐）
-    slug: str             # 目录名
-    center: Tuple[float, float]  # (lng, lat) 真实市中心附近，保证坐标看起来合理
+    """支持的城市（纯虚构英文城市名，内容全合成，防预训练污染）"""
+    name: str             # 虚构英文城市名（展示名 / 地址拼接用）
+    slug: str             # 目录名 = 城市名小写
+    center: Tuple[float, float]  # (lng, lat) 仅用于生成合理坐标，不对应真实城市
     area_code: str        # 电话区号（生成 POI 电话用）
     tier: str = "main"    # main=评测主城（全量 POI）| hometown=老家城（缩量 POI）
 
 
+# 旧中文 slug → 新虚构英文城市名 的迁移映射（仅供文档/追溯，运行时用 CITY_REGISTRY）：
+#   hangzhou → Bramleigh    shanghai → Costermere   beijing  → Aldermere
+#   shenzhen → Veldpost     guangzhou→ Marrowden    chengdu  → Pellmont
+#   nanjing  → Thornwick    dalian   → Caldwater    shantou  → Sedgemoor
+#   xian     → Hollantry    yichang  → Wrenfield
+#   luoyang  → Ostmere      yangzhou → Quillborough yibin    → Larkholt
 CITY_REGISTRY: Dict[str, CityInfo] = {
     # 评测主城（用户档案 city 字段）
-    "杭州": CityInfo("杭州", "hangzhou", (120.155, 30.274), "0571"),
-    "上海": CityInfo("上海", "shanghai", (121.474, 31.230), "021"),
-    "北京": CityInfo("北京", "beijing", (116.397, 39.908), "010"),
-    "深圳": CityInfo("深圳", "shenzhen", (114.058, 22.543), "0755"),
-    "广州": CityInfo("广州", "guangzhou", (113.264, 23.129), "020"),
-    "成都": CityInfo("成都", "chengdu", (104.066, 30.573), "028"),
+    "bramleigh": CityInfo("Bramleigh", "bramleigh", (120.155, 30.274), "0571"),
+    "costermere": CityInfo("Costermere", "costermere", (121.474, 31.230), "021"),
+    "aldermere": CityInfo("Aldermere", "aldermere", (116.397, 39.908), "010"),
+    "veldpost": CityInfo("Veldpost", "veldpost", (114.058, 22.543), "0755"),
+    "marrowden": CityInfo("Marrowden", "marrowden", (113.264, 23.129), "020"),
+    "pellmont": CityInfo("Pellmont", "pellmont", (104.066, 30.573), "028"),
     # 老家城市（用户档案 hometown_city 字段，回老家场景的终点城）
-    "南京": CityInfo("南京", "nanjing", (118.797, 32.060), "025", tier="hometown"),
-    "大连": CityInfo("大连", "dalian", (121.614, 38.914), "0411", tier="hometown"),
-    "汕头": CityInfo("汕头", "shantou", (116.682, 23.354), "0754", tier="hometown"),
-    "西安": CityInfo("西安", "xian", (108.940, 34.341), "029", tier="hometown"),
-    "宜昌": CityInfo("宜昌", "yichang", (111.286, 30.692), "0717", tier="hometown"),
-    "洛阳": CityInfo("洛阳", "luoyang", (112.454, 34.620), "0379", tier="hometown"),
-    "扬州": CityInfo("扬州", "yangzhou", (119.413, 32.394), "0514", tier="hometown"),
-    "宜宾": CityInfo("宜宾", "yibin", (104.643, 28.752), "0831", tier="hometown"),
+    "thornwick": CityInfo("Thornwick", "thornwick", (118.797, 32.060), "025", tier="hometown"),
+    "caldwater": CityInfo("Caldwater", "caldwater", (121.614, 38.914), "0411", tier="hometown"),
+    "sedgemoor": CityInfo("Sedgemoor", "sedgemoor", (116.682, 23.354), "0754", tier="hometown"),
+    "hollantry": CityInfo("Hollantry", "hollantry", (108.940, 34.341), "029", tier="hometown"),
+    "wrenfield": CityInfo("Wrenfield", "wrenfield", (111.286, 30.692), "0717", tier="hometown"),
+    "ostmere": CityInfo("Ostmere", "ostmere", (112.454, 34.620), "0379", tier="hometown"),
+    "quillborough": CityInfo("Quillborough", "quillborough", (119.413, 32.394), "0514", tier="hometown"),
+    "larkholt": CityInfo("Larkholt", "larkholt", (104.643, 28.752), "0831", tier="hometown"),
 }
 
 _SLUG_TO_CITY = {info.slug: info for info in CITY_REGISTRY.values()}
+_NAME_TO_CITY = {info.name.lower(): info for info in CITY_REGISTRY.values()}
+
+# 旧 6 个评测主城 (hangzhou/shanghai/beijing/shenzhen/guangzhou/chengdu) 映射到的新 slug。
+# 其他模块（如 address_provider）import 此列表确定全量 POI 主城集合。
+SUPPORTED_SLUGS: List[str] = [
+    "bramleigh",   # ← hangzhou
+    "costermere",  # ← shanghai
+    "aldermere",   # ← beijing
+    "veldpost",    # ← shenzhen
+    "marrowden",   # ← guangzhou
+    "pellmont",    # ← chengdu
+]
 
 
 def resolve_city(city: str) -> CityInfo:
-    """按中文名或 slug 解析城市；带「市」后缀也接受"""
-    key = city.strip().removesuffix("市")
-    if key in CITY_REGISTRY:
-        return CITY_REGISTRY[key]
-    if key.lower() in _SLUG_TO_CITY:
-        return _SLUG_TO_CITY[key.lower()]
-    raise ValueError(f"未注册的城市: {city}（支持: {', '.join(CITY_REGISTRY)}）")
+    """按英文城市名或 slug 解析城市（大小写不敏感）"""
+    key = city.strip().lower()
+    if key in _SLUG_TO_CITY:
+        return _SLUG_TO_CITY[key]
+    if key in _NAME_TO_CITY:
+        return _NAME_TO_CITY[key]
+    raise ValueError(f"未注册的城市: {city}（支持: {', '.join(_SLUG_TO_CITY)}）")
 
 
 # ============================================================
@@ -109,8 +128,8 @@ class WorldPOI:
     name: str
     category: str                 # 框架内类型键（residential/office/gym/...）
     type_name: str                # 中文分类显示名（对齐 POIResult.type_name）
-    district: str                 # 合成区名
-    address: str                  # "{城市}市{区}{路}{号}"
+    district: str                 # 合成区名（展示形式 "{Stem} District"）
+    address: str                  # "{number} {RoadName}, {DistrictName} District, {CityName}"
     lng: float
     lat: float
     edge_id: str                  # 锚定的路网边

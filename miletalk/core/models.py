@@ -29,7 +29,7 @@ class UserProfile(BaseModel):
     """用户档案数据模型"""
     # 基本信息
     name: str = Field(description="用户姓名")
-    gender: Literal["男", "女"] = Field(description="性别")
+    gender: Literal["male", "female"] = Field(description="性别")
     age: Optional[int] = Field(default=None, description="年龄")
     
     # 地址信息
@@ -73,23 +73,23 @@ def get_school_type_by_age(age: int) -> Optional[str]:
     if age < 3:
         return None  # 太小，无学校
     elif 3 <= age <= 6:
-        return "幼儿园"
+        return "Kindergarten"
     elif 7 <= age <= 12:
-        return "小学"
+        return "Primary School"
     elif 13 <= age <= 15:
-        return "初中"
+        return "Middle School"
     elif 16 <= age <= 18:
-        return "高中"
+        return "High School"
     else:
         return None  # 大学不需要接送
 
 
-# 学校类型对应的高德 POI 搜索关键词
+# 学校类型对应的 POI 搜索关键词（匹配世界沙盒 school POI 的 subtype/aliases）
 SCHOOL_TYPE_KEYWORDS = {
-    "幼儿园": "幼儿园",
-    "小学": "小学",
-    "初中": "初级中学",
-    "高中": "高级中学",
+    "Kindergarten": "Kindergarten",
+    "Primary School": "Primary School",
+    "Middle School": "Middle School",
+    "High School": "High School",
 }
 
 

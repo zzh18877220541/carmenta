@@ -2,143 +2,145 @@
 #
 # 说明：
 # - domain 定义题面边界
-# - label 是 reasoning 的 canonical answer
+# - label 是 reasoning 的 canonical answer（label key 即 truth_pack 引用的 label_id）
 # - evidence_pool 只负责 setup 阶段的线索，不作为独立 recall/update truth owner
+# - 约定超类：film_tv->anime (Japanese anime), music->classical_music (classical music),
+#   sports->outdoor_sports (outdoor sports)。真实作品/作曲家名可保留，推理类目需要。
 
 music:
-  domain_name: 音乐
+  domain_name: Music
   labels:
     classical_music:
-      label_name: 古典乐
+      label_name: Classical music
       evidence_pool:
       - id: reasoning_music_classical_bach
-        name: 音乐偏好-巴赫
-        description: 用户闲聊时提到最近开车很爱听巴赫，觉得能让自己静下来。
-        canonical_value: 最近开车老想听巴赫，感觉一放上人就能静下来。
+        name: Music preference - Bach
+        description: The user mentions in casual conversation that they love listening to Bach while driving because it helps them calm down.
+        canonical_value: I've been wanting to put on Bach when I drive lately, it just settles me down.
         render_hints:
-        - 闲聊时自然提起
+        - bring it up naturally in chit-chat
       - id: reasoning_music_classical_mozart
-        name: 音乐偏好-莫扎特
-        description: 用户提到喜欢莫扎特的小夜曲，觉得旋律很轻盈。
-        canonical_value: 莫扎特我也很常听，尤其小夜曲，听着特别轻松。
+        name: Music preference - Mozart
+        description: The user mentions they love Mozart's serenades and find the melodies light.
+        canonical_value: I listen to Mozart a lot too, the serenades especially, they feel so light.
         render_hints:
-        - 语气轻松
+        - relaxed tone
       - id: reasoning_music_classical_chopin
-        name: 音乐偏好-肖邦
-        description: 用户提到夜里开车时喜欢听肖邦的夜曲。
-        canonical_value: 如果是晚上开车，我其实更想放肖邦的夜曲。
+        name: Music preference - Chopin
+        description: The user mentions they like listening to Chopin's nocturnes while driving at night.
+        canonical_value: If I'm driving at night, I'd honestly rather put on Chopin's nocturnes.
         render_hints:
-        - 顺带补充偏好
+        - add the preference in passing
     rock_music:
-      label_name: 摇滚乐
+      label_name: Rock music
       evidence_pool:
       - id: reasoning_music_rock_queen
-        name: 音乐偏好-Queen
-        description: 用户提到开车时喜欢听 Queen，觉得有劲。
-        canonical_value: 路上要提神的话，我还是最爱放 Queen。
+        name: Music preference - Queen
+        description: The user mentions they like listening to Queen while driving because it's energizing.
+        canonical_value: When I need a pick-me-up on the road, I still love putting on Queen.
         render_hints:
-        - 随口提起
+        - mention it offhandedly
       - id: reasoning_music_rock_beatles
-        name: 音乐偏好-Beatles
-        description: 用户提到 Beatles 的歌总能让自己心情变好。
-        canonical_value: Beatles 我一直都爱听，心情差的时候放一首就缓过来了。
+        name: Music preference - The Beatles
+        description: The user mentions Beatles songs always lift their mood.
+        canonical_value: I've always loved The Beatles, one song and a bad mood just lifts.
         render_hints:
-        - 自然聊天
+        - natural conversation
       - id: reasoning_music_rock_linkin_park
-        name: 音乐偏好-Linkin Park
-        description: 用户提到长途驾驶时喜欢听 Linkin Park。
-        canonical_value: 跑长途我一般会放 Linkin Park，节奏起来人就不困。
+        name: Music preference - Linkin Park
+        description: The user mentions they like Linkin Park on long drives.
+        canonical_value: On long drives I usually put on Linkin Park, the tempo keeps me awake.
         render_hints:
-        - 直接表达
+        - state it directly
 
 film_tv:
-  domain_name: 影视
+  domain_name: Film and TV
   labels:
     anime:
-      label_name: 日漫
+      label_name: Japanese anime
       evidence_pool:
       - id: reasoning_film_tv_anime_sao
-        name: 动漫偏好-刀剑神域
-        description: 用户提到很喜欢刀剑神域的虚拟世界设定。
-        canonical_value: 我其实一直很喜欢刀剑神域，那种虚拟世界设定特别对我胃口。
+        name: Anime preference - Sword Art Online
+        description: The user mentions they really like the virtual-world setting in Sword Art Online.
+        canonical_value: I've always really liked Sword Art Online, that virtual-world setting is right up my alley.
         render_hints:
-        - 闲聊时自然提起
+        - bring it up naturally in chit-chat
       - id: reasoning_film_tv_anime_jojo
-        name: 动漫偏好-JOJO的奇妙冒险
-        description: 用户提到 JOJO 的替身设定很有创意。
-        canonical_value: JOJO 我也追，替身那个设定真的太有创意了。
+        name: Anime preference - JoJo's Bizarre Adventure
+        description: The user mentions the Stand powers in JoJo's Bizarre Adventure are very creative.
+        canonical_value: I follow JoJo's Bizarre Adventure too, the Stand concept is just so creative.
         render_hints:
-        - 自然聊起
+        - mention it naturally
       - id: reasoning_film_tv_anime_naruto
-        name: 动漫偏好-火影忍者
-        description: 用户提到自己从小就看火影忍者。
-        canonical_value: 火影我从小时候就追，很多桥段现在都还记得。
+        name: Anime preference - Naruto
+        description: The user mentions they have watched Naruto since childhood.
+        canonical_value: I've watched Naruto since I was a kid, I still remember so many moments.
         render_hints:
-        - 带一点回忆感
+        - with a touch of nostalgia
     korean_drama:
-      label_name: 韩剧
+      label_name: Korean drama
       evidence_pool:
       - id: reasoning_film_tv_kdrama_reply_1988
-        name: 影视偏好-请回答1988
-        description: 用户提到很喜欢请回答1988的氛围和群像。
-        canonical_value: 像请回答1988这种剧我就特别喜欢，氛围很舒服。
+        name: TV preference - Reply 1988
+        description: The user mentions they love the atmosphere and ensemble cast of Reply 1988.
+        canonical_value: I really love shows like Reply 1988, the atmosphere is so comforting.
         render_hints:
-        - 温和表达
+        - gentle phrasing
       - id: reasoning_film_tv_kdrama_crash_landing
-        name: 影视偏好-爱的迫降
-        description: 用户提到喜欢爱的迫降这种节奏明快的韩剧。
-        canonical_value: 韩剧里我还挺喜欢爱的迫降这种，节奏快一点看着很上头。
+        name: TV preference - Crash Landing on You
+        description: The user mentions they like fast-paced Korean dramas like Crash Landing on You.
+        canonical_value: Among Korean dramas I quite like ones like Crash Landing on You, the brisk pace is addictive.
         render_hints:
-        - 轻松口吻
+        - relaxed tone
       - id: reasoning_film_tv_kdrama_the_glory
-        name: 影视偏好-黑暗荣耀
-        description: 用户提到黑暗荣耀的剧情推进很抓人。
-        canonical_value: 黑暗荣耀我也看得很上头，那种推进节奏我挺吃的。
+        name: TV preference - The Glory
+        description: The user mentions the plot of The Glory is gripping.
+        canonical_value: The Glory really hooked me, I'm into that kind of pacing.
         render_hints:
-        - 直接表达
+        - state it directly
 
 sports:
-  domain_name: 运动
+  domain_name: Sports
   labels:
     outdoor_sports:
-      label_name: 户外运动
+      label_name: Outdoor sports
       evidence_pool:
       - id: reasoning_sports_outdoor_hiking
-        name: 运动偏好-徒步
-        description: 用户提到最近周末常去徒步。
-        canonical_value: 这阵子周末我基本都想往山里跑，徒步最能放空。
+        name: Sports preference - Hiking
+        description: The user mentions they often go hiking on weekends lately.
+        canonical_value: These days I just want to head into the hills on weekends, hiking really clears my head.
         render_hints:
-        - 自然提到周末安排
+        - bring up weekend plans naturally
       - id: reasoning_sports_outdoor_camping
-        name: 运动偏好-露营
-        description: 用户提到喜欢露营过夜。
-        canonical_value: 露营我也挺上瘾的，在外面过一夜比待城里舒服多了。
+        name: Sports preference - Camping
+        description: The user mentions they enjoy camping overnight.
+        canonical_value: I'm pretty hooked on camping too, a night out there beats being in the city.
         render_hints:
-        - 闲聊时提起
+        - mention it in chit-chat
       - id: reasoning_sports_outdoor_cycling
-        name: 运动偏好-骑行
-        description: 用户提到经常骑车去郊外。
-        canonical_value: 只要天气好一点，我就想骑车去郊外转一圈。
+        name: Sports preference - Cycling
+        description: The user mentions they often cycle out to the countryside.
+        canonical_value: As soon as the weather's nice, I want to ride out to the countryside.
         render_hints:
-        - 轻松表达
+        - relaxed phrasing
     basketball:
-      label_name: 篮球
+      label_name: Basketball
       evidence_pool:
       - id: reasoning_sports_basketball_nba
-        name: 运动偏好-NBA
-        description: 用户提到最近经常看 NBA 集锦。
-        canonical_value: 最近我又开始天天刷 NBA 集锦了，比赛一多就停不下来。
+        name: Sports preference - NBA
+        description: The user mentions they have been watching NBA highlights a lot lately.
+        canonical_value: I'm back to watching NBA highlights every day, once the games pile up I can't stop.
         render_hints:
-        - 自然聊起
+        - mention it naturally
       - id: reasoning_sports_basketball_pickup
-        name: 运动偏好-野球局
-        description: 用户提到周末常约朋友打野球。
-        canonical_value: 周末只要有空，我一般都会约朋友去打场野球。
+        name: Sports preference - Pickup games
+        description: The user mentions they often play pickup basketball with friends on weekends.
+        canonical_value: Whenever I'm free on weekends, I usually round up friends for a pickup game.
         render_hints:
-        - 顺带提及
+        - mention it in passing
       - id: reasoning_sports_basketball_curry
-        name: 运动偏好-库里
-        description: 用户提到很喜欢看库里的比赛。
-        canonical_value: 我看球最爱看库里，手感一起来真的太夸张了。
+        name: Sports preference - Stephen Curry
+        description: The user mentions they love watching Stephen Curry play.
+        canonical_value: My favorite to watch is Curry, when his shooting heats up it's just unreal.
         render_hints:
-        - 略带兴奋
+        - slightly excited

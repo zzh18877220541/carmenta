@@ -285,7 +285,7 @@ def test_memory_schedule_recall_stage_is_normalized_to_wake_word():
 
     screenwriter_module._normalize_schedule_recall_stage("memory", scenario, stages)
 
-    assert stages[0].description == "schedule_recall: 你唤醒面壁同学"
+    assert stages[0].description == "schedule_recall: You wake up Mibi"
 
 
 def test_temporal_conflict_schedule_recall_stage_keeps_conflict_statement():

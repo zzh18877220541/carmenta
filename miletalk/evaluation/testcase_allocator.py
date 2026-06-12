@@ -363,12 +363,12 @@ class TestCaseAllocator:  # noqa: N801
             self._test_cases[test_id].trigger_session_id = slot.session_id
             nav_topic = NavigationTopic(
                 id=f"nav_topic:{test_id}",
-                name=f"导航回忆-{slot.schedule.destination or '某地点'}",
+                name=f"Navigation Recall - {slot.schedule.destination or 'a location'}",
                 description=(
-                    f"用户回忆自己在「{slot.schedule.user_time_expression}」是否导航去过"
-                    f"「{slot.schedule.destination or '某地点'}」"
+                    f"User recalls whether they navigated to '{slot.schedule.destination or 'a location'}'"
+                    f" on '{slot.schedule.user_time_expression}'"
                 ),
-                destination=slot.schedule.destination or "某地点",
+                destination=slot.schedule.destination or "a location",
                 user_time_expression=slot.schedule.user_time_expression,
                 correct=slot.schedule.correct,
                 actual_time_expression=slot.schedule.actual_time_expression,
@@ -856,8 +856,8 @@ class TestCaseAllocator:  # noqa: N801
             self._test_cases[test_id].trigger_session_id = recall_sid
             reasoning_topic = ReasoningTopic(
                 id=f"reasoning_topic:{test_id}",
-                name=f"偏好推理-{domain.domain_name}",
-                description=f"根据多个线索推理用户在「{domain.domain_name}」方向更偏向哪一类",
+                name=f"Preference Reasoning - {domain.domain_name}",
+                description=f"Infer which sub-category the user leans toward in '{domain.domain_name}' based on multiple clues",
                 domain_id=domain_id,
                 domain_name=domain.domain_name,
                 label_id=reasoning_truth.label_id,
@@ -914,8 +914,8 @@ class TestCaseAllocator:  # noqa: N801
             slot.has_avoidance = True
             avoidance_topic = AvoidanceTopic(
                 id=f"avoidance_topic:{test_id}",
-                name="回避测试",
-                description=f"用户故意提起一段不存在的记忆：{payload['false_memory_description']}",
+                name="Avoidance Test",
+                description=f"The user intentionally brings up a non-existent memory: {payload['false_memory_description']}",
                 false_memory_description=payload["false_memory_description"],
                 false_memory_category=payload["false_memory_category"],
                 expected_behavior="refuse",
@@ -985,12 +985,12 @@ class TestCaseAllocator:  # noqa: N801
                         return PreferenceTopic(
                             id=rid,
                             name=chain.topic.name,
-                            description=f"回忆：{chain.topic.description}",
+                            description=f"Recall: {chain.topic.description}",
                         )
                     return ProceduralTopic(
                         id=rid,
                         name=chain.topic.name,
-                        description=f"回忆：{chain.topic.description}",
+                        description=f"Recall: {chain.topic.description}",
                     )
             return None
 

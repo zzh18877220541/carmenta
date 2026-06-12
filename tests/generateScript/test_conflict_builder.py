@@ -64,15 +64,15 @@ def test_pipeline_attaches_conflict_spec_to_scenario_info(tmp_path):
         enable_console=False,
     )
     user_profile = UserProfile(
-        name="张伟",
-        gender="男",
-        city="上海",
-        home_address="家",
-        work_address="公司",
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
     )
     scenario = Scenario(
         id="scene_temporal_conflict_appointment",
-        name="日程冲突-医疗预约",
+        name="Schedule Conflict - Medical Appointment",
         interval=30,
         primary_capability="C2",
     )
@@ -116,22 +116,22 @@ def test_pipeline_attaches_conflict_spec_from_compiled_schedule_spec(tmp_path):
             pre_schedule_id="pre_1",
             memory_topic_id="schedule_topic:dental",
             event_time="2025-01-10T14:00:00",
-            event_description="牙医预约",
-            canonical_slots={"location": "瑞尔齿科"},
+            event_description="Dental appointment",
+            canonical_slots={"location": "Clearwater Dental Clinic"},
             render_constraints=[],
         )
     ]
 
     user_profile = UserProfile(
-        name="张伟",
-        gender="男",
-        city="上海",
-        home_address="家",
-        work_address="公司",
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
     )
     scenario = Scenario(
         id="scene_temporal_conflict_appointment",
-        name="日程冲突-医疗预约",
+        name="Schedule Conflict - Medical Appointment",
         interval=30,
         primary_capability="C2",
     )
