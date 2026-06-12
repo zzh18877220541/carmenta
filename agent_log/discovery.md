@@ -23,6 +23,24 @@
 
 ## 2026-06
 
+### 2026-06-12 11:00 语言策略决断（英文单语）与虚构英文城市先例调研
+- 正文：`agent_log/discovery/2026-06-12-1100-english-monolingual-fictional-city-precedents.md`
+- 任务：用户问双语在顶会是否必要、城市该不该选美国/欧洲真实城市、英文纯虚拟城市生成有无已有工作
+- 目的：定投稿语言策略与世界命名策略，并为 novelty 声明找可引文献
+- 成果：**英文单语 + 纯虚构城市名**双决断（zh 移出投稿范围；真实城市外壳会泛化"北京+曲江区"预训练冲突问题）；两轮检索确认**无 LLM benchmark 用程序化虚构命名城市做防污染沙盒的直接先例**，三条相邻文献线可引（LiveBench/RepliOA 防污染动机、τ-bench/CAR-bench/DeliveryBench 合成环境、图形学 PCG 师承）；CAR-bench 用真实城市名是 related work 正面对比点；决策当日已全栈执行（见 updates 2026-06-12-1900）
+
+### 2026-06-11 19:30 World 生成器机制、可扩展性边界与词库污染诊断
+- 正文：`agent_log/discovery/2026-06-11-1930-world-generator-scalability-lexicon-diagnosis.md`
+- 任务：用户问 world 生成是不是硬编码、为何区名/路名跨城重复、24×24/1024×1024 可不可行、POI 会不会"名字含 A 区却不在 A 区"，并要求 subagent 搜现成虚拟词库
+- 目的：评估世界层是否撑得起 ICLR 规模化与防污染声明
+- 成果：生成器是两段式程序化管线非硬编码；**纠正红队误判**——"北京用西安区名"不是 bug，profiles 与合成世界自洽，真 bug 是词库仅 ~10 个 district stem 且含真实地名（曲江区现身 9/14 城）；可扩展边界第一在词库（24×24~36×36 可行，1024×1024 无意义），算法瓶颈 O(E²) 掉边与 300 重试命名；POI 的名/址/区三方由 edge_district 派生**必然一致**，仅几何坐标可跨界 ~80m 且不可观测；无现成虚构词库可复用，程序化生成 + blocklist（THUOCL→后转 GeoNames/GNIS）是正解
+
+### 2026-06-11 18:30 GT 注入起源考古与 feedback 机制评估
+- 正文：`agent_log/discovery/2026-06-11-1830-gt-injection-origin-feedback-insight.md`
+- 任务：用户问当初给 user-sim 加 GT 的原因，以及"助手错了让用户提醒、看后续能否答对"的 feedback 有无 insight
+- 目的：决定红队发现的 GT leak 该怎么处置——纯删还是改造保留
+- 成果：起源为 commit d6d594a（2026-02-09）有意设计的"累积反馈机制"非泄漏事故；裁决 **idea 有 insight（correction uptake 是少有覆盖的能力维度），always-on 实现污染数据**（回灌污染/不公平/方法论自我矛盾）；处方 = 默认 verdict-only（铁律项）+ correction-repair 专用测试链（C3 变体，~1-1.5 周弹性项，G1 gate 决断）
+
 ### 2026-06-11 13:49 三疑虑审查（工具集/隐私/C6）+ 红队扫描：裁决与工作量重核算
 - 正文：`agent_log/discovery/2026-06-11-1349-toolset-privacy-c6-redteam-audit.md`
 - 任务：用户提出三个投稿疑虑（工具集标准性 / 车载记忆隐私 / C6 主动服务单薄），并要求沿此思路红队审查仓库
