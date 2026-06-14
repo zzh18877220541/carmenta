@@ -11,14 +11,14 @@
  ],
  "city_name": "Caldwater",
  "city_slug": "caldwater",
- "content_hash": "cb96825302c7284d74960976df7a86d8dc5bbdc1204874820eae7b48ac81ba7a",
+ "content_hash": "8137f9d466fa298a9adb5cc247a13f691a04684f3cef658200b9f900a421cd4e",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
-  "pois": 222
+  "pois": 548
  },
- "generator_version": "2.0.0",
+ "generator_version": "2.1.0",
  "schema_version": "1",
  "semantic_seed": 43,
  "world_seed": 42

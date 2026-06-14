@@ -9,16 +9,16 @@
   116.682,
   23.354
  ],
- "city_name": "Sedgemoor",
+ "city_name": "Dunhallow",
  "city_slug": "sedgemoor",
- "content_hash": "eefb76d5b824d744e130422690d11a1dad025ca09c7853015a4296eae438d280",
+ "content_hash": "571a738833e5bb6a84c334919ddfdbcae27ec3d0d91fb3dd16511f72b57198f8",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
-  "pois": 222
+  "pois": 548
  },
- "generator_version": "2.0.0",
+ "generator_version": "2.1.0",
  "schema_version": "1",
  "semantic_seed": 43,
  "world_seed": 42

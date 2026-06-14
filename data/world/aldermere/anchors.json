@@ -5,7 +5,7 @@
    "names": [
     "Pulsefit Gym (Othbury Branch)",
     "Pulsefit Gym (Knowlbury Branch)",
-    "Pulsefit Gym (Marlow Branch)"
+    "Pulsefit Gym (Spridio Branch)"
    ],
    "poi_ids": [
     "poi_aldermere_00001",
@@ -16,9 +16,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Vimora Fitness (Yelverton Branch)",
-    "Vimora Fitness (Marlow Branch)",
-    "Vimora Fitness (Ulverton Branch)"
+    "Vimora Fitness (Baliffe Branch)",
+    "Vimora Fitness (Spridio Branch)",
+    "Vimora Fitness (Crossapp Branch)"
    ],
    "poi_ids": [
     "poi_aldermere_00004",
@@ -31,7 +31,7 @@
    "names": [
     "Embercup Cafe (Quenby Branch)",
     "Embercup Cafe (Knowlbury Branch)",
-    "Embercup Cafe (Radcliffe Branch)"
+    "Embercup Cafe (Vobstead Branch)"
    ],
    "poi_ids": [
     "poi_aldermere_00007",
@@ -42,8 +42,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pennylane Cafe (Radcliffe Branch)",
-    "Pennylane Cafe (Tarleton Branch)",
+    "Pennylane Cafe (Vobstead Branch)",
+    "Pennylane Cafe (Linllyn Branch)",
     "Pennylane Cafe (Quenby Branch)"
    ],
    "poi_ids": [
@@ -55,9 +55,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Bramblebrew Coffee (Briar Branch)",
-    "Bramblebrew Coffee (Marlow Branch)",
-    "Bramblebrew Coffee (Hartwell Branch)"
+    "Bramblebrew Coffee (Lenbridge Branch)",
+    "Bramblebrew Coffee (Spridio Branch)",
+    "Bramblebrew Coffee (Litter Branch)"
    ],
    "poi_ids": [
     "poi_aldermere_00013",
@@ -68,8 +68,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Vellmart (Kelvedon Branch)",
-    "Vellmart (Yelverton Branch)",
+    "Vellmart (Latchfield Branch)",
+    "Vellmart (Baliffe Branch)",
     "Vellmart (Dovemead Branch)"
    ],
    "poi_ids": [
@@ -81,7 +81,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Nearlea Grocers (Ulverton Branch)",
+    "Nearlea Grocers (Crossapp Branch)",
     "Nearlea Grocers (Quenby Branch)",
     "Nearlea Grocers (Othbury Branch)"
    ],
@@ -95,7 +95,7 @@
    "kind": "same_brand",
    "names": [
     "Brightway Market (Dovemead Branch)",
-    "Brightway Market (Radcliffe Branch)",
+    "Brightway Market (Vobstead Branch)",
     "Brightway Market (Jessamy Branch)"
    ],
    "poi_ids": [
@@ -109,7 +109,7 @@
    "names": [
     "Herbalux Pharmacy (Tewksby Branch)",
     "Herbalux Pharmacy (Adderstone Branch)",
-    "Herbalux Pharmacy (Ashby Branch)"
+    "Herbalux Pharmacy (Healassage Branch)"
    ],
    "poi_ids": [
     "poi_aldermere_00025",
@@ -120,8 +120,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Anvale Pharmacy (Yelverton Branch)",
-    "Anvale Pharmacy (Ashby Branch)",
+    "Anvale Pharmacy (Baliffe Branch)",
+    "Anvale Pharmacy (Healassage Branch)",
     "Anvale Pharmacy (Jessamy Branch)"
    ],
    "poi_ids": [
@@ -135,7 +135,7 @@
    "names": [
     "Emberlane Grill (Tewksby Branch)",
     "Emberlane Grill (Othbury Branch)",
-    "Emberlane Grill (Briar Branch)"
+    "Emberlane Grill (Lenbridge Branch)"
    ],
    "poi_ids": [
     "poi_aldermere_00031",
@@ -146,9 +146,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Wharfside Noodle Bar (Tarleton Branch)",
-    "Wharfside Noodle Bar (Ulverton Branch)",
-    "Wharfside Noodle Bar (Hartwell Branch)"
+    "Wharfside Noodle Bar (Linllyn Branch)",
+    "Wharfside Noodle Bar (Crossapp Branch)",
+    "Wharfside Noodle Bar (Litter Branch)"
    ],
    "poi_ids": [
     "poi_aldermere_00034",
@@ -226,27 +226,27 @@
  "road_names": [
   "Adderstone Street",
   "Aldous Lane",
-  "Ashby Way",
-  "Briar Boulevard",
-  "Denmead Way",
+  "Baliffe Street",
+  "Crossapp Street",
   "Dovemead Avenue",
-  "Glaston Way",
-  "Hartwell Way",
+  "Grington Way",
+  "Harmylodwell Road",
+  "Healassage Way",
+  "Hopkings Way",
   "Iselbrook Road",
   "Jessamy Street",
-  "Kelvedon Way",
   "Knowlbury Road",
-  "Langton Road",
-  "Marlow Boulevard",
+  "Latchfield Way",
+  "Lenbridge Boulevard",
+  "Linllyn Road",
+  "Litter Way",
+  "Newlandylah Lane",
+  "Norclifton Boulevard",
   "Othbury Road",
   "Quenby Avenue",
-  "Radcliffe Street",
-  "Rushmere Boulevard",
-  "Tarleton Road",
+  "Spridio Boulevard",
   "Tewksby Road",
-  "Ulverton Street",
-  "Upwell Lane",
-  "Wickfen Lane",
-  "Yelverton Street"
+  "Vobstead Street",
+  "Wickfen Lane"
  ]
 }

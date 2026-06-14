@@ -3,9 +3,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pulsefit Gym (Quarrendon Branch)",
-    "Pulsefit Gym (Tarleton Branch)",
-    "Pulsefit Gym (Pendle Branch)"
+    "Pulsefit Gym (Henmorn Branch)",
+    "Pulsefit Gym (Linllyn Branch)",
+    "Pulsefit Gym (Parangerle Branch)"
    ],
    "poi_ids": [
     "poi_ostmere_00001",
@@ -17,7 +17,7 @@
    "kind": "same_brand",
    "names": [
     "Kinetix Gym (Tewksby Branch)",
-    "Kinetix Gym (Ipsden Branch)",
+    "Kinetix Gym (Crandale Branch)",
     "Kinetix Gym (Vexley Branch)"
    ],
    "poi_ids": [
@@ -29,8 +29,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Bramblebrew Coffee (Farthing Branch)",
-    "Bramblebrew Coffee (Penhallow Branch)",
+    "Bramblebrew Coffee (Fladery Branch)",
+    "Bramblebrew Coffee (Hopsgah Branch)",
     "Bramblebrew Coffee (Othbury Branch)"
    ],
    "poi_ids": [
@@ -42,9 +42,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Corvella Coffee (Pomfret Branch)",
-    "Corvella Coffee (Farthing Branch)",
-    "Corvella Coffee (Tarleton Branch)"
+    "Corvella Coffee (Bardlowdale Branch)",
+    "Corvella Coffee (Fladery Branch)",
+    "Corvella Coffee (Linllyn Branch)"
    ],
    "poi_ids": [
     "poi_ostmere_00010",
@@ -55,8 +55,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pennylane Cafe (Pendle Branch)",
-    "Pennylane Cafe (Fennimore Branch)",
+    "Pennylane Cafe (Parangerle Branch)",
+    "Pennylane Cafe (Penpatrich Branch)",
     "Pennylane Cafe (Ottersley Branch)"
    ],
    "poi_ids": [
@@ -69,7 +69,7 @@
    "kind": "same_brand",
    "names": [
     "Granary Foods (Merrowvale Branch)",
-    "Granary Foods (Pendle Branch)",
+    "Granary Foods (Parangerle Branch)",
     "Granary Foods (Vandermill Branch)"
    ],
    "poi_ids": [
@@ -81,7 +81,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Freshden Market (Lowdham Branch)",
+    "Freshden Market (Corrafton Branch)",
     "Freshden Market (Othbury Branch)",
     "Freshden Market (Vexley Branch)"
    ],
@@ -94,9 +94,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Brightway Market (Lowdham Branch)",
-    "Brightway Market (Rookhurst Branch)",
-    "Brightway Market (Penhallow Branch)"
+    "Brightway Market (Corrafton Branch)",
+    "Brightway Market (Harnwyn Branch)",
+    "Brightway Market (Hopsgah Branch)"
    ],
    "poi_ids": [
     "poi_ostmere_00022",
@@ -107,9 +107,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Anvale Pharmacy (Pendle Branch)",
+    "Anvale Pharmacy (Parangerle Branch)",
     "Anvale Pharmacy (Merrowvale Branch)",
-    "Anvale Pharmacy (Fennimore Branch)"
+    "Anvale Pharmacy (Penpatrich Branch)"
    ],
    "poi_ids": [
     "poi_ostmere_00025",
@@ -120,9 +120,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Welbridge Pharmacy (Quarrendon Branch)",
-    "Welbridge Pharmacy (Rookhurst Branch)",
-    "Welbridge Pharmacy (Lowdham Branch)"
+    "Welbridge Pharmacy (Henmorn Branch)",
+    "Welbridge Pharmacy (Harnwyn Branch)",
+    "Welbridge Pharmacy (Corrafton Branch)"
    ],
    "poi_ids": [
     "poi_ostmere_00028",
@@ -134,7 +134,7 @@
    "kind": "same_brand",
    "names": [
     "Wharfside Noodle Bar (Vexley Branch)",
-    "Wharfside Noodle Bar (Yelverton Branch)",
+    "Wharfside Noodle Bar (Baliffe Branch)",
     "Wharfside Noodle Bar (Tewksby Branch)"
    ],
    "poi_ids": [
@@ -224,29 +224,29 @@
   }
  ],
  "road_names": [
-  "Calder Lane",
+  "Baliffe Street",
+  "Bardlowdale Street",
+  "Corrafton Boulevard",
+  "Crandale Road",
   "Edgemond Avenue",
-  "Farthing Road",
-  "Fennimore Lane",
-  "Grindle Way",
-  "Ipsden Road",
+  "Fladery Road",
+  "Harnwyn Lane",
+  "Heatornie Way",
+  "Henmorn Way",
+  "Hopsgah Road",
   "Iselbrook Way",
+  "Langerton Lane",
   "Lanthorne Boulevard",
-  "Lowdham Boulevard",
+  "Linllyn Road",
+  "Maudwortones Road",
   "Merrowvale Road",
   "Othbury Avenue",
   "Ottersley Way",
-  "Pendle Road",
-  "Penhallow Road",
-  "Pomfret Street",
-  "Quarrendon Way",
+  "Parangerle Road",
+  "Penpatrich Lane",
   "Quenby Road",
-  "Rookhurst Lane",
-  "Tarleton Road",
   "Tewksby Boulevard",
-  "Tinmouth Road",
   "Vandermill Lane",
-  "Vexley Lane",
-  "Yelverton Street"
+  "Vexley Lane"
  ]
 }

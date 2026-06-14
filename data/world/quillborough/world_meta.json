@@ -11,14 +11,14 @@
  ],
  "city_name": "Quillborough",
  "city_slug": "quillborough",
- "content_hash": "6bdc16fde085e2323b7558f7f63f9cf6d01ac7361e20ce568ac9205292a6e9e3",
+ "content_hash": "3753a72d15269580d198784150c7d6684d24e2cf4d488ebbac884add0fdb4398",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
-  "pois": 222
+  "pois": 548
  },
- "generator_version": "2.0.0",
+ "generator_version": "2.1.0",
  "schema_version": "1",
  "semantic_seed": 43,
  "world_seed": 42

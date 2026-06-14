@@ -11,14 +11,14 @@
  ],
  "city_name": "Ostmere",
  "city_slug": "ostmere",
- "content_hash": "a495fa96ba37d295e222a477e602fc59d5fb2a2d22fbc5a1764211d5cd2d846d",
+ "content_hash": "a094d98c1fd4a62a70610b2c0ae119f18afc46e2793d204ab6f91a0e23406d6a",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
-  "pois": 222
+  "pois": 548
  },
- "generator_version": "2.0.0",
+ "generator_version": "2.1.0",
  "schema_version": "1",
  "semantic_seed": 43,
  "world_seed": 42

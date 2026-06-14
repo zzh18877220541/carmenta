@@ -3,8 +3,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Vimora Fitness (Radcliffe Branch)",
-    "Vimora Fitness (Kelvedon Branch)",
+    "Vimora Fitness (Vobstead Branch)",
+    "Vimora Fitness (Latchfield Branch)",
     "Vimora Fitness (Dovemead Branch)"
    ],
    "poi_ids": [
@@ -16,9 +16,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Apexform Gym (Radcliffe Branch)",
-    "Apexform Gym (Rushmere Branch)",
-    "Apexform Gym (Ipsden Branch)"
+    "Apexform Gym (Vobstead Branch)",
+    "Apexform Gym (Norclifton Branch)",
+    "Apexform Gym (Crandale Branch)"
    ],
    "poi_ids": [
     "poi_costermere_00004",
@@ -29,8 +29,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Embercup Cafe (Grindle Branch)",
-    "Embercup Cafe (Ipsden Branch)",
+    "Embercup Cafe (Heatornie Branch)",
+    "Embercup Cafe (Crandale Branch)",
     "Embercup Cafe (Othbury Branch)"
    ],
    "poi_ids": [
@@ -42,8 +42,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Corvella Coffee (Ipsden Branch)",
-    "Corvella Coffee (Radcliffe Branch)",
+    "Corvella Coffee (Crandale Branch)",
+    "Corvella Coffee (Vobstead Branch)",
     "Corvella Coffee (Dovemead Branch)"
    ],
    "poi_ids": [
@@ -55,7 +55,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Mistgrove Coffee (Ormsby Branch)",
+    "Mistgrove Coffee (Wilstepham Branch)",
     "Mistgrove Coffee (Wickfen Branch)",
     "Mistgrove Coffee (Jessamy Branch)"
    ],
@@ -68,8 +68,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Freshden Market (Grindle Branch)",
-    "Freshden Market (Kelvedon Branch)",
+    "Freshden Market (Heatornie Branch)",
+    "Freshden Market (Latchfield Branch)",
     "Freshden Market (Iselbrook Branch)"
    ],
    "poi_ids": [
@@ -82,8 +82,8 @@
    "kind": "same_brand",
    "names": [
     "Vellmart (Dovemead Branch)",
-    "Vellmart (Yarrow Branch)",
-    "Vellmart (Upwell Branch)"
+    "Vellmart (Staitead Branch)",
+    "Vellmart (Newlandylah Branch)"
    ],
    "poi_ids": [
     "poi_costermere_00019",
@@ -94,7 +94,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Granary Foods (Cranleigh Branch)",
+    "Granary Foods (Gambhill Branch)",
     "Granary Foods (Harbledon Branch)",
     "Granary Foods (Dovemead Branch)"
    ],
@@ -107,9 +107,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Cardinal Apothecary (Grindle Branch)",
-    "Cardinal Apothecary (Pomfret Branch)",
-    "Cardinal Apothecary (Marlow Branch)"
+    "Cardinal Apothecary (Heatornie Branch)",
+    "Cardinal Apothecary (Bardlowdale Branch)",
+    "Cardinal Apothecary (Spridio Branch)"
    ],
    "poi_ids": [
     "poi_costermere_00025",
@@ -120,9 +120,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Anvale Pharmacy (Upwell Branch)",
-    "Anvale Pharmacy (Cranleigh Branch)",
-    "Anvale Pharmacy (Grindle Branch)"
+    "Anvale Pharmacy (Newlandylah Branch)",
+    "Anvale Pharmacy (Gambhill Branch)",
+    "Anvale Pharmacy (Heatornie Branch)"
    ],
    "poi_ids": [
     "poi_costermere_00028",
@@ -134,8 +134,8 @@
    "kind": "same_brand",
    "names": [
     "Emberlane Grill (Tewksby Branch)",
-    "Emberlane Grill (Yarrow Branch)",
-    "Emberlane Grill (Rookhurst Branch)"
+    "Emberlane Grill (Staitead Branch)",
+    "Emberlane Grill (Harnwyn Branch)"
    ],
    "poi_ids": [
     "poi_costermere_00031",
@@ -146,7 +146,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Wharfside Noodle Bar (Upwell Branch)",
+    "Wharfside Noodle Bar (Newlandylah Branch)",
     "Wharfside Noodle Bar (Wickfen Branch)",
     "Wharfside Noodle Bar (Dovemead Branch)"
    ],
@@ -225,28 +225,28 @@
  ],
  "road_names": [
   "Aldous Avenue",
-  "Briar Street",
-  "Cranleigh Lane",
+  "Bardlowdale Way",
+  "Crandale Avenue",
   "Dovemead Road",
-  "Grindle Avenue",
+  "Gambhill Lane",
   "Harbledon Way",
-  "Ipsden Avenue",
+  "Harnwyn Road",
+  "Heatornie Avenue",
   "Iselbrook Lane",
-  "Jarvon Street",
   "Jessamy Avenue",
-  "Kelvedon Street",
-  "Marlow Street",
-  "Norwell Street",
-  "Ormsby Way",
+  "Latchfield Street",
+  "Lenbridge Street",
+  "Nethornton Street",
+  "Newlandylah Lane",
+  "Norclifton Lane",
   "Othbury Boulevard",
-  "Pomfret Way",
-  "Radcliffe Lane",
-  "Rookhurst Road",
-  "Rushmere Lane",
+  "Spridio Street",
+  "Staitead Lane",
   "Tewksby Road",
-  "Upwell Lane",
+  "Vobstead Lane",
+  "Warbont Street",
   "Wickfen Way",
-  "Wrenmoor Road",
-  "Yarrow Lane"
+  "Wilstepham Way",
+  "Wrenmoor Road"
  ]
 }

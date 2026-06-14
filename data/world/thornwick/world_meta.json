@@ -11,14 +11,14 @@
  ],
  "city_name": "Thornwick",
  "city_slug": "thornwick",
- "content_hash": "1908715f80e689fdf978a60c7d3cd4ff9e996f4202491cdbd0f904d141c1bf63",
+ "content_hash": "405d65fe278590523fa35e9f20c24c9955dcf844ccb3ba5348f1c69690b4802b",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
-  "pois": 222
+  "pois": 548
  },
- "generator_version": "2.0.0",
+ "generator_version": "2.1.0",
  "schema_version": "1",
  "semantic_seed": 43,
  "world_seed": 42

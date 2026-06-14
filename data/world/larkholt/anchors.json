@@ -3,7 +3,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Apexform Gym (Ashby Branch)",
+    "Apexform Gym (Healassage Branch)",
     "Apexform Gym (Velmore Branch)",
     "Apexform Gym (Mosswell Branch)"
    ],
@@ -16,9 +16,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Vimora Fitness (Sefton Branch)",
-    "Vimora Fitness (Glaston Branch)",
-    "Vimora Fitness (Rookhurst Branch)"
+    "Vimora Fitness (Twmparton Branch)",
+    "Vimora Fitness (Grington Branch)",
+    "Vimora Fitness (Harnwyn Branch)"
    ],
    "poi_ids": [
     "poi_larkholt_00004",
@@ -30,8 +30,8 @@
    "kind": "same_brand",
    "names": [
     "Corvella Coffee (Vexley Branch)",
-    "Corvella Coffee (Netherby Branch)",
-    "Corvella Coffee (Marlow Branch)"
+    "Corvella Coffee (Plumsmead Branch)",
+    "Corvella Coffee (Spridio Branch)"
    ],
    "poi_ids": [
     "poi_larkholt_00007",
@@ -42,9 +42,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Mistgrove Coffee (Glaston Branch)",
-    "Mistgrove Coffee (Sefton Branch)",
-    "Mistgrove Coffee (Rookhurst Branch)"
+    "Mistgrove Coffee (Grington Branch)",
+    "Mistgrove Coffee (Twmparton Branch)",
+    "Mistgrove Coffee (Harnwyn Branch)"
    ],
    "poi_ids": [
     "poi_larkholt_00010",
@@ -56,7 +56,7 @@
    "kind": "same_brand",
    "names": [
     "Bramblebrew Coffee (Kembleton Branch)",
-    "Bramblebrew Coffee (Ashby Branch)",
+    "Bramblebrew Coffee (Healassage Branch)",
     "Bramblebrew Coffee (Velmore Branch)"
    ],
    "poi_ids": [
@@ -68,8 +68,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Brightway Market (Sefton Branch)",
-    "Brightway Market (Ashby Branch)",
+    "Brightway Market (Twmparton Branch)",
+    "Brightway Market (Healassage Branch)",
     "Brightway Market (Mosswell Branch)"
    ],
    "poi_ids": [
@@ -81,9 +81,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Vellmart (Glaston Branch)",
-    "Vellmart (Snelgrove Branch)",
-    "Vellmart (Jarvon Branch)"
+    "Vellmart (Grington Branch)",
+    "Vellmart (Tarpendraw Branch)",
+    "Vellmart (Warbont Branch)"
    ],
    "poi_ids": [
     "poi_larkholt_00019",
@@ -95,7 +95,7 @@
    "kind": "same_brand",
    "names": [
     "Nearlea Grocers (Quenby Branch)",
-    "Nearlea Grocers (Pomfret Branch)",
+    "Nearlea Grocers (Bardlowdale Branch)",
     "Nearlea Grocers (Jessamy Branch)"
    ],
    "poi_ids": [
@@ -108,8 +108,8 @@
    "kind": "same_brand",
    "names": [
     "Welbridge Pharmacy (Quenby Branch)",
-    "Welbridge Pharmacy (Jarvon Branch)",
-    "Welbridge Pharmacy (Rookhurst Branch)"
+    "Welbridge Pharmacy (Warbont Branch)",
+    "Welbridge Pharmacy (Harnwyn Branch)"
    ],
    "poi_ids": [
     "poi_larkholt_00025",
@@ -120,8 +120,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Cardinal Apothecary (Rookhurst Branch)",
-    "Cardinal Apothecary (Snelgrove Branch)",
+    "Cardinal Apothecary (Harnwyn Branch)",
+    "Cardinal Apothecary (Tarpendraw Branch)",
     "Cardinal Apothecary (Edgemond Branch)"
    ],
    "poi_ids": [
@@ -133,9 +133,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Wharfside Noodle Bar (Jarvon Branch)",
+    "Wharfside Noodle Bar (Warbont Branch)",
     "Wharfside Noodle Bar (Kembleton Branch)",
-    "Wharfside Noodle Bar (Pomfret Branch)"
+    "Wharfside Noodle Bar (Bardlowdale Branch)"
    ],
    "poi_ids": [
     "poi_larkholt_00031",
@@ -146,9 +146,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Emberlane Grill (Inglewood Branch)",
-    "Emberlane Grill (Glaston Branch)",
-    "Emberlane Grill (Netherby Branch)"
+    "Emberlane Grill (Broughthorpe Branch)",
+    "Emberlane Grill (Grington Branch)",
+    "Emberlane Grill (Plumsmead Branch)"
    ],
    "poi_ids": [
     "poi_larkholt_00034",
@@ -224,29 +224,29 @@
   }
  ],
  "road_names": [
-  "Ashby Boulevard",
-  "Calder Way",
+  "Antone Way",
+  "Bardlowdale Way",
+  "Broughthorpe Avenue",
   "Coldharrow Road",
-  "Denmead Street",
   "Edgemond Way",
-  "Ellesmere Way",
-  "Glaston Avenue",
-  "Inglewood Avenue",
-  "Jarvon Road",
+  "Grington Avenue",
+  "Harnwyn Road",
+  "Harwoode Lane",
+  "Healassage Boulevard",
+  "Hopkings Street",
   "Jessamy Boulevard",
   "Kembleton Street",
+  "Langerton Way",
   "Lanthorne Way",
-  "Marlow Street",
   "Mosswell Avenue",
-  "Netherby Lane",
-  "Nethercott Lane",
   "Ottersley Lane",
-  "Pomfret Way",
+  "Plumsmead Lane",
   "Quenby Lane",
-  "Rookhurst Road",
-  "Sefton Road",
-  "Snelgrove Lane",
+  "Spridio Street",
+  "Tarpendraw Lane",
+  "Twmparton Road",
   "Velmore Boulevard",
-  "Vexley Lane"
+  "Vexley Lane",
+  "Warbont Road"
  ]
 }

@@ -25,8 +25,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 SCHEMA_VERSION = "1"
-# 英文化迁移：词库切换为 en_lexicon + 命名模板全面英文化，bump 至 2.0.0
-GENERATOR_VERSION = "2.0.0"
+# 词库碰撞校验后替换 89 条脏词 + 城市名修正（Wrenfield→Presfield, Sedgemoor→Dunhallow）
+GENERATOR_VERSION = "2.1.0"
 
 
 # ============================================================
@@ -46,8 +46,8 @@ class CityInfo:
 # 旧中文 slug → 新虚构英文城市名 的迁移映射（仅供文档/追溯，运行时用 CITY_REGISTRY）：
 #   hangzhou → Bramleigh    shanghai → Costermere   beijing  → Aldermere
 #   shenzhen → Veldpost     guangzhou→ Marrowden    chengdu  → Pellmont
-#   nanjing  → Thornwick    dalian   → Caldwater    shantou  → Sedgemoor
-#   xian     → Hollantry    yichang  → Wrenfield
+#   nanjing  → Thornwick    dalian   → Caldwater    shantou  → Dunhallow (slug=sedgemoor)
+#   xian     → Hollantry    yichang  → Presfield    (slug=wrenfield)
 #   luoyang  → Ostmere      yangzhou → Quillborough yibin    → Larkholt
 CITY_REGISTRY: Dict[str, CityInfo] = {
     # 评测主城（用户档案 city 字段）
@@ -60,9 +60,9 @@ CITY_REGISTRY: Dict[str, CityInfo] = {
     # 老家城市（用户档案 hometown_city 字段，回老家场景的终点城）
     "thornwick": CityInfo("Thornwick", "thornwick", (118.797, 32.060), "025", tier="hometown"),
     "caldwater": CityInfo("Caldwater", "caldwater", (121.614, 38.914), "0411", tier="hometown"),
-    "sedgemoor": CityInfo("Sedgemoor", "sedgemoor", (116.682, 23.354), "0754", tier="hometown"),
+    "sedgemoor": CityInfo("Dunhallow", "sedgemoor", (116.682, 23.354), "0754", tier="hometown"),
     "hollantry": CityInfo("Hollantry", "hollantry", (108.940, 34.341), "029", tier="hometown"),
-    "wrenfield": CityInfo("Wrenfield", "wrenfield", (111.286, 30.692), "0717", tier="hometown"),
+    "wrenfield": CityInfo("Presfield", "wrenfield", (111.286, 30.692), "0717", tier="hometown"),
     "ostmere": CityInfo("Ostmere", "ostmere", (112.454, 34.620), "0379", tier="hometown"),
     "quillborough": CityInfo("Quillborough", "quillborough", (119.413, 32.394), "0514", tier="hometown"),
     "larkholt": CityInfo("Larkholt", "larkholt", (104.643, 28.752), "0831", tier="hometown"),

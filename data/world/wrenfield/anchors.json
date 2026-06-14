@@ -3,7 +3,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pulsefit Gym (Tarleton Branch)",
+    "Pulsefit Gym (Linllyn Branch)",
     "Pulsefit Gym (Adderstone Branch)",
     "Pulsefit Gym (Quenby Branch)"
    ],
@@ -16,7 +16,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Apexform Gym (Marlow Branch)",
+    "Apexform Gym (Spridio Branch)",
     "Apexform Gym (Harbledon Branch)",
     "Apexform Gym (Aldous Branch)"
    ],
@@ -31,7 +31,7 @@
    "names": [
     "Bramblebrew Coffee (Quenby Branch)",
     "Bramblebrew Coffee (Merrowvale Branch)",
-    "Bramblebrew Coffee (Netherby Branch)"
+    "Bramblebrew Coffee (Plumsmead Branch)"
    ],
    "poi_ids": [
     "poi_wrenfield_00007",
@@ -42,9 +42,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pennylane Cafe (Rushmere Branch)",
-    "Pennylane Cafe (Penhallow Branch)",
-    "Pennylane Cafe (Marlow Branch)"
+    "Pennylane Cafe (Norclifton Branch)",
+    "Pennylane Cafe (Hopsgah Branch)",
+    "Pennylane Cafe (Spridio Branch)"
    ],
    "poi_ids": [
     "poi_wrenfield_00010",
@@ -56,7 +56,7 @@
    "kind": "same_brand",
    "names": [
     "Embercup Cafe (Merrowvale Branch)",
-    "Embercup Cafe (Netherby Branch)",
+    "Embercup Cafe (Plumsmead Branch)",
     "Embercup Cafe (Faircross Branch)"
    ],
    "poi_ids": [
@@ -68,7 +68,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Granary Foods (Pomfret Branch)",
+    "Granary Foods (Bardlowdale Branch)",
     "Granary Foods (Faircross Branch)",
     "Granary Foods (Vandermill Branch)"
    ],
@@ -81,9 +81,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Nearlea Grocers (Netherby Branch)",
-    "Nearlea Grocers (Cranleigh Branch)",
-    "Nearlea Grocers (Marlow Branch)"
+    "Nearlea Grocers (Plumsmead Branch)",
+    "Nearlea Grocers (Gambhill Branch)",
+    "Nearlea Grocers (Spridio Branch)"
    ],
    "poi_ids": [
     "poi_wrenfield_00019",
@@ -107,8 +107,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Herbalux Pharmacy (Cranleigh Branch)",
-    "Herbalux Pharmacy (Marlow Branch)",
+    "Herbalux Pharmacy (Gambhill Branch)",
+    "Herbalux Pharmacy (Spridio Branch)",
     "Herbalux Pharmacy (Aldous Branch)"
    ],
    "poi_ids": [
@@ -122,7 +122,7 @@
    "names": [
     "Welbridge Pharmacy (Aldous Branch)",
     "Welbridge Pharmacy (Quenby Branch)",
-    "Welbridge Pharmacy (Yarrow Branch)"
+    "Welbridge Pharmacy (Staitead Branch)"
    ],
    "poi_ids": [
     "poi_wrenfield_00028",
@@ -134,7 +134,7 @@
    "kind": "same_brand",
    "names": [
     "Wharfside Noodle Bar (Vandermill Branch)",
-    "Wharfside Noodle Bar (Marlow Branch)",
+    "Wharfside Noodle Bar (Spridio Branch)",
     "Wharfside Noodle Bar (Sallowfield Branch)"
    ],
    "poi_ids": [
@@ -146,7 +146,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Emberlane Grill (Rushmere Branch)",
+    "Emberlane Grill (Norclifton Branch)",
     "Emberlane Grill (Jessamy Branch)",
     "Emberlane Grill (Vandermill Branch)"
    ],
@@ -226,27 +226,27 @@
  "road_names": [
   "Adderstone Road",
   "Aldous Lane",
-  "Cranleigh Way",
-  "Dunmore Road",
+  "Bardlowdale Way",
+  "Broughthorpe Road",
+  "Corrafton Road",
   "Faircross Street",
+  "Gambhill Way",
   "Harbledon Boulevard",
-  "Inglewood Road",
+  "Henmorn Boulevard",
+  "Hopsgah Lane",
   "Jessamy Street",
-  "Lowdham Road",
-  "Marlow Avenue",
+  "Linllyn Way",
   "Merrowvale Road",
-  "Netherby Way",
-  "Penhallow Lane",
-  "Pomfret Way",
-  "Quarrendon Boulevard",
+  "Norclifton Lane",
+  "Northingford Road",
+  "Plumsmead Way",
   "Quenby Road",
-  "Rushmere Lane",
   "Sallowfield Lane",
-  "Tarleton Way",
+  "Spridio Avenue",
+  "Staitead Street",
   "Vandermill Boulevard",
   "Vexley Way",
   "Wickfen Road",
-  "Wrenmoor Lane",
-  "Yarrow Street"
+  "Wrenmoor Lane"
  ]
 }

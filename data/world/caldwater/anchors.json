@@ -4,8 +4,8 @@
    "kind": "same_brand",
    "names": [
     "Ironvale Fitness (Merrowvale Branch)",
-    "Ironvale Fitness (Briar Branch)",
-    "Ironvale Fitness (Ulverton Branch)"
+    "Ironvale Fitness (Lenbridge Branch)",
+    "Ironvale Fitness (Crossapp Branch)"
    ],
    "poi_ids": [
     "poi_caldwater_00001",
@@ -16,9 +16,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Apexform Gym (Hartwell Branch)",
+    "Apexform Gym (Litter Branch)",
     "Apexform Gym (Kembleton Branch)",
-    "Apexform Gym (Briar Branch)"
+    "Apexform Gym (Lenbridge Branch)"
    ],
    "poi_ids": [
     "poi_caldwater_00004",
@@ -29,8 +29,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Embercup Cafe (Snelgrove Branch)",
-    "Embercup Cafe (Marlow Branch)",
+    "Embercup Cafe (Tarpendraw Branch)",
+    "Embercup Cafe (Spridio Branch)",
     "Embercup Cafe (Wrenmoor Branch)"
    ],
    "poi_ids": [
@@ -42,8 +42,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Corvella Coffee (Briar Branch)",
-    "Corvella Coffee (Farthing Branch)",
+    "Corvella Coffee (Lenbridge Branch)",
+    "Corvella Coffee (Fladery Branch)",
     "Corvella Coffee (Dovemead Branch)"
    ],
    "poi_ids": [
@@ -57,7 +57,7 @@
    "names": [
     "Mistgrove Coffee (Harbledon Branch)",
     "Mistgrove Coffee (Iselbrook Branch)",
-    "Mistgrove Coffee (Snelgrove Branch)"
+    "Mistgrove Coffee (Tarpendraw Branch)"
    ],
    "poi_ids": [
     "poi_caldwater_00013",
@@ -69,8 +69,8 @@
    "kind": "same_brand",
    "names": [
     "Freshden Market (Iselbrook Branch)",
-    "Freshden Market (Ashby Branch)",
-    "Freshden Market (Norwell Branch)"
+    "Freshden Market (Healassage Branch)",
+    "Freshden Market (Nethornton Branch)"
    ],
    "poi_ids": [
     "poi_caldwater_00016",
@@ -81,8 +81,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Granary Foods (Farthing Branch)",
-    "Granary Foods (Marlow Branch)",
+    "Granary Foods (Fladery Branch)",
+    "Granary Foods (Spridio Branch)",
     "Granary Foods (Merrowvale Branch)"
    ],
    "poi_ids": [
@@ -95,8 +95,8 @@
    "kind": "same_brand",
    "names": [
     "Brightway Market (Wrenmoor Branch)",
-    "Brightway Market (Holloway Branch)",
-    "Brightway Market (Pomfret Branch)"
+    "Brightway Market (Ayshaw Branch)",
+    "Brightway Market (Bardlowdale Branch)"
    ],
    "poi_ids": [
     "poi_caldwater_00022",
@@ -107,9 +107,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Welbridge Pharmacy (Ipsden Branch)",
-    "Welbridge Pharmacy (Dunmore Branch)",
-    "Welbridge Pharmacy (Pomfret Branch)"
+    "Welbridge Pharmacy (Crandale Branch)",
+    "Welbridge Pharmacy (Northingford Branch)",
+    "Welbridge Pharmacy (Bardlowdale Branch)"
    ],
    "poi_ids": [
     "poi_caldwater_00025",
@@ -120,9 +120,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Anvale Pharmacy (Cranleigh Branch)",
-    "Anvale Pharmacy (Marlow Branch)",
-    "Anvale Pharmacy (Briar Branch)"
+    "Anvale Pharmacy (Gambhill Branch)",
+    "Anvale Pharmacy (Spridio Branch)",
+    "Anvale Pharmacy (Lenbridge Branch)"
    ],
    "poi_ids": [
     "poi_caldwater_00028",
@@ -133,8 +133,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Wharfside Noodle Bar (Ipsden Branch)",
-    "Wharfside Noodle Bar (Farthing Branch)",
+    "Wharfside Noodle Bar (Crandale Branch)",
+    "Wharfside Noodle Bar (Fladery Branch)",
     "Wharfside Noodle Bar (Iselbrook Branch)"
    ],
    "poi_ids": [
@@ -146,9 +146,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Emberlane Grill (Norwell Branch)",
+    "Emberlane Grill (Nethornton Branch)",
     "Emberlane Grill (Aldous Branch)",
-    "Emberlane Grill (Marlow Branch)"
+    "Emberlane Grill (Spridio Branch)"
    ],
    "poi_ids": [
     "poi_caldwater_00034",
@@ -225,28 +225,28 @@
  ],
  "road_names": [
   "Aldous Way",
-  "Ashby Road",
-  "Briar Street",
-  "Calder Avenue",
-  "Cranleigh Lane",
+  "Ayshaw Street",
+  "Bardlowdale Road",
+  "Crandale Way",
+  "Crossapp Road",
   "Dovemead Street",
-  "Dunmore Road",
-  "Farthing Road",
+  "Fladery Road",
+  "Gambhill Lane",
   "Harbledon Street",
-  "Hartwell Avenue",
-  "Holloway Street",
-  "Ipsden Way",
+  "Healassage Road",
   "Iselbrook Road",
-  "Kelvedon Lane",
   "Kembleton Street",
-  "Marlow Avenue",
+  "Langerton Avenue",
+  "Latchfield Lane",
+  "Lenbridge Street",
+  "Litter Avenue",
   "Merrowvale Way",
   "Mosswell Way",
-  "Norwell Avenue",
-  "Pendle Road",
-  "Pomfret Road",
-  "Snelgrove Boulevard",
-  "Ulverton Road",
+  "Nethornton Avenue",
+  "Northingford Road",
+  "Parangerle Road",
+  "Spridio Avenue",
+  "Tarpendraw Boulevard",
   "Wrenmoor Avenue"
  ]
 }

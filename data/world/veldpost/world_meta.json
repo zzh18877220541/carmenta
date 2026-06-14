@@ -11,14 +11,14 @@
  ],
  "city_name": "Veldpost",
  "city_slug": "veldpost",
- "content_hash": "fe9c1b602d0aac77cae3446a508b1a6846b4119c5cf283263118daf3a0a0f374",
+ "content_hash": "4f898d226d92862c01b188ddf8a996f5e61bf20a77dd2126046c7fa06cf1e160",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
   "pois": 548
  },
- "generator_version": "2.0.0",
+ "generator_version": "2.1.0",
  "schema_version": "1",
  "semantic_seed": 43,
  "world_seed": 42

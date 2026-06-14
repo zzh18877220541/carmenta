@@ -4,8 +4,8 @@
    "kind": "same_brand",
    "names": [
     "Ironvale Fitness (Bexworth Branch)",
-    "Ironvale Fitness (Hartwell Branch)",
-    "Ironvale Fitness (Penhallow Branch)"
+    "Ironvale Fitness (Litter Branch)",
+    "Ironvale Fitness (Hopsgah Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00001",
@@ -18,7 +18,7 @@
    "names": [
     "Kinetix Gym (Aldous Branch)",
     "Kinetix Gym (Bexworth Branch)",
-    "Kinetix Gym (Garrowby Branch)"
+    "Kinetix Gym (Meudorbican Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00004",
@@ -29,7 +29,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Mistgrove Coffee (Quarrendon Branch)",
+    "Mistgrove Coffee (Henmorn Branch)",
     "Mistgrove Coffee (Jessamy Branch)",
     "Mistgrove Coffee (Tewksby Branch)"
    ],
@@ -42,7 +42,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Corvella Coffee (Tinmouth Branch)",
+    "Corvella Coffee (Maudwortones Branch)",
     "Corvella Coffee (Harbledon Branch)",
     "Corvella Coffee (Coldharrow Branch)"
    ],
@@ -56,8 +56,8 @@
    "kind": "same_brand",
    "names": [
     "Embercup Cafe (Harbledon Branch)",
-    "Embercup Cafe (Hartwell Branch)",
-    "Embercup Cafe (Snelgrove Branch)"
+    "Embercup Cafe (Litter Branch)",
+    "Embercup Cafe (Tarpendraw Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00013",
@@ -69,8 +69,8 @@
    "kind": "same_brand",
    "names": [
     "Freshden Market (Kembleton Branch)",
-    "Freshden Market (Ashby Branch)",
-    "Freshden Market (Inglewood Branch)"
+    "Freshden Market (Healassage Branch)",
+    "Freshden Market (Broughthorpe Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00016",
@@ -82,8 +82,8 @@
    "kind": "same_brand",
    "names": [
     "Vellmart (Aldous Branch)",
-    "Vellmart (Yarrow Branch)",
-    "Vellmart (Snelgrove Branch)"
+    "Vellmart (Staitead Branch)",
+    "Vellmart (Tarpendraw Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00019",
@@ -94,9 +94,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Nearlea Grocers (Upwell Branch)",
-    "Nearlea Grocers (Snelgrove Branch)",
-    "Nearlea Grocers (Pomfret Branch)"
+    "Nearlea Grocers (Newlandylah Branch)",
+    "Nearlea Grocers (Tarpendraw Branch)",
+    "Nearlea Grocers (Bardlowdale Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00022",
@@ -108,8 +108,8 @@
    "kind": "same_brand",
    "names": [
     "Cardinal Apothecary (Ottersley Branch)",
-    "Cardinal Apothecary (Hartwell Branch)",
-    "Cardinal Apothecary (Quarrendon Branch)"
+    "Cardinal Apothecary (Litter Branch)",
+    "Cardinal Apothecary (Henmorn Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00025",
@@ -120,9 +120,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Herbalux Pharmacy (Upwell Branch)",
-    "Herbalux Pharmacy (Cranleigh Branch)",
-    "Herbalux Pharmacy (Snelgrove Branch)"
+    "Herbalux Pharmacy (Newlandylah Branch)",
+    "Herbalux Pharmacy (Gambhill Branch)",
+    "Herbalux Pharmacy (Tarpendraw Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00028",
@@ -134,8 +134,8 @@
    "kind": "same_brand",
    "names": [
     "Emberlane Grill (Harbledon Branch)",
-    "Emberlane Grill (Hartwell Branch)",
-    "Emberlane Grill (Pomfret Branch)"
+    "Emberlane Grill (Litter Branch)",
+    "Emberlane Grill (Bardlowdale Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00031",
@@ -146,9 +146,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Wharfside Noodle Bar (Snelgrove Branch)",
-    "Wharfside Noodle Bar (Garrowby Branch)",
-    "Wharfside Noodle Bar (Radcliffe Branch)"
+    "Wharfside Noodle Bar (Tarpendraw Branch)",
+    "Wharfside Noodle Bar (Meudorbican Branch)",
+    "Wharfside Noodle Bar (Vobstead Branch)"
    ],
    "poi_ids": [
     "poi_hollantry_00034",
@@ -225,28 +225,28 @@
  ],
  "road_names": [
   "Aldous Boulevard",
-  "Ashby Road",
+  "Bardlowdale Boulevard",
   "Bexworth Boulevard",
+  "Broughthorpe Street",
   "Coldharrow Street",
-  "Cranleigh Boulevard",
   "Faircross Street",
-  "Garrowby Boulevard",
+  "Gambhill Boulevard",
   "Harbledon Lane",
-  "Hartwell Street",
-  "Inglewood Street",
+  "Healassage Road",
+  "Henmorn Lane",
+  "Hopsgah Road",
   "Jessamy Road",
-  "Kelvedon Way",
   "Kembleton Street",
+  "Latchfield Way",
+  "Litter Street",
+  "Maudwortones Road",
+  "Meudorbican Boulevard",
+  "Newlandylah Road",
   "Ottersley Lane",
-  "Penhallow Road",
-  "Pomfret Boulevard",
-  "Quarrendon Lane",
-  "Radcliffe Boulevard",
-  "Snelgrove Boulevard",
+  "Staitead Lane",
+  "Tarpendraw Boulevard",
   "Tewksby Boulevard",
-  "Tinmouth Road",
-  "Upwell Road",
-  "Wrenmoor Lane",
-  "Yarrow Lane"
+  "Vobstead Boulevard",
+  "Wrenmoor Lane"
  ]
 }

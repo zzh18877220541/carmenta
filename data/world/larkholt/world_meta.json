@@ -11,14 +11,14 @@
  ],
  "city_name": "Larkholt",
  "city_slug": "larkholt",
- "content_hash": "e44ed0cfa202d6c1b56a7f33e76db6366a9064bc7200b968e124088785af6687",
+ "content_hash": "bacd4399cc94e1dcbd64dd3de4758e2725e9df84d7f40aa99f150f1d00b7e4da",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
-  "pois": 222
+  "pois": 548
  },
- "generator_version": "2.0.0",
+ "generator_version": "2.1.0",
  "schema_version": "1",
  "semantic_seed": 43,
  "world_seed": 42

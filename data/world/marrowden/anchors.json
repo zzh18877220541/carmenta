@@ -3,9 +3,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pulsefit Gym (Glaston Branch)",
-    "Pulsefit Gym (Lowdham Branch)",
-    "Pulsefit Gym (Calder Branch)"
+    "Pulsefit Gym (Grington Branch)",
+    "Pulsefit Gym (Corrafton Branch)",
+    "Pulsefit Gym (Langerton Branch)"
    ],
    "poi_ids": [
     "poi_marrowden_00001",
@@ -16,8 +16,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Ironvale Fitness (Upwell Branch)",
-    "Ironvale Fitness (Calder Branch)",
+    "Ironvale Fitness (Newlandylah Branch)",
+    "Ironvale Fitness (Langerton Branch)",
     "Ironvale Fitness (Jessamy Branch)"
    ],
    "poi_ids": [
@@ -29,9 +29,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Embercup Cafe (Rookhurst Branch)",
-    "Embercup Cafe (Nethercott Branch)",
-    "Embercup Cafe (Upwell Branch)"
+    "Embercup Cafe (Harnwyn Branch)",
+    "Embercup Cafe (Harwoode Branch)",
+    "Embercup Cafe (Newlandylah Branch)"
    ],
    "poi_ids": [
     "poi_marrowden_00007",
@@ -55,8 +55,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Bramblebrew Coffee (Lowdham Branch)",
-    "Bramblebrew Coffee (Rookhurst Branch)",
+    "Bramblebrew Coffee (Corrafton Branch)",
+    "Bramblebrew Coffee (Harnwyn Branch)",
     "Bramblebrew Coffee (Faircross Branch)"
    ],
    "poi_ids": [
@@ -69,8 +69,8 @@
    "kind": "same_brand",
    "names": [
     "Brightway Market (Dovemead Branch)",
-    "Brightway Market (Kelvedon Branch)",
-    "Brightway Market (Nethercott Branch)"
+    "Brightway Market (Latchfield Branch)",
+    "Brightway Market (Harwoode Branch)"
    ],
    "poi_ids": [
     "poi_marrowden_00016",
@@ -81,9 +81,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Granary Foods (Nethercott Branch)",
+    "Granary Foods (Harwoode Branch)",
     "Granary Foods (Wrenmoor Branch)",
-    "Granary Foods (Lowdham Branch)"
+    "Granary Foods (Corrafton Branch)"
    ],
    "poi_ids": [
     "poi_marrowden_00019",
@@ -96,7 +96,7 @@
    "names": [
     "Freshden Market (Dovemead Branch)",
     "Freshden Market (Eldenhall Branch)",
-    "Freshden Market (Inglewood Branch)"
+    "Freshden Market (Broughthorpe Branch)"
    ],
    "poi_ids": [
     "poi_marrowden_00022",
@@ -107,9 +107,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Anvale Pharmacy (Rookhurst Branch)",
-    "Anvale Pharmacy (Calder Branch)",
-    "Anvale Pharmacy (Kelvedon Branch)"
+    "Anvale Pharmacy (Harnwyn Branch)",
+    "Anvale Pharmacy (Langerton Branch)",
+    "Anvale Pharmacy (Latchfield Branch)"
    ],
    "poi_ids": [
     "poi_marrowden_00025",
@@ -121,7 +121,7 @@
    "kind": "same_brand",
    "names": [
     "Cardinal Apothecary (Wrenmoor Branch)",
-    "Cardinal Apothecary (Yarrow Branch)",
+    "Cardinal Apothecary (Staitead Branch)",
     "Cardinal Apothecary (Faircross Branch)"
    ],
    "poi_ids": [
@@ -146,9 +146,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Wharfside Noodle Bar (Upwell Branch)",
+    "Wharfside Noodle Bar (Newlandylah Branch)",
     "Wharfside Noodle Bar (Aldous Branch)",
-    "Wharfside Noodle Bar (Lowdham Branch)"
+    "Wharfside Noodle Bar (Corrafton Branch)"
    ],
    "poi_ids": [
     "poi_marrowden_00034",
@@ -225,28 +225,28 @@
  ],
  "road_names": [
   "Aldous Lane",
-  "Briar Street",
-  "Calder Road",
+  "Bardlowdale Street",
+  "Broughthorpe Road",
+  "Corrafton Avenue",
   "Dovemead Street",
-  "Dunmore Way",
   "Eldenhall Way",
   "Faircross Avenue",
-  "Farthing Avenue",
-  "Glaston Road",
-  "Inglewood Road",
+  "Fladery Avenue",
+  "Grington Road",
+  "Harmylodwell Way",
+  "Harnwyn Avenue",
+  "Harwoode Way",
   "Jessamy Road",
-  "Kelvedon Avenue",
   "Kembleton Boulevard",
-  "Langton Way",
-  "Lowdham Avenue",
+  "Langerton Road",
+  "Latchfield Avenue",
+  "Lenbridge Street",
+  "Maudwortones Boulevard",
   "Mosswell Road",
-  "Nethercott Way",
-  "Pomfret Street",
-  "Rookhurst Avenue",
+  "Newlandylah Street",
+  "Northingford Way",
   "Sallowfield Road",
-  "Tinmouth Boulevard",
-  "Upwell Street",
-  "Wrenmoor Street",
-  "Yarrow Street"
+  "Staitead Street",
+  "Wrenmoor Street"
  ]
 }

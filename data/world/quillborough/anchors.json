@@ -4,7 +4,7 @@
    "kind": "same_brand",
    "names": [
     "Vimora Fitness (Coldharrow Branch)",
-    "Vimora Fitness (Ashby Branch)",
+    "Vimora Fitness (Healassage Branch)",
     "Vimora Fitness (Eldenhall Branch)"
    ],
    "poi_ids": [
@@ -16,9 +16,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Ironvale Fitness (Penhallow Branch)",
+    "Ironvale Fitness (Hopsgah Branch)",
     "Ironvale Fitness (Velmore Branch)",
-    "Ironvale Fitness (Calder Branch)"
+    "Ironvale Fitness (Langerton Branch)"
    ],
    "poi_ids": [
     "poi_quillborough_00004",
@@ -31,7 +31,7 @@
    "names": [
     "Pennylane Cafe (Kembleton Branch)",
     "Pennylane Cafe (Iselbrook Branch)",
-    "Pennylane Cafe (Rookhurst Branch)"
+    "Pennylane Cafe (Harnwyn Branch)"
    ],
    "poi_ids": [
     "poi_quillborough_00007",
@@ -42,9 +42,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Embercup Cafe (Ashby Branch)",
+    "Embercup Cafe (Healassage Branch)",
     "Embercup Cafe (Vexley Branch)",
-    "Embercup Cafe (Jarvon Branch)"
+    "Embercup Cafe (Warbont Branch)"
    ],
    "poi_ids": [
     "poi_quillborough_00010",
@@ -55,9 +55,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Bramblebrew Coffee (Radcliffe Branch)",
+    "Bramblebrew Coffee (Vobstead Branch)",
     "Bramblebrew Coffee (Kembleton Branch)",
-    "Bramblebrew Coffee (Netherby Branch)"
+    "Bramblebrew Coffee (Plumsmead Branch)"
    ],
    "poi_ids": [
     "poi_quillborough_00013",
@@ -68,9 +68,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Granary Foods (Ashby Branch)",
+    "Granary Foods (Healassage Branch)",
     "Granary Foods (Vexley Branch)",
-    "Granary Foods (Garrowby Branch)"
+    "Granary Foods (Meudorbican Branch)"
    ],
    "poi_ids": [
     "poi_quillborough_00016",
@@ -82,8 +82,8 @@
    "kind": "same_brand",
    "names": [
     "Freshden Market (Vandermill Branch)",
-    "Freshden Market (Calder Branch)",
-    "Freshden Market (Kelvedon Branch)"
+    "Freshden Market (Langerton Branch)",
+    "Freshden Market (Latchfield Branch)"
    ],
    "poi_ids": [
     "poi_quillborough_00019",
@@ -94,7 +94,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Brightway Market (Jarvon Branch)",
+    "Brightway Market (Warbont Branch)",
     "Brightway Market (Adderstone Branch)",
     "Brightway Market (Vandermill Branch)"
    ],
@@ -107,7 +107,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Cardinal Apothecary (Tinmouth Branch)",
+    "Cardinal Apothecary (Maudwortones Branch)",
     "Cardinal Apothecary (Kembleton Branch)",
     "Cardinal Apothecary (Adderstone Branch)"
    ],
@@ -122,7 +122,7 @@
    "names": [
     "Anvale Pharmacy (Coldharrow Branch)",
     "Anvale Pharmacy (Eldenhall Branch)",
-    "Anvale Pharmacy (Penhallow Branch)"
+    "Anvale Pharmacy (Hopsgah Branch)"
    ],
    "poi_ids": [
     "poi_quillborough_00028",
@@ -133,9 +133,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Wharfside Noodle Bar (Rookhurst Branch)",
-    "Wharfside Noodle Bar (Tinmouth Branch)",
-    "Wharfside Noodle Bar (Jarvon Branch)"
+    "Wharfside Noodle Bar (Harnwyn Branch)",
+    "Wharfside Noodle Bar (Maudwortones Branch)",
+    "Wharfside Noodle Bar (Warbont Branch)"
    ],
    "poi_ids": [
     "poi_quillborough_00031",
@@ -146,9 +146,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Emberlane Grill (Tinmouth Branch)",
-    "Emberlane Grill (Jarvon Branch)",
-    "Emberlane Grill (Ashby Branch)"
+    "Emberlane Grill (Maudwortones Branch)",
+    "Emberlane Grill (Warbont Branch)",
+    "Emberlane Grill (Healassage Branch)"
    ],
    "poi_ids": [
     "poi_quillborough_00034",
@@ -225,28 +225,28 @@
  ],
  "road_names": [
   "Adderstone Road",
-  "Ashby Road",
-  "Calder Road",
+  "Broughthorpe Road",
+  "Carrach Way",
   "Coldharrow Way",
+  "Crandale Street",
   "Eldenhall Way",
-  "Garrowby Way",
-  "Inglewood Road",
-  "Ipsden Street",
+  "Harnwyn Way",
+  "Healassage Road",
+  "Hopsgah Avenue",
   "Iselbrook Lane",
-  "Jarvon Avenue",
-  "Kelvedon Street",
   "Kembleton Avenue",
-  "Netherby Lane",
+  "Langerton Road",
+  "Latchfield Street",
+  "Maudwortones Street",
+  "Meudorbican Way",
+  "Norclifton Street",
   "Othbury Avenue",
   "Ottersley Street",
-  "Penhallow Avenue",
-  "Radcliffe Street",
-  "Rookhurst Way",
-  "Rushmere Street",
-  "Tinmouth Street",
+  "Plumsmead Lane",
   "Vandermill Boulevard",
   "Velmore Lane",
   "Vexley Way",
-  "Westbourne Way"
+  "Vobstead Street",
+  "Warbont Avenue"
  ]
 }

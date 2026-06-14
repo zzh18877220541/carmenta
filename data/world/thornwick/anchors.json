@@ -3,9 +3,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Kinetix Gym (Tarleton Branch)",
-    "Kinetix Gym (Dunmore Branch)",
-    "Kinetix Gym (Pendle Branch)"
+    "Kinetix Gym (Linllyn Branch)",
+    "Kinetix Gym (Northingford Branch)",
+    "Kinetix Gym (Parangerle Branch)"
    ],
    "poi_ids": [
     "poi_thornwick_00001",
@@ -17,7 +17,7 @@
    "kind": "same_brand",
    "names": [
     "Pulsefit Gym (Velmore Branch)",
-    "Pulsefit Gym (Branscombe Branch)",
+    "Pulsefit Gym (Tucktop Branch)",
     "Pulsefit Gym (Merrowvale Branch)"
    ],
    "poi_ids": [
@@ -43,7 +43,7 @@
    "kind": "same_brand",
    "names": [
     "Mistgrove Coffee (Adderstone Branch)",
-    "Mistgrove Coffee (Pendle Branch)",
+    "Mistgrove Coffee (Parangerle Branch)",
     "Mistgrove Coffee (Faircross Branch)"
    ],
    "poi_ids": [
@@ -55,9 +55,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pennylane Cafe (Ellesmere Branch)",
-    "Pennylane Cafe (Denmead Branch)",
-    "Pennylane Cafe (Lowdham Branch)"
+    "Pennylane Cafe (Antone Branch)",
+    "Pennylane Cafe (Hopkings Branch)",
+    "Pennylane Cafe (Corrafton Branch)"
    ],
    "poi_ids": [
     "poi_thornwick_00013",
@@ -68,9 +68,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Freshden Market (Denmead Branch)",
-    "Freshden Market (Ellesmere Branch)",
-    "Freshden Market (Garrowby Branch)"
+    "Freshden Market (Hopkings Branch)",
+    "Freshden Market (Antone Branch)",
+    "Freshden Market (Meudorbican Branch)"
    ],
    "poi_ids": [
     "poi_thornwick_00016",
@@ -81,9 +81,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Granary Foods (Jarvon Branch)",
+    "Granary Foods (Warbont Branch)",
     "Granary Foods (Tewksby Branch)",
-    "Granary Foods (Tarleton Branch)"
+    "Granary Foods (Linllyn Branch)"
    ],
    "poi_ids": [
     "poi_thornwick_00019",
@@ -94,8 +94,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Nearlea Grocers (Pendle Branch)",
-    "Nearlea Grocers (Branscombe Branch)",
+    "Nearlea Grocers (Parangerle Branch)",
+    "Nearlea Grocers (Tucktop Branch)",
     "Nearlea Grocers (Vandermill Branch)"
    ],
    "poi_ids": [
@@ -108,8 +108,8 @@
    "kind": "same_brand",
    "names": [
     "Welbridge Pharmacy (Velmore Branch)",
-    "Welbridge Pharmacy (Branscombe Branch)",
-    "Welbridge Pharmacy (Pomfret Branch)"
+    "Welbridge Pharmacy (Tucktop Branch)",
+    "Welbridge Pharmacy (Bardlowdale Branch)"
    ],
    "poi_ids": [
     "poi_thornwick_00025",
@@ -120,8 +120,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Anvale Pharmacy (Quarrendon Branch)",
-    "Anvale Pharmacy (Branscombe Branch)",
+    "Anvale Pharmacy (Henmorn Branch)",
+    "Anvale Pharmacy (Tucktop Branch)",
     "Anvale Pharmacy (Iselbrook Branch)"
    ],
    "poi_ids": [
@@ -134,7 +134,7 @@
    "kind": "same_brand",
    "names": [
     "Emberlane Grill (Wickfen Branch)",
-    "Emberlane Grill (Pomfret Branch)",
+    "Emberlane Grill (Bardlowdale Branch)",
     "Emberlane Grill (Kembleton Branch)"
    ],
    "poi_ids": [
@@ -147,7 +147,7 @@
    "kind": "same_brand",
    "names": [
     "Wharfside Noodle Bar (Iselbrook Branch)",
-    "Wharfside Noodle Bar (Ellesmere Branch)",
+    "Wharfside Noodle Bar (Antone Branch)",
     "Wharfside Noodle Bar (Vandermill Branch)"
    ],
    "poi_ids": [
@@ -225,28 +225,28 @@
  ],
  "road_names": [
   "Adderstone Lane",
+  "Antone Way",
+  "Bardlowdale Way",
   "Bexworth Lane",
-  "Branscombe Avenue",
+  "Broughthorpe Lane",
   "Coldharrow Street",
-  "Denmead Street",
-  "Dunmore Street",
-  "Ellesmere Way",
+  "Corrafton Way",
   "Faircross Avenue",
-  "Farthing Lane",
-  "Garrowby Street",
-  "Inglewood Lane",
+  "Fladery Lane",
+  "Henmorn Road",
+  "Hopkings Street",
   "Iselbrook Lane",
-  "Jarvon Road",
   "Kembleton Road",
-  "Lowdham Way",
+  "Linllyn Street",
   "Merrowvale Lane",
-  "Pendle Lane",
-  "Pomfret Way",
-  "Quarrendon Road",
-  "Tarleton Street",
+  "Meudorbican Street",
+  "Northingford Street",
+  "Parangerle Lane",
   "Tewksby Way",
+  "Tucktop Avenue",
   "Vandermill Lane",
   "Velmore Avenue",
+  "Warbont Road",
   "Wickfen Avenue"
  ]
 }

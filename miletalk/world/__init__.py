@@ -17,6 +17,14 @@ from miletalk.world.schema import (
     resolve_city,
 )
 from miletalk.world.generator import generate_world, world_dir_for
+from miletalk.world.name_validator import (
+    BLOCKING_LEVELS,
+    build_collision_report,
+    collect_world_names,
+    scan_gazetteers,
+    validate_candidates,
+)
+from miletalk.world.lexicon_builder import LexiconBuilder, StemGenerator
 
 __all__ = [
     "CITY_REGISTRY",
@@ -31,4 +39,12 @@ __all__ = [
     "generate_world",
     "resolve_city",
     "world_dir_for",
+    # name validation & lexicon building
+    "BLOCKING_LEVELS",
+    "build_collision_report",
+    "collect_world_names",
+    "scan_gazetteers",
+    "validate_candidates",
+    "LexiconBuilder",
+    "StemGenerator",
 ]

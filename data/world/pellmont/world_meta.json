@@ -11,14 +11,14 @@
  ],
  "city_name": "Pellmont",
  "city_slug": "pellmont",
- "content_hash": "3f66de9520aea2bc2ff6ff9a52c22a656a32c62c09f2bba19ba1246d6ca3e9e3",
+ "content_hash": "42a107e28e6b6211c2fffda7a7ea2e259596793b61fc0d0d08a2fbff71ac428d",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
   "pois": 548
  },
- "generator_version": "2.0.0",
+ "generator_version": "2.1.0",
  "schema_version": "1",
  "semantic_seed": 43,
  "world_seed": 42

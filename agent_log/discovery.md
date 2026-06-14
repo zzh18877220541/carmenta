@@ -23,6 +23,12 @@
 
 ## 2026-06
 
+### 2026-06-12 20:00 GeoNames/GNIS 虚构名碰撞审计
+- 正文：`agent_log/discovery/2026-06-12-2000-geonames-gnis-collision-audit.md`
+- 任务：对 14 虚构城市及全词库做 GeoNames 全球 + USGS GNIS 精确碰撞校验，支撑 ICLR 论文 "verified zero-overlap" 声明
+- 目的：验证当前虚构命名是否与真实地名词典存在精确重名，给出替换计划
+- 成果：**169 个 blocking 碰撞，"zero-overlap" 声明当前不成立**。城市级：Wrenfield=真实宾州居民地（★★★，profiles.yaml 用 8 次），Bramleigh/Thornwick 弱（农庄/农场级），Sedgemoor 精确无命中但历史知名需替换；词库：37 district_stem + 42 road_stem + 11 brand 需替换；POI 碰撞 73 条属通用英文组合，论文可限定声明范围至城市/区/路层；外科替换方案：display-name-keeping-slug 零副作用 + 词库原位替换 + profiles sed-patch + GENERATOR_VERSION bump；替换验证工具 `scripts/check_name_collisions.py` 已落盘
+
 ### 2026-06-12 11:00 语言策略决断（英文单语）与虚构英文城市先例调研
 - 正文：`agent_log/discovery/2026-06-12-1100-english-monolingual-fictional-city-precedents.md`
 - 任务：用户问双语在顶会是否必要、城市该不该选美国/欧洲真实城市、英文纯虚拟城市生成有无已有工作

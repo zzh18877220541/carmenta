@@ -3,9 +3,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Ironvale Fitness (Fennimore Branch)",
+    "Ironvale Fitness (Penpatrich Branch)",
     "Ironvale Fitness (Mosswell Branch)",
-    "Ironvale Fitness (Pomfret Branch)"
+    "Ironvale Fitness (Bardlowdale Branch)"
    ],
    "poi_ids": [
     "poi_sedgemoor_00001",
@@ -18,7 +18,7 @@
    "names": [
     "Kinetix Gym (Harbledon Branch)",
     "Kinetix Gym (Lanthorne Branch)",
-    "Kinetix Gym (Hartwell Branch)"
+    "Kinetix Gym (Litter Branch)"
    ],
    "poi_ids": [
     "poi_sedgemoor_00004",
@@ -29,8 +29,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Bramblebrew Coffee (Yarrow Branch)",
-    "Bramblebrew Coffee (Tinmouth Branch)",
+    "Bramblebrew Coffee (Staitead Branch)",
+    "Bramblebrew Coffee (Maudwortones Branch)",
     "Bramblebrew Coffee (Bexworth Branch)"
    ],
    "poi_ids": [
@@ -42,9 +42,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Embercup Cafe (Penhallow Branch)",
-    "Embercup Cafe (Yarrow Branch)",
-    "Embercup Cafe (Fennimore Branch)"
+    "Embercup Cafe (Hopsgah Branch)",
+    "Embercup Cafe (Staitead Branch)",
+    "Embercup Cafe (Penpatrich Branch)"
    ],
    "poi_ids": [
     "poi_sedgemoor_00010",
@@ -56,7 +56,7 @@
    "kind": "same_brand",
    "names": [
     "Mistgrove Coffee (Iselbrook Branch)",
-    "Mistgrove Coffee (Penhallow Branch)",
+    "Mistgrove Coffee (Hopsgah Branch)",
     "Mistgrove Coffee (Aldous Branch)"
    ],
    "poi_ids": [
@@ -68,9 +68,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Brightway Market (Cranleigh Branch)",
+    "Brightway Market (Gambhill Branch)",
     "Brightway Market (Aldous Branch)",
-    "Brightway Market (Netherby Branch)"
+    "Brightway Market (Plumsmead Branch)"
    ],
    "poi_ids": [
     "poi_sedgemoor_00016",
@@ -81,9 +81,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Granary Foods (Yarrow Branch)",
-    "Granary Foods (Netherby Branch)",
-    "Granary Foods (Fennimore Branch)"
+    "Granary Foods (Staitead Branch)",
+    "Granary Foods (Plumsmead Branch)",
+    "Granary Foods (Penpatrich Branch)"
    ],
    "poi_ids": [
     "poi_sedgemoor_00019",
@@ -94,9 +94,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Vellmart (Norwell Branch)",
-    "Vellmart (Tinmouth Branch)",
-    "Vellmart (Fennimore Branch)"
+    "Vellmart (Nethornton Branch)",
+    "Vellmart (Maudwortones Branch)",
+    "Vellmart (Penpatrich Branch)"
    ],
    "poi_ids": [
     "poi_sedgemoor_00022",
@@ -107,8 +107,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Cardinal Apothecary (Pomfret Branch)",
-    "Cardinal Apothecary (Grindle Branch)",
+    "Cardinal Apothecary (Bardlowdale Branch)",
+    "Cardinal Apothecary (Heatornie Branch)",
     "Cardinal Apothecary (Bexworth Branch)"
    ],
    "poi_ids": [
@@ -121,8 +121,8 @@
    "kind": "same_brand",
    "names": [
     "Welbridge Pharmacy (Adderstone Branch)",
-    "Welbridge Pharmacy (Westbourne Branch)",
-    "Welbridge Pharmacy (Penhallow Branch)"
+    "Welbridge Pharmacy (Carrach Branch)",
+    "Welbridge Pharmacy (Hopsgah Branch)"
    ],
    "poi_ids": [
     "poi_sedgemoor_00028",
@@ -133,8 +133,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Emberlane Grill (Fennimore Branch)",
-    "Emberlane Grill (Hartwell Branch)",
+    "Emberlane Grill (Penpatrich Branch)",
+    "Emberlane Grill (Litter Branch)",
     "Emberlane Grill (Aldous Branch)"
    ],
    "poi_ids": [
@@ -226,27 +226,27 @@
  "road_names": [
   "Adderstone Way",
   "Aldous Road",
+  "Bardlowdale Street",
   "Bexworth Street",
-  "Briar Street",
-  "Calder Avenue",
-  "Cranleigh Street",
+  "Carrach Avenue",
   "Edgemond Street",
-  "Farthing Avenue",
-  "Fennimore Road",
-  "Grindle Street",
+  "Fladery Avenue",
+  "Gambhill Street",
   "Harbledon Lane",
-  "Hartwell Avenue",
+  "Heatornie Street",
+  "Hopsgah Lane",
   "Iselbrook Boulevard",
+  "Langerton Avenue",
   "Lanthorne Street",
+  "Lenbridge Street",
+  "Litter Avenue",
+  "Maudwortones Boulevard",
   "Merrowvale Way",
   "Mosswell Way",
-  "Netherby Road",
-  "Norwell Road",
-  "Penhallow Lane",
-  "Pomfret Street",
-  "Tinmouth Boulevard",
-  "Westbourne Avenue",
-  "Wrenmoor Street",
-  "Yarrow Lane"
+  "Nethornton Road",
+  "Penpatrich Road",
+  "Plumsmead Road",
+  "Staitead Lane",
+  "Wrenmoor Street"
  ]
 }

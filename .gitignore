@@ -99,3 +99,6 @@ paper/
 # Loose screenshots / scratch images at repo root
 /*.png
 /截屏*.png
+
+# vscode setting
+.vscode

@@ -3,9 +3,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Vimora Fitness (Radcliffe Branch)",
+    "Vimora Fitness (Vobstead Branch)",
     "Vimora Fitness (Bexworth Branch)",
-    "Vimora Fitness (Pomfret Branch)"
+    "Vimora Fitness (Bardlowdale Branch)"
    ],
    "poi_ids": [
     "poi_bramleigh_00001",
@@ -16,9 +16,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pulsefit Gym (Garrowby Branch)",
-    "Pulsefit Gym (Cranleigh Branch)",
-    "Pulsefit Gym (Ormsby Branch)"
+    "Pulsefit Gym (Meudorbican Branch)",
+    "Pulsefit Gym (Gambhill Branch)",
+    "Pulsefit Gym (Wilstepham Branch)"
    ],
    "poi_ids": [
     "poi_bramleigh_00004",
@@ -29,7 +29,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Corvella Coffee (Garrowby Branch)",
+    "Corvella Coffee (Meudorbican Branch)",
     "Corvella Coffee (Wickfen Branch)",
     "Corvella Coffee (Eldenhall Branch)"
    ],
@@ -43,7 +43,7 @@
    "kind": "same_brand",
    "names": [
     "Bramblebrew Coffee (Adderstone Branch)",
-    "Bramblebrew Coffee (Garrowby Branch)",
+    "Bramblebrew Coffee (Meudorbican Branch)",
     "Bramblebrew Coffee (Lanthorne Branch)"
    ],
    "poi_ids": [
@@ -55,9 +55,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Embercup Cafe (Glaston Branch)",
+    "Embercup Cafe (Grington Branch)",
     "Embercup Cafe (Wickfen Branch)",
-    "Embercup Cafe (Kelvedon Branch)"
+    "Embercup Cafe (Latchfield Branch)"
    ],
    "poi_ids": [
     "poi_bramleigh_00013",
@@ -69,7 +69,7 @@
    "kind": "same_brand",
    "names": [
     "Vellmart (Bexworth Branch)",
-    "Vellmart (Kelvedon Branch)",
+    "Vellmart (Latchfield Branch)",
     "Vellmart (Faircross Branch)"
    ],
    "poi_ids": [
@@ -81,8 +81,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Granary Foods (Lowdham Branch)",
-    "Granary Foods (Ipsden Branch)",
+    "Granary Foods (Corrafton Branch)",
+    "Granary Foods (Crandale Branch)",
     "Granary Foods (Adderstone Branch)"
    ],
    "poi_ids": [
@@ -95,8 +95,8 @@
    "kind": "same_brand",
    "names": [
     "Brightway Market (Mosswell Branch)",
-    "Brightway Market (Norwell Branch)",
-    "Brightway Market (Cranleigh Branch)"
+    "Brightway Market (Nethornton Branch)",
+    "Brightway Market (Gambhill Branch)"
    ],
    "poi_ids": [
     "poi_bramleigh_00022",
@@ -108,7 +108,7 @@
    "kind": "same_brand",
    "names": [
     "Herbalux Pharmacy (Wickfen Branch)",
-    "Herbalux Pharmacy (Rushmere Branch)",
+    "Herbalux Pharmacy (Norclifton Branch)",
     "Herbalux Pharmacy (Faircross Branch)"
    ],
    "poi_ids": [
@@ -120,9 +120,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Welbridge Pharmacy (Ipsden Branch)",
+    "Welbridge Pharmacy (Crandale Branch)",
     "Welbridge Pharmacy (Wickfen Branch)",
-    "Welbridge Pharmacy (Rookhurst Branch)"
+    "Welbridge Pharmacy (Harnwyn Branch)"
    ],
    "poi_ids": [
     "poi_bramleigh_00028",
@@ -134,8 +134,8 @@
    "kind": "same_brand",
    "names": [
     "Wharfside Noodle Bar (Velmore Branch)",
-    "Wharfside Noodle Bar (Norwell Branch)",
-    "Wharfside Noodle Bar (Cranleigh Branch)"
+    "Wharfside Noodle Bar (Nethornton Branch)",
+    "Wharfside Noodle Bar (Gambhill Branch)"
    ],
    "poi_ids": [
     "poi_bramleigh_00031",
@@ -146,7 +146,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Emberlane Grill (Pomfret Branch)",
+    "Emberlane Grill (Bardlowdale Branch)",
     "Emberlane Grill (Wickfen Branch)",
     "Emberlane Grill (Velmore Branch)"
    ],
@@ -225,28 +225,28 @@
  ],
  "road_names": [
   "Adderstone Street",
-  "Ashby Avenue",
+  "Bardlowdale Way",
   "Bexworth Lane",
-  "Cranleigh Avenue",
-  "Dunmore Street",
+  "Broughthorpe Avenue",
+  "Corrafton Lane",
+  "Crandale Road",
   "Eldenhall Lane",
   "Faircross Lane",
-  "Garrowby Boulevard",
-  "Glaston Street",
-  "Inglewood Avenue",
-  "Ipsden Road",
-  "Kelvedon Road",
+  "Gambhill Avenue",
+  "Grington Street",
+  "Harnwyn Road",
+  "Healassage Avenue",
   "Lanthorne Lane",
-  "Lowdham Lane",
+  "Latchfield Road",
+  "Meudorbican Boulevard",
   "Mosswell Way",
-  "Norwell Lane",
-  "Ormsby Way",
-  "Pendle Street",
-  "Pomfret Way",
-  "Radcliffe Lane",
-  "Rookhurst Road",
-  "Rushmere Road",
+  "Nethornton Lane",
+  "Norclifton Road",
+  "Northingford Street",
+  "Parangerle Street",
   "Velmore Way",
-  "Wickfen Road"
+  "Vobstead Lane",
+  "Wickfen Road",
+  "Wilstepham Way"
  ]
 }

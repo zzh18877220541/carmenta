@@ -3,7 +3,7 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pulsefit Gym (Glaston Branch)",
+    "Pulsefit Gym (Grington Branch)",
     "Pulsefit Gym (Adderstone Branch)",
     "Pulsefit Gym (Knowlbury Branch)"
    ],
@@ -18,7 +18,7 @@
    "names": [
     "Kinetix Gym (Wrenmoor Branch)",
     "Kinetix Gym (Sallowfield Branch)",
-    "Kinetix Gym (Grindle Branch)"
+    "Kinetix Gym (Heatornie Branch)"
    ],
    "poi_ids": [
     "poi_pellmont_00004",
@@ -29,9 +29,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Corvella Coffee (Hartwell Branch)",
-    "Corvella Coffee (Kelvedon Branch)",
-    "Corvella Coffee (Tinmouth Branch)"
+    "Corvella Coffee (Litter Branch)",
+    "Corvella Coffee (Latchfield Branch)",
+    "Corvella Coffee (Maudwortones Branch)"
    ],
    "poi_ids": [
     "poi_pellmont_00007",
@@ -42,9 +42,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Bramblebrew Coffee (Grindle Branch)",
-    "Bramblebrew Coffee (Ipsden Branch)",
-    "Bramblebrew Coffee (Tinmouth Branch)"
+    "Bramblebrew Coffee (Heatornie Branch)",
+    "Bramblebrew Coffee (Crandale Branch)",
+    "Bramblebrew Coffee (Maudwortones Branch)"
    ],
    "poi_ids": [
     "poi_pellmont_00010",
@@ -55,8 +55,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pennylane Cafe (Denmead Branch)",
-    "Pennylane Cafe (Yelverton Branch)",
+    "Pennylane Cafe (Hopkings Branch)",
+    "Pennylane Cafe (Baliffe Branch)",
     "Pennylane Cafe (Wrenmoor Branch)"
    ],
    "poi_ids": [
@@ -81,9 +81,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Vellmart (Yelverton Branch)",
+    "Vellmart (Baliffe Branch)",
     "Vellmart (Kembleton Branch)",
-    "Vellmart (Cranleigh Branch)"
+    "Vellmart (Gambhill Branch)"
    ],
    "poi_ids": [
     "poi_pellmont_00019",
@@ -94,9 +94,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Brightway Market (Grindle Branch)",
+    "Brightway Market (Heatornie Branch)",
     "Brightway Market (Kembleton Branch)",
-    "Brightway Market (Yelverton Branch)"
+    "Brightway Market (Baliffe Branch)"
    ],
    "poi_ids": [
     "poi_pellmont_00022",
@@ -108,7 +108,7 @@
    "kind": "same_brand",
    "names": [
     "Welbridge Pharmacy (Knowlbury Branch)",
-    "Welbridge Pharmacy (Westbourne Branch)",
+    "Welbridge Pharmacy (Carrach Branch)",
     "Welbridge Pharmacy (Kembleton Branch)"
    ],
    "poi_ids": [
@@ -120,9 +120,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Herbalux Pharmacy (Garrowby Branch)",
+    "Herbalux Pharmacy (Meudorbican Branch)",
     "Herbalux Pharmacy (Sallowfield Branch)",
-    "Herbalux Pharmacy (Yelverton Branch)"
+    "Herbalux Pharmacy (Baliffe Branch)"
    ],
    "poi_ids": [
     "poi_pellmont_00028",
@@ -134,7 +134,7 @@
    "kind": "same_brand",
    "names": [
     "Emberlane Grill (Kembleton Branch)",
-    "Emberlane Grill (Ipsden Branch)",
+    "Emberlane Grill (Crandale Branch)",
     "Emberlane Grill (Adderstone Branch)"
    ],
    "poi_ids": [
@@ -146,8 +146,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Wharfside Noodle Bar (Yelverton Branch)",
-    "Wharfside Noodle Bar (Grindle Branch)",
+    "Wharfside Noodle Bar (Baliffe Branch)",
+    "Wharfside Noodle Bar (Heatornie Branch)",
     "Wharfside Noodle Bar (Kembleton Branch)"
    ],
    "poi_ids": [
@@ -225,28 +225,28 @@
  ],
  "road_names": [
   "Adderstone Avenue",
-  "Cranleigh Way",
-  "Denmead Lane",
+  "Baliffe Way",
+  "Carrach Road",
+  "Crandale Street",
   "Eldenhall Lane",
   "Faircross Road",
-  "Fennimore Avenue",
-  "Garrowby Way",
-  "Glaston Lane",
-  "Grindle Avenue",
-  "Hartwell Way",
-  "Ipsden Street",
-  "Jarvon Road",
-  "Kelvedon Road",
+  "Gambhill Way",
+  "Grington Lane",
+  "Heatornie Avenue",
+  "Henmorn Street",
+  "Hopkings Lane",
   "Kembleton Street",
   "Knowlbury Road",
-  "Ormsby Road",
-  "Quarrendon Street",
+  "Latchfield Road",
+  "Litter Way",
+  "Maudwortones Street",
+  "Meudorbican Way",
+  "Penpatrich Avenue",
   "Sallowfield Way",
-  "Sefton Road",
-  "Tinmouth Street",
+  "Twmparton Road",
   "Vexley Boulevard",
-  "Westbourne Road",
-  "Wrenmoor Lane",
-  "Yelverton Way"
+  "Warbont Road",
+  "Wilstepham Road",
+  "Wrenmoor Lane"
  ]
 }

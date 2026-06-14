@@ -3,8 +3,8 @@
   {
    "kind": "same_brand",
    "names": [
-    "Apexform Gym (Tarleton Branch)",
-    "Apexform Gym (Ulverton Branch)",
+    "Apexform Gym (Linllyn Branch)",
+    "Apexform Gym (Crossapp Branch)",
     "Apexform Gym (Velmore Branch)"
    ],
    "poi_ids": [
@@ -17,7 +17,7 @@
    "kind": "same_brand",
    "names": [
     "Kinetix Gym (Quillane Branch)",
-    "Kinetix Gym (Jarvon Branch)",
+    "Kinetix Gym (Warbont Branch)",
     "Kinetix Gym (Quenby Branch)"
    ],
    "poi_ids": [
@@ -29,9 +29,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Pennylane Cafe (Langton Branch)",
-    "Pennylane Cafe (Tinmouth Branch)",
-    "Pennylane Cafe (Netherby Branch)"
+    "Pennylane Cafe (Harmylodwell Branch)",
+    "Pennylane Cafe (Maudwortones Branch)",
+    "Pennylane Cafe (Plumsmead Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00007",
@@ -42,9 +42,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Embercup Cafe (Tarleton Branch)",
-    "Embercup Cafe (Quarrendon Branch)",
-    "Embercup Cafe (Netherby Branch)"
+    "Embercup Cafe (Linllyn Branch)",
+    "Embercup Cafe (Henmorn Branch)",
+    "Embercup Cafe (Plumsmead Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00010",
@@ -56,8 +56,8 @@
    "kind": "same_brand",
    "names": [
     "Corvella Coffee (Velmore Branch)",
-    "Corvella Coffee (Netherby Branch)",
-    "Corvella Coffee (Langton Branch)"
+    "Corvella Coffee (Plumsmead Branch)",
+    "Corvella Coffee (Harmylodwell Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00013",
@@ -68,9 +68,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Freshden Market (Lowdham Branch)",
-    "Freshden Market (Tarleton Branch)",
-    "Freshden Market (Denmead Branch)"
+    "Freshden Market (Corrafton Branch)",
+    "Freshden Market (Linllyn Branch)",
+    "Freshden Market (Hopkings Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00016",
@@ -82,8 +82,8 @@
    "kind": "same_brand",
    "names": [
     "Granary Foods (Velmore Branch)",
-    "Granary Foods (Glaston Branch)",
-    "Granary Foods (Penhallow Branch)"
+    "Granary Foods (Grington Branch)",
+    "Granary Foods (Hopsgah Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00019",
@@ -94,9 +94,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Brightway Market (Quarrendon Branch)",
-    "Brightway Market (Glaston Branch)",
-    "Brightway Market (Norwell Branch)"
+    "Brightway Market (Henmorn Branch)",
+    "Brightway Market (Grington Branch)",
+    "Brightway Market (Nethornton Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00022",
@@ -109,7 +109,7 @@
    "names": [
     "Welbridge Pharmacy (Quillane Branch)",
     "Welbridge Pharmacy (Ottersley Branch)",
-    "Welbridge Pharmacy (Glaston Branch)"
+    "Welbridge Pharmacy (Grington Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00025",
@@ -120,9 +120,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Anvale Pharmacy (Denmead Branch)",
-    "Anvale Pharmacy (Jarvon Branch)",
-    "Anvale Pharmacy (Tarleton Branch)"
+    "Anvale Pharmacy (Hopkings Branch)",
+    "Anvale Pharmacy (Warbont Branch)",
+    "Anvale Pharmacy (Linllyn Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00028",
@@ -133,9 +133,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Emberlane Grill (Marlow Branch)",
+    "Emberlane Grill (Spridio Branch)",
     "Emberlane Grill (Quenby Branch)",
-    "Emberlane Grill (Tarleton Branch)"
+    "Emberlane Grill (Linllyn Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00031",
@@ -146,9 +146,9 @@
   {
    "kind": "same_brand",
    "names": [
-    "Wharfside Noodle Bar (Kelvedon Branch)",
-    "Wharfside Noodle Bar (Langton Branch)",
-    "Wharfside Noodle Bar (Garrowby Branch)"
+    "Wharfside Noodle Bar (Latchfield Branch)",
+    "Wharfside Noodle Bar (Harmylodwell Branch)",
+    "Wharfside Noodle Bar (Meudorbican Branch)"
    ],
    "poi_ids": [
     "poi_veldpost_00034",
@@ -224,29 +224,29 @@
   }
  ],
  "road_names": [
-  "Denmead Road",
+  "Corrafton Boulevard",
+  "Crossapp Lane",
   "Dovemead Way",
-  "Dunmore Road",
-  "Garrowby Road",
-  "Glaston Street",
-  "Jarvon Street",
+  "Grington Street",
+  "Harmylodwell Boulevard",
+  "Henmorn Road",
+  "Hopkings Road",
+  "Hopsgah Road",
   "Jessamy Way",
-  "Kelvedon Road",
-  "Langton Boulevard",
-  "Lowdham Boulevard",
-  "Marlow Way",
-  "Netherby Boulevard",
-  "Norwell Way",
-  "Ormsby Boulevard",
+  "Latchfield Road",
+  "Linllyn Road",
+  "Maudwortones Lane",
+  "Meudorbican Road",
+  "Nethornton Way",
+  "Norclifton Road",
+  "Northingford Road",
   "Ottersley Lane",
-  "Penhallow Road",
-  "Quarrendon Road",
+  "Plumsmead Boulevard",
   "Quenby Street",
   "Quillane Road",
-  "Rushmere Road",
-  "Tarleton Road",
-  "Tinmouth Lane",
-  "Ulverton Lane",
-  "Velmore Lane"
+  "Spridio Way",
+  "Velmore Lane",
+  "Warbont Street",
+  "Wilstepham Boulevard"
  ]
 }

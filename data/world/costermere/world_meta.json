@@ -11,14 +11,14 @@
  ],
  "city_name": "Costermere",
  "city_slug": "costermere",
- "content_hash": "56b690762527f21dc0e78e1f7ad4db9a97967c79377ce368245da7b36b81aecb",
+ "content_hash": "848d6effb5ea5f97655dee0ced0e057274a85d2cfbb3bf58ba626da4b1be5e7c",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
   "pois": 548
  },
- "generator_version": "2.0.0",
+ "generator_version": "2.1.0",
  "schema_version": "1",
  "semantic_seed": 43,
  "world_seed": 42
