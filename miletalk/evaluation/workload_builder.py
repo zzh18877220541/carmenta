@@ -15,6 +15,7 @@ import json
 import logging
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -125,6 +126,13 @@ def build_workload(
             console.rule("[bold]Stage 3: Screenwriter[/]", style="blue")
 
         from miletalk.evaluation.agents.screenwriter import screenwriter
+        from miletalk.evaluation.agents.location_planner import get_location_planner
+        from miletalk.evaluation.pipeline.helpers import _prefill_route_for_script
+        from miletalk.evaluation.scoring import populate_case_metadata
+        from miletalk.evaluation.testchain.resolver import (
+            get_schedule_test_bindings_for_schedule,
+            set_schedule_test_bindings,
+        )
 
         if enable_console:
             from rich.progress import (
@@ -142,9 +150,11 @@ def build_workload(
             _task_id = _progress.add_task("Generating scripts…", total=len(skeletons))
             _progress.start()
 
-        for session_id, schedule in skeletons:
-            topics = allocations.get(session_id, [])
+        location_planner = get_location_planner()
+        compiler = get_benchmark_compiler(seed=seed)
 
+        def _process_session(session_id: int, schedule, topics: list) -> dict:
+            """Worker: LLM-heavy per-session pipeline (thread-safe after benchmark_time_planner)."""
             script = screenwriter.generate_script(
                 schedule=schedule,
                 topic_assignments=topics,
@@ -155,88 +165,117 @@ def build_workload(
             )
 
             bindings = allocator.build_test_bindings_for_session(session_id)
-            from miletalk.evaluation.testchain.resolver import (
-                get_schedule_test_bindings_for_schedule,
-                set_schedule_test_bindings,
-            )
             set_schedule_test_bindings(script.schedule.id, bindings)
 
-            from miletalk.evaluation.agents.location_planner import get_location_planner
-            location_planner = get_location_planner()
             script = location_planner.plan_locations(
                 scenario=script.schedule.scenario,
                 script=script,
                 user_profile=user_profile,
             )
 
-            from miletalk.evaluation.pipeline.helpers import _prefill_route_for_script
             _prefill_route_for_script(script)
-
-            from miletalk.evaluation.scoring import populate_case_metadata
             populate_case_metadata(script, session_id)
 
-            compiler = get_benchmark_compiler(seed=seed)
             new_specs = compiler.compile_for_script(script, session_id, user_profile=user_profile)
-            allocator.sync_answer_spec_ids_for_session(
-                session_id,
-                get_schedule_test_bindings_for_schedule(script.schedule),
-            )
-            compiled_specs.extend(new_specs)
+            bindings_for_sync = get_schedule_test_bindings_for_schedule(script.schedule)
 
-            scripts_archive[str(session_id)] = script.model_dump(
-                mode="json", serialize_as_any=True,
-            )
+            nav_fact = _extract_nav_fact_to_value(script, session_id)
+            return {
+                "session_id": session_id,
+                "script": script,
+                "new_specs": new_specs,
+                "bindings_for_sync": bindings_for_sync,
+                "nav_fact": nav_fact,
+            }
 
-            _extract_nav_fact(script, session_id, nav_facts)
-            scripts_done += 1
+        import os as _os
+        _env_workers = _os.getenv("MILETALK_STAGE3_WORKERS")
+        _default_workers = 4
+        if _env_workers:
+            try:
+                _default_workers = max(1, int(_env_workers))
+            except ValueError:
+                pass
+        max_workers = min(_default_workers, max(1, len(skeletons)))
+        executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="screenwriter")
+        future_to_session = {}
 
+        try:
+            for session_id, schedule in skeletons:
+                topics = allocations.get(session_id, [])
+                fut = executor.submit(_process_session, session_id, schedule, topics)
+                future_to_session[fut] = session_id
+
+            for fut in as_completed(future_to_session):
+                result = fut.result()
+                session_id = result["session_id"]
+                script = result["script"]
+                new_specs = result["new_specs"]
+                bindings_for_sync = result["bindings_for_sync"]
+                nav_fact = result["nav_fact"]
+
+                allocator.sync_answer_spec_ids_for_session(session_id, bindings_for_sync)
+                compiled_specs.extend(new_specs)
+
+                scripts_archive[str(session_id)] = script.model_dump(
+                    mode="json", serialize_as_any=True,
+                )
+
+                if nav_fact is not None:
+                    nav_facts.append(nav_fact)
+                scripts_done += 1
+
+                if enable_console:
+                    from rich.markup import escape as rich_escape
+                    sname = script.schedule.scenario.name if script.schedule.scenario else "?"
+                    stype_val = (
+                        script.schedule.schedule_type.value
+                        if hasattr(script.schedule.schedule_type, "value")
+                        else str(script.schedule.schedule_type)
+                    )
+                    type_style = _TYPE_STYLES.get(stype_val, "")
+
+                    hdr_parts = [f"[bold]s{session_id}[/]"]
+                    hdr_parts.append(
+                        f"[{type_style}]{stype_val}[/]" if type_style else stype_val
+                    )
+                    hdr_parts.append(rich_escape(sname))
+                    if script.schedule.start_time:
+                        _tfmt = lambda t: (
+                            t.strftime("%H:%M") if hasattr(t, "strftime") else str(t)[:5]
+                        )
+                        time_str = _tfmt(script.schedule.start_time)
+                        if script.schedule.end_time:
+                            time_str += f"→{_tfmt(script.schedule.end_time)}"
+                        hdr_parts.append(f"[dim]{time_str}[/]")
+                    mem_time = getattr(script.schedule, "memory_topic_time", None)
+                    if mem_time:
+                        _mfmt = (
+                            mem_time.strftime("%m-%d %H:%M")
+                            if hasattr(mem_time, "strftime")
+                            else str(mem_time)[:16]
+                        )
+                        hdr_parts.append(f"[dim]记忆:{_mfmt}[/]")
+
+                    _progress.update(_task_id, advance=1, description=f"s{session_id} {sname}")
+                    console.print(f"\n  {'  '.join(hdr_parts)}")
+                    stage_lines = "\n".join(
+                        f"    [dim]{i+1:2d}.[/] {_highlight_stage_desc(stage.description[:90])}"
+                        for i, stage in enumerate(script.stages)
+                    )
+                    if stage_lines:
+                        console.print(stage_lines)
+
+                if output_manager:
+                    output_manager.log_script(script, script_id=session_id)
+
+        except KeyboardInterrupt:
             if enable_console:
-                from rich.markup import escape as rich_escape
-                sname = script.schedule.scenario.name if script.schedule.scenario else "?"
-                stype_val = (
-                    script.schedule.schedule_type.value
-                    if hasattr(script.schedule.schedule_type, "value")
-                    else str(script.schedule.schedule_type)
-                )
-                type_style = _TYPE_STYLES.get(stype_val, "")
-
-                hdr_parts = [f"[bold]s{session_id}[/]"]
-                hdr_parts.append(
-                    f"[{type_style}]{stype_val}[/]" if type_style else stype_val
-                )
-                hdr_parts.append(rich_escape(sname))
-                if script.schedule.start_time:
-                    _tfmt = lambda t: (
-                        t.strftime("%H:%M") if hasattr(t, "strftime") else str(t)[:5]
-                    )
-                    time_str = _tfmt(script.schedule.start_time)
-                    if script.schedule.end_time:
-                        time_str += f"→{_tfmt(script.schedule.end_time)}"
-                    hdr_parts.append(f"[dim]{time_str}[/]")
-                mem_time = getattr(script.schedule, "memory_topic_time", None)
-                if mem_time:
-                    _mfmt = (
-                        mem_time.strftime("%m-%d %H:%M")
-                        if hasattr(mem_time, "strftime")
-                        else str(mem_time)[:16]
-                    )
-                    hdr_parts.append(f"[dim]记忆:{_mfmt}[/]")
-
-                _progress.update(_task_id, advance=1, description=f"s{session_id} {sname}")
-                console.print(f"\n  {'  '.join(hdr_parts)}")
-                stage_lines = "\n".join(
-                    f"    [dim]{i+1:2d}.[/] {_highlight_stage_desc(stage.description[:90])}"
-                    for i, stage in enumerate(script.stages)
-                )
-                if stage_lines:
-                    console.print(stage_lines)
-
-            if output_manager:
-                output_manager.log_script(script, script_id=session_id)
-
-    except KeyboardInterrupt:
-        if enable_console:
-            console.print(f"\n  [yellow]⚠ 中断！已完成 {scripts_done}/{len(skeletons)} scripts[/]")
+                console.print(f"\n  [yellow]⚠ 中断！已完成 {scripts_done}/{len(skeletons)} scripts[/]")
+            for fut in future_to_session:
+                fut.cancel()
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
     finally:
         if _progress is not None:
             _progress.stop()
@@ -534,13 +573,20 @@ def _print_allocator_results(
 
 def _extract_nav_fact(script: Script, session_id: int, nav_facts: list) -> None:
     """Extract canonical navigation fact from a script if applicable."""
-    from miletalk.core.models import NavigationRecord
+    fact = _extract_nav_fact_to_value(script, session_id)
+    if fact is not None:
+        nav_facts.append(fact)
+
+
+def _extract_nav_fact_to_value(script: Script, session_id: int) -> Optional[NavigationFact]:
+    """Return canonical navigation fact from a script if applicable, else None."""
     from miletalk.evaluation.pipeline.helpers import _extract_canonical_nav_fact
     record = _extract_canonical_nav_fact(script, session_id)
-    if record is not None:
-        ts = record.timestamp.replace(tzinfo=None) if record.timestamp.tzinfo else record.timestamp
-        nav_facts.append(NavigationFact(
-            destination=record.destination,
-            timestamp=ts.isoformat(),
-            metadata=record.metadata,
-        ))
+    if record is None:
+        return None
+    ts = record.timestamp.replace(tzinfo=None) if record.timestamp.tzinfo else record.timestamp
+    return NavigationFact(
+        destination=record.destination,
+        timestamp=ts.isoformat(),
+        metadata=record.metadata,
+    )
