@@ -13,7 +13,6 @@
 
 评估相关 Agents（在 evaluation.agents 子模块中）：
 - screenwriter: 生成对话脚本
-- time_scheduler: 时间调度
 - director: 阶段控制
 - user: 用户模拟
 - profile_generator: 用户画像生成

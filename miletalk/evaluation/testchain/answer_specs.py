@@ -41,13 +41,13 @@ class ScheduleAnswerSpec(BaseAnswerSpec):
     """
     schedule_recall / temporal_conflict 类型的答案规格。
 
-    时间槽（event_time）由 TimeScheduler 在脚本物化时填入；
+    时间槽（event_time）由 BenchmarkTimePlanner 在脚本物化时填入；
     其余槽位（人物、地点、关键标识）由 schedule answer pool 提供。
     """
     kind: Literal["schedule"] = "schedule"
     pre_schedule_id: str = Field(description="对应的 PreSchedule.id")
     memory_topic_id: str = Field(description="对应的 ScheduleTopic.id（如 airport_pickup_person）")
-    event_time: Optional[str] = Field(default=None, description="事件时间（ISO string），由 TimeScheduler 填入")
+    event_time: Optional[str] = Field(default=None, description="事件时间（ISO string），由 BenchmarkTimePlanner 填入")
     # 可选参数槽位，由 answer pool 或 planner 填入
     event_description: Optional[str] = Field(default=None, description="事件简要描述（供用户 agent 参考）")
     canonical_slots: Dict[str, Any] = Field(

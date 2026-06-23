@@ -275,16 +275,12 @@ class ScreenwriterAgent:
     职责：
     - 调用话题选择器选择话题
     - 根据已选话题生成对话流程（stages）
-    - 时间填充由 TimeSchedulerAgent 负责
+    - 时间填充由 BenchmarkTimePlanner 负责（纯规则）
     """
     
     def __init__(self, llm):
         self.llm = llm
         self.output_parser = JsonOutputParser()
-
-        # 时间状态（由 time_scheduler 管理，这里只做传递）
-        self.pre_time: Optional[datetime] = None
-        self.memory_topic_time: Optional[datetime] = None
 
         self.prompts = {
             "standard": self._create_standard_prompt(),
@@ -364,7 +360,6 @@ class ScreenwriterAgent:
         lifecycle stage differently.
         """
         from miletalk.registry import TOPICS, TOOL_TOPICS
-        from miletalk.evaluation.agents.time_scheduler import time_scheduler
         from miletalk.evaluation.benchmark.time_planner import benchmark_time_planner
 
         schedule_type = self._classify_schedule_type(schedule)
@@ -452,34 +447,15 @@ class ScreenwriterAgent:
                     all_topics.append(topic)
             selected_topics_desc.append(entry)
 
-        # --- time scheduling ---
-        template_context = getattr(schedule, "template_context", None) or {}
-        use_benchmark_time_planner = template_context.get("layout") == "weekday_template"
-        if use_benchmark_time_planner:
-            time_result = benchmark_time_planner.schedule_time(schedule)
-        else:
-            time_scheduler_callbacks = (
-                [callback_factory.create("time_scheduler", script_id=script_id)]
-                if callback_factory and callback_factory.enabled else None
-            )
-            time_schedule_type = "standard" if schedule_type == "navigation" else schedule_type
-            time_result = time_scheduler.schedule_time(
-                scenario=schedule.scenario,
-                schedule_type=time_schedule_type,
-                pre_time=self.pre_time,
-                insert_number=insert_number,
-                memory_topic_time=self.memory_topic_time if schedule_type == "memory" else None,
-                callbacks=time_scheduler_callbacks,
-            )
+        # --- time scheduling (pure-rule BenchmarkTimePlanner) ---
+        time_result = benchmark_time_planner.schedule_time(schedule)
 
         start_time = time_result["start_time"]
         end_time = time_result["end_time"]
         result_memory_topic_time = time_result.get("memory_topic_time")
 
         memory_topic_time_for_llm = "Not provided"
-        effective_mtt = result_memory_topic_time or (
-            self.memory_topic_time if schedule_type == "memory" else None
-        )
+        effective_mtt = result_memory_topic_time
         if effective_mtt:
             memory_topic_time_for_llm = effective_mtt.strftime("%Y-%m-%d %H:%M")
 
@@ -540,17 +516,9 @@ class ScreenwriterAgent:
 
         schedule.start_time = start_time
         schedule.end_time = end_time
-        self.pre_time = end_time
 
-        if use_benchmark_time_planner:
-            if result_memory_topic_time:
-                schedule.memory_topic_time = result_memory_topic_time
-        elif schedule_type == "pre" and result_memory_topic_time:
+        if result_memory_topic_time:
             schedule.memory_topic_time = result_memory_topic_time
-            self.memory_topic_time = result_memory_topic_time
-        elif schedule_type == "memory":
-            schedule.memory_topic_time = self.memory_topic_time
-            self.memory_topic_time = None
 
         script = Script(
             schedule=schedule,
@@ -645,7 +613,7 @@ class ScreenwriterAgent:
         if calendar_date:
             ref_date = datetime.strptime(calendar_date, "%Y-%m-%d")
         else:
-            ref_date = self.pre_time + timedelta(days=1) if self.pre_time else datetime.now()
+            ref_date = datetime.now()
         user_date = ref_date - timedelta(days=schedule.pre_link_number)
         week_expression = format_relative_weekday(user_date, ref_date)
         date_str = user_date.strftime("%Y-%m-%d")

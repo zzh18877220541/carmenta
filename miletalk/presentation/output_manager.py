@@ -53,7 +53,6 @@ class OutputManager:
         "recaller",
         "manager",
         "profile_generator",
-        "time_scheduler",
         "navigator",
         "scenario_validator",
         "reviewer",

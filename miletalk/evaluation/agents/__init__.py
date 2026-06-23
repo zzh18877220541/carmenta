@@ -7,7 +7,6 @@
 
 数据编排 Agents：
 - screenwriter: 生成对话脚本
-- time_scheduler: 时间调度
 - director: 阶段控制
 - user: 用户模拟
 - profile_generator: 用户画像生成
@@ -26,7 +25,6 @@ from miletalk.evaluation.agents.screenwriter import (
     random_select_topics,
     SelectedTopics,
 )
-from miletalk.evaluation.agents.time_scheduler import time_scheduler, TimeSchedulerAgent
 from miletalk.evaluation.agents.director import director, DirectorAgent
 from miletalk.evaluation.agents.user import user, UserAgent
 from miletalk.evaluation.agents.profile_generator import profile_generator, ProfileGeneratorAgent
@@ -37,7 +35,6 @@ __all__ = [
     # 数据编排
     "screenwriter", "ScreenwriterAgent",
     "random_select_topics", "SelectedTopics",
-    "time_scheduler", "TimeSchedulerAgent",
     "director", "DirectorAgent",
     "user", "UserAgent",
     "profile_generator", "ProfileGeneratorAgent",
