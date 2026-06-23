@@ -17,7 +17,6 @@ AGENT_MODELS = {
     "recaller": "GEMINI",
     "profile": "GEMINI",
     "navigator": "DEEPSEEK",
-    "scenario_validator": "DEEPSEEK",
     "reviewer": "GEMINI",  # 需要支持 response_format: json_object
     "world_knowledge": "DEEPSEEK",
     "location_planner": "DEEPSEEK",  # 位置规划
@@ -40,7 +39,6 @@ AGENT_TEMPERATURES = {
     "recaller": 0.3,
     "profile": 0.7,
     "navigator": 0.3,
-    "scenario_validator": 0.3,
     "reviewer": 0.3,
     "location_planner": 0.3,
     "world_knowledge": 0.7,

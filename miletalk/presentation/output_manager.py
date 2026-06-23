@@ -47,14 +47,13 @@ class OutputManager:
     # Agent 名称列表（用于创建目录）
     AGENT_NAMES = [
         "user",
-        "assistant", 
+        "assistant",
         "screenwriter",
         "director",
         "recaller",
         "manager",
         "profile_generator",
         "navigator",
-        "scenario_validator",
         "reviewer",
     ]
     
