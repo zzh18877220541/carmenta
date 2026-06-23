@@ -425,6 +425,15 @@ class TestCaseAllocator:  # noqa: N801
     def _is_chain_eligible(self, slot: _SessionSlot) -> bool:
         return slot.schedule_type not in _CHAIN_EXCLUDED_SCHEDULE_TYPES
 
+    def _pick_least_loaded(self, candidates: List[int]) -> Optional[int]:
+        """从候选 session 中选当前 assignment 最少的（同负载随机），避免堆叠。"""
+        if not candidates:
+            return None
+        loads = {sid: len(self._get_slot(sid).assignments) for sid in candidates}
+        min_load = min(loads.values())
+        lightest = [sid for sid in candidates if loads[sid] == min_load]
+        return self._rng.choice(lightest)
+
     def _allocate_chain_setups(self) -> None:
         """将话题链的设置阶段均匀分布到 [1, safe_end] 范围内的会话（分层随机）。
 
@@ -495,7 +504,7 @@ class TestCaseAllocator:  # noqa: N801
                 if filtered:
                     candidates = filtered
 
-            sid = self._rng.choice(candidates)
+            sid = self._pick_least_loaded(candidates)
             chain.recall_session = sid
 
             recall_topic = self._get_recall_topic(chain, trigger_mode="explicit")
@@ -542,7 +551,7 @@ class TestCaseAllocator:  # noqa: N801
             if not candidates:
                 continue
 
-            sid = self._rng.choice(candidates)
+            sid = self._pick_least_loaded(candidates)
             chain.update_session = sid
 
             # 更新测试用例使用独立的 test_id（在原 test_id 后追加 ":update"）
@@ -580,7 +589,7 @@ class TestCaseAllocator:  # noqa: N801
             if not candidates:
                 continue
 
-            sid = self._rng.choice(candidates)
+            sid = self._pick_least_loaded(candidates)
             chain.post_update_recall_session = sid
 
             pu_test_id = f"{chain.test_id}:post_update_recall"
@@ -642,7 +651,7 @@ class TestCaseAllocator:  # noqa: N801
             if len(u2_candidates) < 2:
                 continue
 
-            u2_sid = self._rng.choice(u2_candidates[:-1])
+            u2_sid = self._pick_least_loaded(u2_candidates[:-1])
             chain.update2_session = u2_sid
 
             u2_test_id = f"{chain.test_id}:update2"
@@ -674,7 +683,7 @@ class TestCaseAllocator:  # noqa: N801
             if not r2_candidates:
                 continue
 
-            r2_sid = self._rng.choice(r2_candidates)
+            r2_sid = self._pick_least_loaded(r2_candidates)
             chain.post_update2_recall_session = r2_sid
 
             r2_test_id = f"{chain.test_id}:post_update2_recall"
@@ -729,7 +738,7 @@ class TestCaseAllocator:  # noqa: N801
             if not candidates:
                 continue
 
-            sid = self._rng.choice(candidates)
+            sid = self._pick_least_loaded(candidates)
             chain.implicit_recall_session = sid
             recall_topic = self._get_recall_topic(chain, trigger_mode="implicit")
 
@@ -852,7 +861,7 @@ class TestCaseAllocator:  # noqa: N801
                 ))
                 self._test_cases[test_id].supporting_session_ids.append(slot.session_id)
 
-            recall_sid = self._rng.choice(recall_candidates)
+            recall_sid = self._pick_least_loaded(recall_candidates)
             self._test_cases[test_id].trigger_session_id = recall_sid
             reasoning_topic = ReasoningTopic(
                 id=f"reasoning_topic:{test_id}",
@@ -1041,7 +1050,9 @@ class TestCaseAllocator:  # noqa: N801
             clean = [s for s in candidates if not s.assignments]
             if clean:
                 candidates = clean
-        return self._rng.choice(candidates)
+        min_load = min(len(s.assignments) for s in candidates)
+        lightest = [s for s in candidates if len(s.assignments) == min_load]
+        return self._rng.choice(lightest)
 
     # ============================================================
     # V2 TestChain 物化
