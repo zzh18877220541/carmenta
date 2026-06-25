@@ -1,0 +1,132 @@
+"""地图数据类型 - 离线沙盒地图客户端的返回结构
+
+POIResult / RouteResult 是全框架消费的契约类型。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
+
+
+@dataclass
+class POIResult:
+    """POI 搜索结果"""
+    name: str               # 地点名称
+    address: str            # 完整地址
+    city: str               # 城市
+    district: str           # 区县
+    type_name: str          # 类型名称
+    location: Optional[Tuple[float, float]] = None  # 经纬度 (lng, lat)
+    tel: Optional[str] = None  # 电话
+    poi_id: Optional[str] = None        # POI 唯一标识
+    typecode: Optional[str] = None      # POI 分类编码
+    distance: Optional[int] = None      # 距离（周边搜索时返回，单位：米）
+    business_area: Optional[str] = None # 商圈
+    rating: Optional[str] = None        # 评分（餐饮、酒店、景点、影院类 POI）
+    cost: Optional[str] = None          # 人均消费（餐饮、酒店、景点、影院类 POI）
+
+    def to_dict(self) -> Dict[str, Any]:
+        """转换为字典"""
+        result = {
+            "name": self.name,
+            "address": self.address,
+            "city": self.city,
+            "district": self.district,
+            "type": self.type_name,
+        }
+        if self.location:
+            result["longitude"] = self.location[0]
+            result["latitude"] = self.location[1]
+        if self.tel:
+            result["tel"] = self.tel
+        if self.poi_id:
+            result["poi_id"] = self.poi_id
+        if self.typecode:
+            result["typecode"] = self.typecode
+        if self.distance is not None:
+            result["distance"] = self.distance
+        if self.business_area:
+            result["business_area"] = self.business_area
+        if self.rating:
+            result["rating"] = self.rating
+        if self.cost:
+            result["cost"] = self.cost
+        return result
+
+
+@dataclass
+class RouteResult:
+    """
+    路径规划结果
+
+    Attributes:
+        destination_name: 目的地名称
+        destination_address: 目的地地址
+        destination_location: 目的地经纬度 "lng,lat"
+        distance_meters: 距离（米）
+        duration_seconds: 时长（秒）
+        via_roads: 途经道路列表
+        polyline: 路线坐标点列表 [(lng, lat), ...]，用于位置模拟
+        origin_location: 起点经纬度 "lng,lat"
+    """
+    destination_name: str
+    destination_address: str
+    destination_location: str
+    distance_meters: int
+    duration_seconds: int
+    via_roads: List[str]
+    polyline: List[Tuple[float, float]] = None  # 路线坐标点列表
+    origin_location: str = None  # 起点经纬度
+
+    def __post_init__(self):
+        if self.polyline is None:
+            self.polyline = []
+
+    @property
+    def distance_km(self) -> float:
+        """距离（公里）"""
+        return round(self.distance_meters / 1000, 1)
+
+    @property
+    def duration_min(self) -> int:
+        """时长（分钟）"""
+        return round(self.duration_seconds / 60)
+
+    def to_dict(self) -> Dict[str, Any]:
+        """转换为字典"""
+        return {
+            "destination": self.destination_name,
+            "address": self.destination_address,
+            "distance_km": self.distance_km,
+            "duration_min": self.duration_min,
+            "via_roads": self.via_roads[:3] if self.via_roads else None,
+        }
+
+    def sample_waypoints(self, count: int) -> List[Tuple[float, float]]:
+        """
+        从路线 polyline 中均匀采样途径点
+
+        Args:
+            count: 需要采样的点数
+
+        Returns:
+            采样的坐标点列表 [(lng, lat), ...]
+        """
+        if not self.polyline or count <= 0:
+            return []
+
+        n = len(self.polyline)
+        if count >= n:
+            return self.polyline.copy()
+
+        # 均匀采样，不包括起点和终点
+        step = n / (count + 1)
+        waypoints = []
+        for i in range(1, count + 1):
+            idx = int(i * step)
+            if idx < n:
+                waypoints.append(self.polyline[idx])
+
+        return waypoints
+
