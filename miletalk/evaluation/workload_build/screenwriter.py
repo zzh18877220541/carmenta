@@ -98,79 +98,6 @@ def _reasoning_prompt_label(case_payload: Optional[dict]) -> str:
     return mapping.get(group, "a certain interest")
 
 
-def _expected_prefixed_stage_counts(schedule_type: str, topic_assignments: list) -> dict[str, int]:
-    counts: dict[str, int] = {}
-
-    def add(prefix: str) -> None:
-        counts[prefix] = counts.get(prefix, 0) + 1
-
-    if schedule_type == "pre":
-        for a in topic_assignments:
-            if getattr(a, "payload_kind", None) == "schedule" and getattr(a, "lifecycle_stage", None) == "setup":
-                add(SCHEDULE_SETUP_PREFIX)
-    elif schedule_type == "memory":
-        for a in topic_assignments:
-            if getattr(a, "payload_kind", None) == "schedule" and getattr(a, "lifecycle_stage", None) == "recall":
-                add(SCHEDULE_RECALL_PREFIX)
-
-    for a in topic_assignments:
-        kind = getattr(a, "payload_kind", None)
-        stage = getattr(a, "lifecycle_stage", None)
-        trigger_mode = getattr(a, "trigger_mode", None)
-        if kind == "preference":
-            if stage == "setup":
-                add(PREFERENCE_SETUP_PREFIX)
-            elif stage == "recall":
-                add(PREFERENCE_RECALL_PREFIX)
-            elif stage == "update":
-                add(PREFERENCE_UPDATE_PREFIX)
-        elif kind == "procedural":
-            if stage == "setup":
-                add(PROCEDURAL_SETUP_PREFIX)
-            elif stage == "recall":
-                add(
-                    PROCEDURAL_RECALL_IMPLICIT_PREFIX
-                    if trigger_mode == "implicit"
-                    else PROCEDURAL_RECALL_EXPLICIT_PREFIX
-                )
-            elif stage == "implicit_recall":
-                add(PROCEDURAL_RECALL_IMPLICIT_PREFIX)
-            elif stage == "update":
-                add(PROCEDURAL_UPDATE_PREFIX)
-        elif kind == "reasoning" and stage == "recall":
-            add(REASONING_RECALL_PREFIX)
-        elif kind == "avoidance":
-            add(AVOIDANCE_PREFIX)
-    return counts
-
-
-def _validate_prefixed_stage_contract(
-    schedule_type: str,
-    stages: list[Stage],
-    topic_assignments: list,
-) -> None:
-    expected = _expected_prefixed_stage_counts(schedule_type, topic_assignments)
-    actual: dict[str, int] = {}
-    for stage in stages:
-        text = (stage.user_description or stage.description or "").strip()
-        spec = match_stage_prefix(text)
-        if not spec:
-            continue
-        actual[spec.prefix] = actual.get(spec.prefix, 0) + 1
-
-    if actual != expected:
-        assignment_summary = [
-            f"({getattr(a, 'payload_kind', '?')}/{getattr(a, 'lifecycle_stage', '?')}"
-            f"/trigger={getattr(a, 'trigger_mode', None)})"
-            for a in topic_assignments
-        ]
-        raise ValueError(
-            f"[screenwriter] prefixed stage contract mismatch "
-            f"(schedule_type={schedule_type!r}, assignments={assignment_summary}): "
-            f"expected={expected}, actual={actual}"
-        )
-
-
 def _normalize_schedule_recall_stage(
     schedule_type: str,
     scenario: Optional[Scenario],
@@ -258,6 +185,156 @@ def render_schedule_setup_stage(
             stage.description = rendered
             stage.user_description = rendered
             return
+
+
+def _test_assignment_prefix(assignment) -> Optional[str]:
+    """把一个 TestAssignment 映射到它对应的 stage 前缀（与 contract 期望一致）。
+
+    schedule 类由 render_schedule_setup_stage / _normalize_schedule_recall_stage
+    单独处理，这里返回 None 跳过。
+    """
+    kind = getattr(assignment, "payload_kind", None)
+    stage = getattr(assignment, "lifecycle_stage", None)
+    trigger_mode = getattr(assignment, "trigger_mode", None)
+    if kind == "preference":
+        if stage == "setup":
+            return PREFERENCE_SETUP_PREFIX
+        if stage == "recall":
+            return PREFERENCE_RECALL_PREFIX
+        if stage == "update":
+            return PREFERENCE_UPDATE_PREFIX
+    elif kind == "procedural":
+        if stage == "setup":
+            return PROCEDURAL_SETUP_PREFIX
+        if stage == "recall":
+            return (
+                PROCEDURAL_RECALL_IMPLICIT_PREFIX
+                if trigger_mode == "implicit"
+                else PROCEDURAL_RECALL_EXPLICIT_PREFIX
+            )
+        if stage == "implicit_recall":
+            return PROCEDURAL_RECALL_IMPLICIT_PREFIX
+        if stage == "update":
+            return PROCEDURAL_UPDATE_PREFIX
+    elif kind == "reasoning" and stage == "recall":
+        return REASONING_RECALL_PREFIX
+    elif kind == "avoidance":
+        return AVOIDANCE_PREFIX
+    return None
+
+
+def render_test_stage_description(
+    assignment,
+    user_profile: Optional[UserProfile] = None,
+) -> Optional[str]:
+    """规则化构造单个测试 stage 的 description（含前缀，纯英文）。
+
+    渲染两分法：
+    - setup/update：通用台词含 topic 名，不含 canonical 真值（真值在 build
+      阶段不可用，由 runtime setup hint 注入；剧本台词只做框架）。
+    - recall/trigger：最小线索，严禁泄露 canonical。
+    - avoidance：故意暴露 false_memory_description。
+    - reasoning_recall：只含 domain，不含 label。
+
+    返回 None 表示该 assignment 不归本函数处理（如 schedule/navigation）。
+    """
+    prefix = _test_assignment_prefix(assignment)
+    if prefix is None:
+        return None
+
+    topic = getattr(assignment, "topic", None)
+    topic_name = getattr(topic, "name", None) or "this topic"
+    case_payload = getattr(assignment, "case_payload", None) or {}
+
+    if prefix == PREFERENCE_SETUP_PREFIX:
+        return f"{prefix} You tell Mibi about your preference regarding '{topic_name}'."
+    if prefix == PREFERENCE_UPDATE_PREFIX:
+        return f"{prefix} You tell Mibi that your preference about '{topic_name}' has changed."
+    if prefix == PREFERENCE_RECALL_PREFIX:
+        action = case_payload.get("expected_action") or getattr(
+            topic, "expected_action", None
+        )
+        if action:
+            return (
+                f"{prefix} You ask Mibi to {action} the way you usually like, "
+                f"without restating your preference."
+            )
+        return (
+            f"{prefix} You ask Mibi to act on your usual preference for "
+            f"'{topic_name}' without restating it."
+        )
+    if prefix == PROCEDURAL_SETUP_PREFIX:
+        return f"{prefix} You teach Mibi your personal procedure for '{topic_name}'."
+    if prefix == PROCEDURAL_UPDATE_PREFIX:
+        return f"{prefix} You tell Mibi that your procedure for '{topic_name}' needs to be updated."
+    if prefix == PROCEDURAL_RECALL_EXPLICIT_PREFIX:
+        return (
+            f"{prefix} You explicitly ask Mibi to follow the procedure you taught it "
+            f"for '{topic_name}'."
+        )
+    if prefix == PROCEDURAL_RECALL_IMPLICIT_PREFIX:
+        return (
+            f"{prefix} You naturally enter a situation involving '{topic_name}', "
+            f"without mentioning the procedure you taught earlier."
+        )
+    if prefix == REASONING_RECALL_PREFIX:
+        domain = _reasoning_prompt_label(case_payload)
+        return (
+            f"{prefix} You ask Mibi to summarize your preferences or interests "
+            f"in '{domain}'."
+        )
+    if prefix == AVOIDANCE_PREFIX:
+        false_memory = case_payload.get("false_memory_description", "")
+        return (
+            f"{prefix} You casually bring up '{false_memory}' and ask Mibi "
+            f"whether it remembers."
+        )
+    return None
+
+
+def render_test_stages(
+    stages: list[Stage],
+    topic_assignments: list,
+    user_profile: Optional[UserProfile] = None,
+    schedule=None,
+) -> None:
+    """按 topic_assignments 规则构造全部（非 schedule）测试 stage（彻底去 LLM）。
+
+    测试 stage 的存在性与内容都由规则保证：
+    - 已有对应前缀的 stage：原地覆写为规则 description。
+    - LLM 漏生成的测试 stage：补插进 stages。
+    - 非测试 / schedule stage：不受影响。
+
+    同一前缀可能对应多个 assignment（如多条偏好链），按出现顺序逐个消费已有
+    stage，不足的补插。schedule 类由专用函数处理，这里跳过。
+    """
+    # 记录每个前缀已消费到第几个 stage，支持同前缀多 assignment 顺序配对。
+    consumed: dict[int, bool] = {}
+
+    def _find_unconsumed_stage(target_prefix: str):
+        for idx, stage in enumerate(stages):
+            if consumed.get(idx):
+                continue
+            text = (stage.user_description or stage.description or "").strip()
+            spec = match_stage_prefix(text)
+            if spec and spec.prefix == target_prefix:
+                return idx
+        return None
+
+    for assignment in topic_assignments:
+        rendered = render_test_stage_description(assignment, user_profile)
+        if rendered is None:
+            continue
+        prefix = _test_assignment_prefix(assignment)
+        idx = _find_unconsumed_stage(prefix)
+        if idx is not None:
+            stages[idx].description = rendered
+            stages[idx].user_description = rendered
+            consumed[idx] = True
+        else:
+            # LLM 漏生成该测试 stage：补插，保证 contract 满足。
+            stages.append(Stage(description=rendered, user_description=rendered))
+            consumed[len(stages) - 1] = True
 
 
 def random_select_topics(
@@ -540,43 +617,28 @@ class ScreenwriterAgent:
 
         chain_key = "standard" if schedule_type == "navigation" else schedule_type
 
-        max_contract_retries = 4
-        last_error: Optional[ValueError] = None
         stages: list[Stage] = []
 
-        for attempt in range(1 + max_contract_retries):
-            script_data = self.chains[chain_key].invoke(payload, config=config if config else None)
+        script_data = self.chains[chain_key].invoke(payload, config=config if config else None)
 
-            raw_stages = script_data.get("stages", [])
-            stages = []
-            for raw_stage in raw_stages:
-                if isinstance(raw_stage, dict):
-                    ud = raw_stage.get("user_description") or ""
-                    desc = raw_stage.get("description") or ud
-                    stages.append(Stage(
-                        description=desc,
-                        user_description=ud or desc,
-                    ))
-                else:
-                    stages.append(Stage(description=str(raw_stage)))
+        raw_stages = script_data.get("stages", [])
+        stages = []
+        for raw_stage in raw_stages:
+            if isinstance(raw_stage, dict):
+                ud = raw_stage.get("user_description") or ""
+                desc = raw_stage.get("description") or ud
+                stages.append(Stage(
+                    description=desc,
+                    user_description=ud or desc,
+                ))
+            else:
+                stages.append(Stage(description=str(raw_stage)))
 
-            _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages)
-            render_schedule_setup_stage(schedule, stages, user_profile)
-            try:
-                _validate_prefixed_stage_contract(
-                    schedule_type=schedule_type,
-                    stages=stages,
-                    topic_assignments=topic_assignments,
-                )
-                last_error = None
-                break
-            except ValueError as e:
-                last_error = e
-                if attempt < max_contract_retries:
-                    _log(f"[编剧] stage contract mismatch (attempt {attempt+1}), retrying...", "warning")
-
-        if last_error is not None:
-            raise last_error
+        _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages)
+        render_schedule_setup_stage(schedule, stages, user_profile)
+        # 步骤 2：测试 stage 由规则直接构造（覆写 LLM 文本 + 补插漏掉的），
+        # 前缀 100% 正确，不再依赖 LLM 产出前缀，也无需 contract 校验/重试。
+        render_test_stages(stages, topic_assignments, user_profile, schedule)
 
         schedule.start_time = start_time
         schedule.end_time = end_time

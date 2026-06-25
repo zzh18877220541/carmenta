@@ -319,7 +319,6 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_topic_case_bindings_can_attach_to_memory_group`: preference binding 附到 memory group。
 - `test_topic_case_bindings_can_attach_to_navigation_schedule`: preference binding 附到 NavigationSchedule，顺序正确（曾 flaky，已修）。
 - `test_preference_reasoning_group_uses_binding_topics_for_setup_sessions`: reasoning 产 2 setup+1 trigger，trigger payload 含子偏好 topic。
-- `test_screenwriter_rejects_unbound_prefixed_stage`: 无 topic assignment 的 prefixed stage 抛 ValueError。
 - `test_memory_schedule_recall_stage_is_normalized_to_wake_word`: 非冲突 recall stage 规范化为唤醒语。
 - `test_temporal_conflict_schedule_recall_stage_keeps_conflict_statement`: 时间冲突 recall stage 保持原样。
 - `test_build_navigation_scenario_uses_current_scenario_fields`: 用实际目的地填充占位符。
@@ -338,6 +337,25 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_schedule_setup_stage_renders_canonical_location_and_identifier`: 渲染后 description 含医院名（{city} 已填）、identifier、appointment 时间线索，且保留 schedule_setup: 前缀。
 - `test_render_does_not_touch_non_setup_stage`: 非 schedule_setup 的 stage 不被改写。
 - `test_render_is_noop_without_canonical_slots`: 无 canonical_slots 时保持原样不抛错。
+
+### test_test_stage_render.py
+> 步骤 2：9 种测试 stage 由规则构造 description（去 LLM），含渲染两分法与防泄漏。
+- `test_preference_setup_renders_generic_without_truth`: preference_setup 通用台词含 topic 名、纯英文，不含真值。
+- `test_preference_recall_does_not_leak_canonical`: preference_recall 最小线索、纯英文，不泄露偏好答案。
+- `test_preference_update_renders_generic`: preference_update 通用台词含 topic 名。
+- `test_procedural_setup_renders_generic`: procedural_setup 通用台词含 topic 名。
+- `test_procedural_recall_explicit_prefix`: explicit recall 前缀正确。
+- `test_procedural_recall_implicit_prefix_and_no_procedure_leak`: implicit recall 前缀正确、不泄露流程。
+- `test_procedural_update_prefix`: procedural_update 前缀正确。
+- `test_reasoning_recall_includes_domain_not_label`: reasoning_recall 含 domain、不含 label（防泄漏答案）。
+- `test_avoidance_includes_false_memory`: avoidance 含 false_memory_description。
+
+### test_test_stages_assembly.py
+> 步骤 2 组装层：render_test_stages 按 assignments 覆写/补插测试 stage（去 LLM）。
+- `test_overwrites_existing_prefixed_stage_in_place`: 已有前缀 stage 被规则覆写，非测试 stage 不动。
+- `test_inserts_missing_test_stage`: LLM 漏生成的测试 stage 被补插。
+- `test_contract_satisfied_for_multiple_assignments`: 多 assignment（setup+recall）前缀都出现。
+- `test_non_test_stages_untouched`: general/tool 等非测试 stage 不受影响。
 
 ### test_topic_manager_update_state.py
 - `test_topic_manager_recalled_and_updated_lifecycle`（参数化 Preference/Procedural）: mark_recalled/updated 后 runtime_state 含话题 ID。

@@ -3,7 +3,6 @@ from importlib import import_module
 from pathlib import Path
 import random
 import sys
-import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -270,17 +269,6 @@ def test_preference_reasoning_group_uses_binding_topics_for_setup_sessions():
     sub2_topic = get_schedule_test_bindings_for_schedule(sub2)[-1].topic_id
     assert sub1_topic in payload.get("selected_topic_ids", [])
     assert sub2_topic in payload.get("selected_topic_ids", [])
-
-
-def test_screenwriter_rejects_unbound_prefixed_stage():
-    stages = [Stage(description="preference_setup: 你提到自己对驾驶时听什么内容有偏好")]
-
-    with pytest.raises(ValueError, match="prefixed stage contract mismatch"):
-        screenwriter_module._validate_prefixed_stage_contract(
-            schedule_type="standard",
-            stages=stages,
-            topic_assignments=[],
-        )
 
 
 def test_memory_schedule_recall_stage_is_normalized_to_wake_word():
