@@ -10,7 +10,6 @@
 
 import re
 import json
-from typing import Any, Dict
 
 
 def extract_json_from_text(text: str) -> str:
@@ -292,29 +291,6 @@ def fix_json_output(raw_output) -> str:
     return output
 
 
-def validate_and_fix_json(raw_output: str) -> Dict[str, Any]:
-    """
-    验证并修复 JSON 输出，返回解析后的字典
-    """
-    fixed_output = fix_json_output(raw_output)
-    
-    try:
-        return json.loads(fixed_output)
-    except json.JSONDecodeError as e:
-        raise json.JSONDecodeError(
-            f"修复后仍无法解析 JSON: {e.msg}\n原始输出: {raw_output[:200]}...",
-            e.doc,
-            e.pos
-        )
-
-
-# 兼容旧 API
-fix_quotes_in_json_values = normalize_quotes_in_string_values
-fix_chinese_quotes_in_json = normalize_quotes_in_string_values
-fix_invalid_escape_sequences = lambda x: x  # 已整合到 normalize_quotes_in_string_values
-fix_unescaped_quotes_in_json = lambda x: x  # 已整合到 normalize_quotes_in_string_values
-
-
 # 导出的公共 API
 __all__ = [
     'extract_json_from_text',
@@ -322,10 +298,4 @@ __all__ = [
     'fix_missing_comma',
     'normalize_quotes_in_string_values',
     'fix_json_output',
-    'validate_and_fix_json',
-    # 兼容旧 API
-    'fix_quotes_in_json_values',
-    'fix_chinese_quotes_in_json',
-    'fix_invalid_escape_sequences',
-    'fix_unescaped_quotes_in_json',
 ]
