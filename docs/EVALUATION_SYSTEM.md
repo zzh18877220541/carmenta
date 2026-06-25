@@ -48,11 +48,11 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 
 ## 2. Ground Truth 如何解析
 
-当前系统同时支持运行时真值和冻结真值。
+当前系统同时支持运行时真值和冻结真值。benchmark / frozen workload replay 的主路径是冻结真值；运行时真值保留给 live/debug 兼容。
 
 ### 2.1 运行时真值
 
-优先来源是 `AnswerStore`。
+运行时真值来自 `AnswerStore`。
 
 它保存：
 
@@ -65,13 +65,15 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 
 ### 2.2 冻结真值
 
-当 replay / benchmark 没有对应运行时答案时，系统会回退到 `CompiledAnswerSpec`。
+当 workload 提供 `answer_specs` 时，Reviewer 和 user-sim 优先使用 `CompiledAnswerSpec` 渲染 ground truth。
 
 这条链路主要服务：
 
 - benchmark workload
 - 冻结 workload replay
 - 无 live capture 的历史回放
+
+`AnswerStore` 只在没有对应 compiled spec 时作为兼容路径参与解析。benchmark profile build 中，`preference` / `procedural` / `reasoning` truth 需要来自 `profile_truth_pack.yaml` 和 `reasoning_taxonomy.yaml`，不能静默回落到 topic `candidate_values` 或 `benchmark_steps`。
 
 当前 reasoning 的冻结语义也已经切到 label-level classification：
 

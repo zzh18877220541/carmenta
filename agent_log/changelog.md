@@ -17,6 +17,48 @@
 
 ---
 
+## 2026-06-24
+
+### benchmark/frozen workload truth 链收敛
+
+---
+本文档的索引：用户要求把 benchmark/frozen workload truth 链收敛为 AnswerGenerator -> `profile_truth_pack.yaml`，AnswerCompiler -> `workload.answer_specs`，Runtime/Reviewer/UserSim -> 只读 `workload.answer_specs` 为主，并保留 AnswerStore live/debug 兼容
+最终的成果：benchmark profile 模式下 Preference/Procedural/Reasoning 缺 truth 改为 fail-fast，runtime setup/trigger/reviewer 优先消费 compiled specs，文档与近邻测试同步
+---
+
+- 任务记录：`agent_log/updates/2026-06-24-1810-truth-chain-convergence-changelog.md`
+- 主要结果：
+  - `BenchmarkAnswerCompiler` 在 benchmark profile 模式下拒绝 topic fallback 生成 preference/procedural/update truth
+  - reasoning 编译校验 `profile_truth_pack.yaml` 的 label 与 `reasoning_taxonomy.yaml` 的 evidence
+  - user-sim setup hint、trigger confirmed memory、procedural context 与 reviewer ground truth 改为 compiled spec 优先
+  - `AnswerStore` 保留无 compiled specs 时的 live/debug 兼容路径
+
+### workload replay 入口去重
+
+---
+本文档的索引：用户要求去重 `scripts/benchmark_replay.py` 和 `scripts/eval_workload.py`，保留一个 canonical eval/replay 入口，另一个改成薄兼容 wrapper，并保持 benchmark manifest 行为
+最终的成果：将 workload eval/replay 的公共 CLI glue 收敛到 `scripts/_shared.py`，`benchmark_replay.py` 保留兼容命令并传 `run_mode="benchmark-replay"`、`benchmark_profile_id`、`answer_bank_version`，CLI 契约测试通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-24-1830-workload-replay-entry-dedup-changelog.md`
+- 主要结果：
+  - `scripts/eval_workload.py` 与 `scripts/benchmark_replay.py` 共享同一套 workload replay 解析和 pipeline 调用逻辑
+  - benchmark replay 继续从 workload metadata 读取 `benchmark_profile_id` / `answer_bank_version`
+  - 新增 CLI 测试覆盖 thin wrapper 和 manifest metadata 传递
+
+### output_patches 旧兼容 API 清理
+
+---
+本文档的索引：用户要求清理 `miletalk/core/output_patches.py` 中未被引用的旧兼容 API，保留活跃 `fix_json_output` JSON 修复链
+最终的成果：删除 `validate_and_fix_json` 与旧 alias/no-op lambda，收窄 `__all__`，新增 `tests/core/test_output_patches.py` 覆盖主链行为和旧 API 移除，最近测试与 import/compile smoke 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-24-1800-output-patches-api-cleanup-changelog.md`
+- 主要结果：
+  - `fix_json_output` 现有修复顺序保持不变：markdown wrapper → 混合文本 JSON 提取 → 字符串值引号规范化 → 缺逗号修复
+  - 移除仓库内无外部引用的 `validate_and_fix_json`、`fix_quotes_in_json_values`、`fix_chinese_quotes_in_json`、`fix_invalid_escape_sequences`、`fix_unescaped_quotes_in_json`
+  - 新增测试确认旧 API 不再导出，同时锁定 LLM 输出常见 JSON 修复路径
+
 ## 2026-06-12
 
 ### 英文化迁移：纯虚构英文世界全栈切换

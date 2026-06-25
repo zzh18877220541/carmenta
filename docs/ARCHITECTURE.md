@@ -151,10 +151,10 @@ output/workloads/<timestamp>/
 | --- | --- | --- |
 | 冻结 workload | `miletalk/evaluation/workload.py` 的 `WorkloadBundle` | build 与 eval 之间的唯一冻结契约 |
 | benchmark build-time truth | `data/benchmark/profile_truth_pack.yaml`、`data/benchmark/reasoning_taxonomy.yaml` | 只在 build 阶段提供 per-profile canonical source；replay 不直接回查静态 YAML |
-| 答案真值 | `miletalk/core/answer_store.py` | setup / update 阶段写入的运行时答案；review 与 user trigger 都会读取 |
+| 答案真值 | `miletalk/core/answer_store.py` | setup / update 阶段写入的运行时答案；保留 live/debug 兼容 |
 | V2 测试链 | `miletalk/evaluation/workload.py` 的 `WorkloadBundle.test_chains` | build 阶段冻结的 case topology，也是 replay 主真相 |
 | compat bindings / case registry | `miletalk/evaluation/testchain/resolver.py`、`registry.py` | replay 时由 `test_chains` 派生，供未迁移模块过渡使用 |
-| 编译后的答案规格 | `CompiledAnswerSpec` | benchmark / replay 时的真值回退来源 |
+| 编译后的答案规格 | `CompiledAnswerSpec` | benchmark / replay 的主真值来源，由 `WorkloadBundle.answer_specs` 冻结 |
 | 记忆运行态 | `MemoryTools` | 当前记忆文件与运行态镜像 |
 | 导航运行态 | `NavigationTools` | 当前导航记录与回放上下文 |
 | 车辆运行态 | `miletalk/core/vehicle_state.py` 的 `VehicleState` | 每个 session 开始重置，并由车控、座椅、媒体工具写入；`get_system_status` 从该状态读取 |
@@ -188,9 +188,11 @@ output/
 1. **运行时真值**
    - 来自 `AnswerStore`
    - 由 setup / update 阶段的 answer capture 写入
+   - 主要服务 live/debug 兼容路径
 2. **冻结真值**
    - 来自 `CompiledAnswerSpec`
-   - build 时由静态 benchmark source 编译出来，主要用于 benchmark / replay 时回退
+   - build 时由静态 benchmark source 编译进 `WorkloadBundle.answer_specs`
+   - benchmark / frozen workload replay 中，user-sim 与 reviewer 优先读取这一路
 
 对 benchmark build 来说，当前 build-time source 的边界是：
 
@@ -199,7 +201,7 @@ output/
   `reasoning_taxonomy.yaml` 提供对应 label 的 `evidence_pool`
 - `schedule` / `navigation` / `avoidance`：仍由 workload/planner 侧冻结，不并入 per-profile truth pack
 
-两条来源都通过 primary test binding 与当前 script 对齐。
+benchmark profile build 中，`preference` / `procedural` / `reasoning` 缺少上述 source 时应 fail-fast 或进入 audit failure，不能回落到 topic `candidate_values` / `benchmark_steps` 生成 benchmark truth。两条来源都通过 primary test binding 与当前 script 对齐。
 
 ### 5.2 Session 结束后的评审链路
 

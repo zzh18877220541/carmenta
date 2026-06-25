@@ -23,6 +23,60 @@
 
 ## 2026-06
 
+### 2026-06-24 17:21 workload 执行链路与运行时分层组织
+- 正文：`agent_log/discovery/2026-06-24-1721-eval-workload-runtime-organization.md`
+- 任务：在 build workload 目录心智模型之外，继续调研“有了 workload 后，agent 如何基于角色档案和剧本对话、调用工具、user-sim/reviewer 如何读取 workload 答案”的代码组织
+- 目的：还原 frozen workload replay 的真实代码链路，区分 core 基础层、workload build、evaluation runtime、assistant adapter、review/scoring 和工具环境层
+- 成果：当前 `WorkloadBundle` 已是 build/eval 冻结契约；`EvaluationPipeline.run()` 恢复 profile/test_chains/answer_specs/navigation facts 后执行 session；user-sim 通过 compiled spec hint 和 confirmed_memories 消费 workload 答案；reviewer 同时支持 AnswerStore 与 compiled spec，benchmark 方向应收敛到 compiled spec；`core.tools*` 目前混合了业务工具、工具运行时上下文和评测导航状态，建议后续拆出 `evaluation/runtime` 与工具环境层，并让 `assistants/` 只保留被测 agent 适配
+
+### 2026-06-24 16:58 core 与 build frozen-workload 冗余扫描
+- 正文：`agent_log/discovery/2026-06-24-1658-core-and-frozen-workload-redundancy.md`
+- 任务：扫描 build frozen-workload 目标下的冗余，并补充检查 `miletalk/core` 中多轮重构留下的重复/兼容残留
+- 目的：按“世界地图可生成、profile 可生成、主题硬编码、具体人物记忆内容离线生成并冻结”的目标，区分可删、需迁移后删、应保留的模块
+- 成果：核心冗余集中在 `core.models` 旧别名、`SessionTestBinding/TestCaseDefinition` compat 层、`AnswerStore` live truth 与 frozen truth 双源、`profile_truth_pack` 与 per-type answers 双源、`answer_compiler` fallback、`build_workload.py`/`benchmark_build.py` 入口重叠、`run_eval.py` stub 与文档漂移、`map_provider` thin wrapper、`address_provider` 过度抽象、未用 Traffic 类型和 `output_patches` 旧 API。`NavigationTools` / `navigation_state` / `tools_navigation` 名字相近但职责不同，不建议直接当重复删除
+
+### 2026-06-24 15:30 build workload 纯规则化：真值唯一化、答案"生成-冻结"流水线与发布形态
+- 正文：`agent_log/discovery/2026-06-24-1530-build-workload-pure-rule-truth-and-release.md`
+- 任务：承接方案 B 的多轮讨论，把"screenwriter 漏前缀/哪个偏好"上升为根本决策——build workload 是否及如何纯规则化
+- 目的：定真值唯一来源、setup/recall 作者权归属、偏好可扩展模型与发布形态，消除运行时即兴真值与不可复现性
+- 成果：**共识=build workload 走纯规则**，ground truth 全部"离线生成+冻结"、运行时零 LLM、LLM 仅作可 ablate 的真实感旋钮。核心发现：①方案 B 的 `stage_id` 集合 reconcile 只防漏/重、不防 swap/drift（语义校验是承重墙）；②canonical bank 覆盖率实测仅 **22%（179/230 缺失、17/24 话题零覆盖）**，其余靠运行时即兴/随机——纯规则真实代价=把 179 格搬进离线冻结 bank；③`answer_bank.py:60` 默认只读 `profile_truth_pack`，`preference_answers`/`procedural_answers` 是死的重复源；④`canonical_value` 本就是第一人称原话→setup 逐字渲染即可，"两个真值/说错"消失；⑤偏好=工具 schema 投影，扩展性与打分耦合成反比；⑥发布=主发干净冻结集+harness、生成器（≈本 pipeline 暴露 seed）为加分，validation(schema/一致性/judge 一致率/provenance) 必做。待定：claim 类型、ICLR runway、setup 模板 vs 小模型揉乱。承接 2026-06-24-1137
+
+### 2026-06-24 11:37 方案 B：stage 槽位 + LLM 编排回填（stage 身份结构化）设计稿
+- 正文：`agent_log/discovery/2026-06-24-1137-stage-slot-binding-plan-b.md`
+- 任务：把 screenwriter 漏前缀/无法定位“哪个偏好 setup”的问题，收敛成方案 B 的可落地设计
+- 目的：保留 LLM 剧本编排能力的同时，把 stage 测试身份结构化（kind/topic_id/test_id/answer_spec_id/capture_bucket/is_trigger），并为 turn 级语义校验、prefix 降级、answer truth 唯一化打基础
+- 成果：定方案 B=“规则发带 stage_id 的测试 stage 卡片 → LLM 编排整段剧本并按 stage_id 回填 description → 规则确定性 reconcile 注入控制字段”；stage_id=`{test_id}:{payload_kind}:{lifecycle_stage}` 与 answer_spec_id 同源；Stage 加 Optional 字段对 round-trip 安全；运行时分双轨期/降级期迁移，prefix 暂留逐步删；承接 2026-06-23-1808 调研
+
+### 2026-06-23 18:08 screenwriter stage 前缀作用与替代方案
+- 正文：`agent_log/discovery/2026-06-23-1808-screenwriter-stage-prefix-alternatives.md`
+- 任务：分析 screenwriter 生成剧本漏掉前缀导致最终结果错误的问题，思考前缀作用、可替代办法及替代办法是否能覆盖现有功能
+- 目的：判断 stage 前缀是否只是文本格式，还是 pipeline 控制信号，并给出更稳的架构方向
+- 成果：前缀当前承担 stage 类型、AnswerStore 捕获、trigger 检测、Reviewer 抽取、case type 归类、User/Screenwriter 行为提示与展示等多重职责；可用结构化 stage metadata 替代，把 `stage_kind`/`capture_bucket`/`is_trigger_stage`/`binding_id` 等作为权威来源，前缀降级为展示和历史兼容。短期可自动补前缀，中期推荐 `Stage` 增加 metadata 并让运行时优先读结构化字段
+
+### 2026-06-23 16:00 scenario_validator 规则化方案：脱离 LLM
+- 正文：`agent_log/discovery/2026-06-23-1600-scenario-validator-rule-based-proposal.md`
+- 任务：让 scenario_validator 不依赖 LLM，用规则式实现
+- 目的：消除 scenario_validator 的 LLM 成本（smoke 18 次/27s，切 benchmark_time_planner 后第二大瓶颈）
+- 成果：LLM 实际只做 4 条规则（能源类型匹配/子女要求/通勤需工作/其他宽松判断），且基础设施已齐备——`profiles.py:infer_tags_from_profile` 已能判断 electric/phev/fuel，`Scenario.requires_children` 字段已标记，scenarios.yaml 有明确补能场景 id（scene_ev_charge_urgent/scene_gas_station_refuel）。方案：复用 profiles.py 能源判断 + scenario.id/destination 关键词匹配 + requires_children + occupation 判断，默认通过符合 prompt"宽松判断"意图。风险低，预期 validator 耗时 27s→0
+
+### 2026-06-23 12:45 benchmark_time_planner 切换风险 + Stage 3 并发可行性评估
+- 正文：`agent_log/discovery/2026-06-23-1245-benchmark-planner-and-concurrency-risk-assessment.md`
+- 任务：评估走 benchmark_time_planner 的风险，以及 Stage 3 并发是否存在数据依赖
+- 目的：为优化 build-workload 耗时提供风险判断与实施方案
+- 成果：**重大发现**——`build_workload.py:52` 硬编码 `schedule_layout="legacy-flat"`，覆盖了 profile 的 `weekday-template`，导致 benchmark_time_planner（纯规则、已实现）被完全旁路，所有 session 都走 LLM time_scheduler（~39s/次）。①切 benchmark_time_planner：weekday_template 路径下字段齐全零风险，但需先修硬编码；②Stage 3 并发：切 benchmark_time_planner 后 screenwriter 实例状态（pre_time/memory_topic_time）不再参与计算，session 间无状态依赖，可安全线程池并发（LLM 调用主体可并发，结果回主线程聚合）；③进一步可规则化 screenwriter 消除 LLM+重试。组合"修硬编码+并发"可把 test 从 ~40min 降到 ~10min
+
+### 2026-06-23 12:36 build-workload 耗时瓶颈量化分析
+- 正文：`agent_log/discovery/2026-06-23-1236-build-workload-bottleneck-analysis.md`
+- 任务：定位 `build_workload.py --profile test` 耗时极长的瓶颈
+- 目的：找出耗时主因并给出优化方向
+- 成果：smoke 实测单 session 77s（含嵌套 time_scheduler 39s），test ~30 session 串行 → 35-45 分钟。主因=Stage 3 完全串行无并发；次因=first_session 未走 benchmark_time_planner 仍调 LLM time_scheduler（可省 39s/session）；screenwriter contract 重试最多 5 次会翻倍。优化建议按 ROI：①修 first_session 走 benchmark planner 省 30-50% ②Stage 3 并发提速 N 倍 ③降重试 ④scenario_validator 缓存预热
+
+### 2026-06-23 11:31 build_workload 404 根因排查：BASE_URL 缺 /v1
+- 正文：`agent_log/discovery/2026-06-23-1131-build-workload-404-base-url-missing-v1.md`
+- 任务：排查 `build_workload.py --profile test` 在 profile 生成阶段报 `openai.NotFoundError: 404 path: '/llm/chat/completions'`
+- 目的：定位 404 根因并恢复 workload 生成链路
+- 成果：根因是 `.env:1` `BASE_URL=https://llm-center.ali.modelbest.cn/llm` 缺 `/v1` 后缀；`LLM_CENTER_API_KEY` 未配置 → 走 fallback `ChatOpenAI` 直接用该 BASE_URL，LangChain 拼 `/chat/completions` → `/llm/chat/completions` 404（LLM Center 正确入口含 `/v1`，见 `miletalk/llm_center.py:25`）；修复=`BASE_URL` 改为 `.../llm/v1`，验证 GEMINI 调用返回 OK
+
 ### 2026-06-12 20:00 GeoNames/GNIS 虚构名碰撞审计
 - 正文：`agent_log/discovery/2026-06-12-2000-geonames-gnis-collision-audit.md`
 - 任务：对 14 虚构城市及全词库做 GeoNames 全球 + USGS GNIS 精确碰撞校验，支撑 ICLR 论文 "verified zero-overlap" 声明
