@@ -210,8 +210,15 @@ class TestPreferenceRecallAllocation:
         ]
 
         assert selected_pref_ids
-        assert "pref_setup_water_brand" not in selected_pref_ids
+        # 契约：只分配 answer pack 里有 backing 的 preference。
         assert all(bank.has_preference("p008", topic_id) for topic_id in selected_pref_ids)
+        # 反向校验：任何对 p008 没有 backing 的 preference 都不该被分配。
+        from miletalk.registry import PREFERENCE_TOPICS
+        unbacked_ids = [
+            t.id for t in PREFERENCE_TOPICS if not bank.has_preference("p008", t.id)
+        ]
+        assert unbacked_ids, "expected at least one unbacked preference for a meaningful check"
+        assert not (set(unbacked_ids) & set(selected_pref_ids))
 
     def test_benchmark_profile_skips_update_without_replacement(self):
         from miletalk.registry import PREFERENCE_TOPICS
