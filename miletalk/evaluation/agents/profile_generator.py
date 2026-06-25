@@ -264,6 +264,7 @@ class ProfileGeneratorAgent:
         callbacks: list = None,
         formatter: Optional["OutputFormatter"] = None,
         diversity_hint: Optional[str] = None,
+        persona_seed: Optional[str] = None,
     ) -> UserProfile:
         """
         生成用户档案
@@ -279,6 +280,8 @@ class ProfileGeneratorAgent:
             formatter: 输出格式化器（可选），用于输出地址选取过程
             diversity_hint: 多样性约束提示（可选），用于批量生成时控制分布。
                 例如 "请生成一个 男性、eldoria、无孩子、燃油车 用户"（城市用 slug）。
+            persona_seed: Persona-Hub persona 文本（可选），作为人物背景 seed 注入 LLM，
+                LLM 会生成与该 persona 一致的 UserProfile。与 diversity_hint 可同时使用。
 
         返回:
             UserProfile: 生成的用户档案对象
@@ -290,12 +293,22 @@ class ProfileGeneratorAgent:
             config["callbacks"] = callbacks
 
         # 第一阶段：调用 LLM 生成基本信息
-        # 如果有多样性约束，在原 prompt messages 后追加一条 HumanMessage 注入约束，
+        # 如果有 persona_seed 或 diversity_hint，在原 prompt messages 后追加 HumanMessage 注入，
         # 避免修改 prompt 模板本身（保持 KVCache 友好）。
+        extra_messages: list[HumanMessage] = []
+        if persona_seed:
+            extra_messages.append(HumanMessage(content=(
+                "Seed persona — generate a UserProfile consistent with this person's background, "
+                "occupation, and interests. Adapt the persona into the fictional sandbox world "
+                "(fictional cities, fictional car brands) while keeping the core identity realistic:\n\n"
+                f"{persona_seed}"
+            )))
         if diversity_hint:
-            from langchain_core.messages import HumanMessage
+            extra_messages.append(HumanMessage(content=diversity_hint))
+
+        if extra_messages:
             base_messages = self.prompt.format_messages()
-            base_messages.append(HumanMessage(content=diversity_hint))
+            base_messages.extend(extra_messages)
             raw = self.llm.invoke(base_messages, **(config or {}))
             from miletalk.core.output_patches import fix_json_output
             profile_data = self.output_parser.invoke(fix_json_output(raw))
