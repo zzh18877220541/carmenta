@@ -226,17 +226,6 @@ TopicUnion = Union[
 ]
 
 
-# ---------------------------------------------------------------------------
-# 向后兼容别名 — 旧名称 → 新名称（Phase 4 删除目标；不要再作为 canonical 类型使用）
-# ---------------------------------------------------------------------------
-MemoryTopic = ScheduleTopic
-PreferenceRecallTopic = PreferenceTopic
-PreferenceUpdateTopic = PreferenceTopic
-PreferenceVerifyTopic = PreferenceTopic
-ProceduralRecallTopic = ProceduralTopic
-ProceduralUpdateTopic = ProceduralTopic
-ProceduralVerifyTopic = ProceduralTopic
-
 class Scenario(BaseModel):
     id: str
     name: str
@@ -361,11 +350,6 @@ class NavigationSchedule(ScriptSchedule):
 
 
 ScheduleUnion = Union[StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule]
-
-
-# 向后兼容别名（Phase 4 删除目标）
-AvoidanceSchedule = StandardSchedule
-PreferenceReasoningSchedule = StandardSchedule
 
 
 class Location(BaseModel):

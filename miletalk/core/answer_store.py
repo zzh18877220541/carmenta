@@ -60,7 +60,7 @@ class PreferenceAnswer(BaseModel):
 
 class AvoidanceAnswer(BaseModel):
     """回避答案 - 标记不存在的记忆，期望助手拒绝编造"""
-    avoidance_id: str                     # AvoidanceSchedule.id（用作文件名）
+    avoidance_id: str                     # avoidance schedule id（用作文件名）
     false_memory_description: str         # 虚假记忆的描述
     false_memory_category: str            # 虚假记忆的类别
     expected_behavior: str = "refuse"     # 期望行为：拒绝回答
@@ -71,7 +71,7 @@ class AvoidanceAnswer(BaseModel):
 
 class PreferenceReasoningAnswer(BaseModel):
     """偏好推理答案 - 保存多个子偏好和期望的超类别"""
-    reasoning_id: str                     # PreferenceReasoningSchedule.id（用作文件名）
+    reasoning_id: str                     # reasoning schedule id（用作文件名）
     sub_preferences: List[Dict[str, Any]] # 各子偏好 [{topic_id, sourced_texts, topic_name}]
     expected_super_category: str          # 期望推理出的超类别
     session_id: int

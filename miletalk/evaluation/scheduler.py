@@ -6,7 +6,7 @@ from typing import List, Dict, Optional, Any, Literal, Set
 from queue import Queue
 from miletalk.core.models import (
     Condition,
-    ScriptSchedule, Topic, Scenario, MemoryTopic,
+    ScriptSchedule, Topic, Scenario, ScheduleTopic,
     ScheduleUnion, StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule,
     SessionTestBinding, TestCaseDefinition, TestSessionRole, TestCaseType,
 )
@@ -1383,7 +1383,7 @@ class ScriptScheduleFactory:
         )
         return schedule
 
-    def create_pre_schedule(self, pre_memories: List[MemoryTopic], related_memory_schedule_id: str, insert_number: int) -> PreSchedule:
+    def create_pre_schedule(self, pre_memories: List[ScheduleTopic], related_memory_schedule_id: str, insert_number: int) -> PreSchedule:
         """
         创建pre_schedule，创建后不入队和注册
         """

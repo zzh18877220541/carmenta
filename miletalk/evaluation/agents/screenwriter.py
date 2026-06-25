@@ -8,7 +8,7 @@
 3. 时间调度器填充时间
 """
 from __future__ import annotations
-from typing import List, Optional, Union
+from typing import List, Optional
 from datetime import datetime, timedelta
 from dataclasses import dataclass
 import json
@@ -25,9 +25,7 @@ from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     Scenario, ScriptSchedule, Script, Stage,
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
-    NavigationSchedule, PreferenceTopic, PreferenceRecallTopic,
-    PreferenceUpdateTopic, PreferenceVerifyTopic, ProceduralTopic,
-    ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic, UserProfile,
+    NavigationSchedule, PreferenceTopic, ProceduralTopic, UserProfile,
 )
 from miletalk.core.output_patches import fix_json_output
 from miletalk.evaluation.stage_prefixes import (
@@ -55,8 +53,8 @@ class SelectedTopics:
     """选择的话题结果"""
     general_topics: List[GeneralTopic]
     tool_topics: List[ToolCallTopic]
-    preference_topics: List[Union[PreferenceTopic, PreferenceRecallTopic, PreferenceUpdateTopic, PreferenceVerifyTopic]]
-    procedural_topics: List[Union[ProceduralTopic, ProceduralRecallTopic, ProceduralUpdateTopic, ProceduralVerifyTopic]]
+    preference_topics: List[PreferenceTopic]
+    procedural_topics: List[ProceduralTopic]
     raw_topic_ids: List[str]
 
 

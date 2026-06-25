@@ -11,7 +11,7 @@ from miletalk.core.models import (
     PreSchedule,
     MemorySchedule,
     NavigationSchedule,
-    MemoryTopic,
+    ScheduleTopic,
     UserProfile,
 )
 from miletalk.evaluation.testcase_allocator import (
@@ -77,7 +77,7 @@ class TestScheduleRecallAllocation:
         pre_sched = PreSchedule(
             scenario=_scenario("scene_commute_to_work"),
             pre_memories=[
-                MemoryTopic(id="park_outing_plan", name="outing", description="test")
+                ScheduleTopic(id="park_outing_plan", name="outing", description="test")
             ],
             related_memory_schedule_id=mem_sched.id,
             insert_number=0,
