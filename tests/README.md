@@ -357,6 +357,13 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_contract_satisfied_for_multiple_assignments`: 多 assignment（setup+recall）前缀都出现。
 - `test_non_test_stages_untouched`: general/tool 等非测试 stage 不受影响。
 
+### test_nontest_stage_render.py
+> 步骤 3：非测试 stage 由规则模板生成，screenwriter 完全去 LLM。
+- `test_rule_generate_stages_has_opening_and_closing_with_destination`: 产出开场（含 destination）+ 收尾（含 parking），纯英文。
+- `test_rule_generate_stages_includes_general_and_tool_topics`: general/tool stage 含对应 topic 名。
+- `test_rule_generate_stages_respects_topic_counts`: stage 数 = 开场 + general×N + tool×N + 收尾。
+- `test_screenwriter_agent_constructs_without_llm`: ScreenwriterAgent 可无参构造，不依赖/不连 LLM。
+
 ### test_topic_manager_update_state.py
 - `test_topic_manager_recalled_and_updated_lifecycle`（参数化 Preference/Procedural）: mark_recalled/updated 后 runtime_state 含话题 ID。
 - `test_topic_manager_reset_clears_runtime_state`（参数化）: reset() 清空 unlocked/recalled/updated。

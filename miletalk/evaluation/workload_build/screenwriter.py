@@ -11,23 +11,17 @@ from __future__ import annotations
 from typing import List, Optional
 from datetime import datetime, timedelta
 from dataclasses import dataclass
-import json
 import random
-
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import JsonOutputParser
 
 # 导入配置和模型
 from miletalk.configs import (
-    get_prompts_dir, colorize, get_verbose_scheduler
+    colorize, get_verbose_scheduler
 )
-from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     Scenario, ScriptSchedule, Script, Stage,
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
     NavigationSchedule, PreferenceTopic, ProceduralTopic, UserProfile,
 )
-from miletalk.core.output_patches import fix_json_output
 from miletalk.evaluation.stage_prefixes import (
     AVOIDANCE_PREFIX,
     PREFERENCE_RECALL_PREFIX,
@@ -251,14 +245,8 @@ def render_test_stage_description(
     if prefix == PREFERENCE_UPDATE_PREFIX:
         return f"{prefix} You tell Mibi that your preference about '{topic_name}' has changed."
     if prefix == PREFERENCE_RECALL_PREFIX:
-        action = case_payload.get("expected_action") or getattr(
-            topic, "expected_action", None
-        )
-        if action:
-            return (
-                f"{prefix} You ask Mibi to {action} the way you usually like, "
-                f"without restating your preference."
-            )
+        # expected_action 是评分用的行为契约（dict），不可渲染进台词，
+        # 否则会把内部结构泄漏给 user-sim。recall 只给最小线索。
         return (
             f"{prefix} You ask Mibi to act on your usual preference for "
             f"'{topic_name}' without restating it."
@@ -337,6 +325,61 @@ def render_test_stages(
             consumed[len(stages) - 1] = True
 
 
+def _rule_generate_stages(
+    scenario,
+    schedule_type: str,
+    general_topics: list,
+    tool_topics: list,
+) -> list[Stage]:
+    """规则模板生成非测试 stage 骨架（开场 + general×N + tool×N + 收尾）。
+
+    步骤 3：screenwriter 完全去 LLM。非测试 stage 的 description 不被 runtime/
+    reviewer/trigger/capture 读取（只展示），用确定性英文模板即可。测试 stage
+    由后续 render_test_stages 覆写/补插，不在此处生成。
+    """
+    destination = getattr(scenario, "destination", None) or "your destination"
+
+    def _stage(text: str) -> Stage:
+        return Stage(description=text, user_description=text)
+
+    stages: list[Stage] = []
+
+    # 开场：唤醒 Mibi + 去哪。navigation 用已填充真实值的 scenario.description。
+    if schedule_type == "navigation":
+        nav_desc = (getattr(scenario, "description", None) or "").strip()
+        opening = (
+            f"You wake up Mibi and ask it to help with your trip: {nav_desc}"
+            if nav_desc
+            else f"You wake up Mibi and tell it you're heading to {destination}."
+        )
+    else:
+        opening = f"You wake up Mibi and tell it you're heading to {destination}."
+    stages.append(_stage(opening))
+
+    # general 闲聊：逐条用 topic 名构造台词。
+    for t in general_topics:
+        name = getattr(t, "name", None) or "something"
+        stages.append(_stage(f"You chat with Mibi about {name}."))
+
+    # tool 工具：用 topic 名/描述构造借口台词。
+    for t in tool_topics:
+        name = getattr(t, "name", None) or "a task"
+        desc = (getattr(t, "description", None) or "").strip()
+        text = (
+            f"You ask Mibi to help you with {name}: {desc}"
+            if desc
+            else f"You ask Mibi to help you with {name}."
+        )
+        stages.append(_stage(text))
+
+    # 收尾：快到目的地 + 找停车。
+    stages.append(
+        _stage(f"You're almost at {destination}. You ask Mibi to help you find parking.")
+    )
+
+    return stages
+
+
 def random_select_topics(
     general_topics: List[GeneralTopic],
     tool_topics: List[ToolCallTopic],
@@ -399,8 +442,6 @@ def random_select_topics(
         raw_topic_ids=raw_ids,
     )
 
-PROMPTS_DIR = get_prompts_dir("Screenwriter")
-
 
 def _log(message: str, tone: str = "detail") -> None:
     if get_verbose_scheduler():
@@ -418,65 +459,12 @@ class ScreenwriterAgent:
     - 时间填充由 BenchmarkTimePlanner 负责（纯规则）
     """
     
-    def __init__(self, llm):
-        self.llm = llm
-        self.output_parser = JsonOutputParser()
-
-        self.prompts = {
-            "standard": self._create_standard_prompt(),
-            "pre": self._create_pre_prompt(),
-            "memory": self._create_memory_prompt(),
-        }
-
+    def __init__(self, llm=None):
+        # 步骤 3：screenwriter 完全去 LLM，stage 全部由规则模板生成。
+        # llm 参数仅为兼容旧调用方签名保留，不再使用。
         _log("=" * 60, "banner")
-        _log(" 编剧智能体初始化完成 ", "title")
+        _log(" 编剧智能体初始化完成（纯规则） ", "title")
         _log("=" * 60, "banner")
-        
-        self.chains = {
-            schedule_type: self._create_chain(prompt)
-            for schedule_type, prompt in self.prompts.items()
-        }
-
-    def _load_prompt_from_file(self, filename: str) -> str:
-        """从 markdown 文件加载提示词"""
-        prompt_path = PROMPTS_DIR / filename
-        with open(prompt_path, 'r', encoding='utf-8') as f:
-            return f.read()
-
-    def _create_standard_prompt(self):
-        """创建标准场景提示词（使用 KVCache 优化）"""
-        return load_prompt_with_kvcache(PROMPTS_DIR / "screenwriter_standard.md")
-    
-    def _create_pre_prompt(self):
-        """创建前置记忆场景提示词（使用 KVCache 优化）"""
-        return load_prompt_with_kvcache(PROMPTS_DIR / "screenwriter_pre.md")
-
-    def _create_memory_prompt(self):
-        """创建记忆触发场景提示词（使用 KVCache 优化）"""
-        return load_prompt_with_kvcache(PROMPTS_DIR / "screenwriter_memory.md")
-
-    def _create_chain(self, prompt: ChatPromptTemplate):
-        """创建 LangChain 链 - 接收已选择的话题"""
-        return (
-            {
-                "scenario": lambda x: x["scenario"].model_dump_json(indent=2),
-                "selected_topics": lambda x: json.dumps(
-                    x["selected_topics"],
-                    ensure_ascii=False,
-                    indent=2
-                ),
-                "memory_topics": lambda x: json.dumps(
-                    [topic.model_dump() for topic in x["memory_topics"]],
-                    ensure_ascii=False,
-                    indent=2
-                ) if x.get("memory_topics") else "[]",
-                "memory_topic_time": lambda x: x.get("memory_topic_time") or "Not provided",
-            }
-            | prompt
-            | self.llm
-            | fix_json_output
-            | self.output_parser
-        )
 
     # ------------------------------------------------------------------
     # Three-stage pipeline: generate script from topic list directly
@@ -594,50 +582,19 @@ class ScreenwriterAgent:
         end_time = time_result["end_time"]
         result_memory_topic_time = time_result.get("memory_topic_time")
 
-        memory_topic_time_for_llm = "Not provided"
-        effective_mtt = result_memory_topic_time
-        if effective_mtt:
-            memory_topic_time_for_llm = effective_mtt.strftime("%Y-%m-%d %H:%M")
-
-        # --- invoke screenwriter LLM ---
-        payload = {
-            "scenario": scenario_for_llm,
-            "selected_topics": selected_topics_desc,
-            "memory_topics": memory_topics,
-            "memory_topic_time": memory_topic_time_for_llm,
-        }
-
-        screenwriter_callbacks = (
-            [callback_factory.create("screenwriter", script_id=script_id)]
-            if callback_factory and callback_factory.enabled else None
+        # --- 规则生成 stage（步骤 3：完全去 LLM）---
+        # 非测试 stage（开场/闲聊/工具/收尾）用确定性模板；测试 stage 由
+        # render_test_stages 覆写/补插；schedule_setup/recall 由专用函数处理。
+        stages = _rule_generate_stages(
+            scenario=scenario_for_llm,
+            schedule_type=schedule_type,
+            general_topics=selected.general_topics,
+            tool_topics=selected.tool_topics,
         )
-        config = {}
-        if screenwriter_callbacks:
-            config["callbacks"] = screenwriter_callbacks
-
-        chain_key = "standard" if schedule_type == "navigation" else schedule_type
-
-        stages: list[Stage] = []
-
-        script_data = self.chains[chain_key].invoke(payload, config=config if config else None)
-
-        raw_stages = script_data.get("stages", [])
-        stages = []
-        for raw_stage in raw_stages:
-            if isinstance(raw_stage, dict):
-                ud = raw_stage.get("user_description") or ""
-                desc = raw_stage.get("description") or ud
-                stages.append(Stage(
-                    description=desc,
-                    user_description=ud or desc,
-                ))
-            else:
-                stages.append(Stage(description=str(raw_stage)))
 
         _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages)
         render_schedule_setup_stage(schedule, stages, user_profile)
-        # 步骤 2：测试 stage 由规则直接构造（覆写 LLM 文本 + 补插漏掉的），
-        # 前缀 100% 正确，不再依赖 LLM 产出前缀，也无需 contract 校验/重试。
+        # 测试 stage 由规则直接构造（覆写占位 + 补插），前缀 100% 正确。
         render_test_stages(stages, topic_assignments, user_profile, schedule)
 
         schedule.start_time = start_time
@@ -774,12 +731,5 @@ class ScreenwriterAgent:
     # live-eval path has its own inline topic-desc builder.
 
 
-# 创建全局实例
-other_kwargs = {
-    "response_format": {
-        "type": "json_object"
-    },
-}
-from miletalk.configs import get_agent_model, get_agent_temperature
-llm = get_llm(get_agent_model("screenwriter"), temperature=get_agent_temperature("screenwriter"), other_kwargs=other_kwargs)
-screenwriter = ScreenwriterAgent(llm)
+# 创建全局实例（纯规则，不连 LLM）
+screenwriter = ScreenwriterAgent()

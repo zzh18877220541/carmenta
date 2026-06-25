@@ -67,12 +67,15 @@ def test_preference_recall_does_not_leak_canonical():
     a = TestAssignment(
         topic=_pref_topic(), test_case_id="tc1", role="trigger",
         payload_kind="preference", lifecycle_stage="recall",
-        case_payload={"expected_action": "play_music"},
+        case_payload={"expected_action": {"tool": "control_seat", "check_params": {"x": 1}}},
     )
     desc = render_test_stage_description(a)
     assert desc.startswith("preference_recall:")
-    # 最小线索：可含 action 提示，但不能含具体偏好答案（这里 canonical 本就不可用）
     assert _is_ascii(desc)
+    # 行为契约（dict 结构）不得泄漏进台词
+    assert "control_seat" not in desc, f"泄露了 expected_action: {desc}"
+    assert "check_params" not in desc, f"泄露了 expected_action 结构: {desc}"
+    assert "{" not in desc, f"台词含原始 dict: {desc}"
 
 
 def test_preference_update_renders_generic():
