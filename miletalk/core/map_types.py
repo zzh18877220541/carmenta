@@ -1,7 +1,6 @@
 """地图数据类型 - 离线沙盒地图客户端的返回结构
 
-POIResult / RouteResult 是全框架消费的契约类型；
-TrafficResult / TrafficRoadInfo 目前仅路况链路使用。
+POIResult / RouteResult 是全框架消费的契约类型。
 """
 
 from __future__ import annotations
@@ -131,66 +130,3 @@ class RouteResult:
 
         return waypoints
 
-
-@dataclass
-class TrafficRoadInfo:
-    """单条道路的路况信息"""
-    name: str               # 道路名称
-    status: int             # 0=未知, 1=畅通, 2=缓行, 3=拥堵
-    direction: str          # 方向描述（如 "从留泗路到富春路"）
-    speed: Optional[int] = None  # 平均速度 km/h
-
-    STATUS_MAP = {0: "未知", 1: "畅通", 2: "缓行", 3: "拥堵"}
-
-    @property
-    def status_text(self) -> str:
-        return self.STATUS_MAP.get(self.status, "未知")
-
-    def to_dict(self) -> Dict[str, Any]:
-        result: Dict[str, Any] = {
-            "name": self.name,
-            "status": self.status,
-            "status_text": self.status_text,
-            "direction": self.direction,
-        }
-        if self.speed is not None:
-            result["speed_kmh"] = self.speed
-        return result
-
-
-@dataclass
-class TrafficResult:
-    """
-    交通态势查询结果
-
-    Attributes:
-        description: 路况综述（如 "之江路：双向畅通。"）
-        status: 总体路况 0=未知, 1=畅通, 2=缓行, 3=拥堵
-        expedite: 畅通百分比（如 "99.11%"）
-        congested: 缓行百分比
-        blocked: 拥堵百分比
-        roads: 各路段详细信息
-    """
-    description: str
-    status: int
-    expedite: str
-    congested: str
-    blocked: str
-    roads: List[TrafficRoadInfo]
-
-    STATUS_MAP = {0: "未知", 1: "畅通", 2: "缓行", 3: "拥堵"}
-
-    @property
-    def status_text(self) -> str:
-        return self.STATUS_MAP.get(self.status, "未知")
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "description": self.description,
-            "status": self.status,
-            "status_text": self.status_text,
-            "expedite": self.expedite,
-            "congested": self.congested,
-            "blocked": self.blocked,
-            "roads": [r.to_dict() for r in self.roads],
-        }
