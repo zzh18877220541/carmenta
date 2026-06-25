@@ -56,6 +56,7 @@ CHAIN_TAIL = 6
 @dataclass
 class TestAssignment:
     """分配器将某个话题分配到特定会话的记录。"""
+    __test__ = False  # 类名以 Test 开头，显式告知 pytest 不要当作测试类收集
     topic: Any
     test_case_id: str
     # 该话题在测试链中的角色："setup"（设置）| "trigger"（触发）| "supporting"（辅助）| "gap"（间隔）

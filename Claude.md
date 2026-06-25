@@ -16,6 +16,10 @@
 - 编辑前执行 `./.cursor/skills/explore-codebase/SKILL.md`
 - 文档改动前执行 `./.cursor/skills/update-docs/SKILL.md`
 - 代码改动后执行 `./.cursor/skills/test-changes/SKILL.md`
+- **测试先行（TDD）是默认实现工作流**：拿到需求后，先读 `tests/README.md` 确认有无等效测试，再根据需求写/改测试（此时应失败），最后写实现让测试转绿
+- **`tests/README.md` 是测试套件的唯一权威清单**：任何增删改测试都要同步更新它；动手前先查重，避免重复造测试
+- **发现与当前需求冲突或已过时的测试，先删除（连同 `tests/README.md` 条目）再写新测试**，不要让过时测试和新测试并存
+- 所有测试必须是 pytest 能收集的 `def test_*`（带 `assert`），禁止 `__main__` 脚本风格的伪测试；依赖随机的测试必须固定种子，禁止 flaky
 - 每次任务先判定为 `调研` 或 `实现`，并按 `docs/AGENT_WORKFLOW.md` 维护 `agent_log/` 与对应总索引
 - **任何调研（代码库内部调研或外部资料调研）开工前必读 `agent_log/discovery.md`，避免重复调研**
 - **每次调研结束后，把调研正文写入 `agent_log/discovery/YYYY-MM-DD-HHMM-<标题>.md`，并在 `agent_log/discovery.md` 增加一条索引**
@@ -66,4 +70,4 @@ agent_memory_evaluation/
 - 变更总索引：`agent_log/changelog.md`
 - 调研总索引：`agent_log/discovery.md`
 
-*最后更新：2026-06-12*
+*最后更新：2026-06-25*

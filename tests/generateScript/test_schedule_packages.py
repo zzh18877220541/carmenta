@@ -1,6 +1,7 @@
 from datetime import datetime
 from importlib import import_module
 from pathlib import Path
+import random
 import sys
 import pytest
 
@@ -32,6 +33,9 @@ from miletalk.registry import SCENARIOS
 screenwriter_module = import_module("miletalk.evaluation.workload_build.screenwriter")
 
 def _factory(topic_case_targets: dict | None = None) -> ScriptScheduleFactory:
+    # scheduler 全程依赖全局 random，固定种子让 package 分配确定化，
+    # 否则连续 create_schedule 的类型/绑定顺序会随全局随机序列漂移（flaky）。
+    random.seed(20260625)
     factory = ScriptScheduleFactory(SCENARIOS)
     factory.reset(
         memory_ratio=0.0,

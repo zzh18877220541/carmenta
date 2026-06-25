@@ -1,0 +1,391 @@
+# 测试索引
+
+> **本文件是测试套件的唯一权威清单。**
+>
+> - 新增或修改测试前，**必须先读本文件**，确认是否已有等效测试，避免重复造测试。
+> - 发现与当前需求冲突或已过时的测试，**先在此处删除条目并删掉测试**，再写新测试。
+> - 每次增删测试，**同步更新本文件**。文件与实际测试不一致视为缺陷。
+
+## 约定
+
+- 所有正式测试必须是 pytest 能收集的 `def test_*` 函数（带 `assert`）。
+  禁止 `__main__` 脚本风格的"伪测试"（pytest 收不到 = 无保护）。手动演示脚本放 `scripts/` 或 `examples/`，不放 `tests/`。
+- 依赖随机的测试必须固定种子（如 `random.seed(...)`），保证确定性，禁止 flaky。
+- 打真实 LLM / 网络的测试不进默认套件；如确需保留，用 `@pytest.mark.slow` 隔离并默认跳过。
+
+---
+
+## tests/cli/ — CLI 入口契约
+
+### test_run_eval_cli.py
+- `test_top_level_help`: `run_all.py --help` 含所有子命令和参数名。
+- `test_benchmark_profile_default`: `--help` 含默认 profile 标识（p001、smoke）。
+- `test_no_args_fails`: 不传参数时退出码非零。
+- `test_unknown_step_fails`: 传非法 `--steps` 值时失败。
+- `test_build_workload_help`: `build_workload.py --help` 正常且含 `--profile`。
+- `test_eval_workload_help`: `eval_workload.py --help` 含 `--workload`、`--assistant-type`。
+- `test_benchmark_replay_help`: `benchmark_replay.py --help` 含预期参数与子命令。
+- `test_batch_eval_help`: `batch_eval.py --help` 含 `--workload`、`--assistants`。
+- `test_benchmark_generate_profiles_help`: 含 `--count`、`--append`。
+- `test_benchmark_build_help_includes_schedule_layout`: 含 `--schedule-layout` 及选项值。
+- `test_no_benchmark_flag`: `eval_workload.py` 已移除旧 `--benchmark` 标志。
+- `test_benchmark_replay_is_thin_wrapper_over_shared_eval`: replay 是共享 eval 的薄包装，正确传 run_mode 与 benchmark 元数据开关。
+- `test_shared_replay_passes_benchmark_metadata_to_pipeline`: 从 workload JSON 读 profile_id/answer_bank_version 并透传 pipeline。
+- `test_append_uses_next_available_profile_id`: `--append` 时 profile ID 自增。
+- `test_diversity_hint_is_passed_to_generate_profile`: 批量生成 profile 携带含性别/城市约束的 diversity_hint，城市各异。
+- `test_build_path_creates_prompt_callback_factory_by_default`: build 默认创建启用的 PromptLoggingCallbackFactory。
+
+---
+
+## tests/core/ — 核心数据模型与工具
+
+### test_assistant_registry.py
+- `test_get_assistant_config_supports_generic_api`: GENERIC_API 配置返回合法 name/endpoint/timeout。
+- `test_get_assistant_config_defaults_carmenta_to_benchmark_mode`: CARMENTA（字符串）默认 enable_skills=False。
+- `test_get_assistant_config_defaults_carmenta_enum_to_benchmark_mode`: CARMENTA（枚举）默认 enable_skills=False。
+- `test_get_assistant_config_supports_all_registered_assistant_types`: 所有已注册类型都能取到合法配置。
+- `test_create_assistant_uses_carmenta_benchmark_defaults`: create_assistant(CARMENTA) 用默认 enable_skills=False 实例化。
+- `test_create_assistant_allows_carmenta_skill_override`: enable_skills=True 可覆盖默认。
+- `test_generic_adapter_initialization_uses_full_capabilities_mapping`: GenericAPIAdapter 按 name_mapping 正确转换工具调用响应字段。
+
+### test_output_patches.py
+- `test_fix_json_output_unwraps_markdown_and_message_content`: 剥 Markdown 代码块并提取 JSON。
+- `test_fix_json_output_extracts_json_from_mixed_text`: 从夹杂文字中提取 JSON 对象。
+- `test_fix_json_output_repairs_missing_comma_between_fields`: 修复字段间缺逗号。
+- `test_legacy_compatibility_apis_are_not_exported`: 旧版兼容 API 已从 output_patches 移除。
+
+### test_protocol_scaffold.py
+- `test_register_common_protocol_routes_mounts_protocol_endpoints`: 挂载 /health、/reset、/session/start、/session/end、/capabilities 并返回预期响应。
+
+### test_sandbox_map.py
+- `test_factory_returns_sandbox_client`: get_map_provider() 返回 SandboxMapClient 且可用。
+- `test_search_poi_exact_name`: 精确名称搜 POI，首条名称/坐标匹配。
+- `test_search_poi_category_alias`: "gym" 关键词结果 typecode 均为 gym。
+- `test_search_poi_no_city_searches_all_worlds`: 不指定城市跨世界搜索有效。
+- `test_search_poi_empty_keywords_no_types_returns_empty`: 空关键词返回空。
+- `test_geocode_full_address`: 完整地址 geocode 返回精确坐标。
+- `test_geocode_unknown_returns_none`: 不存在地址 geocode 返回 None。
+- `test_search_poi_by_type_residential_limit_50`: 按住宅类型搜索受页面上限约束且 type_name 一致。
+- `test_search_poi_by_type_school_keyword`: 学校级别关键词结果名称均含关键词。
+- `test_search_poi_by_amap_typecode`: 传高德 typecode 正确匹配类别。
+- `test_search_poi_around_distance_sorted`: 周边结果按距离升序且在半径内。
+- `test_search_poi_around_with_keyword`: 周边+关键词过滤结果 typecode 匹配。
+- `test_plan_driving_route_basic`: 基础路线返回合理 polyline/距离/时长/途经道路。
+- `test_plan_driving_route_from_mid_route_coordinate`: 以路线中点为起点重规划可行。
+- `test_plan_driving_route_with_waypoints`: 带途经点路线有效且距离不短于直达。
+- `test_route_polyline_feeds_stage_locations`: polyline 被导航模拟器消费生成正确阶段位置。
+- `test_plan_driving_route_cross_city`: 跨城路线里程/时长合理且含城际高速名。
+- `test_route_invalid_coords_returns_none`: 非法坐标返回 None。
+- `test_queries_deterministic`: 相同查询两次结果完全一致。
+
+### test_shared_tools_validation.py
+工具参数校验：非法参数返回 INVALID_ARGUMENT 并指明字段。
+- `test_car_control_rejects_out_of_range_temperature`: 空调设温越界 → 报 param.temperature。
+- `test_control_seat_rejects_invalid_level`: 座椅加热级别越界 → 报 level。
+- `test_control_seat_supports_position_preset`: 座椅 flat 预设成功。
+- `test_music_play_requires_at_least_one_selector`: music_play 无选择器报错。
+- `test_control_media_requires_volume_for_volume_set`: volume_set 缺 volume 报错。
+- `test_control_media_supports_bluetooth_off`: bluetooth_off 成功。
+- `test_control_media_requires_content_for_podcast_play`: 播客缺 content 报错。
+- `test_control_media_supports_podcast_playback`: 播客带内容成功。
+- `test_start_navigation_rejects_unknown_route_preference`: 未知路线偏好报错。
+- `test_car_control_supports_tailgate_open`: 开尾门成功。
+- `test_search_poi_rejects_blank_keywords`: 空白关键词报错。
+- `test_search_poi_around_rejects_invalid_location`: 周边搜索非法 location 报错。
+- `test_query_traffic_rejects_invalid_radius`: 交通查询半径越界报错。
+- `test_get_weather_rejects_invalid_days_for_daily_forecast`: 日预报 days=0 报错。
+- `test_get_system_status_returns_structured_error_for_empty_items`: 空列表报错。
+- `test_express_tracking_rejects_blank_tracking_number`: 空白快递单号报错。
+- `test_ip_location_rejects_invalid_ip`: 非法 IP 报错。
+- `test_calculate_date_returns_structured_error_for_blank_expression`: 空白时间表达式报错。
+- `test_query_navigation_by_date_returns_structured_error_for_invalid_date`: 非 ISO 日期报错。
+- `test_query_navigation_by_destination_rejects_blank_keyword`: 空白目的地报错。
+- `test_add_contact_rejects_invalid_phone_number`: 手机号位数不足报错。
+- `test_make_phone_call_rejects_invalid_phone_number`: 非法电话拨打报错。
+- `test_send_message_rejects_blank_content`: 空白消息内容报错。
+- `test_send_message_rejects_invalid_phone_number`: 消息附非法电话报错。
+- `test_take_picture_rejects_blank_purpose`: 空白 purpose 报错。
+- `test_order_takeout_tool_exists_and_supports_virtual_meituan_orders`: order_takeout 存在且能模拟美团下单。
+
+### test_testchain_v2_contracts.py
+- `test_test_node_accepts_verify_stage`: TestNode 接受合法 verify 阶段。
+- `test_test_node_rejects_gap_stage`: TestNode 拒绝非法 gap 阶段。
+- `test_navigation_topic_v2_fields_round_trip`: NavigationTopic 含 destination/actual_time_expression/actual_date 且序列化正确。
+- `test_avoidance_topic_defaults_expected_behavior`: AvoidanceTopic.expected_behavior 默认 "refuse"。
+- `test_reasoning_topic_requires_chain_level_fields`: ReasoningTopic 含 evidence_ids/domain_id/label_id/expected_super_category。
+- `test_reasoning_topic_missing_chain_level_fields_rejected`: 缺必填链级字段抛错。
+- `test_test_chain_round_trip`: TestChain round-trip 各字段（含 stage、answer_spec_id）正确还原。
+
+### test_vehicle_state.py
+- `test_vehicle_state_condition_initialization`: 预设条件初始化后状态读取值一致。
+- `test_car_control_success_updates_state_and_validation_failure_does_not`: 合法设温更新状态，非法不改。
+- `test_car_control_updates_window_and_door_status`: 车窗/尾门/门锁/大灯控制成功后正确更新。
+- `test_seat_control_success_updates_state_and_validation_failure_does_not`: 合法座椅命令更新，非法级别不改。
+- `test_music_and_media_controls_update_media_status`: 音乐/音量/暂停后媒体状态正确，非法 volume_set 不改。
+- `test_get_system_status_tool_reads_vehicle_state`: get_system_status 正确读当前车辆状态。
+
+---
+
+## tests/evaluation/ — 评测核心（主保护网）
+
+### test_benchmark_answer_bank.py
+ProfileRegistry / tag 推断 / answer bank 命中 / 真实 profiles.yaml 一致性。
+- `test_loads_multiple_profiles`: 从 YAML 加载多个 profile。
+- `test_get_by_id`: 按 ID 精确获取 profile。
+- `test_nonexistent_returns_none`: 查不存在 ID 返回 None。
+- `test_empty_file_returns_empty_registry`: 空 YAML 注册表为空。
+- `test_filter_by_tag`: 按 tag 过滤 profile。
+- `test_to_user_profile_dict_injects_id`: inject_profile_id=True 时 ID 注入 metadata。
+- `test_get_car_type_electric` / `_fuel` / `_phev`: 各车型 get_car_type() 返回正确。
+- `test_electric_employed_parent` 等 tag 推断系列: 按职业/孩子/车型推断 employed/parent/electric 等标签。
+- `test_strandive_series_is_phev_not_electric` / `_junipeer_is_phev`: HEV/Hybrid 识别为 phev。
+- `test_electric_driveln` / `_aurorra_electric` / `_veltrix_electric`: 各电动车型识别。
+- `test_no_hometown`: 无 hometown 不生成 has_hometown 标签。
+- `test_preference_lookup_hit` / `_miss`: preference bank 命中/未命中。
+- `test_procedural_lookup_hit`: procedural bank 命中返回步骤。
+- `test_schedule_override_replace` / `_miss`: schedule override 命中 replace / 未命中。
+- `test_has_methods`: has_preference() 正确判定。
+- `test_list_topics`: 枚举已注册 topic ID。
+- `test_has_profiles` 等 Integration 系列（需真实 profiles.yaml，缺则 skip）: 注册表非空、每 profile 有 tag/稳定 ID、car_type 一致、parent 有孩子信息、answer bank 引用的 topic/profile 合法。
+
+### test_benchmark_auditor.py
+- `test_instantiate_with_default_targets` / `_custom_targets`: 默认/自定义 coverage targets。
+- `test_empty_bundle_with_no_errors_on_live_mode`: live 模式缺 profile_id 不报错。
+- `test_benchmark_build_missing_profile_id`: benchmark_build 缺 profile_id 报 benchmark_profile_id_missing。
+- `test_benchmark_build_nonexistent_profile`: profile 不存在报 benchmark_profile_not_found。
+- `test_valid_profile_no_profile_errors`: 合法 profile 无 profile 错误。
+- `test_coverage_report_empty_specs`: 无 spec 时用例数 0。
+- `test_passed_true_when_no_errors` / `_false_when_errors`: passed 标志正确。
+- `test_duplicate_answer_spec_id_is_reported`: 重复 spec_id 报错。
+- `test_missing_node_answer_spec_id_is_reported`: TestNode 缺 answer_spec_id 报错。
+- `test_missing_node_answer_spec_reference_is_reported`: 引用不存在 spec_id 报错。
+- `test_empty_preference_canonical_value_is_reported`: preference 空 canonical_value 报错。
+- `test_empty_procedural_canonical_steps_are_reported`: procedural 空步骤报错。
+- `test_empty_memory_update_value_is_reported`: memory_update 空新值报错。
+- `test_coverage_targets_gaps_detected` / `_no_gaps_when_target_zero`: coverage gap 检测。
+- `test_render_markdown_has_required_sections` / `_passed_indicator`: Markdown 报告章节与通过指示符。
+
+### test_compiled_workload.py
+answer spec 编译 / answer bank 解析 / replay 真值优先级。
+- `test_workload_bundle_accepts_answer_specs` / `_navigation_facts`: bundle 存取 specs/facts round-trip。
+- `test_extract_canonical_nav_fact_returns_none_for_fixed_dest` / `_record_for_real_dest`: 固定地点不提取、真实目的地提取 nav fact。
+- `test_workload_script_entry_preserves_user_description`: round-trip 保留 user_description。
+- `test_workload_answer_specs_round_trip`: specs 反序列化为对应类型。
+- `test_plan_avoidance_case_produces_standard_schedule_with_payload`: avoidance 生成 StandardSchedule + payload_kind=avoidance。
+- `test_plan_reasoning_case_produces_setup_and_trigger_sessions`: reasoning 生成多 setup + 一 trigger。
+- `test_avoidance_case_payload_resolver_works_with_binding`: 从 binding 读 false_memory_description。
+- `test_scoring_infers_c7_from_avoidance_payload_kind`: avoidance binding 推断 C7。
+- `test_answer_store_save_load_preference`: live 模式 AnswerStore 存取 preference。
+- `test_resolver_uses_answer_store_when_no_compiled_spec`: 无 compiled spec 时从 AnswerStore 读真值。
+- `test_resolver_does_not_use_reasoning_binding_payload_as_user_truth`: reasoning 缺 live answer 返回 None。
+- `test_compiled_spec_and_answer_store_coexist`: compiled spec 与 AnswerStore 共存不干扰。
+- `test_compiler_produces_avoidance_spec` / `_navigation_spec`: 生成对应 kind 的 spec。
+- `test_compiler_produces_specs_for_non_primary_lifecycle_bindings`: supporting/setup binding 也编译。
+- `test_compiler_uses_root_chain_id_for_update_base_spec`: update spec base 指向原链 setup。
+- `test_compiler_resolves_preference_recall_bank_entry_from_setup_topic`: 从 bank 解析 preference recall canonical。
+- `test_compiler_resolves_preference_update_bank_entry_from_setup_topic`: 解析 preference update 新值。
+- `test_compiler_benchmark_profile_missing_preference_truth_fails_fast`: 缺 preference 真值 fail-fast。
+- `test_compiler_disambiguates_reasoning_setup_specs_by_topic`: 多 setup spec 按 topic 后缀区分。
+- `test_compiler_produces_procedural_spec_for_implicit_recall`: implicit recall 生成 procedural spec。
+- `test_compiler_resolves_procedural_recall_bank_entry_from_setup_topic`: 解析 procedural recall 步骤。
+- `test_compiler_resolves_procedural_update_bank_entry_from_setup_topic`: 解析 procedural update 新步骤。
+- `test_compiler_benchmark_profile_missing_procedural_truth_fails_fast`: 缺 procedural 真值 fail-fast。
+- `test_compiler_uses_reasoning_binding_payload_even_when_not_first_primary`: reasoning spec 读当前 binding payload。
+- `test_compiler_benchmark_profile_missing_reasoning_truth_fails_fast`: 缺 reasoning 真值 fail-fast。
+- `test_find_compiled_spec_for_verify_returns_linked_update_spec`: verify 回放找到 update spec。
+- `test_find_compiled_spec_for_post_update_recall_returns_linked_update_spec`: post_update_recall 回链 update spec。
+- `test_benchmark_audit_writes_summary_back_into_workload`: audit 后 summary 回写 workload.json。
+
+### test_scheduler_weekday_template.py
+- `test_weekday_template_memory_gap_uses_day_difference`: memory gap 按 day_index 差计算。
+- `test_weekday_template_navigation_respects_min_days_before`: navigation day_index > min_days_before 且 slot_tag 合法。
+- `test_weekday_template_omits_school_slots_without_children`: 无孩子不排校园时段。
+
+### test_scoring.py
+能力推断 / 维度映射 / 聚合 / 分桶 / 报告序列化。
+- `test_scenario_accepts_scoring_fields` / `_defaults_when_omitted` / `_yaml_scenarios_load_with_new_fields`: Scenario 评分字段。
+- `test_avoidance_gets_c7`: avoidance 推断 C7 且 safety_sensitive。
+- `test_temporal_gets_c2`: 时序冲突推断 C2。
+- `test_preference_recall_gets_c1`: 偏好回忆 C1。
+- `test_preference_post_update_recall_gets_c3`: update 后偏好回忆 C3 且 verify_mode=u1。
+- `test_procedural_recall_gets_c5`: 程序回忆 C5。
+- `test_procedural_implicit_gets_c5_but_keeps_proactivity`: 隐式程序 C5 保留 proactivity。
+- `test_standard_no_topics_no_case`: 无 topic 标准 session 不生成 case。
+- `test_populate_case_metadata_is_noop`: populate_case_metadata 不破坏 build。
+- `test_build_scoreable_case_uses_primary_binding_for_case_identity`: case_id 取 is_primary binding。
+- `test_answer_correct/_partially_correct/_incorrect`: answer 分数映射 1.0/0.5/0.0。
+- `test_answer_not_applicable_fallback_to_reviews`: not_applicable 回退逐条 review。
+- `test_action_from_tool_usage` / `_partially_correct`: action 分数映射。
+- `test_proactivity_proactive/_passive/_none_when_missing`: proactivity 映射。
+- `test_single_dimension` / `_multiple_dimensions`: 单/多维度 case 分数。
+- `test_no_review_returns_none`: 无 review 返回 None。
+- `test_score_session_convenience`: score_session 便捷方法。
+- `test_full_coverage`: 7 能力全覆盖 overall 为均值。
+- `test_missing_capability_no_overall`: 缺能力 overall=None。
+- `test_per_capability_averaging`: 同能力多 case 取均值。
+- `test_empty_cases`: 空 case overall=None。
+- `test_difficulty_bucketing` / `_content_bucketing`: 按 session_gap / content_tag 分桶。
+- `test_dimension_breakdown`: 跨 case 维度平均。
+- `test_returns_none_without_metadata` / `_returns_case_with_metadata`: build_scoreable_case 有无 topic。
+- `test_report_serializes_to_json`: ScoringReport 序列化。
+
+### test_testcase_allocator.py
+- `test_empty_skeletons`: 空骨架返回空。
+- `test_standard_sessions_get_no_native_cases`: 纯标准+0 目标无 assignment。
+- `test_pre_and_memory_get_schedule_case`: PreSchedule+MemorySchedule 生成 schedule_recall case/chain。
+- `test_first_match_gets_setup_second_gets_trigger`: 程序流程首次 setup 二次 trigger。
+- `test_procedural_update_waits_for_both_explicit_and_implicit_recalls`: update 等两种 recall 完成。
+- `test_procedural_post_update_recalls_keep_explicit_trigger_mode`: post-update recall trigger_mode 恒 explicit。
+- `test_benchmark_profile_allocates_only_answer_backed_preferences`: 仅分配 bank 有 backing 的 preference。
+- `test_benchmark_profile_skips_update_without_replacement`: 无 replacement 不生成 update。
+- `test_preference_recall_uses_two_sessions`: preference recall 至少 setup+recall。
+- `test_reasoning_without_future_recall_does_not_leave_partial_chain`: session 不足不留半截 reasoning。
+- `test_reasoning_payload_uses_domain_label_evidence_model`: reasoning 用 domain/label/evidence 模型。
+- `test_build_test_bindings`: binding 都有 test_id/role。
+- `test_navigation_recall_chain_contains_topicized_trigger`: navigation chain case_type 与 topic 前缀。
+- `test_mapping_from_registry`: scenario→procedural 映射正确。
+
+### test_workload_bundle.py
+- `test_save_and_load`: bundle 完整 round-trip 所有核心字段。
+- `test_json_is_valid`: JSON 含必要顶层字段，无废弃字段。
+- `test_save_and_load_preserves_test_chains`: round-trip 保留 chain topic_id/answer_spec_id。
+- `test_standard_script` / `_navigation_script`: 反序列化为对应 schedule_type 的 Script。
+- `test_unknown_schedule_type_raises`: 未知类型抛 ValueError。
+- `test_legacy_schedule_type_raises`: 废弃类型抛 Legacy ValueError。
+- `test_script_round_trip_rejects_embedded_bindings`: script 含 test_bindings 抛错。
+- `test_script_round_trip_rejects_legacy_schedule_fields`: schedule 含废弃字段抛错。
+- `test_load_rejects_legacy_format_version`: 旧版本 format_version 抛错。
+- `test_load_rejects_legacy_top_level_fields`: 废弃顶层字段抛错。
+- `test_factory`: from_pipeline 正确构建并忽略废弃参数。
+
+---
+
+## tests/generateScript/ — build 流水线
+
+### test_conflict_builder.py
+- `test_conflict_builder_creates_exact_overlap_spec`: 为预约生成 overlap 冲突 spec，时间字段一致。
+- `test_pipeline_attaches_conflict_spec_to_scenario_info`: pipeline 从 AnswerStore 查预约写冲突 spec。
+- `test_pipeline_attaches_conflict_spec_from_compiled_schedule_spec`: 用 compiled ScheduleAnswerSpec 生成冲突 spec。
+
+### test_guarantee_planner.py
+- `test_guarantee_planner_builds_feasible_reservations_for_production_like_budget`: 20 slot 内为 4 类 package 分配不重叠 slot。
+- `test_guarantee_planner_raises_when_deadline_window_is_infeasible`: deadline 不够抛 GuaranteePlanningError。
+
+### test_memory_update_answer_store.py
+- `test_answer_store_uses_latest_memory_update_as_effective_truth`: 多次更新后取最新值，版本链保留基础值。
+- `test_answer_store_falls_back_to_base_truth_when_no_memory_update`: 无更新回退基础真值。
+- `test_answer_store_lists_current_truths_using_latest_updates`: list_current_truths 返回最新真值。
+- `test_user_ground_truth_summary_prefers_updated_value_for_recall_topics`: 偏好已更新摘要只含新值。
+- `test_user_ground_truth_summary_supports_post_update_recall`: post_update_recall 摘要含新旧值。
+- `test_post_update_recall_stage_is_treated_as_trigger`: 注册 update 链后 preference_recall 被识别为触发。
+- `test_determine_trigger_type_for_memory_update`: memory_update/preference_recall 返回 memory_update 类型。
+
+### test_memory_update_models.py
+- `test_preference_and_procedural_topics_support_is_updatable_flag`: is_updatable/update_mode/topic_type 取值正确。
+- `test_consolidated_topic_type_enum_values`: TopicType 枚举三成员字符串值。
+- `test_move_house_shuttle_scenario_removed_from_registry`: 注册表无 scene_move_house_shuttle。
+
+### test_memory_update_pipeline.py
+- `test_pipeline_applies_recall_lifecycle_from_topic_ids`: recall binding 标记话题进 recalled。
+- `test_pipeline_unlocks_setup_topics_after_completed_session`: setup 完成后话题解锁。
+- `test_pipeline_applies_update_lifecycle_from_topic_ids`: update binding 标记进 updated。
+- `test_pipeline_injects_updated_procedural_truth_into_recall_context`: 注入最新程序真值，旧值不出现。
+- `test_pipeline_injects_procedural_truth_into_recall_context_from_compiled_spec`: 从 compiled spec 读 canonical_steps 注入。
+- `test_pipeline_replay_prefers_compiled_spec_over_answer_store_for_procedural_context`: replay 时 compiled spec 优先。
+- `test_pipeline_replay_injects_supporting_setup_spec_hint`: setup spec canonical 写入 confirmed_memories。
+- `test_pipeline_reasoning_trigger_prefers_compiled_spec_over_payload_fallback`: reasoning 触发优先 compiled spec。
+- `test_pipeline_run_accepts_v2_only_workload_bundle`: 加载 v2 bundle 解析链与 specs。
+- `test_pipeline_registers_runtime_test_cases_from_session_bindings`: 从 setup/trigger binding 注册运行时用例。
+- `test_prefill_route_fills_intermediate_stages`: 起终点有坐标时填充中间 stage 坐标。
+
+### test_memory_update_reviewer.py
+- `test_reviewer_uses_updated_truth_for_preference_recall`: 偏好回忆用更新值，旧值不出现。
+- `test_reviewer_builds_versioned_truth_for_post_update_recall`: post_update_recall 真值含新旧值。
+- `test_reviewer_reasoning_replay_prefers_compiled_spec_over_payload_fallback`: reasoning 优先 compiled spec，不暴露 evidence ID。
+- `test_reviewer_replay_prefers_compiled_spec_over_answer_store`: 传 compiled spec 时用冻结值。
+- `test_reviewer_extracts_post_update_recall_stage_as_trigger`: 提取 post_update_recall 触发轮次。
+- `test_reviewer_known_preferences_uses_updated_truth`: known_preferences 含更新值不含旧值。
+- `test_reviewer_replay_does_not_leak_answer_store_known_preferences`: replay 时 known_preferences 为空不泄露旧值。
+- `test_reviewer_prefers_primary_test_binding_when_multiple_recall_topics_exist`: 多话题只用 primary binding 解析真值。
+- `test_reviewer_extract_trigger_turns_only_for_primary_test_binding`: 只提取 primary binding 的触发轮次。
+- `test_temporal_conflict_trigger_compat_only_matches_first_legacy_stage`: 时间冲突只匹配第一 stage。
+
+### test_schedule_packages.py
+> 注意：`_factory` 已固定 `random.seed(20260625)` 确保确定性，禁止移除。
+- `test_memory_schedule_group_registers_schedule_recall_test_case`: memory group 产 3 schedule 注册 schedule_recall，绑定 SETUP/GAP/TRIGGER。
+- `test_navigation_schedule_registers_navigation_test_case`: navigation 注册 navigation_recall，binding TRIGGER/payload navigation。
+- `test_create_schedule_plans_preference_recall_bindings_when_target_requested`: preference_recall=1 时三连 schedule 得 setup/gap/recall。
+- `test_create_schedule_plans_update_chain_across_sessions`: procedural_update=1 时 7 schedule 含 2 update 用例。
+- `test_topic_case_bindings_can_attach_to_memory_group`: preference binding 附到 memory group。
+- `test_topic_case_bindings_can_attach_to_navigation_schedule`: preference binding 附到 NavigationSchedule，顺序正确（曾 flaky，已修）。
+- `test_preference_reasoning_group_uses_binding_topics_for_setup_sessions`: reasoning 产 2 setup+1 trigger，trigger payload 含子偏好 topic。
+- `test_screenwriter_rejects_unbound_prefixed_stage`: 无 topic assignment 的 prefixed stage 抛 ValueError。
+- `test_memory_schedule_recall_stage_is_normalized_to_wake_word`: 非冲突 recall stage 规范化为唤醒语。
+- `test_temporal_conflict_schedule_recall_stage_keeps_conflict_statement`: 时间冲突 recall stage 保持原样。
+- `test_build_navigation_scenario_uses_current_scenario_fields`: 用实际目的地填充占位符。
+- `test_navigation_assignment_is_not_serialized_into_script_topics`: navigation assignment 不序列化进 script topics。
+- `test_reviewer_resolves_topic_case_ground_truth_from_primary_binding`: reviewer 从 primary binding 解析程序答案。
+- `test_standard_schedule_dump_does_not_include_legacy_testcase_fields`: model_dump 不含旧 testcase 字段。
+- `test_workload_round_trip_uses_test_bindings_without_legacy_schedule_fields`: 序列化无遗留字段，binding 可查。
+
+### test_schedule_three_times.py
+> schedule 三时间语义验证（纯规则化重构）。
+- `test_setup_and_recall_share_event_time_and_location`: 配对 pre/memory 编译出的 event_time 与 canonical_slots（医院名含城市）完全一致。
+- `test_recall_boarding_time_is_before_appointment`: recall 上车时间（start_time）早于预约时间。
+
+### test_topic_manager_update_state.py
+- `test_topic_manager_recalled_and_updated_lifecycle`（参数化 Preference/Procedural）: mark_recalled/updated 后 runtime_state 含话题 ID。
+- `test_topic_manager_reset_clears_runtime_state`（参数化）: reset() 清空 unlocked/recalled/updated。
+- `test_topic_manager_can_dump_and_restore_runtime_state`（参数化）: get/restore_runtime_state 完整恢复。
+- `test_random_select_topics_only_returns_general_and_tool_topics`: random_select_topics 只返回 general/tool 话题。
+
+---
+
+## tests/presentation/ — 输出与报告
+
+### test_output_contract.py
+- `test_run_mode_creates_under_runs`: run 模式目录含 /runs/ 并创建。
+- `test_workload_mode_creates_under_workloads`: workload 模式目录含 /workloads/。
+- `test_default_mode_is_run`: 默认 mode 为 run。
+- `test_agents_subdirs_created`: run 模式 agents 子目录自动创建。
+- `test_save_run_manifest`: manifest 含 mode/assistant_type/workload_path/run_id/started_at。
+- `test_manifest_without_optional_fields`: 不传可选字段时为 None。
+- `test_manifest_with_benchmark_fields`: benchmark-build 模式 manifest 含 profile_id/answer_bank_version。
+- `test_workload_file_property`: workload 模式 workload_file 文件名为 workload.json。
+
+### test_reporting.py
+- `test_html_session_header_uses_total_session_count_not_tool_scene_count`: HTML 会话标题显示总会话数。
+- `test_output_manager_groups_memory_success_rates_by_topics_and_capability`: memory_success_rates 按能力类别统计。
+- `test_output_manager_prefers_primary_case_type_over_topic_guess`: 有 primary_case_type 时优先用它。
+- `test_output_manager_case_annotations_include_test_level_fields`: case_annotations.json 含 primary_case_type/supporting_session_ids。
+
+### test_workload_report.py
+- `test_generate_workload_html_includes_test_case_count`: HTML 含 Test Chains 标题与用例 ID。
+- `test_generate_workload_html_includes_answer_specs`: HTML 含 Answer Specs 区块。
+- `test_generate_workload_html_includes_canonical_nav_facts`: HTML 含 Canonical Nav Facts 区块。
+- `test_cli_summary_includes_test_case_count`: CLI 摘要含 Test Chains 与数量。
+- `test_cli_summary_includes_answer_specs_count`: CLI 摘要含 Answer Specs。
+- `test_cli_summary_prefers_reasoning_chain_spec`: 推理 workload 摘要展示域名/标签/证据。
+- `test_cli_summary_prefers_trigger_spec_over_first_setup_spec`: 摘要优先 recall canonical 而非 setup。
+- `test_generate_workload_html_includes_template_day_sections`: 模板调度 HTML 含模板调度视图/跨天关系/天编号/时间槽。
+- `test_cli_summary_includes_template_day_statistics`: 模板调度 CLI 摘要含天数统计。
+
+---
+
+## tests/world/ — 世界生成
+
+### test_generator.py
+- `test_same_seed_same_hash`: 同 seed 同 hash（确定性）。
+- `test_different_seed_different_hash`: 不同 seed 不同 hash。
+- `test_road_network_connected`: 路网连通图。
+- `test_poi_category_coverage`: POI 类别全覆盖，residential/office 各 ≥50。
+- `test_school_subtypes_present`: school 含四子类型且关键词出现。
+- `test_poi_names_unique`: POI 名称唯一。
+- `test_road_names_unique_per_direction`: 道路都有名，不同路名 ≥20。
+- `test_poi_coords_within_bbox`: POI 坐标在 bbox 内（含容差）。
+- `test_anchor_manifest_valid`: 锚点清单 same_brand/similar_name 有效。
+- `test_save_load_roundtrip`: 世界 round-trip hash/POI 数/边数一致。
+- `test_edge_lengths_positive_and_sane`: 边长在 100m~2500m。
+- `test_addresses_contain_synthetic_district_and_road`: POI 地址含 District/城市名/区名/路名。
+</content>
+</invoke>
