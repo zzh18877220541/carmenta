@@ -19,6 +19,20 @@
 
 ## 2026-06-25
 
+### 大重构 C 波 2：workload_build 包提取
+
+---
+本文档的索引：执行大重构 C 波 2，把 build 阶段逻辑集中到新包 evaluation/workload_build/，并按阶段拆开 agents/
+最终的成果：9 个 build 模块迁入 workload_build，20 个调用方切到新路径，shim 删除，agents/__init__ 移出 build agent，全量 336 测试通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-25-1430-refactor-C-wave2-workload-build.md`
+- 主要结果：
+  - builder（原 workload_builder）/ scheduler / testcase_allocator / screenwriter / location_planner / profile_generator / answer_generator / time_planner / answer_compiler 迁入 `evaluation/workload_build/`
+  - 4 子批次（建包+叶子 / 核心模块 / 切调用方 / 删 shim），每批 re-export shim 渐进迁移
+  - `agents/__init__` 移出 screenwriter/profile_generator，`testchain/__init__` 移出 answer_compiler，`evaluation/__init__` scheduler loader 改新路径
+  - 教训：`import *` 不导出下划线名，访问私有函数的测试须直接 repoint canonical 路径
+
 ### 大重构 C 波 1：world 整合 + allocator 红灯修复
 
 ---

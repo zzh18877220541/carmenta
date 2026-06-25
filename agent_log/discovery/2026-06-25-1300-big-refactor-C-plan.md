@@ -66,7 +66,14 @@ assistants/          被测 agent 适配层（不变）
   - `scheduler.py`、`testcase_allocator.py`
   - `agents/screenwriter.py`、`agents/location_planner.py`、`agents/profile_generator.py`、`agents/answer_generator.py`
   - `benchmark/time_planner.py`、`testchain/answer_compiler.py`
-- 保留旧路径 re-export（screenwriter/answer_compiler 被多处引用）。
+- **agents/ 拆分决策（已确认）**：按阶段彻底拆开 `agents/`。本波只迁 build 阶段的 4 个 agent；`user.py`/`director.py` 留波 3，`reviewer.py` 留波 4，`world_knowledge.py`/`scenario_validator.py` 暂留 agents/（build 辅助，后续再归位）。
+- 子批次（每批一个 commit，旧路径留 re-export shim）：
+  - 批 A：建包 + 迁 3 个低耦合叶子（answer_generator / time_planner / testcase_allocator）+ shim
+  - 批 B：迁 screenwriter / location_planner / profile_generator / scheduler / answer_compiler / builder + shim
+  - 批 C：切换所有调用方到 `miletalk.evaluation.workload_build.*`
+  - 批 D：删 shim + 全量测试
+- 保留旧路径 re-export（screenwriter 被 8 处、profile_generator 6 处、scheduler 5 处引用）。
+- 注意：`scheduler.py` 延迟 import `agents.scenario_validator`（非迁移），路径不变；`screenwriter.py` 延迟 import `benchmark.time_planner`（同迁移），需更新为新路径。
 - 跑 `tests/evaluation/` + `tests/generateScript/`。
 
 ### 波 3：runtime 包（含 tools/ 与 environment/ 子层）
