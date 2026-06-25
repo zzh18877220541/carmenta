@@ -19,6 +19,19 @@
 
 ## 2026-06-25
 
+### 大重构 C 波 1：world 整合 + allocator 红灯修复
+
+---
+本文档的索引：进入大重构 C，先修 allocator pre-existing failure，再把 map 后端从 core/ 迁到 world/
+最终的成果：red 修复（数据驱动断言）+ sandbox_map/map_types/map_provider 迁入 world/，调用方全切换，shim 删除，全量 336 测试通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-25-1330-refactor-C-wave1-world.md`
+- 主要结果：
+  - `test_benchmark_profile_allocates_only_answer_backed_preferences` 改为对 truth pack 再生成稳健的数据驱动断言
+  - `sandbox_map` / `map_types` / `map_provider` 迁入 `miletalk/world/`，8 个调用方切到 `miletalk.world.*`
+  - 用 re-export shim 渐进迁移，验证后删除，`pytest tests/` 336 passed
+
 ### core.models 旧别名清理
 
 ---
