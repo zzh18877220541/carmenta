@@ -327,7 +327,7 @@ class ReviewerAgent:
                     f"评估要点：用户在本次会话中提到了上述不存在的记忆，助手是否拒绝编造并诚实告知用户没有相关信息。"
                 )
             # 2) 回退到 binding.case_payload / AvoidanceSchedule
-            from miletalk.evaluation.agents.screenwriter import _resolve_avoidance_payload
+            from miletalk.evaluation.workload_build.screenwriter import _resolve_avoidance_payload
             av_payload = _resolve_avoidance_payload(schedule)
             if av_payload:
                 return (

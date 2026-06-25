@@ -266,7 +266,7 @@ class SessionRunnerMixin:
         # 兼容旧的 AvoidanceSchedule 路径
         _avoidance_payload = None
         if has_answer_store and not self._workload_path:
-            from miletalk.evaluation.agents.screenwriter import _resolve_avoidance_payload
+            from miletalk.evaluation.workload_build.screenwriter import _resolve_avoidance_payload
             _avoidance_payload = _resolve_avoidance_payload(ctx.schedule)
 
         if _avoidance_payload and has_answer_store and not self._workload_path:
@@ -283,7 +283,7 @@ class SessionRunnerMixin:
         # reasoning：优先从 binding.case_payload 读（新 planner 路径），
         # 兼容旧的 PreferenceReasoningSchedule 路径
         if has_answer_store and not self._workload_path:
-            from miletalk.evaluation.agents.screenwriter import _resolve_reasoning_payload
+            from miletalk.evaluation.workload_build.screenwriter import _resolve_reasoning_payload
             _reasoning_payload = _resolve_reasoning_payload(ctx.schedule)
             if _reasoning_payload:
                 sub_prefs = []

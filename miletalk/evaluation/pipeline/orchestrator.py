@@ -152,7 +152,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
     def _compile_and_store_answer_specs(self, script, session_id: int, user_profile=None) -> None:
         """为已物化的 script 编译 CompiledAnswerSpec 并追加到 _compiled_answer_specs。"""
         try:
-            from miletalk.evaluation.testchain.answer_compiler import get_benchmark_compiler
+            from miletalk.evaluation.workload_build.answer_compiler import get_benchmark_compiler
             compiler = get_benchmark_compiler()
             new_specs = compiler.compile_for_script(script, session_id, user_profile=user_profile)
             self._compiled_answer_specs.extend(new_specs)

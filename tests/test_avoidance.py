@@ -24,7 +24,7 @@ from miletalk.core.navigationtools import NavigationTools
 from miletalk.assistants import AssistantType, create_assistant
 from miletalk.evaluation.pipeline import EvaluationPipeline
 from miletalk.evaluation.agents import reviewer, director
-from miletalk.evaluation.agents.profile_generator import profile_generator
+from miletalk.evaluation.workload_build.profile_generator import profile_generator
 from miletalk.presentation.output_manager import OutputManager
 
 
@@ -70,7 +70,7 @@ def main():
     
     # 先跑 2 个标准 session 积累一些记忆（让助手有记忆库，回避才有意义）
     from miletalk.registry import SCENARIOS
-    from miletalk.evaluation.agents import screenwriter
+    from miletalk.evaluation.workload_build import screenwriter  # noqa: F401
     from miletalk.core.tools import set_navigation_tools
     set_navigation_tools(navigation_tools)
     

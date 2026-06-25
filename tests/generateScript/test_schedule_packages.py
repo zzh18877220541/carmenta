@@ -21,7 +21,7 @@ from miletalk.core.models import (
     TestSessionRole,
 )
 from miletalk.evaluation.agents.reviewer import reviewer
-from miletalk.evaluation.scheduler import ScriptScheduleFactory
+from miletalk.evaluation.workload_build.scheduler import ScriptScheduleFactory
 from miletalk.evaluation.testchain.resolver import (
     get_schedule_test_bindings_for_schedule,
     set_schedule_test_bindings,
@@ -324,7 +324,7 @@ def test_build_navigation_scenario_uses_current_scenario_fields():
 
 
 def test_navigation_assignment_is_not_serialized_into_script_topics():
-    from miletalk.evaluation.testcase_allocator import TestAssignment
+    from miletalk.evaluation.workload_build.testcase_allocator import TestAssignment
 
     schedule = NavigationSchedule(
         scenario=Scenario(

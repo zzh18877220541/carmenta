@@ -13,7 +13,7 @@ from miletalk.evaluation.testchain.topic_lifecycle import (
     PreferenceTopicManager,
     ProceduralTopicManager,
 )
-screenwriter_module = importlib.import_module("miletalk.evaluation.agents.screenwriter")
+screenwriter_module = importlib.import_module("miletalk.evaluation.workload_build.screenwriter")
 
 
 def _build_preference_topic(topic_id: str) -> PreferenceTopic:

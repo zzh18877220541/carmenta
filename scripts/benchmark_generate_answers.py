@@ -124,7 +124,7 @@ def cmd_generate_answers(args):
         border_style="magenta",
     ))
 
-    from miletalk.evaluation.agents.answer_generator import answer_generator
+    from miletalk.evaluation.workload_build.answer_generator import answer_generator
 
     # 加载已有数据（用于 avoid list）
     existing_truth: dict = {}

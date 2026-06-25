@@ -179,7 +179,7 @@ class TestWorkloadReplayUsageOfFrozenData:
 
 class TestPlannerDrivenAvoidanceReasoning:
     def _make_factory(self, **pkg_targets):
-        from miletalk.evaluation.scheduler import ScriptScheduleFactory
+        from miletalk.evaluation.workload_build.scheduler import ScriptScheduleFactory
         from miletalk.registry import SCENARIOS
         factory = ScriptScheduleFactory(SCENARIOS)
         factory.reset(
@@ -258,7 +258,7 @@ class TestPlannerDrivenAvoidanceReasoning:
 
     def test_avoidance_case_payload_resolver_works_with_binding(self):
         """_resolve_avoidance_payload 从 binding.case_payload 能正确读取。"""
-        from miletalk.evaluation.agents.screenwriter import _resolve_avoidance_payload
+        from miletalk.evaluation.workload_build.screenwriter import _resolve_avoidance_payload
         from miletalk.core.models import StandardSchedule, Scenario, SessionTestBinding, TestSessionRole
         from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
 
@@ -471,7 +471,7 @@ class TestLiveModeAnswerStoreCompat:
 
 class TestBenchmarkAnswerCompiler:
     def test_compiler_produces_avoidance_spec(self):
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
@@ -502,7 +502,7 @@ class TestBenchmarkAnswerCompiler:
         assert specs[0].kind == "avoidance"
 
     def test_compiler_produces_navigation_spec(self):
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, NavigationSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
@@ -539,7 +539,7 @@ class TestBenchmarkAnswerCompiler:
 
     def test_compiler_produces_specs_for_non_primary_lifecycle_bindings(self):
         """update/verify 链路里的 supporting/setup bindings 也必须编译出 spec。"""
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
@@ -597,7 +597,7 @@ class TestBenchmarkAnswerCompiler:
 
     def test_compiler_uses_root_chain_id_for_update_base_spec(self):
         """update spec 的 base_spec_id 应指回原链 setup spec，而不是 update test_id 自身。"""
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
         )
@@ -644,7 +644,7 @@ class TestBenchmarkAnswerCompiler:
     def test_compiler_resolves_preference_recall_bank_entry_from_setup_topic(self):
         from types import SimpleNamespace
 
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
         )
@@ -706,7 +706,7 @@ class TestBenchmarkAnswerCompiler:
     def test_compiler_resolves_preference_update_bank_entry_from_setup_topic(self):
         from types import SimpleNamespace
 
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
         )
@@ -770,7 +770,7 @@ class TestBenchmarkAnswerCompiler:
 
         import pytest
 
-        from miletalk.evaluation.testchain.answer_compiler import (
+        from miletalk.evaluation.workload_build.answer_compiler import (
             BenchmarkAnswerCompiler,
             BenchmarkTruthMissingError,
         )
@@ -825,7 +825,7 @@ class TestBenchmarkAnswerCompiler:
 
     def test_compiler_disambiguates_reasoning_setup_specs_by_topic(self):
         """同一 reasoning case 下多个 supporting setup spec 必须有唯一 answer_spec_id。"""
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
         )
@@ -891,7 +891,7 @@ class TestBenchmarkAnswerCompiler:
 
     def test_compiler_produces_procedural_spec_for_implicit_recall(self):
         """procedural implicit recall 也必须生成 procedural spec，供 frozen workload 引用。"""
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ProceduralTopic,
         )
@@ -938,7 +938,7 @@ class TestBenchmarkAnswerCompiler:
     def test_compiler_resolves_procedural_recall_bank_entry_from_setup_topic(self):
         from types import SimpleNamespace
 
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ProceduralTopic,
         )
@@ -1000,7 +1000,7 @@ class TestBenchmarkAnswerCompiler:
     def test_compiler_resolves_procedural_update_bank_entry_from_setup_topic(self):
         from types import SimpleNamespace
 
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ProceduralTopic,
         )
@@ -1064,7 +1064,7 @@ class TestBenchmarkAnswerCompiler:
 
         import pytest
 
-        from miletalk.evaluation.testchain.answer_compiler import (
+        from miletalk.evaluation.workload_build.answer_compiler import (
             BenchmarkAnswerCompiler,
             BenchmarkTruthMissingError,
         )
@@ -1119,7 +1119,7 @@ class TestBenchmarkAnswerCompiler:
 
     def test_compiler_uses_reasoning_binding_payload_even_when_not_first_primary(self):
         """reasoning spec 应读取当前 reasoning binding 的 payload，而不是只依赖首个 primary binding。"""
-        from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic, ReasoningTopic,
         )
@@ -1205,7 +1205,7 @@ class TestBenchmarkAnswerCompiler:
 
         import pytest
 
-        from miletalk.evaluation.testchain.answer_compiler import (
+        from miletalk.evaluation.workload_build.answer_compiler import (
             BenchmarkAnswerCompiler,
             BenchmarkTruthMissingError,
         )

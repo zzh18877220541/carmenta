@@ -25,7 +25,7 @@ def cmd_benchmark_generate_profiles(args):
         title="[bold]benchmark-generate-profiles[/]", subtitle="批量生成冻结 benchmark profiles", border_style="magenta",
     ))
 
-    from miletalk.evaluation.agents.profile_generator import profile_generator
+    from miletalk.evaluation.workload_build.profile_generator import profile_generator
     from miletalk.evaluation.benchmark.profiles import infer_tags_from_profile
 
     import yaml as _yaml

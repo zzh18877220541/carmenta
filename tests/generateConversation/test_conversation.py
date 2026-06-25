@@ -186,7 +186,7 @@ def describe_user_profile(profile: "UserProfile") -> None:
 
 def main() -> None:
     from miletalk.core.models import Session
-    from miletalk.evaluation.agents.profile_generator import profile_generator
+    from miletalk.evaluation.workload_build.profile_generator import profile_generator
     from miletalk.evaluation.pipeline import generate_pipeline
     from miletalk.core.tools import ALL_TOOLS
 

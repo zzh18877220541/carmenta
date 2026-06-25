@@ -28,7 +28,7 @@ from miletalk.core.navigationtools import NavigationTools
 from miletalk.assistants import AssistantType, create_assistant
 from miletalk.evaluation.pipeline import EvaluationPipeline
 from miletalk.evaluation.agents import reviewer
-from miletalk.evaluation.agents.profile_generator import profile_generator
+from miletalk.evaluation.workload_build.profile_generator import profile_generator
 from miletalk.presentation.output_manager import OutputManager
 
 

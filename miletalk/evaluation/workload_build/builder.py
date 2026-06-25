@@ -6,7 +6,7 @@ Stage 2: TestCase Allocator  -> allocate test-cases and topics to sessions
 Stage 3: Screenwriter        -> generate scripts from skeletons + topics
 
 Usage:
-    from miletalk.evaluation.workload_builder import build_workload
+    from miletalk.evaluation.workload_build.builder import build_workload
     bundle = build_workload(user_profile, config)
 """
 from __future__ import annotations

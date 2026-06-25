@@ -221,7 +221,7 @@ def build_workload_three_stage(
     if callback_factory is None and output_manager and PromptLoggingCallbackFactory is not None:
         callback_factory = PromptLoggingCallbackFactory(output_manager)
 
-    from miletalk.evaluation.workload_builder import build_workload
+    from miletalk.evaluation.workload_build.builder import build_workload
 
     bundle = build_workload(
         user_profile=user_profile,
@@ -259,7 +259,7 @@ def load_user_profile(benchmark_profile_id=None):
             sys.exit(1)
         profile_dict = bp.to_user_profile_dict(inject_profile_id=True)
         return UserProfile.model_validate(profile_dict)
-    from miletalk.evaluation.agents import profile_generator
+    from miletalk.evaluation.workload_build.profile_generator import profile_generator
     return profile_generator.generate_profile()
 
 

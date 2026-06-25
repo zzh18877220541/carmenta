@@ -32,7 +32,7 @@ def run_once(model_name: str) -> dict:
     llm_cfg.AGENT_MODELS["screenwriter"] = model_name
     from miletalk.llm import get_llm
     from miletalk.configs import get_agent_model, get_agent_temperature
-    from miletalk.evaluation.agents.screenwriter import ScreenwriterAgent
+    from miletalk.evaluation.workload_build.screenwriter import ScreenwriterAgent
 
     other_kwargs = {"response_format": {"type": "json_object"}}
     sw_llm = get_llm(
@@ -40,10 +40,10 @@ def run_once(model_name: str) -> dict:
         temperature=get_agent_temperature("screenwriter"),
         other_kwargs=other_kwargs,
     )
-    import miletalk.evaluation.agents.screenwriter as sw_mod
+    import miletalk.evaluation.workload_build.screenwriter as sw_mod
     sw_mod.screenwriter = ScreenwriterAgent(sw_llm)
     # workload_builder 在调用时 import screenwriter，需确保拿到新实例
-    import miletalk.evaluation.workload_builder as wb_mod
+    import miletalk.evaluation.workload_build.builder as wb_mod
     # build_workload 内部 `from ... import screenwriter` 会重新拿模块属性
     # 但它是函数内 import，每次调用都重新取，所以模块级替换即可
 

@@ -10,7 +10,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from miletalk.core.models import MemorySchedule, NavigationSchedule, PreSchedule
-from miletalk.evaluation.scheduler import ScriptScheduleFactory
+from miletalk.evaluation.workload_build.scheduler import ScriptScheduleFactory
 from miletalk.registry import SCENARIOS
 
 

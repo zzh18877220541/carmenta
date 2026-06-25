@@ -227,7 +227,7 @@ class TestBenchmarkGenerateProfilesCommand:
         )
 
         from miletalk.core.models import UserProfile
-        profile_generator_mod = importlib.import_module("miletalk.evaluation.agents.profile_generator")
+        profile_generator_mod = importlib.import_module("miletalk.evaluation.workload_build.profile_generator")
 
         dummy_profile = UserProfile(
             name="New User",
@@ -258,7 +258,7 @@ class TestBenchmarkGenerateProfilesCommand:
 
         output_path = tmp_path / "profiles.yaml"
         from miletalk.core.models import UserProfile
-        profile_generator_mod = importlib.import_module("miletalk.evaluation.agents.profile_generator")
+        profile_generator_mod = importlib.import_module("miletalk.evaluation.workload_build.profile_generator")
 
         dummy_profile = UserProfile(
             name="Alex Carter",
@@ -318,7 +318,7 @@ class TestBuildWorkloadThreeStage:
         shared = self._load_shared_module()
 
         import miletalk.configs as cfg
-        import miletalk.evaluation.workload_builder as workload_builder_mod
+        import miletalk.evaluation.workload_build.builder as workload_builder_mod
         from miletalk.presentation.output_manager import PromptLoggingCallbackFactory
 
         monkeypatch.setattr(shared, "load_user_profile", lambda benchmark_profile_id=None: object())

@@ -40,21 +40,21 @@ def _wrap_method(obj, label, method_name):
 
 def install_probes():
     import sys as _sys
-    import miletalk.evaluation.agents.screenwriter  # noqa
-    import miletalk.evaluation.agents.location_planner  # noqa
-    import miletalk.evaluation.agents.profile_generator  # noqa
+    import miletalk.evaluation.workload_build.screenwriter  # noqa
+    import miletalk.evaluation.workload_build.location_planner  # noqa
+    import miletalk.evaluation.workload_build.profile_generator  # noqa
     import miletalk.evaluation.agents.scenario_validator  # noqa
 
-    sw_mod = _sys.modules["miletalk.evaluation.agents.screenwriter"]
+    sw_mod = _sys.modules["miletalk.evaluation.workload_build.screenwriter"]
     _wrap_method(sw_mod.screenwriter, "screenwriter.generate_script", "generate_script")
 
-    from miletalk.evaluation.agents.location_planner import get_location_planner
+    from miletalk.evaluation.workload_build.location_planner import get_location_planner
     _wrap_method(get_location_planner(), "location_planner.plan_locations", "plan_locations")
 
     sv_mod = _sys.modules["miletalk.evaluation.agents.scenario_validator"]
     _wrap_method(sv_mod.scenario_validator, "scenario_validator.validate", "validate")
 
-    pg_mod = _sys.modules["miletalk.evaluation.agents.profile_generator"]
+    pg_mod = _sys.modules["miletalk.evaluation.workload_build.profile_generator"]
     _wrap_method(pg_mod.profile_generator, "profile_generator.generate_profile", "generate_profile")
 
     # 非 LLM 但可能耗时：route prefill

@@ -831,7 +831,7 @@ def resolve_ground_truth_for_user(
 
     # avoidance：支持新 planner 路径（binding.case_payload）和旧 AvoidanceSchedule
     if primary_binding is not None and getattr(primary_binding, "payload_kind", None) == "avoidance":
-        from miletalk.evaluation.agents.screenwriter import _resolve_avoidance_payload
+        from miletalk.evaluation.workload_build.screenwriter import _resolve_avoidance_payload
         av_payload = _resolve_avoidance_payload(schedule)
         if av_payload:
             return (

@@ -14,7 +14,7 @@ from miletalk.core.models import (
     ScheduleTopic,
     UserProfile,
 )
-from miletalk.evaluation.testcase_allocator import (
+from miletalk.evaluation.workload_build.testcase_allocator import (
     TestCaseAllocator,
     TestAssignment,
 )
