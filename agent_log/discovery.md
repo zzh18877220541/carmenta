@@ -23,6 +23,13 @@
 
 ## 2026-06
 
+
+### 2026-06-25 15:30 build workload 纯规则化 screenwriter 设计
+- 正文：`agent_log/discovery/2026-06-25-1530-build-pure-rule-screenwriter-design.md`
+- 任务：把 1530 稿 C4「正确性 100% 规则化」落到 screenwriter；触发自 smoke build 暴露的前缀 contract mismatch、schedule 时间对不上、剧本缺医院名三问题
+- 目的：用纯规则生成全部 stage description（去 LLM）、先编译后渲染（剧本=canonical 投影）、修正 schedule 三时间语义；并评估对 runtime 的影响
+- 成果：三问题同根=测试 stage 真值由 LLM 即兴/事后随机；确认决策（方案1 分两步先 build 后 runtime / 全部 stage 规则化 / 先编译后渲染 / 三时间=告知=发生、上车提前、到达≈告知）；探查证明 runtime 本步零改动（trigger/capture/review 只读前缀+answer_spec，不读剧本台词；compile 不读 stage.description，调换顺序数据安全）；穷举 11 个测试 stage + 非测试 stage 渲染策略；落地分 4 步（schedule 三时间+先编译后渲染 / 测试 stage 规则渲染去前缀依赖 / 非测试 stage 规则化关 LLM / 波3 runtime 切 metadata）
+
 ### 2026-06-24 17:21 workload 执行链路与运行时分层组织
 - 正文：`agent_log/discovery/2026-06-24-1721-eval-workload-runtime-organization.md`
 - 任务：在 build workload 目录心智模型之外，继续调研“有了 workload 后，agent 如何基于角色档案和剧本对话、调用工具、user-sim/reviewer 如何读取 workload 答案”的代码组织
