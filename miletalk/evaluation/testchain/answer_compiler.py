@@ -46,6 +46,10 @@ if TYPE_CHECKING:
 _schedule_pool: Optional[Dict[str, Any]] = None
 
 
+class BenchmarkTruthMissingError(RuntimeError):
+    """Raised when benchmark profile build cannot find required canonical truth."""
+
+
 def _load_schedule_pool() -> Dict[str, Any]:
     global _schedule_pool
     if _schedule_pool is None:
@@ -69,8 +73,9 @@ class BenchmarkAnswerCompiler:
     线程安全：每次 compile_for_script() 调用创建独立 rng，不共享状态。
 
     优先级：
-    1. benchmark_profile_id 存在时，先查 BenchmarkAnswerBank
-    2. 查不到则 fallback 到 topic 的 candidate_values / benchmark_steps / schedule_answer_pool
+    1. benchmark_profile_id 存在时，preference/procedural 必须命中 profile truth pack
+    2. benchmark_profile_id 存在时，reasoning 必须命中 profile truth pack + taxonomy
+    3. 非 benchmark profile 的 live/debug 路径保留 topic fallback
     """
 
     def __init__(self, seed: Optional[int] = None):
@@ -95,6 +100,102 @@ class BenchmarkAnswerCompiler:
             return get_answer_bank()
         except Exception:
             return None
+
+    @staticmethod
+    def _raise_missing_profile_truth(
+        *,
+        profile_id: str,
+        truth_kind: str,
+        topic_id: Optional[str],
+        test_id: str,
+        detail: str = "",
+    ) -> None:
+        target = topic_id or "<unknown>"
+        suffix = f" ({detail})" if detail else ""
+        raise BenchmarkTruthMissingError(
+            "Missing benchmark profile truth: "
+            f"profile_id={profile_id}, kind={truth_kind}, topic_id={target}, test_id={test_id}{suffix}"
+        )
+
+    @classmethod
+    def _resolve_profile_reasoning_truth(
+        cls,
+        *,
+        profile_id: str,
+        test_id: str,
+        domain_id: str,
+        label_id: str,
+        evidence_ids: List[str],
+    ) -> tuple[str, str]:
+        if not domain_id:
+            cls._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="reasoning",
+                topic_id=None,
+                test_id=test_id,
+                detail="missing domain_id",
+            )
+        if not evidence_ids:
+            cls._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="reasoning",
+                topic_id=domain_id,
+                test_id=test_id,
+                detail="missing evidence_ids",
+            )
+
+        from miletalk.evaluation.benchmark.profile_truth_pack import (
+            get_profile_truth_pack,
+            get_reasoning_taxonomy,
+        )
+
+        truth_pack = get_profile_truth_pack()
+        taxonomy = get_reasoning_taxonomy()
+        reasoning_truth = truth_pack.lookup_reasoning(profile_id, domain_id)
+        if reasoning_truth is None:
+            cls._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="reasoning",
+                topic_id=domain_id,
+                test_id=test_id,
+                detail="profile truth pack has no domain label",
+            )
+
+        expected_label_id = reasoning_truth.label_id
+        if label_id and label_id != expected_label_id:
+            cls._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="reasoning",
+                topic_id=domain_id,
+                test_id=test_id,
+                detail=f"payload label_id={label_id} does not match truth_pack label_id={expected_label_id}",
+            )
+
+        label = taxonomy.get_label(domain_id, expected_label_id)
+        if label is None:
+            cls._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="reasoning",
+                topic_id=domain_id,
+                test_id=test_id,
+                detail=f"taxonomy has no label_id={expected_label_id}",
+            )
+
+        missing_evidence = [
+            evidence_id
+            for evidence_id in evidence_ids
+            if taxonomy.get_evidence(domain_id, expected_label_id, evidence_id) is None
+        ]
+        if missing_evidence:
+            cls._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="reasoning",
+                topic_id=domain_id,
+                test_id=test_id,
+                detail=f"taxonomy missing evidence_ids={missing_evidence}",
+            )
+
+        return expected_label_id, label.label_name
 
     @classmethod
     def _resolve_base_topic_id(
@@ -388,7 +489,13 @@ class BenchmarkAnswerCompiler:
             return self._compile_avoidance(script, spec_id, test_id, binding=binding)
 
         if payload_kind == "reasoning":
-            return self._compile_reasoning(script, spec_id, test_id, binding=binding)
+            return self._compile_reasoning(
+                script,
+                spec_id,
+                test_id,
+                binding=binding,
+                profile_id=profile_id,
+            )
 
         if payload_kind == "navigation":
             return self._compile_navigation(script, spec_id, test_id)
@@ -517,10 +624,41 @@ class BenchmarkAnswerCompiler:
 
         # reasoning evidence setup：优先直接消费 binding.case_payload 中冻结的 clue。
         payload = getattr(binding, "case_payload", None) or {}
+        evidence_id = payload.get("reasoning_evidence_id")
         evidence_value = payload.get("reasoning_evidence_value")
-        if lifecycle_stage == "setup" and evidence_value:
-            canonical_value = evidence_value
-            render_hints = list(payload.get("reasoning_render_hints", []))
+        if lifecycle_stage == "setup" and (evidence_id or evidence_value):
+            if profile_id:
+                domain_id = payload.get("reasoning_domain_id", "")
+                label_id = payload.get("reasoning_label_id", "")
+                resolved_label_id, _ = self._resolve_profile_reasoning_truth(
+                    profile_id=profile_id,
+                    test_id=test_id,
+                    domain_id=domain_id,
+                    label_id=label_id,
+                    evidence_ids=[evidence_id] if evidence_id else [],
+                )
+                from miletalk.evaluation.benchmark.profile_truth_pack import get_reasoning_taxonomy
+
+                evidence = get_reasoning_taxonomy().get_evidence(
+                    domain_id,
+                    resolved_label_id,
+                    evidence_id,
+                )
+                if evidence is None:
+                    self._raise_missing_profile_truth(
+                        profile_id=profile_id,
+                        truth_kind="reasoning",
+                        topic_id=domain_id,
+                        test_id=test_id,
+                        detail=f"taxonomy missing evidence_id={evidence_id}",
+                    )
+                canonical_value = evidence.canonical_value
+                render_hints = list(evidence.render_hints)
+            elif evidence_value:
+                canonical_value = evidence_value
+                render_hints = list(payload.get("reasoning_render_hints", []))
+            else:
+                return None
             return PreferenceAnswerSpec(
                 answer_spec_id=spec_id,
                 kind="preference",
@@ -531,8 +669,16 @@ class BenchmarkAnswerCompiler:
                 render_hints=render_hints,
             )
 
-        # 1. 优先查 benchmark answer bank
-        if bank and profile_id:
+        # 1. benchmark profile 模式必须命中 profile truth pack
+        if profile_id:
+            if bank is None:
+                self._raise_missing_profile_truth(
+                    profile_id=profile_id,
+                    truth_kind="preference",
+                    topic_id=resolved_topic_id,
+                    test_id=test_id,
+                    detail="answer bank unavailable",
+                )
             bank_ans = self._lookup_bank_answer(
                 bank.lookup_preference,
                 profile_id,
@@ -541,6 +687,14 @@ class BenchmarkAnswerCompiler:
             )
             if bank_ans is not None:
                 canonical_value = bank_ans.canonical_value
+                if not canonical_value:
+                    self._raise_missing_profile_truth(
+                        profile_id=profile_id,
+                        truth_kind="preference",
+                        topic_id=resolved_topic_id,
+                        test_id=test_id,
+                        detail="profile truth entry has no canonical_value",
+                    )
                 render_hints = list(bank_ans.render_hints)
                 return PreferenceAnswerSpec(
                     answer_spec_id=spec_id,
@@ -551,6 +705,13 @@ class BenchmarkAnswerCompiler:
                     canonical_value=canonical_value,
                     render_hints=render_hints,
                 )
+
+            self._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="preference",
+                topic_id=resolved_topic_id,
+                test_id=test_id,
+            )
 
         # 2. fallback: topic.candidate_values
         topic = self._get_preference_topic(resolved_topic_id)
@@ -585,8 +746,16 @@ class BenchmarkAnswerCompiler:
         new_value = None
         new_steps: List[str] = []
 
-        # 1. 优先查 benchmark answer bank 的 update_replacements
-        if bank and profile_id:
+        # 1. benchmark profile 模式必须命中 profile truth pack 的 update_replacements
+        if profile_id:
+            if bank is None:
+                self._raise_missing_profile_truth(
+                    profile_id=profile_id,
+                    truth_kind=f"{update_category}_update",
+                    topic_id=resolved_topic_id,
+                    test_id=test_id,
+                    detail="answer bank unavailable",
+                )
             if update_category == "preference":
                 bank_ans = self._lookup_bank_answer(
                     bank.lookup_preference,
@@ -606,6 +775,17 @@ class BenchmarkAnswerCompiler:
                         new_canonical_value=new_value,
                         new_canonical_steps=[],
                     )
+                self._raise_missing_profile_truth(
+                    profile_id=profile_id,
+                    truth_kind="preference_update",
+                    topic_id=resolved_topic_id,
+                    test_id=test_id,
+                    detail=(
+                        "no profile truth entry"
+                        if bank_ans is None
+                        else "profile truth entry has no update_replacements"
+                    ),
+                )
             else:
                 bank_ans = self._lookup_bank_answer(
                     bank.lookup_procedural,
@@ -625,6 +805,17 @@ class BenchmarkAnswerCompiler:
                         new_canonical_value=None,
                         new_canonical_steps=new_steps,
                     )
+                self._raise_missing_profile_truth(
+                    profile_id=profile_id,
+                    truth_kind="procedural_update",
+                    topic_id=resolved_topic_id,
+                    test_id=test_id,
+                    detail=(
+                        "no profile truth entry"
+                        if bank_ans is None
+                        else "profile truth entry has no update_replacements"
+                    ),
+                )
 
         # 2. fallback: topic.update_replacements
         topic = (
@@ -700,8 +891,16 @@ class BenchmarkAnswerCompiler:
         canonical_steps: List[str] = []
         render_hints: List[str] = []
 
-        # 1. 优先查 benchmark answer bank
-        if bank and profile_id:
+        # 1. benchmark profile 模式必须命中 profile truth pack
+        if profile_id:
+            if bank is None:
+                self._raise_missing_profile_truth(
+                    profile_id=profile_id,
+                    truth_kind="procedural",
+                    topic_id=resolved_topic_id,
+                    test_id=test_id,
+                    detail="answer bank unavailable",
+                )
             bank_ans = self._lookup_bank_answer(
                 bank.lookup_procedural,
                 profile_id,
@@ -711,6 +910,14 @@ class BenchmarkAnswerCompiler:
             if bank_ans is not None:
                 canonical_steps = list(bank_ans.canonical_steps)
                 render_hints = list(bank_ans.render_hints)
+                if not canonical_steps:
+                    self._raise_missing_profile_truth(
+                        profile_id=profile_id,
+                        truth_kind="procedural",
+                        topic_id=resolved_topic_id,
+                        test_id=test_id,
+                        detail="profile truth entry has no canonical_steps",
+                    )
                 return ProceduralAnswerSpec(
                     answer_spec_id=spec_id,
                     kind="procedural",
@@ -720,6 +927,13 @@ class BenchmarkAnswerCompiler:
                     canonical_steps=canonical_steps,
                     render_hints=render_hints,
                 )
+
+            self._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="procedural",
+                topic_id=resolved_topic_id,
+                test_id=test_id,
+            )
 
         # 2. fallback: topic.benchmark_steps
         topic = self._get_procedural_topic(resolved_topic_id)
@@ -770,7 +984,12 @@ class BenchmarkAnswerCompiler:
     # ------------------------------------------------------------------
 
     def _compile_reasoning(
-        self, script: "Script", spec_id: str, test_id: str, binding=None,
+        self,
+        script: "Script",
+        spec_id: str,
+        test_id: str,
+        binding=None,
+        profile_id: Optional[str] = None,
     ) -> Optional[ReasoningAnswerSpec]:
         from miletalk.evaluation.testchain.resolver import get_primary_test_binding
         payload = getattr(binding, "case_payload", None)
@@ -779,7 +998,16 @@ class BenchmarkAnswerCompiler:
             payload = getattr(primary, "case_payload", None) if primary else None
         if payload:
             evidence_ids = payload.get("evidence_ids") or payload.get("selected_topic_ids", [])
+            label_id = payload.get("label_id", "")
             label_name = payload.get("label_name") or payload.get("expected_super_category", "")
+            if profile_id:
+                label_id, label_name = self._resolve_profile_reasoning_truth(
+                    profile_id=profile_id,
+                    test_id=test_id,
+                    domain_id=payload.get("domain_id", ""),
+                    label_id=label_id,
+                    evidence_ids=evidence_ids,
+                )
             if evidence_ids and label_name:
                 evidence_spec_ids = [
                     self._build_spec_id(
@@ -797,7 +1025,7 @@ class BenchmarkAnswerCompiler:
                     test_id=test_id,
                     domain_id=payload.get("domain_id", ""),
                     domain_name=payload.get("domain_name", ""),
-                    label_id=payload.get("label_id", ""),
+                    label_id=label_id,
                     label_name=label_name,
                     evidence_ids=evidence_ids,
                     evidence_spec_ids=evidence_spec_ids,
@@ -807,6 +1035,15 @@ class BenchmarkAnswerCompiler:
                     expected_super_category=label_name,
                     sub_spec_ids=evidence_spec_ids,
                 )
+
+        if profile_id:
+            self._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="reasoning",
+                topic_id=None,
+                test_id=test_id,
+                detail="missing reasoning payload",
+            )
 
         return None
 

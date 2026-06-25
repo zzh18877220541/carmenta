@@ -3,7 +3,7 @@ benchmark/answer_bank.py
 topic_id + profile_id -> canonical answer 查找器。
 
 加载 benchmark 专用 answer bank（preference / procedural / schedule override），
-供 BenchmarkAnswerCompiler 在 build 阶段优先查询，找不到再 fallback 到公共 pool。
+供 BenchmarkAnswerCompiler 在 benchmark profile build 阶段查询 per-profile truth。
 """
 from __future__ import annotations
 

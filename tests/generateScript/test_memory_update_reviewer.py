@@ -223,6 +223,55 @@ def test_reviewer_reasoning_replay_prefers_compiled_spec_over_payload_fallback(t
     assert "reasoning_music_rock_linkin_park" not in ground_truth
 
 
+def test_reviewer_replay_prefers_compiled_spec_over_answer_store(tmp_path):
+    from miletalk.evaluation.testchain.answer_specs import PreferenceAnswerSpec
+
+    store = AnswerStore(tmp_path / "answers")
+    store.save_preference_answer(
+        _preference_answer("pref_setup_coffee", "AnswerStore 里的旧咖啡偏好", session_id=1)
+    )
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_pref_recall",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+                answer_spec_id="tc_pref_recall:preference:recall",
+            )
+        ],
+    )
+    session = Session(
+        id=3,
+        started_at=datetime(2025, 1, 3, 8, 0, 0),
+        script=Script(
+            schedule=sched,
+            topics=[],
+            stages=[Stage(description="preference_recall: 按习惯推荐咖啡")],
+        ),
+        turns=[],
+    )
+    compiled_specs = [
+        PreferenceAnswerSpec(
+            answer_spec_id="tc_pref_recall:preference:recall",
+            test_id="tc_pref_recall",
+            topic_id="pref_setup_coffee",
+            lifecycle_stage="recall",
+            canonical_value="workload 冻结的咖啡偏好",
+            render_hints=[],
+        )
+    ]
+
+    ground_truth = reviewer._resolve_ground_truth(session, store, compiled_specs=compiled_specs)
+
+    assert "workload 冻结的咖啡偏好" in ground_truth
+    assert "AnswerStore 里的旧咖啡偏好" not in ground_truth
+
+
 def test_reviewer_extracts_post_update_recall_stage_as_trigger():
     sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
     _register_update_recall_case(sched, "pref_setup_coffee")
@@ -320,6 +369,96 @@ def test_reviewer_known_preferences_uses_updated_truth(tmp_path, monkeypatch):
 
     assert "现在默认美式" in captured_payload["known_preferences"]
     assert "以前默认拿铁" not in captured_payload["known_preferences"]
+
+
+def test_reviewer_replay_does_not_leak_answer_store_known_preferences(tmp_path, monkeypatch):
+    from miletalk.evaluation.testchain.answer_specs import PreferenceAnswerSpec
+
+    store = AnswerStore(tmp_path / "answers")
+    store.save_preference_answer(
+        _preference_answer("pref_setup_coffee", "AnswerStore 里的旧咖啡偏好", session_id=1)
+    )
+
+    captured_payload = {}
+
+    class DummyChain:
+        def invoke(self, payload, config=None):
+            captured_payload.update(payload)
+            return {
+                "reviews": [],
+                "session_summary": {
+                    "total_turns_reviewed": 1,
+                    "tool_statistics": {
+                        "correct_calls": 0,
+                        "error_calls": 0,
+                        "missed_calls": 0,
+                        "tool_unavailable": 0,
+                        "total_tool_scenes": 0,
+                    },
+                    "memory_errors": 0,
+                    "common_issues": [],
+                    "overall_assessment": "ok",
+                },
+            }
+
+    monkeypatch.setattr(reviewer, "chain", DummyChain())
+
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_pref_recall",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+                answer_spec_id="tc_pref_recall:preference:recall",
+            )
+        ],
+    )
+    session = Session(
+        id=4,
+        started_at=datetime(2025, 1, 5, 8, 0, 0),
+        script=Script(
+            schedule=sched,
+            topics=[],
+            stages=[Stage(description="preference: 按习惯推荐咖啡")],
+        ),
+        turns=[
+            Turn(id=1, speaker="user", text="帮我推荐咖啡", stage_description="preference: 按习惯推荐咖啡"),
+            Turn(id=1, speaker="assistant", text="给你来杯美式", stage_description="preference: 按习惯推荐咖啡"),
+        ],
+    )
+    conversation = Conversation(id=1, sessions=[session])
+    user_profile = UserProfile(
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
+    )
+
+    reviewer.review(
+        session=session,
+        conversation=conversation,
+        user_profile=user_profile,
+        answer_store=store,
+        compiled_specs=[
+            PreferenceAnswerSpec(
+                answer_spec_id="tc_pref_recall:preference:recall",
+                test_id="tc_pref_recall",
+                topic_id="pref_setup_coffee",
+                lifecycle_stage="recall",
+                canonical_value="workload 冻结的咖啡偏好",
+                render_hints=[],
+            )
+        ],
+    )
+
+    assert captured_payload["known_preferences"] == "无"
+    assert "AnswerStore 里的旧咖啡偏好" not in captured_payload["ground_truth"]
 
 
 def test_reviewer_prefers_primary_test_binding_when_multiple_recall_topics_exist(tmp_path):

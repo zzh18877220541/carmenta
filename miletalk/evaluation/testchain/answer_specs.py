@@ -75,7 +75,7 @@ class PreferenceAnswerSpec(BaseAnswerSpec):
     # 从 answer pool 编译
     canonical_value: Optional[str] = Field(
         default=None,
-        description="benchmark 编译出的偏好具体值（如'只喝冰美式'），来自 candidate_values",
+        description="benchmark 编译出的偏好具体值（如'只喝冰美式'）",
     )
     render_hints: List[str] = Field(default_factory=list, description="生成用户话语时的语气/风格提示")
     model_config = ConfigDict(extra="forbid")
@@ -92,7 +92,7 @@ class ProceduralAnswerSpec(BaseAnswerSpec):
     kind: Literal["procedural"] = "procedural"
     topic_id: str = Field(description="对应的 ProceduralTopic.id")
     lifecycle_stage: Literal["setup", "recall"] = Field(description="当前 spec 的生命周期阶段")
-    # 从 answer pool 编译的具体步骤
+    # 从 profile truth pack 或 live/debug fallback 编译的具体步骤
     canonical_steps: List[str] = Field(
         default_factory=list,
         description="benchmark 编译出的具体操作步骤序列",

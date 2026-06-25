@@ -244,18 +244,18 @@ class SessionRunnerMixin:
             and getattr(primary_binding, "topic_id", None)
         ):
             procedure_text = None
-            if has_answer_store:
+            if current_spec is not None:
+                procedure_text = self._render_procedural_context_from_compiled_spec(current_spec)
+                if procedure_text:
+                    _pipeline_log(
+                        "程序性记忆 recall：已从 compiled spec 注入 canonical 流程",
+                        "detail",
+                    )
+            if not procedure_text and has_answer_store:
                 proc_truth = self.answer_store.resolve_effective_truth("procedural", primary_binding.topic_id)
                 if proc_truth:
                     procedure_text = "\n".join([st.text for st in proc_truth.sourced_texts])
                     _pipeline_log("程序性记忆 recall：已注入工作流原文", "detail")
-            if not procedure_text and current_spec is not None:
-                procedure_text = self._render_procedural_context_from_compiled_spec(current_spec)
-                if procedure_text:
-                    _pipeline_log(
-                        "程序性记忆 recall：answer_store 无记录，已从 compiled spec 注入 canonical 流程",
-                        "detail",
-                    )
             if procedure_text:
                 ctx.scenario_info["description"] += (
                     f"\n\n【程序性记忆上下文】用户之前教过助手以下操作流程，"
@@ -457,14 +457,8 @@ class SessionRunnerMixin:
                 )
                 return
 
-            # 优先使用 answer_store（live 模式和 workload replay 都适用）
             ground_truth_summary = None
-            if has_answer_store:
-                ground_truth_summary = resolve_ground_truth_for_user(
-                    answer_store=self.answer_store, script=ctx.script,
-                )
-            # 回退：answer_store 无结果时使用 compiled spec（workload replay 无对应 live 答案时）
-            if not ground_truth_summary and has_compiled_specs:
+            if has_compiled_specs:
                 primary_binding = get_primary_test_binding(ctx.script)
                 payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
                 lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None) if primary_binding else None
@@ -472,9 +466,13 @@ class SessionRunnerMixin:
                 ground_truth_summary = render_spec_truth_for_user(spec, payload_kind, lifecycle_stage)
                 if ground_truth_summary:
                     _pipeline_log(
-                        f"trigger stage (turn={ctx.turn_id})：answer_store 无记录，回退至 compiled spec 提供 ground_truth",
+                        f"trigger stage (turn={ctx.turn_id})：已从 compiled spec 提供 ground_truth",
                         "detail",
                     )
+            if not ground_truth_summary and has_answer_store:
+                ground_truth_summary = resolve_ground_truth_for_user(
+                    answer_store=self.answer_store, script=ctx.script,
+                )
 
             if ground_truth_summary:
                 trigger_type = determine_trigger_type(
@@ -610,11 +608,35 @@ class SessionRunnerMixin:
         if not is_setup_stage:
             return
 
-        spec = find_compiled_spec_for_script(self._compiled_answer_specs, ctx.script)
-        if spec is None:
+        specs = []
+        primary_spec = find_compiled_spec_for_script(self._compiled_answer_specs, ctx.script)
+        if primary_spec is not None:
+            specs.append(primary_spec)
+
+        seen_spec_ids = {getattr(spec, "answer_spec_id", None) for spec in specs}
+        for binding in get_test_bindings(ctx.script):
+            if getattr(binding, "lifecycle_stage", None) != "setup":
+                continue
+            answer_spec_id = getattr(binding, "answer_spec_id", None)
+            if not answer_spec_id or answer_spec_id in seen_spec_ids:
+                continue
+            for candidate in self._compiled_answer_specs:
+                if getattr(candidate, "answer_spec_id", None) == answer_spec_id:
+                    specs.append(candidate)
+                    seen_spec_ids.add(answer_spec_id)
+                    break
+
+        if not specs:
             return
 
-        hint = render_spec_setup_hint_for_user(spec)
+        hints = [
+            hint
+            for hint in (render_spec_setup_hint_for_user(spec) for spec in specs)
+            if hint
+        ]
+        if not hints:
+            return
+        hint = "\n".join(hints)
         if not hint:
             return
 

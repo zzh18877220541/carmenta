@@ -348,6 +348,139 @@ def test_pipeline_injects_procedural_truth_into_recall_context_from_compiled_spe
     assert "播放轻音乐" in ctx.scenario_info["description"]
 
 
+def test_pipeline_replay_prefers_compiled_spec_over_answer_store_for_procedural_context(tmp_path):
+    from miletalk.core.answer_store import AnswerStore
+    from miletalk.evaluation.testchain.answer_specs import ProceduralAnswerSpec
+
+    answer_store = AnswerStore(tmp_path / "answers")
+    answer_store.save_preference_answer(
+        _preference_answer("proc_setup_evening", "AnswerStore 里的旧流程", session_id=1)
+    )
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        answer_store=answer_store,
+        enable_console=False,
+    )
+    pipeline._workload_path = str(tmp_path / "workload.json")
+    pipeline._compiled_answer_specs = [
+        ProceduralAnswerSpec(
+            answer_spec_id="tc_proc_recall:procedural:recall",
+            test_id="tc_proc_recall",
+            topic_id="proc_setup_evening",
+            lifecycle_stage="recall",
+            canonical_steps=["workload 冻结流程第一步", "workload 冻结流程第二步"],
+            render_hints=[],
+        )
+    ]
+    user_profile = UserProfile(
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
+    )
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_commute_to_home", name="Evening Commute Home", interval=30),
+        start_time=datetime(2025, 1, 2, 18, 0, 0),
+        end_time=datetime(2025, 1, 2, 18, 30, 0),
+    )
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_proc_recall",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="proc_setup_evening",
+                payload_kind="procedural",
+                lifecycle_stage="recall",
+                answer_spec_id="tc_proc_recall:procedural:recall",
+            )
+        ],
+    )
+    script = Script(
+        schedule=sched,
+        topics=[],
+        stages=[Stage(description="procedural_recall_explicit: 执行下班流程")],
+        origin_type="work",
+    )
+
+    ctx = pipeline._init_session_context(
+        script=script,
+        session_id=1,
+        total_sessions=5,
+        user_profile=user_profile,
+        enable_navigation_recording=False,
+    )
+    pipeline._init_answer_capture_state(ctx)
+
+    assert "workload 冻结流程第一步" in ctx.scenario_info["description"]
+    assert "AnswerStore 里的旧流程" not in ctx.scenario_info["description"]
+
+
+def test_pipeline_replay_injects_supporting_setup_spec_hint(tmp_path):
+    from miletalk.evaluation.testchain.answer_specs import PreferenceAnswerSpec
+
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        enable_console=False,
+    )
+    pipeline._workload_path = str(tmp_path / "workload.json")
+    pipeline._compiled_answer_specs = [
+        PreferenceAnswerSpec(
+            answer_spec_id="reasoning-001:preference:setup:reasoning_music_rock_beatles",
+            test_id="reasoning-001",
+            topic_id="reasoning_music_rock_beatles",
+            lifecycle_stage="setup",
+            canonical_value="workload 冻结的 Beatles 线索",
+            render_hints=[],
+        )
+    ]
+    user_profile = UserProfile(
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
+    )
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_commute_morning", name="Morning Commute", interval=30),
+        start_time=datetime(2025, 1, 2, 8, 0, 0),
+        end_time=datetime(2025, 1, 2, 8, 30, 0),
+    )
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="reasoning-001",
+                role=TestSessionRole.SETUP,
+                is_primary=False,
+                topic_id="reasoning_music_rock_beatles",
+                payload_kind="preference",
+                lifecycle_stage="setup",
+                answer_spec_id="reasoning-001:preference:setup:reasoning_music_rock_beatles",
+            )
+        ],
+    )
+    script = Script(
+        schedule=sched,
+        topics=[],
+        stages=[Stage(description="preference_setup: 建立音乐线索")],
+    )
+    ctx = pipeline._init_session_context(
+        script=script,
+        session_id=1,
+        total_sessions=5,
+        user_profile=user_profile,
+        enable_navigation_recording=False,
+    )
+
+    pipeline._inject_setup_spec_hint(ctx, "preference_setup: 建立音乐线索")
+
+    assert len(ctx.confirmed_memories) == 1
+    assert "workload 冻结的 Beatles 线索" in ctx.confirmed_memories[0]["ground_truth_summary"]
+
+
 def test_pipeline_reasoning_trigger_prefers_compiled_spec_over_payload_fallback(tmp_path):
     from types import SimpleNamespace
 

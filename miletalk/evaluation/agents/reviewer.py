@@ -562,8 +562,8 @@ class ReviewerAgent:
         解析预存答案，构建 ground_truth 文本
 
         查找优先级：
-        1. answer_store（live 模式 / workload replay 已恢复的记录）
-        2. compiled_specs 回退（answer_store 无对应记录时，用 canonical spec 渲染）
+        1. compiled_specs（frozen workload / benchmark replay 的 canonical truth）
+        2. answer_store（live/debug 兼容路径）
 
         Returns:
             ground_truth 文本，无匹配时返回 "无"
@@ -571,15 +571,14 @@ class ReviewerAgent:
         if not session.script:
             return "无"
 
+        spec_truth = self._resolve_ground_truth_from_compiled_spec(session, compiled_specs)
+        if spec_truth:
+            return spec_truth
+
         if answer_store:
             primary_truth = self._resolve_ground_truth_from_primary_binding(session, answer_store)
             if primary_truth:
                 return primary_truth
-
-        # 回退：使用 compiled spec
-        spec_truth = self._resolve_ground_truth_from_compiled_spec(session, compiled_specs)
-        if spec_truth:
-            return spec_truth
 
         return "无"
     
@@ -668,7 +667,7 @@ class ReviewerAgent:
         
         # 构建已知偏好摘要（供非 recall session 参考，防止误判记忆幻觉）
         known_preferences_text = "无"
-        if answer_store:
+        if answer_store and not compiled_specs:
             current_truths = answer_store.list_current_truths("preference")
             if current_truths:
                 lines = []

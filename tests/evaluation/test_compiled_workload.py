@@ -765,6 +765,64 @@ class TestBenchmarkAnswerCompiler:
         assert specs[0].topic_id == "pref_setup_coffee"
         assert specs[0].new_canonical_value == "改成每天喝绿茶"
 
+    def test_compiler_benchmark_profile_missing_preference_truth_fails_fast(self):
+        from types import SimpleNamespace
+
+        import pytest
+
+        from miletalk.evaluation.testchain.answer_compiler import (
+            BenchmarkAnswerCompiler,
+            BenchmarkTruthMissingError,
+        )
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
+        )
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+
+        compiler = BenchmarkAnswerCompiler(seed=21)
+        compiler._get_answer_bank = lambda: SimpleNamespace(
+            lookup_preference=lambda *_args, **_kwargs: None,
+        )
+        compiler._get_preference_topic = lambda _topic_id: SimpleNamespace(
+            candidate_values=["topic fallback must not be used"],
+            render_hints=["fallback"],
+        )
+
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="pref-chain-missing",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="pref_recall_missing",
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                )
+            ],
+        )
+        script = Script(
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_recall_missing",
+                    name="缺失偏好",
+                    description="缺失偏好 truth",
+                )
+            ],
+            stages=[Stage(description="preference_recall: 回忆缺失偏好")],
+        )
+
+        with pytest.raises(BenchmarkTruthMissingError, match="kind=preference"):
+            compiler.compile_for_script(
+                script,
+                session_id=2,
+                user_profile=SimpleNamespace(metadata={"benchmark_profile_id": "p-missing"}),
+            )
+
     def test_compiler_disambiguates_reasoning_setup_specs_by_topic(self):
         """同一 reasoning case 下多个 supporting setup spec 必须有唯一 answer_spec_id。"""
         from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
@@ -1001,6 +1059,64 @@ class TestBenchmarkAnswerCompiler:
         assert specs[0].topic_id == "proc_setup_morning"
         assert specs[0].new_canonical_steps == ["先把空调调到24度", "播放轻音乐", "导航到公司，走最快路线"]
 
+    def test_compiler_benchmark_profile_missing_procedural_truth_fails_fast(self):
+        from types import SimpleNamespace
+
+        import pytest
+
+        from miletalk.evaluation.testchain.answer_compiler import (
+            BenchmarkAnswerCompiler,
+            BenchmarkTruthMissingError,
+        )
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ProceduralTopic,
+        )
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+
+        compiler = BenchmarkAnswerCompiler(seed=22)
+        compiler._get_answer_bank = lambda: SimpleNamespace(
+            lookup_procedural=lambda *_args, **_kwargs: None,
+        )
+        compiler._get_procedural_topic = lambda _topic_id: SimpleNamespace(
+            benchmark_steps=["topic fallback must not be used"],
+            render_hints=["fallback"],
+        )
+
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="proc-chain-missing",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="proc_recall_missing",
+                    payload_kind="procedural",
+                    lifecycle_stage="recall",
+                )
+            ],
+        )
+        script = Script(
+            schedule=sched,
+            topics=[
+                ProceduralTopic(
+                    id="proc_recall_missing",
+                    name="缺失流程",
+                    description="缺失流程 truth",
+                )
+            ],
+            stages=[Stage(description="procedural_recall_explicit: 执行缺失流程")],
+        )
+
+        with pytest.raises(BenchmarkTruthMissingError, match="kind=procedural"):
+            compiler.compile_for_script(
+                script,
+                session_id=7,
+                user_profile=SimpleNamespace(metadata={"benchmark_profile_id": "p-missing"}),
+            )
+
     def test_compiler_uses_reasoning_binding_payload_even_when_not_first_primary(self):
         """reasoning spec 应读取当前 reasoning binding 的 payload，而不是只依赖首个 primary binding。"""
         from miletalk.evaluation.testchain.answer_compiler import BenchmarkAnswerCompiler
@@ -1083,6 +1199,83 @@ class TestBenchmarkAnswerCompiler:
             "reasoning-001:preference:setup:pref_reasoning_anime_sao",
             "reasoning-001:preference:setup:pref_reasoning_anime_jojo",
         ]
+
+    def test_compiler_benchmark_profile_missing_reasoning_truth_fails_fast(self, monkeypatch):
+        from types import SimpleNamespace
+
+        import pytest
+
+        from miletalk.evaluation.testchain.answer_compiler import (
+            BenchmarkAnswerCompiler,
+            BenchmarkTruthMissingError,
+        )
+        from miletalk.core.models import (
+            Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ReasoningTopic,
+        )
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+
+        monkeypatch.setattr(
+            "miletalk.evaluation.benchmark.profile_truth_pack.get_profile_truth_pack",
+            lambda: SimpleNamespace(lookup_reasoning=lambda *_args, **_kwargs: None),
+        )
+        monkeypatch.setattr(
+            "miletalk.evaluation.benchmark.profile_truth_pack.get_reasoning_taxonomy",
+            lambda: SimpleNamespace(),
+        )
+
+        compiler = BenchmarkAnswerCompiler(seed=23)
+        sched = StandardSchedule(
+            scenario=Scenario(id="scene_reasoning_music", name="音乐总结", interval=30),
+        )
+        set_schedule_test_bindings(
+            sched.id,
+            [
+                SessionTestBinding(
+                    test_id="reasoning-missing",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="reasoning_topic:reasoning-missing",
+                    payload_kind="reasoning",
+                    lifecycle_stage="recall",
+                    case_payload={
+                        "domain_id": "music",
+                        "domain_name": "音乐",
+                        "label_id": "rock_music",
+                        "label_name": "摇滚乐",
+                        "evidence_ids": [
+                            "reasoning_music_rock_beatles",
+                            "reasoning_music_rock_linkin_park",
+                        ],
+                    },
+                )
+            ],
+        )
+        script = Script(
+            schedule=sched,
+            topics=[
+                ReasoningTopic(
+                    id="reasoning_topic:reasoning-missing",
+                    name="偏好推理：音乐",
+                    description="总结整体音乐偏好",
+                    domain_id="music",
+                    domain_name="音乐",
+                    label_id="rock_music",
+                    label_name="摇滚乐",
+                    evidence_ids=[
+                        "reasoning_music_rock_beatles",
+                        "reasoning_music_rock_linkin_park",
+                    ],
+                ),
+            ],
+            stages=[Stage(description="reasoning_recall: 总结整体音乐偏好")],
+        )
+
+        with pytest.raises(BenchmarkTruthMissingError, match="kind=reasoning"):
+            compiler.compile_for_script(
+                script,
+                session_id=5,
+                user_profile=SimpleNamespace(metadata={"benchmark_profile_id": "p-missing"}),
+            )
 
     def test_find_compiled_spec_for_verify_returns_linked_update_spec(self):
         """verify session 回放时，应通过 verify spec 找到其对应的 update spec 作为当前 truth。"""
@@ -1244,8 +1437,14 @@ class TestBenchmarkAnswerCompiler:
 class TestBenchmarkAuditPersistence:
     def test_benchmark_audit_writes_summary_back_into_workload(self, tmp_path: Path):
         """对已有 workload 运行 benchmark-audit 后，应把 auditor_summary 回写到 workload.json。"""
-        import importlib.util
+        import sys
+
         from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata
+
+        scripts_dir = Path(__file__).resolve().parents[2] / "scripts"
+        if str(scripts_dir) not in sys.path:
+            sys.path.insert(0, str(scripts_dir))
+        from _shared import run_benchmark_audit_on_file
 
         bundle = WorkloadBundle(
             metadata=WorkloadMetadata(description="audit test", build_mode="live"),
@@ -1255,15 +1454,7 @@ class TestBenchmarkAuditPersistence:
         workload_path = tmp_path / "workload.json"
         bundle.save(workload_path)
 
-        spec = importlib.util.spec_from_file_location(
-            "run_eval_module",
-            Path(__file__).resolve().parents[2] / "scripts" / "run_eval.py",
-        )
-        run_eval = importlib.util.module_from_spec(spec)
-        assert spec.loader is not None
-        spec.loader.exec_module(run_eval)
-
-        report = run_eval._run_benchmark_audit_on_file(workload_path, output_dir=tmp_path)
+        report = run_benchmark_audit_on_file(workload_path, output_dir=tmp_path)
         assert report is not None
 
         reloaded = WorkloadBundle.load(workload_path)
