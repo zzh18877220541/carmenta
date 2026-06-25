@@ -331,7 +331,7 @@ class LocationPlannerAgent:
             经纬度元组 (lng, lat)，失败时返回 None
         """
         try:
-            from miletalk.core.map_provider import get_map_provider, is_map_available
+            from miletalk.world.map_provider import get_map_provider, is_map_available
             
             if not is_map_available():
                 return None
@@ -347,7 +347,7 @@ class LocationPlannerAgent:
     def _get_nearby_4s_location(self, user_profile: UserProfile) -> Optional[Location]:
         """在用户家附近搜索 4S 店作为起点"""
         try:
-            from miletalk.core.map_provider import get_map_provider, is_map_available
+            from miletalk.world.map_provider import get_map_provider, is_map_available
             
             if not is_map_available():
                 return None
@@ -394,7 +394,7 @@ class LocationPlannerAgent:
     def _get_random_location(self, city: str) -> Optional[Location]:
         """获取随机位置"""
         try:
-            from miletalk.core.map_provider import get_map_provider, is_map_available
+            from miletalk.world.map_provider import get_map_provider, is_map_available
             
             if not is_map_available():
                 return None
@@ -427,7 +427,7 @@ class LocationPlannerAgent:
     ) -> Optional[Location]:
         """通过地图 POI 搜索定位任意终点（药店、商场、餐厅等）。"""
         try:
-            from miletalk.core.map_provider import get_map_provider, is_map_available
+            from miletalk.world.map_provider import get_map_provider, is_map_available
 
             if not is_map_available():
                 return None

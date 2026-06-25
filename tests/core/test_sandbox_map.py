@@ -10,9 +10,9 @@ Depends on data/world/bramleigh/ (frozen in repo). Covers:
 
 import pytest
 
-from miletalk.core.map_provider import get_map_provider, is_map_available
+from miletalk.world.map_provider import get_map_provider, is_map_available
 from miletalk.core.navigation_state import build_stage_locations_from_route
-from miletalk.core.sandbox_map import SandboxMapClient
+from miletalk.world.sandbox_map import SandboxMapClient
 from miletalk.world.schema import World
 from miletalk.world.generator import world_dir_for
 

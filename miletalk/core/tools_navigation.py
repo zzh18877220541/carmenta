@@ -102,7 +102,7 @@ def start_navigation(
         if err:
             return err
 
-    from miletalk.core.map_provider import get_map_provider
+    from miletalk.world.map_provider import get_map_provider
     from miletalk.core.navigation_state import (
         get_current_location as get_simulated_location,
         is_navigation_initialized,
@@ -131,7 +131,7 @@ def start_navigation(
         # 兜底：user_city 未注入或仅为 sentinel 标签时，从车辆当前坐标反推所在城
         # （防止跨城同品牌分店误命中，如「星澜健身」在 14 个城市都有分店）
         if user_city in ("", "未知", "Unknown") and origin_coords:
-            from miletalk.core.sandbox_map import get_sandbox_map_client
+            from miletalk.world.sandbox_map import get_sandbox_map_client
             inferred = get_sandbox_map_client()._index_for_point(origin_coords)
             if inferred is not None:
                 user_city = inferred.city_name
@@ -252,7 +252,7 @@ def search_poi(keywords: str, city: str, limit: int = 5) -> str:
     if err:
         return err
 
-    from miletalk.core.map_provider import get_map_provider, is_map_available
+    from miletalk.world.map_provider import get_map_provider, is_map_available
 
     if not is_map_available():
         return json.dumps({
@@ -359,7 +359,7 @@ def search_poi_around(
             suggestion="Use 'distance' or 'weight'",
         )
 
-    from miletalk.core.map_provider import get_map_provider, is_map_available
+    from miletalk.world.map_provider import get_map_provider, is_map_available
 
     if not is_map_available():
         return json.dumps({

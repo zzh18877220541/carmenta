@@ -75,7 +75,7 @@ def _prefill_route_for_script(script) -> None:
 
     需要起点和终点都有坐标才能规划路线。
     """
-    from miletalk.core.map_provider import is_map_available
+    from miletalk.world.map_provider import is_map_available
     from miletalk.core.navigation_state import build_stage_locations_from_route
 
     if not script.stages or len(script.stages) < 2:
@@ -91,7 +91,7 @@ def _prefill_route_for_script(script) -> None:
         return
 
     try:
-        from miletalk.core.map_provider import get_map_provider
+        from miletalk.world.map_provider import get_map_provider
         client = get_map_provider()
         origin_str = f"{origin_loc.coordinates[0]},{origin_loc.coordinates[1]}"
         dest_str = f"{dest_loc.coordinates[0]},{dest_loc.coordinates[1]}"

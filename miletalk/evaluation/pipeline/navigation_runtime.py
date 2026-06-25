@@ -5,7 +5,7 @@ from typing import Optional, Tuple
 
 from miletalk.core.models import Script, UserProfile, Location
 from miletalk.core.address_provider import SUPPORTED_CITIES, get_random_city
-from miletalk.core.map_provider import is_map_available
+from miletalk.world.map_provider import is_map_available
 from miletalk.core.navigation_state import (
     set_stage_locations,
     build_stage_locations_from_route,
@@ -98,7 +98,7 @@ class NavigationRuntimeMixin:
         
         if is_map_available():
             try:
-                from miletalk.core.map_provider import get_map_provider
+                from miletalk.world.map_provider import get_map_provider
                 client = get_map_provider()
                 lookup_city = user_profile.hometown_city if origin_type == "hometown" else self._session_city
                 coords = client.geocode(address, city=lookup_city)
@@ -120,7 +120,7 @@ class NavigationRuntimeMixin:
             return _city_center_fallback(city), "4S店"
         
         try:
-            from miletalk.core.map_provider import get_map_provider
+            from miletalk.world.map_provider import get_map_provider
             import random
             
             client = get_map_provider()
@@ -169,7 +169,7 @@ class NavigationRuntimeMixin:
             return _city_center_fallback(city), "当前位置"
         
         try:
-            from miletalk.core.map_provider import get_map_provider
+            from miletalk.world.map_provider import get_map_provider
             import random
             
             client = get_map_provider()
@@ -208,7 +208,7 @@ class NavigationRuntimeMixin:
             return False
         
         try:
-            from miletalk.core.map_provider import get_map_provider
+            from miletalk.world.map_provider import get_map_provider
             
             client = get_map_provider()
             origin_str = f"{origin_location[0]},{origin_location[1]}"

@@ -12,7 +12,7 @@ import logging
 from typing import Any, List, Optional, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from miletalk.core.map_types import RouteResult
+    from miletalk.world.map_types import RouteResult
 
 logger = logging.getLogger(__name__)
 
