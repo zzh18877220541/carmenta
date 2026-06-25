@@ -1,605 +1,1673 @@
 # benchmark/profile_truth_pack.yaml
-# benchmark 的统一 per-profile truth pack。
-#
-# 设计边界：
-# - 这里承载 base truth：preference / procedural / reasoning
-# - schedule / navigation 仍留在 workload 级冻结层
-#
-# 结构：
-#   profile_id:
-#     preferences:
-#       topic_id:
-#         canonical_value: ...
-#         update_replacements: [...]
-#         render_hints: [...]
-#     procedurals:
-#       topic_id:
-#         canonical_steps: [...]
-#         update_replacements: [[...], ...]
-#         render_hints: [...]
-#     reasoning:
-#       domain_id:
-#         label_id: ...
-#
-# 注意：
-# - gas 偏好仅 fuel/phev profile，使用虚构加油品牌（Hesperon Fuels / Univex Energy / Coreda Petroleum）
-# - charge_limit 偏好仅 electric profile（p003/p007）
-# - school_pickup 仅 parent profile（p003/p004/p007/p008）
-# - reasoning 收敛到 3 个约定超类：music->classical_music, film_tv->anime, sports->outdoor_sports
+# 由 benchmark-generate-answers 命令自动生成。
+# 结构：profile_id → {preferences, procedurals, reasoning}
 
 p001:
   preferences:
+    pref_setup_ac_fan_level:
+      canonical_value: Keep the fan on 3, not too loud but enough to feel it
+      render_hints:
+      - matter-of-fact
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 3, just a nice glow without being distracting
+      render_hints:
+      - describes the feel
+      update_replacements: []
+    pref_setup_breakfast:
+      canonical_value: I'll pick up a bacon and egg roll from Bramblebrew Coffee if I'm in the mood for something savory
+      render_hints:
+      - said like it's a quick decision
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: Not really my thing, I'd rather have a cold brew
+      render_hints:
+      - slightly dismissive, but polite
+      update_replacements: []
     pref_setup_coffee:
-      canonical_value: I only drink iced Americano, no sugar and no milk
-      update_replacements:
-      - I've switched to green tea every day and quit coffee
+      canonical_value: I usually grab a flat white from Corvella Coffee on the way to work, just part of the routine
       render_hints:
-      - mention it casually in passing
-    pref_setup_route_preference:
-      canonical_value: The overpasses are always jammed, so from now on route me around them
-      update_replacements:
-      - The overpass is actually fine, just give me the fastest route
+      - casual and matter-of-fact
+      update_replacements: []
+    pref_setup_cuisine:
+      canonical_value: I love a good ramen from Wharfside Noodle Bar, especially after a long run
       render_hints:
-      - slightly complaining tone, brought up while navigating
+      - enthusiastic, mentions it as a treat
+      update_replacements: []
+    pref_setup_driving_mode:
+      canonical_value: I keep it in comfort mode for daily driving, but flick to sport on the weekends
+      render_hints:
+      - casual, contrast between week and weekend
+      update_replacements: []
     pref_setup_gas:
-      canonical_value: I only go to Hesperon Fuels, regular unleaded, never anywhere else
+      canonical_value: I fill up with Univex Energy premium at the Gambhill station, it's close to home
       render_hints:
-      - a bit insistent, stresses Hesperon Fuels only
+      - casual, mentions convenience
+      update_replacements: []
+    pref_setup_music_mood:
+      canonical_value: When I'm driving home late, I put on some mellow indie rock, like slowcore stuff
+      render_hints:
+      - evocative, mood-based
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I want the original recording, not a remaster or live version, the original has the right energy
+      render_hints:
+      - particular, slightly pedantic
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I listen to tech and design news, keeps me inspired for work
+      render_hints:
+      - professional, interested
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I try to find street parking or a quiet lot, hate paying for garages
+      render_hints:
+      - slightly frustrated tone
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I'm into photography podcasts, especially ones about street photography techniques
+      render_hints:
+      - enthusiastic, niche interest
+      update_replacements: []
+    pref_setup_route_preference:
+      canonical_value: I usually go for the fastest route, but I'll avoid toll roads if I can
+      render_hints:
+      - practical, slight preference
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In autumn I always get a pumpkin spice latte from Embercup Cafe, just feels right
+      render_hints:
+      - nostalgic, seasonal
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: I like the seat heating on level 2 in winter, warms up quick
+      render_hints:
+      - seasonal context
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: I just keep it upright when driving, but if I'm parked waiting I'll lean back a bit
+      render_hints:
+      - casual, describes two scenarios
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I don't really follow sports, more into music and photography
+      render_hints:
+      - dismissive, honest
+      update_replacements: []
     pref_setup_temp_feeling:
-      canonical_value: I run hot, so set it below 22 degrees the moment I get in
-      update_replacements:
-      - I'm used to it now, 25 degrees is fine
+      canonical_value: Set it to 22 degrees, that's perfect for me
       render_hints:
-      - states the body feeling clearly
+      - direct, simple
+      update_replacements: []
     pref_setup_user_nickname:
-      canonical_value: Don't call me the owner, call me Captain
-      update_replacements:
-      - Drop Captain, just call me Cal
+      canonical_value: Just call me Callum, that's fine
       render_hints:
-      - relaxed tone making the request
+      - simple, no fuss
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: Volume at around 35, loud enough to enjoy but not drown out my thoughts
+      render_hints:
+      - casual, self-aware
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: I just refill a bottle at home, don't really care about the brand
+      render_hints:
+      - dismissive tone
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need for that
+      render_hints:
+      - flat, dismissive
+      update_replacements: []
   procedurals:
-    proc_setup_morning:
-      canonical_steps:
-      - First set the AC to 22 degrees
-      - Then play my morning playlist
-      - Start navigation to the office, avoiding the overpasses
-      update_replacements:
-      - - First set the AC to 24 degrees
-        - Play some light music
-        - Navigate to the office on the fastest route
-      render_hints:
-      - describe in order, like teaching someone
     proc_setup_evening:
       canonical_steps:
-      - First play some light music to unwind
-      - Then start navigation home
-      - Turn off Bluetooth as I get close to home
-      update_replacements:
-      - - First navigate home
-        - Play a podcast on the way
-        - Open the garage door before I arrive
+      - Set AC to 22 degrees, fan on 3
+      - Put on some mellow indie rock, slowcore stuff
+      - Navigate home to Heathrow Highmarsh Residences, fastest route avoiding tolls
+      - Stop for a cold brew if I feel like it
       render_hints:
-      - relaxed tone
+      - casual and brief, winding down after work
+      update_replacements: []
+    proc_setup_morning:
+      canonical_steps:
+      - Set the AC to 22 degrees with fan on 3
+      - Start my Indie rock playlist, originals only
+      - Navigate to Oakmere Pavilion on fastest route avoiding tolls
+      - Stop by Corvella Coffee for a flat white
+      render_hints:
+      - like giving a checklist, step by step
+      update_replacements:
+      - - Set AC to 24 degrees
+        - Play tech and design news
+        - Navigate to work avoiding toll roads
     proc_setup_road_trip:
       canonical_steps:
-      - First check the fuel level and top up if it's low
-      - Set navigation to the destination on the most scenic route
-      - Adjust the seat to comfort mode
-      - Play the road-trip playlist
+      - Check tire pressure and fluid levels
+      - Set AC to 22 degrees, fan on 3
+      - Queue up my road trip Indie rock playlist
+      - Navigate to destination with fastest route but no tolls
+      - Fill up at Gambhill Univex Energy premium
       render_hints:
-      - describe it excitedly
+      - like a pre-flight checklist, methodical and thorough
+      update_replacements:
+      - - Check tire pressure and fluids
+        - Set AC to 22
+        - Queue Indie rock playlist
+        - Navigate to destination avoiding tolls
+        - Top up fuel at Gambhill Univex
   reasoning:
-    music:
-      label_id: classical_music
     film_tv:
       label_id: anime
+    music:
+      label_id: rock_music
     sports:
       label_id: outdoor_sports
 p002:
   preferences:
+    pref_setup_ac_fan_level:
+      canonical_value: I like the fan on level 2, just a gentle breeze is enough
+      render_hints:
+      - casual and specific
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 2, a soft glow without being distracting at night
+      render_hints:
+      - describes it as a preference for low distraction
+      update_replacements: []
+    pref_setup_breakfast:
+      canonical_value: I usually have a smoothie bowl at home, but if I'm out I'll grab a pastry from Embercup Cafe
+      render_hints:
+      - describes it casually
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: I get a jasmine milk tea with boba and low sugar, about once a week
+      render_hints:
+      - mentions it like a small treat
+      update_replacements: []
     pref_setup_coffee:
-      canonical_value: A latte with oat milk every morning
-      update_replacements:
-      - Switched to iced latte, no more Americano
+      canonical_value: I'll take a cortado from Corvella Coffee, it's the perfect mid-morning pick-me-up
       render_hints:
-      - casual phrasing, mention in passing
-    pref_setup_route_preference:
-      canonical_value: Tunnels feel claustrophobic, avoid them
+      - says it like a pleasant habit
       update_replacements:
-      - Whatever works, just take the fastest route, no need to avoid anything special
+      - I've been switching to matcha lattes lately, trying to cut down on caffeine
+    pref_setup_cuisine:
+      canonical_value: I love Mediterranean food, especially the grilled halloumi bowl at Olivetree Rotisserie
       render_hints:
-      - state the preference naturally
+      - enthusiastic but not over the top
+      update_replacements: []
+    pref_setup_driving_mode:
+      canonical_value: I keep it in comfort mode for everyday driving, it's smooth and easy
+      render_hints:
+      - matter-of-fact, no fanfare
+      update_replacements: []
     pref_setup_gas:
-      canonical_value: I prefer Univex Energy, premium grade, but a convenient stop is fine too
+      canonical_value: I fill up with Hesperon Fuels premium at the Harnwyn station, it's convenient near my route
       render_hints:
-      - state the habit naturally
+      - says it as a given, not a big deal
+      update_replacements: []
+    pref_setup_music_mood:
+      canonical_value: When I'm feeling reflective, I put on some mellow folk, like Iron & Wine kind of vibe
+      render_hints:
+      - thoughtful, a bit poetic
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I prefer live versions of songs, they feel more raw and authentic
+      render_hints:
+      - expresses a clear taste
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I like to listen to business and design news, keeps me current for work
+      render_hints:
+      - professional but relaxed
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I always look for free street parking, don't like paying for garages unless I have to
+      render_hints:
+      - slightly budget-conscious tone
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I listen to interior design and brand strategy podcasts, they inspire my work
+      render_hints:
+      - mentions it as part of her professional interests
+      update_replacements: []
+    pref_setup_route_preference:
+      canonical_value: Just take the most direct route, I'd rather avoid congestion than save a few minutes
+      render_hints:
+      - practical and calm
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In summer I'm all about fresh berries and stone fruit, and in winter it's root veggie stews
+      render_hints:
+      - describes it naturally, like a lifestyle note
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: I love the seat heating on level 1 in winter, just a gentle warmth
+      render_hints:
+      - appreciative tone
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: When I'm waiting in the car, I'll put the seat in relax mode and just chill
+      render_hints:
+      - like a small comfort habit
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I'm not really into sports, more into cycling and cooking
+      render_hints:
+      - casual dismissal
+      update_replacements: []
     pref_setup_temp_feeling:
-      canonical_value: 26 degrees is perfect, anything higher or lower won't do
-      update_replacements:
-      - I've started running hot lately, keep it at 23 degrees
+      canonical_value: 23 degrees is just right for me, not too warm and not chilly
       render_hints:
-      - particular about it, explains in detail
+      - states it as a settled preference
+      update_replacements: []
     pref_setup_user_nickname:
-      canonical_value: Just call me Tess, no need to be formal
-      update_replacements:
-      - Actually just use my name, call me Tess
+      canonical_value: You can call me Tess, that's what my friends call me
       render_hints:
-      - young and easygoing
+      - friendly and straightforward
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: I keep the volume around 30, loud enough to enjoy but not overpowering
+      render_hints:
+      - says it as a comfortable middle ground
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: I just drink tap water, filtered at home, nothing fancy
+      render_hints:
+      - says it simply, matter-of-fact
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need to crack a window for that
+      render_hints:
+      - simple and clear
+      update_replacements: []
   procedurals:
-    proc_setup_morning:
-      canonical_steps:
-      - First switch on autopilot mode
-      - Set the volume to 30%
-      - Play the daily news briefing
-      render_hints:
-      - describe concisely
     proc_setup_evening:
       canonical_steps:
-      - Play the pop playlist
-      - Navigate home on the fastest route
+      - Set AC to 23 degrees with fan on 2
+      - Play some 90s alternative rock, live versions if possible
+      - Navigate home on the most direct route
       render_hints:
-      - concise
+      - with a relaxed, winding-down tone
+      update_replacements: []
+    proc_setup_morning:
+      canonical_steps:
+      - Set the AC to 23 degrees with fan on 2
+      - Queue up my mellow folk playlist, live versions preferred
+      - Start navigation to work on the most direct route avoiding congestion
+      render_hints:
+      - casual and brief, like giving instructions
+      update_replacements:
+      - - Set the AC to 23 degrees with fan on 2
+        - Play business and design news
+        - Navigate to work on the most direct route
+    proc_setup_road_trip:
+      canonical_steps:
+      - Check tire pressure and fluid levels
+      - Set AC to 23 degrees with fan on 2
+      - Queue up my road trip Indie pop and folk playlist
+      - Navigate to destination on the most direct route
+      render_hints:
+      - like a pre-flight checklist, methodical
+      update_replacements: []
   reasoning:
-    music:
-      label_id: classical_music
     film_tv:
-      label_id: anime
+      label_id: korean_drama
+    music:
+      label_id: rock_music
     sports:
       label_id: outdoor_sports
 p003:
   preferences:
-    pref_setup_coffee:
-      canonical_value: I like pour-over, light roast is best, never dark roast
+    pref_setup_ac_fan_level:
+      canonical_value: Keep the fan on level 4, I like a steady airflow in the cabin
       render_hints:
-      - slightly particular tone
-    pref_setup_route_preference:
-      canonical_value: No highways, take the national roads even if it's a detour
-      update_replacements:
-      - The overpass is actually fine, just take the shortest-time route
+      - says it plainly, no extra explanation
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 4, I like a bit of brightness at night
       render_hints:
-      - emphasize the preference
+      - direct preference, no hesitation
+      update_replacements: []
+    pref_setup_breakfast:
+      canonical_value: I'll grab a bagel with cream cheese from Pennylane Cafe if I'm running late, or make oatmeal at home
+        on slow mornings
+      render_hints:
+      - describes two options matter-of-factly
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: I'll get a taro milk tea with boba from Embercup Cafe every now and then, but it's not a regular thing
+        for me
+      render_hints:
+      - says it like an occasional treat
+      update_replacements: []
     pref_setup_charge_limit:
-      canonical_value: Charging to 80% is plenty for daily use, top up to full before long trips
-      update_replacements:
-      - The school run got longer lately, change it to charge up to 90%
+      canonical_value: I set the charge limit to 80 percent to keep the battery healthy, unless I've got a long trip coming
+        up
       render_hints:
-      - explains the reason in passing
+      - knowledgeable, explains the reason briefly
+      update_replacements: []
+    pref_setup_coffee:
+      canonical_value: I usually grab a latte from Embercup Cafe on the way to the office, it's part of my morning routine
+        now
+      render_hints:
+      - casual, mentions it as a daily habit
+      update_replacements:
+      - Lately I've switched to oat milk lattes, trying to cut down on dairy
+    pref_setup_cuisine:
+      canonical_value: I really enjoy a good steak from Emberlane Grill, especially after a long week
+      render_hints:
+      - says it with appreciation
+      update_replacements: []
+    pref_setup_driving_mode:
+      canonical_value: I keep it in eco mode for my daily commute, it's smooth and saves power
+      render_hints:
+      - says it matter-of-factly, ties to efficiency
+      update_replacements: []
+    pref_setup_music_mood:
+      canonical_value: When I'm driving home after a long day, I put on some 90s alternative rock, takes me back
+      render_hints:
+      - nostalgic, mentions a specific mood
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I prefer studio recordings, they sound cleaner than live versions
+      render_hints:
+      - states preference confidently
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I like to catch up on local news and logistics industry updates, helps me stay informed for work
+      render_hints:
+      - practical, ties to job
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I usually find a spot on the street if I can, I don't like paying for parking garages unless I have
+        no choice
+      render_hints:
+      - casual, says it like a habit
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I listen to a woodworking podcast while I'm commuting, it gives me ideas for my next project
+      render_hints:
+      - enthusiastic, ties to hobby
+      update_replacements: []
+    pref_setup_route_preference:
+      canonical_value: I prefer the route that avoids congestion, even if it's a bit longer, I'd rather keep moving than sit
+        in traffic
+      render_hints:
+      - practical, states preference clearly
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In the fall I love getting a spiced apple cider from Embercup Cafe, it just hits different when the
+        weather cools down
+      render_hints:
+      - nostalgic tone, mentions the season
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: I like the seat ventilation on level 2 in summer, keeps me cool without being too strong
+      render_hints:
+      - mentions the season as context
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: When I'm waiting in the car to pick up my son, I put the seat in relax mode and just unwind for a few
+        minutes
+      render_hints:
+      - mentions a specific scenario naturally
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I don't really follow sports, I'm more into cycling and woodworking in my free time
+      render_hints:
+      - casual, says it as a simple fact
+      update_replacements: []
     pref_setup_temp_feeling:
-      canonical_value: I get cold easily, the AC can't go below 26 degrees
+      canonical_value: Set it to 21 degrees, that's comfortable for me, not too warm
       render_hints:
-      - says he gets cold
-    pref_setup_user_nickname:
-      canonical_value: Just call me Boss
-      render_hints:
-      - joking tone
-  procedurals:
-    proc_setup_morning:
-      canonical_steps:
-      - First set the AC to 26 degrees
-      - Turn on the seat heating
-      - Then play classical music
-      - Start navigation to the office
+      - states it directly, like a simple preference
       update_replacements:
-      - - First set the AC to 25 degrees
-        - Play some light music
-        - Navigate to the office on the fastest route
+      - Lately I've been setting it to 19 degrees, guess I'm running warmer these days
+    pref_setup_user_nickname:
+      canonical_value: Just call me Jon, that's what everyone calls me
       render_hints:
-      - state the steps in order, natural tone
+      - short, direct request
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: I keep the volume at around 40, loud enough to hear the lyrics clearly but not blasting
+      render_hints:
+      - says it like a considered choice
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: I just fill up my bottle from the tap at home, no need for fancy bottled water
+      render_hints:
+      - dismissive, says it like it's obvious
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need to worry about that
+      render_hints:
+      - dismissive, says it as a non-issue
+      update_replacements: []
+  procedurals:
     proc_setup_evening:
       canonical_steps:
-      - First turn off the music and have a quiet moment
-      - Then navigate home
-      - Text my wife 10 minutes before arriving to say I'm almost there
+      - Set AC to 21 degrees, fan on 4
+      - Put on my 90s alternative rock playlist, studio recordings
+      - Navigate to Thistledown Crestwood Quarter on the fastest route avoiding congestion
       render_hints:
-      - describe it with a bit of ritual
-    proc_setup_school_pickup:
+      - casual and brief, like winding down
+      update_replacements: []
+    proc_setup_morning:
       canonical_steps:
-      - Leave 20 minutes early for the kindergarten
-      - Tell the gate staff I'm here to pick up my child
-      - Play a kids' audiobook once he's in the car
+      - Set the AC to 21 degrees with fan on level 4
+      - Start my indie folk playlist, studio versions
+      - Navigate to Harborview House on the fastest route avoiding congestion
       render_hints:
-      - giving careful instructions
+      - like giving instructions with clear order
+      update_replacements:
+      - - Set AC to 21 degrees
+        - Play my 90s alternative rock playlist
+        - Navigate to work via the route that avoids traffic jams
     proc_setup_road_trip:
       canonical_steps:
-      - First check the battery level
-      - Set the destination in navigation
-      - Turn on the cabin fragrance
-      - Play classical music
+      - Check battery level and set charge limit to 80 percent
+      - Check tire pressure and fluid levels
+      - Queue up my indie folk playlist for the drive
       render_hints:
-      - say it with a sense of ritual
-  reasoning:
-    music:
-      label_id: classical_music
-    film_tv:
-      label_id: anime
-    sports:
-      label_id: outdoor_sports
-p004:
-  preferences:
-    pref_setup_coffee:
-      canonical_value: Just Americano, hot or iced, doesn't matter
-      render_hints:
-      - short and direct
-    pref_setup_route_preference:
-      canonical_value: The overpasses are always jammed, so route me around them
-      render_hints:
-      - state it directly
-    pref_setup_gas:
-      canonical_value: For fuel I just go to Hesperon Fuels, premium is fine, I like the consistency
-      render_hints:
-      - slightly knowledgeable tone
-    pref_setup_temp_feeling:
-      canonical_value: I run hot, so set it below 22 degrees the moment I get in
-      render_hints:
-      - emphasize the heat
-    pref_setup_user_nickname:
-      canonical_value: Just call me Clare, no need to be formal
-      render_hints:
-      - easygoing
-  procedurals:
-    proc_setup_morning:
-      canonical_steps:
-      - Just start navigation to the office
-      - And play today's news
-      render_hints:
-      - short and direct
-    proc_setup_evening:
-      canonical_steps:
-      - Navigate straight home on the fastest route
-      - Play electronic music
-      render_hints:
-      - short and direct
+      - like a checklist, thorough and methodical
+      update_replacements:
+      - - Check battery level, set to 100 percent if long trip
+        - Check tire pressure and top up washer fluid
+        - Start my 90s alternative rock playlist
     proc_setup_school_pickup:
       canonical_steps:
-      - Navigate to the school gate 15 minutes early
-      - Wait at the gate when I arrive, don't rush my kid
-      - Once she's in the car, check she has her backpack and water bottle
+      - Set AC to 21 degrees with fan on 4
+      - Play some quiet indie folk while I wait
+      - Navigate to Oakmere Kindergarten on the fastest route avoiding congestion
       render_hints:
-      - like arranging a familiar household chore
+      - with a sense of routine and calm
+      update_replacements:
+      - - Set AC to 21 degrees
+        - Put on 90s alternative rock
+        - Navigate to Noah's school avoiding heavy traffic
   reasoning:
+    film_tv:
+      label_id: korean_drama
+    music:
+      label_id: rock_music
+    sports:
+      label_id: basketball
+p004:
+  preferences:
+    pref_setup_ac_fan_level:
+      canonical_value: Keep the fan on level 3, I like a gentle breeze in the cabin
+      render_hints:
+      - casual, like a habit
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 3, just a nice glow without being distracting
+      render_hints:
+      - states it simply
+      update_replacements: []
+    pref_setup_breakfast:
+      canonical_value: I like to have a slice of banana bread from Embercup Cafe if I'm in a rush, otherwise I'll have yogurt
+        at home
+      render_hints:
+      - casual, mentions it as part of morning routine
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: Not really a bubble tea person, but my daughter Maya loves the strawberry one from Embercup Cafe
+      render_hints:
+      - mentions it in passing, referencing child
+      update_replacements: []
+    pref_setup_coffee:
+      canonical_value: I usually get a cappuccino from Pennylane Cafe near the school, it's my little morning treat
+      render_hints:
+      - says it like a simple daily habit
+      update_replacements: []
+    pref_setup_cuisine:
+      canonical_value: I love Italian comfort food, a good pasta dish from Emberlane Grill hits the spot after a busy week
+      render_hints:
+      - warm, nostalgic tone
+      update_replacements: []
+    pref_setup_driving_mode:
+      canonical_value: I keep it in comfort mode for everyday driving, it's smooth and easy
+      render_hints:
+      - states it matter-of-factly
+      update_replacements: []
+    pref_setup_music_mood:
+      canonical_value: When I'm driving home after a long day, I put on some 90s pop, takes me back
+      render_hints:
+      - nostalgic, like a comfort listen
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I prefer studio recordings, they sound cleaner than live versions
+      render_hints:
+      - states preference simply
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I like to hear local news and education updates, keeps me in the loop for work
+      render_hints:
+      - practical, mentions occupation
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I usually park at the school lot or find a spot on a side street, I don't like paying for garages
+      render_hints:
+      - casual, mentions routine
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I listen to a historical fiction podcast while I'm commuting, it's like having a story come to life
+      render_hints:
+      - casual, mentions interest
+      update_replacements: []
+    pref_setup_route_preference:
+      canonical_value: I prefer the route that avoids congestion, even if it's a bit longer, I'd rather keep moving than sit
+        in traffic
+      render_hints:
+      - practical, like a planner
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In winter I get a hot chocolate from Pennylane Cafe, it's so cozy after dropping Maya at school
+      render_hints:
+      - says it with a cozy, comforting tone
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: I like the seat heating on level 2 in winter, warms up quick
+      render_hints:
+      - casual, practical
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: When I'm waiting in the car to pick up Maya, I put the seat in relax mode and just unwind for a few
+        minutes
+      render_hints:
+      - mentions it as part of routine with child
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I don't really follow sports, I'm more into gardening and baking in my free time
+      render_hints:
+      - dismissive, mentions hobbies
+      update_replacements: []
+    pref_setup_temp_feeling:
+      canonical_value: Set it to 22 degrees, that's comfortable for me, not too warm
+      render_hints:
+      - says it like a simple preference
+      update_replacements: []
+    pref_setup_user_nickname:
+      canonical_value: Just call me Clara, that's fine
+      render_hints:
+      - casual, straightforward
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: I keep the volume at around 35, loud enough to enjoy but not overpowering
+      render_hints:
+      - casual, like a habit
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: I just refill a bottle from the tap at home, never saw the point of buying bottled water
+      render_hints:
+      - says it casually, like it's obvious
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need for that
+      render_hints:
+      - dismissive, quick
+      update_replacements: []
+  procedurals:
+    proc_setup_evening:
+      canonical_steps:
+      - Set the AC to 22 degrees with fan on 3
+      - Switch on ambient light to level 3
+      - Play some 90s pop, studio recordings
+      - Navigate home to Stonehaven Primrose Residences on the route avoiding congestion
+      render_hints:
+      - like winding down after work, with music or a podcast
+      update_replacements:
+      - - Set the AC to 22 degrees with fan on 3
+        - Play my historical fiction podcast
+        - Navigate home to Stonehaven Primrose Residences on the route avoiding congestion
+    proc_setup_morning:
+      canonical_steps:
+      - Set the AC to 22 degrees with fan on 3
+      - Play my soft indie folk playlist, studio versions
+      - Start navigation to Silverbeck Spire on the route avoiding congestion
+      - Stop at Pennylane Cafe for a cappuccino
+      render_hints:
+      - like a calm morning checklist with a coffee pit stop
+      update_replacements: []
+    proc_setup_road_trip:
+      canonical_steps:
+      - Check tire pressure and fluid levels
+      - Top up fuel at a station near home
+      - Set the AC to 22 degrees with fan on 3
+      - Queue up my road trip soft indie folk and 90s pop playlist
+      - Navigate to destination on the route avoiding congestion
+      render_hints:
+      - like a thorough departure checklist, calm and methodical
+      update_replacements:
+      - - Check tire pressure and fluid levels
+        - Top up fuel at a station near home
+        - Set the AC to 22 degrees with fan on 3
+        - Queue up my historical fiction podcast
+        - Navigate to destination on the route avoiding congestion
+    proc_setup_school_pickup:
+      canonical_steps:
+      - Set the AC to 22 degrees with fan on 3
+      - Play some soft indie folk while I wait
+      - Navigate to Riverstone Primary School on the route avoiding congestion
+      - Put the seat in relax mode while waiting for Maya
+      render_hints:
+      - like a short calm routine focused on picking up Maya
+      update_replacements: []
+  reasoning:
+    film_tv:
+      label_id: korean_drama
     music:
       label_id: classical_music
-    film_tv:
-      label_id: anime
     sports:
       label_id: outdoor_sports
 p005:
   preferences:
+    pref_setup_ac_fan_level:
+      canonical_value: Fan on 3, I like a steady airflow but not too noisy
+      render_hints:
+      - says it as a preference
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 2, a soft glow for night drives
+      render_hints:
+      - says it like a preference for calm
+      update_replacements: []
+    pref_setup_breakfast:
+      canonical_value: I'll have a toasted bagel with butter from Pennylane Cafe if I'm out, otherwise just cereal at home
+      render_hints:
+      - says it as a quick aside
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: I get a matcha latte with boba from Embercup Cafe sometimes, but not often
+      render_hints:
+      - says it like an occasional treat
+      update_replacements: []
     pref_setup_coffee:
-      canonical_value: I only drink iced Americano, no sugar and no milk
+      canonical_value: I usually grab a pour-over from Embercup Cafe near the office, it's my ritual before sketching
       render_hints:
-      - mention it casually
-    pref_setup_route_preference:
-      canonical_value: Tunnels feel claustrophobic, avoid them
+      - mentions it casually like part of the routine
+      update_replacements:
+      - Sometimes I switch to a cold brew if it's a hot afternoon
+    pref_setup_cuisine:
+      canonical_value: I love a good burger from Emberlane Grill, especially after a long week
       render_hints:
-      - bring it up in passing
+      - says it with a bit of enthusiasm
+      update_replacements: []
+    pref_setup_driving_mode:
+      canonical_value: I keep it in comfort for the daily drive, but switch to sport if I'm heading out on the open road
+      render_hints:
+      - says it like a habit with a twist
+      update_replacements: []
     pref_setup_gas:
-      canonical_value: Skip the small stations, go to Hesperon Fuels or Univex Energy, premium grade
+      canonical_value: I fill up with Coreda Petroleum premium at the Harwoode station, it's near my commute
       render_hints:
-      - state the preference directly
+      - mentions it matter-of-factly
+      update_replacements: []
+    pref_setup_music_mood:
+      canonical_value: When I'm driving home at night, I put on some indie rock, it helps me unwind
+      render_hints:
+      - says it as a mood-setting statement
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I prefer the original studio recording, live versions can be hit or miss
+      render_hints:
+      - says it with a slight opinion
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I like to hear about tech and design news, keeps me inspired for work
+      render_hints:
+      - says it with interest
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I try to find street parking near the studio, I don't like paying for garages
+      render_hints:
+      - says it with a slight sigh
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I listen to a podcast about photography techniques on my commute, it's really useful
+      render_hints:
+      - says it like a learning habit
+      update_replacements: []
+    pref_setup_route_preference:
+      canonical_value: I usually take the route that avoids congestion, I'd rather move than sit still
+      render_hints:
+      - states it with a slight preference for flow
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In fall I always get a pumpkin latte from Embercup Cafe, it's my seasonal thing
+      render_hints:
+      - says it like it's a tradition
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: I like the seat heating on level 1 in winter, just a gentle warmth
+      render_hints:
+      - says it softly
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: When I'm waiting for my coffee, I put the seat in relax mode and just chill
+      render_hints:
+      - says it like a casual habit
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I don't really follow sports, more into photography and gaming
+      render_hints:
+      - says it as a quick dismissal
+      update_replacements: []
     pref_setup_temp_feeling:
-      canonical_value: 25 in winter, 24 in summer, 26 the rest of the year
+      canonical_value: Set it to 21 degrees, that's just right for me
       render_hints:
-      - fairly precise
+      - states it briefly
+      update_replacements: []
     pref_setup_user_nickname:
-      canonical_value: Just call me Dyl, keep it friendly
+      canonical_value: Just call me Dylan, that's fine
       render_hints:
-      - mention it casually
+      - says it plainly
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: Volume around 30, loud enough to hear the details but not overpowering
+      render_hints:
+      - states it matter-of-factly
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: Just tap water for me, I fill a reusable bottle before I leave
+      render_hints:
+      - states it plainly
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need to crack a window for that
+      render_hints:
+      - says it dismissively
+      update_replacements: []
   procedurals:
-    proc_setup_morning:
-      canonical_steps:
-      - First set the AC to 24 degrees
-      - Then play my morning playlist
-      - Start navigation to the office on the fastest route
-      render_hints:
-      - describe in order
     proc_setup_evening:
       canonical_steps:
-      - First play some light music to unwind
-      - Then start navigation home
-      - Turn off Bluetooth as I get close to home
+      - Set AC to 21 degrees, fan on 3
+      - Switch ambient light to level 2
+      - Play some indie rock, studio versions
+      - Navigate home to Aldcroft Amberlyn Place avoiding congestion
       render_hints:
-      - relaxed tone
+      - calm and unhurried, like winding down
+      update_replacements: []
+    proc_setup_morning:
+      canonical_steps:
+      - Set AC to 21 degrees, fan on 3
+      - Start my indie rock playlist, studio originals
+      - Navigate to Junewood Tower via the route avoiding congestion
+      render_hints:
+      - like giving a quick morning briefing
+      update_replacements:
+      - - Set AC to 21 degrees, fan on 3
+        - Play a photography podcast
+        - Navigate to Junewood Tower, fastest route
     proc_setup_road_trip:
       canonical_steps:
-      - First check the fuel level
-      - Navigate to the destination on the fastest route
-      - Play the road-trip playlist
+      - Check tire pressure and fluid levels
+      - Top up fuel at Coreda Petroleum Harwoode station
+      - Set AC to 21 degrees, fan on 3
+      - Queue up my indie rock and synth-pop playlist, studio originals
+      - Navigate to destination on fastest route avoiding congestion
       render_hints:
-      - say it concisely
+      - like a methodical checklist, step by step
+      update_replacements:
+      - - Check tire pressure and fluid levels
+        - Top up fuel at Coreda Petroleum Harwoode station
+        - Set AC to 21 degrees, fan on 3
+        - Queue up a photography podcast
+        - Navigate to destination on fastest route
   reasoning:
-    music:
-      label_id: classical_music
     film_tv:
       label_id: anime
+    music:
+      label_id: classical_music
     sports:
-      label_id: outdoor_sports
+      label_id: basketball
 p006:
   preferences:
+    pref_setup_ac_fan_level:
+      canonical_value: Keep the fan on level 3, I like a gentle airflow but not too noisy.
+      render_hints:
+      - casual, like it's always set that way
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 3, just a nice warm glow at night.
+      render_hints:
+      - soft, like setting a mood
+      update_replacements: []
+    pref_setup_breakfast:
+      canonical_value: I'll have a poached egg on toast at home if I have time, but if I'm in a rush I grab a spinach and
+        feta wrap from Pennylane Cafe.
+      render_hints:
+      - practical, depends on the morning
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: I'm not really a bubble tea fan, but sometimes my spouse picks up a passionfruit green tea from Corvella
+        Coffee and I'll have a sip.
+      render_hints:
+      - not enthusiastic, mentions spouse
+      update_replacements: []
     pref_setup_coffee:
-      canonical_value: A latte with oat milk every morning
+      canonical_value: I usually get a flat white from Bramblebrew Coffee on the way to the office, it's my little morning
+        ritual.
       render_hints:
-      - casual phrasing
-    pref_setup_route_preference:
-      canonical_value: The overpasses are always jammed, so route me around them
+      - spoken like a daily habit, slightly offhand
       update_replacements:
-      - Whatever works, just take the fastest route, no need to avoid anything special
+      - Lately I've been switching to oat milk, trying to cut down on dairy.
+    pref_setup_cuisine:
+      canonical_value: I love a good Italian meal, the mushroom risotto at The Brass Lantern Bistro is my go-to for date night.
       render_hints:
-      - complaining tone
+      - warm, like sharing a favorite
+      update_replacements: []
+    pref_setup_driving_mode:
+      canonical_value: I keep it in comfort mode for my daily commute, it's smooth and easy on the road.
+      render_hints:
+      - calm, like it's just the default
+      update_replacements: []
     pref_setup_gas:
-      canonical_value: I always stick to Univex Energy, premium grade, don't swap stations on a whim
+      canonical_value: I fill up with regular from Hesperon Fuels at the Wilstepham station, it's on my way home.
       render_hints:
-      - particular but doesn't over-explain
-    pref_setup_temp_feeling:
-      canonical_value: 26 degrees is perfect, anything higher or lower won't do
-      update_replacements:
-      - I'm used to it now, 25 degrees is fine
+      - matter-of-fact, routine
+      update_replacements: []
+    pref_setup_music_mood:
+      canonical_value: When I'm driving home after a long day, I put on some classic soul, like Aretha Franklin, it just soothes
+        me.
       render_hints:
-      - particular
-    pref_setup_user_nickname:
-      canonical_value: Call me Nina, it feels friendlier
-      update_replacements:
-      - Don't call me Nina, call me Ms. Prescott instead
+      - reflective, matching the music
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I prefer the original studio recording, it just has the right feel compared to live versions.
       render_hints:
-      - friendly tone
-  procedurals:
-    proc_setup_morning:
-      canonical_steps:
-      - First set the AC to 26 degrees
-      - Play some acoustic music
-      - Start navigation to the office
-      update_replacements:
-      - - First set the AC to 25 degrees
-        - Play the news
-        - Navigate to the office
+      - opinionated but not insistent
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I like to catch up on marketing and industry news, keeps me sharp for work.
       render_hints:
-      - state in order
-    proc_setup_evening:
-      canonical_steps:
-      - First play some acoustic music
-      - Navigate home on the shortest route
-      - Remind me to pick up groceries before I arrive
-      update_replacements:
-      - - First navigate home
-        - Play a podcast on the way
-        - Mute the audio just before arriving
+      - professional, work-related
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I always go for street parking if I can find it, I hate paying for garages unless it's raining.
       render_hints:
-      - say it with a sense of planning
-  reasoning:
-    music:
-      label_id: classical_music
-    film_tv:
-      label_id: anime
-    sports:
-      label_id: outdoor_sports
-p007:
-  preferences:
-    pref_setup_coffee:
-      canonical_value: I like pour-over, light roast is best, never dark roast
+      - practical, budget-conscious
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I listen to a book club podcast on my commute, they discuss novels I'm reading.
       render_hints:
-      - mention it occasionally
+      - enthusiastic, tied to hobby
+      update_replacements: []
     pref_setup_route_preference:
-      canonical_value: No highways, take the national roads even if it's a detour
+      canonical_value: I'd rather take a route that avoids congestion, even if it's a bit longer, I hate sitting in stop-start
+        traffic.
       render_hints:
-      - emphatic tone
-    pref_setup_charge_limit:
-      canonical_value: Charge to 85% at most for daily use, don't always fill it to full
-      update_replacements:
-      - I've been driving farther on weekends lately, change it to charge to 90% before heading out
+      - with a slight sigh of annoyance
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In the summer I'm all about fresh tomato salads from my garden, and in winter I batch-cook lentil soup
+        with root veg.
       render_hints:
-      - states the habit directly
+      - proud, mentions gardening hobby
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: I like the seat heating on level 2 in winter, it warms up nicely without being too hot.
+      render_hints:
+      - descriptive, comfortable
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: When I'm waiting in the car, I'll put the seat in relax mode and just lean back for a bit.
+      render_hints:
+      - said while imagining doing it
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I don't really follow sports, I'm more into gardening and book clubs.
+      render_hints:
+      - dismissive, mentions hobbies
+      update_replacements: []
     pref_setup_temp_feeling:
-      canonical_value: I run hot, so set it below 22 degrees the moment I get in
+      canonical_value: Set it to 23 degrees, that's perfect for me, not too warm and not chilly.
       render_hints:
-      - direct
+      - neutral, stating a preference
+      update_replacements: []
     pref_setup_user_nickname:
-      canonical_value: Just call me Gar
+      canonical_value: Just call me Nina, that's fine.
       render_hints:
-      - casual
+      - simple, friendly
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: Volume at around 35, loud enough to hear the lyrics but not blasting.
+      render_hints:
+      - balanced, practical
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: I just drink filtered tap water at home, nothing special.
+      render_hints:
+      - dismissive, as if it's obvious
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need to open the window for that.
+      render_hints:
+      - straightforward, no further comment
+      update_replacements: []
   procedurals:
-    proc_setup_morning:
-      canonical_steps:
-      - First play some indie rock
-      - Set the AC to 24 degrees
-      - Start navigation to the office
-      render_hints:
-      - describe in a relaxed way
     proc_setup_evening:
       canonical_steps:
-      - Put on the indie rock playlist
-      - Navigate home
+      - Set AC to 23 degrees with fan on 3
+      - Put on some classic soul, like Aretha Franklin, studio versions
+      - Navigate home to Primrose Park on the route avoiding congestion
+      - Switch ambient light to level 3
       render_hints:
-      - say it offhandedly
-    proc_setup_school_pickup:
-      canonical_steps:
-      - Navigate to the school 15 minutes early
-      - Text my kid that I've arrived
-      - Play a kids' audiobook or nursery songs once he's in the car
+      - with a sense of ritual, winding down
       update_replacements:
-      - - Leave 20 minutes early
-        - Wait right at the school gate when I arrive
-        - Play nursery songs once he's in the car
+      - - Set AC to 23 degrees with fan on 3
+        - Play my book club podcast
+        - Navigate home avoiding congestion
+        - Set ambient light to level 3
+    proc_setup_morning:
+      canonical_steps:
+      - Set climate to 23 degrees with fan on 3
+      - Play my indie folk playlist, studio versions
+      - Start navigation to work on a route that avoids congestion
+      - Stop at Bramblebrew Coffee for a flat white
       render_hints:
-      - affectionate tone
+      - casual and brief, like giving instructions
+      update_replacements:
+      - - Set climate to 23 degrees with fan on 3
+        - Play my book club podcast
+        - Start navigation to work avoiding congestion
+        - Skip coffee if I'm running late
     proc_setup_road_trip:
       canonical_steps:
-      - First check the battery level and tire pressure
-      - Set up the navigation
-      - Play the indie rock playlist
+      - Check tire pressure and fluid levels
+      - Top up fuel at Hesperon Fuels Wilstepham station
+      - Set AC to 23 degrees with fan on 3
+      - Queue up my indie folk and classic soul playlist, studio recordings
+      - Start navigation to destination on the fastest route avoiding congestion
       render_hints:
-      - say it casually
+      - like a checklist, thorough and practical
+      update_replacements:
+      - - Check tire pressure and fluid levels
+        - Set AC to 23 degrees with fan on 3
+        - Queue up my road trip playlist
+        - Start navigation to destination avoiding congestion
   reasoning:
+    film_tv:
+      label_id: korean_drama
     music:
       label_id: classical_music
+    sports:
+      label_id: basketball
+p007:
+  preferences:
+    pref_setup_ac_fan_level:
+      canonical_value: Keep the fan on level 3, I like a gentle breeze but not too noisy.
+      render_hints:
+      - casual, descriptive
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 3, just a nice glow without being distracting.
+      render_hints:
+      - casual, describes effect
+      update_replacements: []
+    pref_setup_breakfast:
+      canonical_value: I'll have a bowl of oatmeal with berries at home if I've got time, otherwise I grab a banana and a
+        granola bar.
+      render_hints:
+      - matter-of-fact, practical
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: Not really my thing, but my son loves the strawberry one from Corvella Coffee, so I get it for him
+        sometimes.
+      render_hints:
+      - mentions in passing, parent context
+      update_replacements: []
+    pref_setup_charge_limit:
+      canonical_value: I set the charge limit to 80 percent to keep the battery healthy, unless I've got a long trip coming
+        up.
+      render_hints:
+      - explains reasoning, practical
+      update_replacements: []
+    pref_setup_coffee:
+      canonical_value: I usually grab a cortado from Corvella Coffee on the way to work, just a quick pick-me-up.
+      render_hints:
+      - casual, routine mention
+      update_replacements:
+      - Lately I've been making pour-over at home instead, trying to cut back on spending.
+    pref_setup_cuisine:
+      canonical_value: I really enjoy a good wood-fired pizza from Lornford Bistro, perfect after a weekend bike ride.
+      render_hints:
+      - enthusiastic, ties to hobby
+      update_replacements: []
+    pref_setup_driving_mode:
+      canonical_value: I keep it in eco mode for my daily commute, it's smooth and saves power.
+      render_hints:
+      - matter-of-fact, efficiency focused
+      update_replacements: []
+    pref_setup_music_mood:
+      canonical_value: When I'm driving home after a long day, I put on some mellow electronic music, helps me decompress.
+      render_hints:
+      - ties to mood, mentions genre
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I prefer studio recordings, they sound cleaner than live versions.
+      render_hints:
+      - simple preference, neutral
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I like to catch up on local news and logistics industry updates, helps me stay informed for work.
+      render_hints:
+      - professional, ties to occupation
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I always try to find free street parking near where I'm going, I hate paying for garages.
+      render_hints:
+      - casual, saves money
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I listen to a woodworking podcast while I'm commuting, it gives me ideas for my next project.
+      render_hints:
+      - enthusiastic, ties to hobby
+      update_replacements: []
+    pref_setup_route_preference:
+      canonical_value: I prefer the route that avoids congestion, even if it's a bit longer, I'd rather keep moving than sit
+        in traffic.
+      render_hints:
+      - stated firmly, practical
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In winter I love a hot bowl of chowder from Wharfside Noodle Bar, it warms me right up.
+      render_hints:
+      - seasonal, cozy tone
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: I like the seat heating on level 2 in winter, warms up quick.
+      render_hints:
+      - brief, practical
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: When I'm waiting in the car to pick up my son, I put the seat in relax mode and just unwind for a few
+        minutes.
+      render_hints:
+      - ties to routine, relaxed tone
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I don't really follow sports, I'm more into cycling and woodworking in my free time.
+      render_hints:
+      - dismissive, mentions hobbies
+      update_replacements: []
+    pref_setup_temp_feeling:
+      canonical_value: Set it to 22 degrees, that's comfortable for me, not too warm.
+      render_hints:
+      - states clearly, neutral
+      update_replacements: []
+    pref_setup_user_nickname:
+      canonical_value: Just call me Gareth, that's what everyone calls me.
+      render_hints:
+      - casual, direct
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: Volume at around 35, loud enough to hear the lyrics but not blasting.
+      render_hints:
+      - casual, practical
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: I just fill up my bottle from the tap at home, never saw the point of buying bottled water.
+      render_hints:
+      - dismissive, casual
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need to open the window for that.
+      render_hints:
+      - dismissive, quick mention
+      update_replacements: []
+  procedurals:
+    proc_setup_evening:
+      canonical_steps:
+      - Set AC to 22 degrees, fan on 3
+      - Switch ambient light to level 3
+      - Play some mellow electronic music, studio versions
+      - Navigate home to Brookhollow Eastlake Mews on the route avoiding congestion
+      render_hints:
+      - casual and brief, winding down after work
+      update_replacements: []
+    proc_setup_morning:
+      canonical_steps:
+      - Set the AC to 22 degrees with fan on 3
+      - Play my indie rock playlist, studio recordings
+      - Navigate to Maple Exchange on the route avoiding congestion
+      - Stop at Corvella Coffee for a cortado
+      render_hints:
+      - like giving instructions with a quick coffee stop
+      update_replacements:
+      - - Set the AC to 22 degrees with fan on 3
+        - Play my woodworking podcast
+        - Navigate to Maple Exchange on the route avoiding congestion
+    proc_setup_road_trip:
+      canonical_steps:
+      - Check battery level and set charge limit to 80 percent
+      - Check tire pressure and fluid levels
+      - Set AC to 22 degrees with fan on 3
+      - Queue up my indie rock and mellow electronic playlist, studio recordings
+      - Navigate to destination on the route avoiding congestion
+      render_hints:
+      - thorough and checklist-like, efficiency-focused
+      update_replacements: []
+    proc_setup_school_pickup:
+      canonical_steps:
+      - Set AC to 22 degrees with fan on 3
+      - Play some mellow electronic music while I wait
+      - Put the seat in relax mode while waiting for Owen
+      - Navigate to Fernlea Kindergarten on the route avoiding congestion
+      render_hints:
+      - with a sense of ritual, mentioning Owen's name
+      update_replacements:
+      - - Set AC to 22 degrees with fan on 3
+        - Play Owen's favorite kids playlist
+        - Navigate to Fernlea Kindergarten on the route avoiding congestion
+  reasoning:
     film_tv:
       label_id: anime
+    music:
+      label_id: rock_music
     sports:
       label_id: outdoor_sports
 p008:
   preferences:
-    pref_setup_coffee:
-      canonical_value: Just Americano, hot or iced, doesn't matter
+    pref_setup_ac_fan_level:
+      canonical_value: Keep the fan on level 2, I like a gentle airflow not a gale.
       render_hints:
-      - short and direct
-    pref_setup_route_preference:
-      canonical_value: The overpasses are always jammed, so route me around them
+      - casual, like a preference stated in passing
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 2, a soft glow is nice for night driving.
       render_hints:
-      - state it directly
-    pref_setup_gas:
-      canonical_value: If I need fuel I go to Hesperon Fuels, premium grade, don't switch to another station on a whim
-      render_hints:
-      - calm but clear
-    pref_setup_temp_feeling:
-      canonical_value: I run hot, so set it below 22 degrees the moment I get in
-      render_hints:
-      - state it directly
-    pref_setup_user_nickname:
-      canonical_value: Just call me Fi, no need to be so official
-      render_hints:
-      - young, easygoing
+      - says it quietly, like a preference for calm
+      update_replacements: []
     pref_setup_breakfast:
-      canonical_value: Keep breakfast light, oatmeal and eggs with a small side is perfect
+      canonical_value: I usually have a slice of homemade banana bread at home, but if I'm out I'll grab a blueberry muffin
+        from Embercup Cafe.
+      render_hints:
+      - says it like a habit, mentions baking
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: Every now and then I get a honey milk tea with pearls from Mistgrove Coffee, but it's a rare treat.
+      render_hints:
+      - says it like an occasional indulgence
+      update_replacements: []
+    pref_setup_coffee:
+      canonical_value: I'll take a mid caramel latte from Corvella Coffee near the school, it's my treat after the drop-off.
+      render_hints:
+      - mentions it casually like a daily routine
+      update_replacements: []
+    pref_setup_cuisine:
+      canonical_value: I'm a big fan of homestyle Italian, the lasagna at Emberlane Grill reminds me of Sunday dinners.
+      render_hints:
+      - warm, nostalgic tone
+      update_replacements: []
+    pref_setup_driving_mode:
+      canonical_value: I keep it in eco mode for the school run and commute, it's smooth and saves fuel.
+      render_hints:
+      - matter-of-fact, routine
       update_replacements:
-      - I'm rushed in the mornings lately, just soy milk and a whole-grain sandwich is fine
+      - Sometimes I switch to comfort mode on the weekends when we go for a drive.
+    pref_setup_music_mood:
+      canonical_value: When I'm driving home after a busy day, I put on some 90s acoustic pop, it helps me relax.
       render_hints:
-      - calmly states the daily habit
+      - soft, reflective tone
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I prefer the original studio recording, it just sounds cleaner to me.
+      render_hints:
+      - gentle preference, not picky
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I like to catch up on local community news and education updates, keeps me informed for work and school.
+      render_hints:
+      - practical, mentions school connection
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I look for free street parking whenever I can, I don't like paying for garages unless it's raining.
+      render_hints:
+      - practical, no-nonsense
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I listen to a gardening podcast while I'm commuting, gives me ideas for the weekend.
+      render_hints:
+      - enthusiastic about gardening
+      update_replacements: []
+    pref_setup_route_preference:
+      canonical_value: I always choose the route that avoids congestion, I'd rather take a scenic detour than sit in traffic.
+      render_hints:
+      - firm but patient tone
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In spring I love making rhubarb crumble, and in autumn it's all about pumpkin soup from the garden.
+      render_hints:
+      - says it like a seasonal ritual
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: I like the seat heating on level 1 in winter, just a gentle warmth is enough.
+      render_hints:
+      - soft tone, like describing a cozy habit
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: When I'm waiting in the car for Evan, I put the seat in relax mode and just unwind.
+      render_hints:
+      - mentions it like a small comfort
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I'm not really into sports, but I'll cheer for the local team if they're playing well.
+      render_hints:
+      - casual, not a fan
+      update_replacements: []
+    pref_setup_temp_feeling:
+      canonical_value: Set it to 22 degrees, that's just right for me.
+      render_hints:
+      - states it clearly, no hesitation
+      update_replacements: []
+    pref_setup_user_nickname:
+      canonical_value: Just call me Fi, that's what my friends call me.
+      render_hints:
+      - friendly, casual
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: Volume at around 30, loud enough to enjoy but not drown out my thoughts.
+      render_hints:
+      - states it like a comfortable level
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: I just use a refillable bottle from home, no need for branded water.
+      render_hints:
+      - states it plainly, no fuss
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need for that.
+      render_hints:
+      - dismissive, quick
+      update_replacements: []
   procedurals:
-    proc_setup_morning:
-      canonical_steps:
-      - Just navigate to the office
-      - And play music on shuffle
-      render_hints:
-      - short and casual
     proc_setup_evening:
       canonical_steps:
-      - Shuffle some indie tracks
-      - Navigate home on the fastest route
+      - Set the AC to 22 degrees with fan on 2
+      - Play some 90s acoustic pop, studio recordings, at volume 30
+      - Switch on ambient light to level 2
+      - Navigate home to Harborview Lindenhurst Court avoiding congestion
       render_hints:
-      - direct and easygoing
-    proc_setup_school_pickup:
-      canonical_steps:
-      - Navigate to the school 15 minutes early
-      - Text my kid that I've arrived
-      - Keep the music quiet once he's in so he can settle down
+      - casual and brief, like winding down
       update_replacements:
-      - - Leave 10 minutes early
-        - Wait at the school gate when I arrive
-        - Play classical music so he can do homework
+      - - Set AC to 22 degrees, fan on 2
+        - Play my gardening podcast
+        - Navigate home avoiding congestion
+    proc_setup_morning:
+      canonical_steps:
+      - Set the AC to 22 degrees with the fan on level 2
+      - Play my 90s acoustic pop playlist, studio recordings
+      - Navigate to work via the scenic route avoiding congestion
+      - Stop by Corvella Coffee for a mid caramel latte after dropping Evan off
       render_hints:
-      - describe it carefully
+      - like giving a calm morning checklist with a treat stop
+      update_replacements:
+      - - Set the AC to 22 degrees and fan on 2
+        - Play my soft rock playlist, original versions
+        - Navigate to work on a route that avoids traffic
     proc_setup_road_trip:
       canonical_steps:
-      - First check the fuel and battery are enough
-      - Set the destination in navigation, prefer smoother main roads
-      - Make sure the kid's water and snacks are in the car
-      - Put on some throwback hits before heading out
-      update_replacements:
-      - - First check tire pressure and the fuel/battery level
-        - Set the destination, try to avoid the most congested roads
-        - Make sure the kid's snacks and jacket are packed
-        - Put on a low-key radio show before heading out
+      - Check tire pressure and fluid levels
+      - Top up fuel at a station near home
+      - Set the AC to 22 degrees with fan on 2
+      - Queue up my soft rock and 90s acoustic pop playlist, studio recordings
+      - Navigate to destination on a scenic route avoiding congestion
       render_hints:
-      - give the assistant orderly instructions
+      - like a calm pre-departure checklist, thorough but relaxed
+      update_replacements:
+      - - Check tire pressure and fluids
+        - Top up fuel at the station on Marlow Street
+        - Set AC to 22 degrees, fan on 2
+        - Play my road trip playlist, studio recordings
+        - Navigate to destination avoiding congestion
+    proc_setup_school_pickup:
+      canonical_steps:
+      - Set the AC to 22 degrees with fan on 2
+      - Play some soft rock, studio recordings, while I drive
+      - Navigate to Sunmere Primary School on the route avoiding congestion
+      - Put the seat in relax mode while waiting for Evan
+      render_hints:
+      - like giving instructions, with a focus on comfort while waiting
+      update_replacements:
+      - - Set AC to 22 degrees, fan on 2
+        - Play some 90s acoustic pop, studio versions
+        - Navigate to the school avoiding congestion
+        - Put the seat in relax mode and unwind
   reasoning:
-    music:
-      label_id: classical_music
     film_tv:
       label_id: anime
+    music:
+      label_id: rock_music
     sports:
-      label_id: outdoor_sports
+      label_id: basketball
 p009:
   preferences:
+    pref_setup_ac_fan_level:
+      canonical_value: Set the fan to level 5, I like a strong airflow especially after a bike ride
+      render_hints:
+      - casual, ties to activity
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 4, I like a bit of brightness to see the cabin at night
+      render_hints:
+      - states preference clearly
+      update_replacements: []
+    pref_setup_breakfast:
+      canonical_value: I usually have a granola bowl with fresh fruit at home, but on shoot days I grab a croissant from Pennylane
+        Cafe
+      render_hints:
+      - casual, mentions photography hobby naturally
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: I get a jasmine green tea with honey boba from Embercup Cafe sometimes, but only when I need a treat
+        after a ride
+      render_hints:
+      - casual, ties to cycling hobby
+      update_replacements: []
     pref_setup_coffee:
-      canonical_value: I only drink iced Americano, no sugar and no milk
+      canonical_value: I'm really into single-origin light roasts from Bramblebrew Coffee, I love tasting the different flavor
+        notes
       render_hints:
-      - mention it naturally
-    pref_setup_route_preference:
-      canonical_value: Tunnels feel claustrophobic, avoid them
-      update_replacements:
-      - The overpass is actually fine, just take the shortest-time route
+      - enthusiastic, like a hobbyist sharing a passion
+      update_replacements: []
+    pref_setup_cuisine:
+      canonical_value: I'm all about Korean barbecue, there's a place called Ashen Oak Dumpling House that does amazing grilled
+        pork belly
       render_hints:
-      - bring it up in passing
+      - excited, mentions a specific dish
+      update_replacements: []
+    pref_setup_driving_mode:
+      canonical_value: I keep it in comfort for the daily grind, but if I'm heading out to the countryside for photos I'll
+        switch to sport
+      render_hints:
+      - explains context naturally
+      update_replacements: []
     pref_setup_gas:
-      canonical_value: Find the nearest Univex Energy, premium grade, don't make me pick myself
+      canonical_value: I fill up with Hesperon Fuels premium at the Norclifton station, it's on my way to the studio
       render_hints:
-      - short and casual
+      - practical, mentions location
+      update_replacements: []
+    pref_setup_music_mood:
+      canonical_value: When I'm driving to a photoshoot, I put on some upbeat indie rock to get the creative juices flowing
+      render_hints:
+      - ties to work mood
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I love live acoustic versions, they feel so much more intimate than the polished studio cuts
+      render_hints:
+      - passionate, explains why
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I like to hear about art and design news, it keeps me inspired for my projects
+      render_hints:
+      - professional, mentions work
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I always look for free street parking, I don't mind walking a bit to save on garage fees
+      render_hints:
+      - casual, budget-conscious tone
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I listen to a podcast about coffee roasting techniques on my commute, it's helped me improve my home
+        roasting
+      render_hints:
+      - enthusiastic, ties to hobby
+      update_replacements: []
+    pref_setup_route_preference:
+      canonical_value: I prefer the route that avoids overpasses, they make me a bit uneasy, I'll take a longer surface street
+        instead
+      render_hints:
+      - mentions it as a mild preference, not insistent
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In summer I'm obsessed with fresh heirloom tomatoes from the farmer's market, and in winter I make
+        big pots of chili
+      render_hints:
+      - describes seasonal ritual casually
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: In winter I put the seat heating on level 3, I like it really warm when it's cold out
+      render_hints:
+      - emphatic about level
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: If I'm waiting for a concert to start, I'll put the seat in relax mode and just listen to some tunes
+      render_hints:
+      - mentions hobby naturally
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I don't really follow sports, I'm more into cycling and photography
+      render_hints:
+      - dismissive, but mentions hobbies
+      update_replacements: []
     pref_setup_temp_feeling:
-      canonical_value: I get cold easily, the AC can't go below 26 degrees
+      canonical_value: I like it at 20 degrees, cool enough to keep me awake but not freezing
       render_hints:
-      - states the body feeling
+      - matter-of-fact, mentions alertness
+      update_replacements: []
     pref_setup_user_nickname:
-      canonical_value: Just call me Eth, keep it friendly
+      canonical_value: Just call me Ethan, that's fine
       render_hints:
-      - relaxed
+      - casual, straightforward
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: Volume at 45, I like it loud enough to feel the music but not so loud I miss traffic sounds
+      render_hints:
+      - practical, aware of surroundings
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: I just refill my steel bottle at home, but if I'm buying I'll get the sparkling water from Vellmart
+      render_hints:
+      - practical, mentions it in passing
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need to roll down windows for that
+      render_hints:
+      - dismissive, brief
+      update_replacements: []
   procedurals:
+    proc_setup_evening:
+      canonical_steps:
+      - Set climate to 20 degrees with fan on level 5
+      - Switch ambient light to level 4
+      - Play some alternative folk, live acoustic versions at volume 45
+      - Navigate home to Mistral Terrace on surface streets avoiding overpasses
+      render_hints:
+      - casual and brief, like a checklist
+      update_replacements:
+      - - Set climate to 20 degrees with fan on level 5
+        - Switch ambient light to level 4
+        - Queue up my coffee roasting podcast
+        - Navigate home to Mistral Terrace on surface streets avoiding overpasses
     proc_setup_morning:
       canonical_steps:
-      - First set the AC to 26 degrees
-      - Turn on the seat heating
-      - Play classical music
-      - Start navigation to work
-      update_replacements:
-      - - First set the AC to 25 degrees
-        - Play some light music
-        - Navigate to work on the fastest route
+      - Set climate to 20 degrees with fan on level 5
+      - Queue up my indie rock playlist with live acoustic versions
+      - Start navigation to Crestwood Center on surface streets avoiding overpasses
       render_hints:
-      - state the steps in order, earnest tone
-    proc_setup_evening:
+      - like giving instructions with a clear order
+      update_replacements:
+      - - Set climate to 20 degrees with fan on level 5
+        - Queue up my coffee roasting podcast
+        - Start navigation to Crestwood Center on surface streets avoiding overpasses
+    proc_setup_road_trip:
       canonical_steps:
-      - First play classical music to unwind
-      - Navigate home
-      - Turn off Bluetooth as I get close to home
-      update_replacements:
-      - - First navigate home
-        - Play a podcast on the way
-        - Turn off Bluetooth before arriving
+      - Check tire pressure and fluid levels
+      - Top up fuel at Hesperon Fuels premium Norclifton station
+      - Set climate to 20 degrees with fan on level 5
+      - Queue up my indie rock and alternative folk playlist for the drive
+      - Set navigation to destination on surface streets avoiding overpasses
       render_hints:
-      - say it in an orderly way
+      - detailed and methodical, like a pre-flight checklist
+      update_replacements: []
   reasoning:
-    music:
-      label_id: classical_music
     film_tv:
-      label_id: anime
+      label_id: korean_drama
+    music:
+      label_id: rock_music
     sports:
-      label_id: outdoor_sports
+      label_id: basketball
 p010:
   preferences:
+    pref_setup_ac_fan_level:
+      canonical_value: Keep the fan on level 3, I like a gentle breeze but not too noisy
+      render_hints:
+      - casual, mentions it in passing
+      update_replacements: []
+    pref_setup_ambient_light:
+      canonical_value: I set the ambient light to level 3, just a nice warm glow at night
+      render_hints:
+      - softly, appreciating the atmosphere
+      update_replacements: []
+    pref_setup_breakfast:
+      canonical_value: I like to have avocado toast at home when I'm not in a hurry, otherwise I grab a croissant from Embercup
+        Cafe
+      render_hints:
+      - casual, mentions it while driving
+      update_replacements: []
+    pref_setup_bubble_tea:
+      canonical_value: I occasionally get a matcha latte with tapioca from Corvella Coffee, but it's a rare treat
+      render_hints:
+      - casual, mentions it as an occasional indulgence
+      update_replacements: []
     pref_setup_coffee:
-      canonical_value: A latte with oat milk every morning
+      canonical_value: I usually get an oat milk latte from Pennylane Cafe on my way to work, it's my morning ritual
       render_hints:
-      - mention it in passing
-    pref_setup_route_preference:
-      canonical_value: The overpasses are always jammed, so route me around them
+      - says it warmly, like a familiar habit
+      update_replacements:
+      - Lately I've been switching to chai lattes, just for a change of pace
+    pref_setup_cuisine:
+      canonical_value: I really enjoy Japanese food, especially the ramen at Wharfside Noodle Bar
       render_hints:
-      - casual phrasing
+      - enthusiastic, like sharing a discovery
+      update_replacements:
+      - I've been getting into Mediterranean food lately, the grilled halloumi bowls are amazing
+    pref_setup_driving_mode:
+      canonical_value: I keep it in comfort mode for my daily commute, it's smooth and relaxed
+      render_hints:
+      - calm, matter-of-fact
+      update_replacements: []
     pref_setup_gas:
-      canonical_value: Only Coreda Petroleum, their premium grade, I hear it's better for the engine
+      canonical_value: I fill up with regular from Hesperon Fuels at the Latchfield station, it's close to home
       render_hints:
-      - a bit unsure but insistent
+      - practical, routine
+      update_replacements: []
+    pref_setup_music_mood:
+      canonical_value: When I'm driving home after a long day, I put on some soft acoustic pop, it helps me unwind
+      render_hints:
+      - reflective, winding down
+      update_replacements: []
+    pref_setup_music_version:
+      canonical_value: I prefer the original studio recording, it just sounds cleaner to me
+      render_hints:
+      - matter-of-fact, slight preference
+      update_replacements: []
+    pref_setup_news_category:
+      canonical_value: I like to catch up on marketing and lifestyle news, keeps me inspired for work
+      render_hints:
+      - professional, interested
+      update_replacements: []
+    pref_setup_parking_type:
+      canonical_value: I always look for free street parking, I don't like paying for garages unless it's raining
+      render_hints:
+      - practical, slightly frugal
+      update_replacements: []
+    pref_setup_podcast:
+      canonical_value: I listen to a gardening podcast while I'm commuting, gives me ideas for the weekend
+      render_hints:
+      - enthusiastic, hobby-related
+      update_replacements: []
+    pref_setup_route_preference:
+      canonical_value: I'd rather take a route that avoids congestion, even if it's a bit longer, I hate sitting in traffic
+      render_hints:
+      - firm preference, slightly impatient
+      update_replacements: []
+    pref_setup_seasonal_food:
+      canonical_value: In summer I love making fresh berry tarts, and in winter I crave hearty stews with root vegetables
+      render_hints:
+      - said fondly, like a seasonal tradition
+      update_replacements: []
+    pref_setup_seat_heating:
+      canonical_value: I like the seat heating on level 2 in winter, it warms up nicely without being too hot
+      render_hints:
+      - simple, practical
+      update_replacements: []
+    pref_setup_seat_relax:
+      canonical_value: When I'm waiting for someone, I put the seat in relax mode and just chill for a bit
+      render_hints:
+      - casual, like a small comfort
+      update_replacements: []
+    pref_setup_sports_team:
+      canonical_value: I don't really follow sports, I'm more into gardening and baking on weekends
+      render_hints:
+      - casual, not interested
+      update_replacements: []
     pref_setup_temp_feeling:
-      canonical_value: 26 degrees is perfect, anything higher or lower won't do
-      update_replacements:
-      - I've started running hot lately, keep it at 23 degrees
+      canonical_value: Set it to 22 degrees, that's comfortable for me, not too warm
       render_hints:
-      - particular, explains in detail
+      - stated simply, as a given
+      update_replacements: []
     pref_setup_user_nickname:
-      canonical_value: Just call me Soph, not the owner
-      update_replacements:
-      - Don't call me Soph, call me Ms. Lennox instead
+      canonical_value: Just call me Sophie, that's fine
       render_hints:
-      - mention it casually
+      - casual, friendly
+      update_replacements: []
+    pref_setup_volume_level:
+      canonical_value: Volume at around 30, loud enough to enjoy but not drown out my thoughts
+      render_hints:
+      - casual, mentions it offhand
+      update_replacements: []
+    pref_setup_water_brand:
+      canonical_value: I just use my reusable bottle from home, never really buy bottled water
+      render_hints:
+      - matter-of-fact, eco-conscious
+      update_replacements: []
+    pref_setup_window_smoking:
+      canonical_value: I don't smoke, so no need to worry about that
+      render_hints:
+      - dismissive, quick
+      update_replacements: []
   procedurals:
     proc_setup_evening:
       canonical_steps:
-      - First play some light music
-      - Navigate home on the main roads
-      - Remind me of the grocery run on the way
+      - Switch ambient light to level 3
+      - Set AC to 22 degrees with fan on level 3
+      - Play some soft acoustic pop, studio versions, at volume 30
+      - Navigate home to Brightway Sablewood Hollow on the route avoiding congestion
       render_hints:
-      - describe it with a sense of planning
+      - like unwinding after work
+      update_replacements:
+      - - Set AC to 22 degrees with fan on 3
+        - Put on my gardening podcast
+        - Navigate home avoiding congestion
+    proc_setup_morning:
+      canonical_steps:
+      - Set the AC to 22 degrees with fan on level 3
+      - Queue up my indie folk playlist, studio recordings
+      - Start navigation to Meadowbrook House on a route avoiding congestion
+      - Stop at Pennylane Cafe for an oat milk latte
+      render_hints:
+      - casual and brief
+      update_replacements:
+      - - Set the AC to 24 degrees
+        - Play my gardening podcast
+        - Head to work by avoiding traffic
+    proc_setup_road_trip:
+      canonical_steps:
+      - Check tire pressure and fluid levels
+      - Top up fuel at Hesperon Fuels Latchfield station
+      - Set AC to 22 degrees with fan on level 3
+      - Queue up my indie folk and soft acoustic pop playlist, studio recordings
+      - Navigate to destination on a route avoiding congestion
+      render_hints:
+      - like a pre-departure checklist
+      update_replacements: []
   reasoning:
+    film_tv:
+      label_id: korean_drama
     music:
       label_id: classical_music
-    film_tv:
-      label_id: anime
     sports:
       label_id: outdoor_sports

@@ -1,141 +1,822 @@
 # benchmark/schedule_answer_overrides.yaml
-# 日程类 canonical answer 覆盖层，只覆盖"高冲突"的 schedule truth。
-# 优先级高于 data/schedule_answer_pool.yaml 的随机候选，但 {city} 占位符逻辑不变。
-#
-# 结构：
-#   memory_topic_id:
-#     profile_id:
-#       mode: replace | merge
-#         - replace: 完全忽略公共 pool，用 canonical_slots 作为最终 truth
-#         - merge: 在公共 pool 某候选基础上覆盖指定字段
-#       canonical_slots: {field: value, ...}
-#       render_hints: [<string>, ...]   # 可选
-#
-# 说明：
-# - person/location/identifier/note 是常用 slot key
-# - location 仍支持 {city} 占位符（编译时替换为 user_profile.city，首字母大写城市名）
-# - 航司/车次/医院/地名均使用虚构名称，与 schedule_answer_pool.yaml 风格一致
-
-# ==================== 接机类 ====================
-
-airport_pickup_person:
-  p001:
-    mode: replace
-    canonical_slots:
-      person: "my mom"
-      identifier: "Meridian Air MA5101"
-      note: "remind me to leave half an hour early"
-    render_hints:
-      - "mention the flight info casually"
-  p003:
-    mode: replace
-    canonical_slots:
-      person: "my wife"
-      identifier: "Skybridge SB1803"
-      note: "pick her up at the Terminal 3 exit"
-    render_hints:
-      - "plan it out in advance"
-  p005:
-    mode: replace
-    canonical_slots:
-      person: "my sister"
-      identifier: "Coastline Air CL8613"
-      note: "text her once I arrive"
-    render_hints:
-      - "slightly expectant tone"
-
-# ==================== 送机类 ====================
+# 由 benchmark-generate-answers 命令自动生成。
 
 airport_dropoff_person:
+  p001:
+    canonical_slots:
+      identifier: Coastline Air CL9876
+      note: leave two hours early, don't be late
+      person: my friend Sarah
+    mode: replace
+    render_hints:
+    - drop-off, flight number mentioned
   p002:
-    mode: replace
     canonical_slots:
-      person: "my partner"
-      identifier: "Meridian Air MA2170"
-      note: "get there two hours before check-in closes"
+      identifier: Northstar Airlines NS3321
+      note: she has an early flight, help her with luggage
+      person: my colleague Mia
+    mode: replace
     render_hints:
-      - "a bit worried about the timing"
+    - say the airline casually
+  p003:
+    canonical_slots:
+      identifier: Meridian Air MA6712
+      note: he's going on a business trip, drop him at terminal 2
+      person: my brother-in-law
+    mode: replace
+    render_hints:
+    - mention the departure time casually
+  p004:
+    canonical_slots:
+      identifier: Meridian Air MA8912
+      note: she's flying to visit grandma, help her check in
+      person: my daughter Maya
+    mode: replace
+    render_hints:
+    - say the flight number and destination
+  p005:
+    canonical_slots:
+      identifier: Halcyon Air HA5607
+      note: he has a late flight, help him with bags
+      person: my colleague Ryan
+    mode: replace
+    render_hints:
+    - state the drop-off location briefly
+  p006:
+    canonical_slots:
+      identifier: Coastline Air CL5566
+      note: he has a business trip, drop him at terminal 1
+      person: my colleague Ben
+    mode: replace
+    render_hints:
+    - mention colleague's flight with a nod to his trip
   p007:
-    mode: replace
     canonical_slots:
-      person: "my dad"
-      identifier: "Northstar Airlines NS8888"
-      note: "leave two hours early, don't be late"
+      identifier: Halcyon Air HA6713
+      note: he's flying to visit grandma, help him check in
+      person: my son Owen
+    mode: replace
     render_hints:
-      - "spell out the timing clearly"
-
-# ==================== 接站类（火车）====================
-
+    - mention the flight info casually
+  p008:
+    canonical_slots:
+      identifier: Meridian Air MA4903
+      note: drop her at terminal 2, help with luggage
+      person: my friend Lily
+    mode: replace
+    render_hints:
+    - say it's a morning drop-off
+  p009:
+    canonical_slots:
+      identifier: Meridian Air MA3189
+      note: she's visiting her family, drop her at terminal 1
+      person: my friend Ella
+    mode: replace
+    render_hints:
+    - mention the airline and terminal casually
+  p010:
+    canonical_slots:
+      identifier: Meridian Air MA6712
+      note: he has an early flight, drop him at terminal 2
+      person: my husband
+    mode: replace
+    render_hints:
+    - mention it's a business trip drop-off
+airport_pickup_person:
+  p001:
+    canonical_slots:
+      identifier: Meridian Air MA5101
+      note: remind me to leave half an hour early
+      person: my cousin Leo
+    mode: replace
+    render_hints:
+    - mention the flight info casually
+  p002:
+    canonical_slots:
+      identifier: Skybridge Air SB6204
+      note: he's arriving from a business trip, text him when I'm nearby
+      person: my husband
+    mode: replace
+    render_hints:
+    - mention the airline and flight naturally
+  p003:
+    canonical_slots:
+      identifier: Halcyon Air HA2034
+      note: she's coming back from a conference, wait at arrivals gate B
+      person: my wife
+    mode: replace
+    render_hints:
+    - mention the airline and flight number naturally
+  p004:
+    canonical_slots:
+      identifier: Northstar Airlines NS7321
+      note: she's visiting from Hollantry, text me when she lands
+      person: my sister-in-law
+    mode: replace
+    render_hints:
+    - mention the airline casually
+  p005:
+    canonical_slots:
+      identifier: Skybridge Air SB8421
+      note: he's coming from a vacation, text when I arrive
+      person: my friend Alex
+    mode: replace
+    render_hints:
+    - mention the airline casually
+  p006:
+    canonical_slots:
+      identifier: Meridian Air MA2345
+      note: she's visiting for the weekend, text me when she lands
+      person: my friend Chloe
+    mode: replace
+    render_hints:
+    - mention friend's arrival casually
+  p007:
+    canonical_slots:
+      identifier: Coastline Air CL3421
+      note: she's returning from a conference, wait at arrivals gate C
+      person: my wife
+    mode: replace
+    render_hints:
+    - mention the flight info casually
+  p008:
+    canonical_slots:
+      identifier: Coastline Air CL7722
+      note: she's coming from Hollantry, text me when she lands
+      person: my sister
+    mode: replace
+    render_hints:
+    - mention the flight number casually
+  p009:
+    canonical_slots:
+      identifier: Northstar Airlines NS4412
+      note: he's coming for a photography trip, text when he lands
+      person: my friend Dan
+    mode: replace
+    render_hints:
+    - mention the flight number and the trip reason
+  p010:
+    canonical_slots:
+      identifier: Northstar Airlines NS5520
+      note: she's coming for a weekend visit, text when she lands
+      person: my friend Jamie
+    mode: replace
+    render_hints:
+    - mention it's a friend from out of town
+event_ticket_info:
+  p001:
+    canonical_slots:
+      identifier: Section C, Row 10, Seat 15
+      location: Starfold Cinema (Gambhill)
+      note: suggest getting there an hour early for popcorn
+    mode: replace
+    render_hints:
+    - cinema name and seat section
+  p002:
+    canonical_slots:
+      identifier: Balcony Row 5, Seat 12
+      location: Goldfield Galleria (Wickfen)
+      note: there's a live jazz performance, arrive early for drinks
+    mode: replace
+    render_hints:
+    - say the venue and seat info casually
+  p003:
+    canonical_slots:
+      identifier: Section A, Row 3, Seat 8
+      location: Cedar Park
+      note: outdoor concert, bring blankets and chairs
+    mode: replace
+    render_hints:
+    - mention the park and seating section
+  p004:
+    canonical_slots:
+      identifier: General admission, Row D, Spot 14
+      location: Foxglove Park
+      note: outdoor music festival, bring blankets and snacks
+    mode: replace
+    render_hints:
+    - mention the venue and seat info
+  p005:
+    canonical_slots:
+      identifier: Section A, Row 8, Seat 12
+      location: Cloudvale Center (Newlandylah)
+      note: suggest arriving early for parking
+    mode: replace
+    render_hints:
+    - mention the venue casually
+  p006:
+    canonical_slots:
+      identifier: Section D, Row 5, Seat 10
+      location: Pellmont Sports Arena
+      note: suggest getting there an hour early for parking
+    mode: replace
+    render_hints:
+    - mention the event and seat info naturally
+  p007:
+    canonical_slots:
+      identifier: General admission, Row B, Spot 6
+      location: Larchmont Park
+      note: outdoor concert, bring blankets and chairs
+    mode: replace
+    render_hints:
+    - mention the event casually
+  p008:
+    canonical_slots:
+      identifier: General admission, Row C, Spot 9
+      location: Whitfield Park
+      note: outdoor concert, bring blankets and chairs
+    mode: replace
+    render_hints:
+    - mention the park and the general admission spot
+  p009:
+    canonical_slots:
+      identifier: Section C, Row 5, Seat 12
+      location: Reelhaven Cinema (Norclifton)
+      note: suggest arriving early for parking
+    mode: replace
+    render_hints:
+    - mention the cinema and seat info casually
+  p010:
+    canonical_slots:
+      identifier: Section B, Row 12, Seat 8
+      location: Lumiscape Cinema (Norclifton)
+      note: suggest arriving early for parking and snacks
+    mode: replace
+    render_hints:
+    - mention it's for a movie night out
+hospital_appointment:
+  p001:
+    canonical_slots:
+      identifier: Radiology, appointment H217
+      location: Mercian Hospital
+      note: remember to bring my insurance card
+    mode: replace
+    render_hints:
+    - hospital name and department
+  p002:
+    canonical_slots:
+      identifier: Dermatology, appointment B715
+      location: Stourbeck People's Hospital
+      note: check in 15 minutes early, bring my ID
+    mode: replace
+    render_hints:
+    - refer to the hospital by name
+  p003:
+    canonical_slots:
+      identifier: Pediatrics, appointment P156
+      location: Anvale Pediatrics Hospital
+      note: Noah has a check-up, bring his vaccination record
+    mode: replace
+    render_hints:
+    - mention it's for the child's check-up
+  p004:
+    canonical_slots:
+      identifier: Pediatrics, appointment P234
+      location: Carevista Maternity Hospital
+      note: Maya has a routine check-up, bring her health record
+    mode: replace
+    render_hints:
+    - mention the department and appointment code
+  p005:
+    canonical_slots:
+      identifier: Internal Medicine, appointment A214
+      location: Anvale Hospital
+      note: remember to bring my medical records
+    mode: replace
+    render_hints:
+    - mention the department briefly
+  p006:
+    canonical_slots:
+      identifier: Internal Medicine, appointment A315
+      location: Lanholt No.9 Hospital
+      note: remember to bring my medical records and insurance card
+    mode: replace
+    render_hints:
+    - mention the hospital and department naturally
+  p007:
+    canonical_slots:
+      identifier: Pediatrics, appointment P198
+      location: Anvale Pediatry Hospital
+      note: Owen has a routine check-up, bring his health record
+    mode: replace
+    render_hints:
+    - mention the appointment casually
+  p008:
+    canonical_slots:
+      identifier: Pediatrics, appointment P312
+      location: Anvale Pediatrics Hospital
+      note: Evan has a check-up, bring his health record
+    mode: replace
+    render_hints:
+    - say it's for my son's appointment
+  p009:
+    canonical_slots:
+      identifier: Ophthalmology, appointment O422
+      location: Fenwold People's Hospital
+      note: routine eye check-up, bring my glasses
+    mode: replace
+    render_hints:
+    - mention the department and appointment number
+  p010:
+    canonical_slots:
+      identifier: Internal Medicine, appointment A412
+      location: Eldermarsh People's Hospital
+      note: remember to bring my medical records and insurance card
+    mode: replace
+    render_hints:
+    - mention it's a routine check-up
+park_outing_plan:
+  p001:
+    canonical_slots:
+      location: Pinecrest Park
+      note: bring my camera for landscape shots
+      person: my friend Tom
+    mode: replace
+    render_hints:
+    - park name and photography gear
+  p002:
+    canonical_slots:
+      location: Ravenscourt Park
+      note: pack a picnic and meet at the south entrance
+      person: my friend Jenna
+    mode: replace
+    render_hints:
+    - mention the park name and who's coming
+  p003:
+    canonical_slots:
+      location: Wildwood Park
+      note: bring snacks and the kite, enjoy the afternoon
+      person: Noah and my wife
+    mode: replace
+    render_hints:
+    - refer to it as a family outing
+  p004:
+    canonical_slots:
+      location: Fernlea Park
+      note: pack a picnic and bring the kite, enjoy the sunny weather
+      person: Maya and my husband
+    mode: replace
+    render_hints:
+    - say the park name and who's going
+  p005:
+    canonical_slots:
+      location: Orchardvale Park
+      note: bring my camera for nature photography
+      person: my friend Chloe
+    mode: replace
+    render_hints:
+    - mention the park name casually
+  p006:
+    canonical_slots:
+      location: Larchmont Park
+      note: pack a picnic and enjoy the sunny weather
+      person: my spouse
+    mode: replace
+    render_hints:
+    - mention the park and who's joining
+  p007:
+    canonical_slots:
+      location: Stonehaven Park
+      note: bring snacks and the kite, enjoy the afternoon
+      person: Owen and my wife
+    mode: replace
+    render_hints:
+    - mention the outing casually
+  p008:
+    canonical_slots:
+      location: Meadowbrook Park
+      note: bring a picnic and the kite
+      person: Evan and my husband
+    mode: replace
+    render_hints:
+    - mention the park name and who's coming
+  p009:
+    canonical_slots:
+      location: Thornbury Park
+      note: bring my camera for nature photography
+      person: my friend Chloe
+    mode: replace
+    render_hints:
+    - mention the park name and activity
+  p010:
+    canonical_slots:
+      location: Mistral Park
+      note: pack a picnic and enjoy the sunny weather
+      person: my husband
+    mode: replace
+    render_hints:
+    - mention a relaxing afternoon together
+temporal_car_maintenance:
+  p001:
+    canonical_slots:
+      identifier: service appointment B2024
+      location: Vorenza service center
+      note: oil and filter change
+    mode: replace
+    render_hints:
+    - car brand service center
+  p002:
+    canonical_slots:
+      identifier: service appointment C439
+      location: Vorenza service center
+      note: annual service and brake inspection
+    mode: replace
+    render_hints:
+    - refer to the service center by car brand
+  p003:
+    canonical_slots:
+      identifier: service appointment A721
+      location: Aurorra service center
+      note: tire rotation and battery check
+    mode: replace
+    render_hints:
+    - mention the car brand's service center
+  p004:
+    canonical_slots:
+      identifier: service appointment M301
+      location: Junipeer service center
+      note: regular maintenance and tire rotation
+    mode: replace
+    render_hints:
+    - say the service center name
+  p005:
+    canonical_slots:
+      identifier: service appointment H332
+      location: Halcyne service center
+      note: oil change and tire inspection
+    mode: replace
+    render_hints:
+    - mention the service center brand
+  p006:
+    canonical_slots:
+      identifier: service appointment S588
+      location: Vorenza service center
+      note: oil change and tire rotation
+    mode: replace
+    render_hints:
+    - mention the service center for your car brand
+  p007:
+    canonical_slots:
+      identifier: service appointment C815
+      location: Aurorra service center
+      note: oil change and tire rotation
+    mode: replace
+    render_hints:
+    - mention the service appointment casually
+  p008:
+    canonical_slots:
+      identifier: service appointment M458
+      location: Junipeer service center
+      note: oil change and tire rotation
+    mode: replace
+    render_hints:
+    - mention the service center name
+  p009:
+    canonical_slots:
+      identifier: service appointment K210
+      location: Halcyne service center
+      note: oil change and brake inspection
+    mode: replace
+    render_hints:
+    - mention the service center and appointment type
+  p010:
+    canonical_slots:
+      identifier: service appointment M092
+      location: Vorenza service center
+      note: oil change and tire rotation
+    mode: replace
+    render_hints:
+    - mention the car brand service center
+temporal_dentist_appointment:
+  p001:
+    canonical_slots:
+      identifier: appointment 048
+      location: Brightsmile Dental
+      note: cleaning and a filling
+    mode: replace
+    render_hints:
+    - dentist name and procedure
+  p002:
+    canonical_slots:
+      identifier: appointment 112
+      location: Brightsmile Dental
+      note: regular check-up and polish
+    mode: replace
+    render_hints:
+    - say the dentist's name naturally
+  p003:
+    canonical_slots:
+      identifier: Dental, appointment D089
+      location: Fenwold People's Hospital
+      note: routine cleaning and cavity check
+    mode: replace
+    render_hints:
+    - say the hospital name but specify dental department
+  p004:
+    canonical_slots:
+      identifier: Dental, appointment D156
+      location: Mercian Hospital
+      note: Maya has a check-up, remind her to brush before
+    mode: replace
+    render_hints:
+    - mention the hospital and appointment type
+  p005:
+    canonical_slots:
+      identifier: Dental, appointment D023
+      location: Savgrove Eye Hospital
+      note: routine check-up and cleaning
+    mode: replace
+    render_hints:
+    - mention the dental appointment time
+  p006:
+    canonical_slots:
+      identifier: appointment D045
+      location: Lanholt No.9 Hospital Dental
+      note: routine cleaning and check-up
+    mode: replace
+    render_hints:
+    - mention the dental appointment casually
+  p007:
+    canonical_slots:
+      identifier: appointment 073
+      location: Brightsmile Dental
+      note: cleaning and a filling
+    mode: replace
+    render_hints:
+    - mention the appointment casually
+  p008:
+    canonical_slots:
+      identifier: appointment 041
+      location: Brightsmile Dental
+      note: routine cleaning and check-up
+    mode: replace
+    render_hints:
+    - refer to it as my dental check-up
+  p009:
+    canonical_slots:
+      identifier: Dental, appointment D312
+      location: Oslemere People's Hospital
+      note: routine cleaning and check-up
+    mode: replace
+    render_hints:
+    - mention the hospital dental department and appointment number
+  p010:
+    canonical_slots:
+      identifier: Dental, appointment D204
+      location: Carevista Maternity Hospital
+      note: routine cleaning and check-up
+    mode: replace
+    render_hints:
+    - mention it's a regular dental visit
+temporal_team_meeting:
+  p001:
+    canonical_slots:
+      location: Conference Room 1 at the office
+      note: reporting this week's progress
+      person: the whole project team
+    mode: replace
+    render_hints:
+    - meeting location and agenda
+  p002:
+    canonical_slots:
+      identifier: Q2 strategy sync
+      location: Frostvale Exchange meeting room B
+      note: bring the brand deck and mood boards
+      person: the creative team
+    mode: replace
+    render_hints:
+    - mention the meeting room and team
+  p003:
+    canonical_slots:
+      identifier: weekly ops review
+      location: Harborview House meeting room 3
+      note: bring the fleet utilization report
+      person: the logistics team
+    mode: replace
+    render_hints:
+    - mention it's the weekly team catch-up
+  p004:
+    canonical_slots:
+      identifier: weekly planning sync
+      location: Silverbeck Spire meeting room 2
+      note: review the upcoming school event schedule
+      person: the admin team
+    mode: replace
+    render_hints:
+    - mention the meeting room and purpose
+  p005:
+    canonical_slots:
+      identifier: weekly creative sync
+      location: Junewood Tower meeting room B
+      note: bring the latest mockups
+      person: the design team
+    mode: replace
+    render_hints:
+    - state the meeting location concisely
+  p006:
+    canonical_slots:
+      identifier: weekly campaign sync
+      location: Conference Room C at the office
+      note: bring the latest campaign performance report
+      person: the marketing team
+    mode: replace
+    render_hints:
+    - mention the team meeting time and location
+  p007:
+    canonical_slots:
+      identifier: weekly ops review
+      location: Conference Room 2 at the office
+      note: bring the fleet utilization report
+      person: the logistics team
+    mode: replace
+    render_hints:
+    - mention the meeting casually
+  p008:
+    canonical_slots:
+      identifier: weekly planning sync
+      location: Conference Room 3 at the office
+      note: review the upcoming school event schedule
+      person: the admin team
+    mode: replace
+    render_hints:
+    - say it's the weekly admin meeting
+  p009:
+    canonical_slots:
+      identifier: weekly creative sync
+      location: Conference Room B at the office
+      note: bring the latest logo drafts
+      person: the design team
+    mode: replace
+    render_hints:
+    - mention the meeting room and topic
+  p010:
+    canonical_slots:
+      identifier: weekly campaign sync
+      location: Conference Room B at the office
+      note: bring the latest campaign performance report
+      person: the marketing team
+    mode: replace
+    render_hints:
+    - mention it's a weekly team meeting
+test_drive_appointment:
+  p001:
+    canonical_slots:
+      identifier: test drive booking for the V9
+      location: Vorenza Experience Center
+      note: bringing my camera to review the car
+    mode: replace
+    render_hints:
+    - test drive location and model
+  p002:
+    canonical_slots:
+      identifier: test drive booking for the V60 hybrid
+      location: Vorenza Experience Center
+      note: interested in the new hybrid model
+    mode: replace
+    render_hints:
+    - mention the car brand and model
+  p003:
+    canonical_slots:
+      identifier: test drive booking for the Crest EV
+      location: Aurorra Experience Center
+      note: interested in the new electric model
+    mode: replace
+    render_hints:
+    - mention the specific model and reason
+  p004:
+    canonical_slots:
+      identifier: test drive booking for the J9 hybrid
+      location: Junipeer Experience Center
+      note: considering an upgrade, bring my license
+    mode: replace
+    render_hints:
+    - mention the model and purpose
+  p005:
+    canonical_slots:
+      identifier: test drive booking for the H7
+      location: Halcyne Experience Center
+      note: interested in the new model, bring my license
+    mode: replace
+    render_hints:
+    - mention the car model briefly
+  p006:
+    canonical_slots:
+      identifier: test drive booking for the V40 hybrid
+      location: Vorenza Experience Center
+      note: interested in the hybrid model, bring my license
+    mode: replace
+    render_hints:
+    - mention the test drive and model casually
+  p007:
+    canonical_slots:
+      identifier: test drive booking for the Crest EV
+      location: Aurorra Experience Center
+      note: interested in the new electric model
+    mode: replace
+    render_hints:
+    - mention the test drive casually
+  p008:
+    canonical_slots:
+      identifier: test drive booking for the J9 hybrid
+      location: Junipeer Experience Center
+      note: considering an upgrade, bring my license
+    mode: replace
+    render_hints:
+    - say I'm test driving a new model
+  p009:
+    canonical_slots:
+      identifier: test drive booking for the H7
+      location: Halcyne Experience Center
+      note: interested in the new model, bring my license
+    mode: replace
+    render_hints:
+    - mention the experience center and car model
+  p010:
+    canonical_slots:
+      identifier: test drive booking for the V40 hybrid
+      location: Vorenza Experience Center
+      note: interested in the hybrid model, bring my license
+    mode: replace
+    render_hints:
+    - mention excitement about the new model
 train_pickup_person:
   p001:
-    mode: replace
     canonical_slots:
-      person: "my brother"
-      identifier: "train R104"
-      note: "wait for him at Exit 4"
-    render_hints:
-      - "mention the train number in passing"
-  p009:
+      identifier: train R104
+      note: wait for him at Exit 4, text when he arrives
+      person: my brother
     mode: replace
-    canonical_slots:
-      person: "my mom"
-      identifier: "train D8013"
-      note: "head to Exit 2 to meet her"
     render_hints:
-      - "reminding myself"
-
-# ==================== 医院预约类 ====================
-
-hospital_appointment:
+    - train number and exit info
+  p002:
+    canonical_slots:
+      identifier: train T409
+      note: she arrives at platform 3, call if delayed
+      person: my sister
+    mode: replace
+    render_hints:
+    - mention the train number in passing
   p003:
-    mode: replace
     canonical_slots:
-      location: "{city} Children's Hospital"
-      identifier: "Pediatrics, appointment E033"
-      note: "it's for my son, bring his medical records"
-    render_hints:
-      - "booking for the child"
-  p008:
+      identifier: train E207
+      note: she's visiting for the weekend, meet at the main concourse
+      person: my cousin
     mode: replace
-    canonical_slots:
-      location: "{city} Children's Hospital"
-      identifier: "Pediatrics, appointment F012"
-      note: "the appointment is for my kid"
     render_hints:
-      - "mention the child's appointment"
-  p009:
-    mode: replace
-    canonical_slots:
-      location: "{city} Carevista Hospital"
-      identifier: "Internal Medicine, appointment A083"
-      note: "remember to bring my ID"
-    render_hints:
-      - "going to see the doctor myself"
+    - say the train number and platform in passing
   p004:
-    mode: replace
     canonical_slots:
-      location: "{city} Mercian Hospital"
-      identifier: "Orthopedics, appointment B221"
-      note: "remember to bring my ID"
-    render_hints:
-      - "going to see the doctor myself"
-
-# ==================== 公园出游类 ====================
-
-park_outing_plan:
-  p003:
+      identifier: train Q563
+      note: he's coming back from a work trip, meet at platform 2
+      person: my husband
     mode: replace
-    canonical_slots:
-      location: "Wildwood Park"
-      person: "my wife and son"
-      note: "bring the kid along, grab lunch on the way"
     render_hints:
-      - "family outing, mention it lightly"
+    - mention the train number and platform
+  p005:
+    canonical_slots:
+      identifier: train S715
+      note: meet at the main entrance, text when near
+      person: my friend Jamie
+    mode: replace
+    render_hints:
+    - mention the platform casually
+  p006:
+    canonical_slots:
+      identifier: train L308
+      note: meet her at platform 3, text when I'm nearby
+      person: my friend Olivia
+    mode: replace
+    render_hints:
+    - mention the train number and platform casually
+  p007:
+    canonical_slots:
+      identifier: train P502
+      note: meet at the main entrance, text when near
+      person: my mom
+    mode: replace
+    render_hints:
+    - mention the train info casually
   p008:
-    mode: replace
     canonical_slots:
-      location: "Riverstone Park"
-      person: "my kid"
-      note: "spend the day out with the kid, remember to pack snacks"
+      identifier: train M862
+      note: meet him at platform 1, text when I'm nearby
+      person: my dad
+    mode: replace
     render_hints:
-      - "taking the child out for the day"
+    - mention the train number and platform
+  p009:
+    canonical_slots:
+      identifier: train Y176
+      note: meet at the main concourse near the coffee shop
+      person: my friend Mark
+    mode: replace
+    render_hints:
+    - mention the train number and meeting point
+  p010:
+    canonical_slots:
+      identifier: train T209
+      note: she's visiting for the weekend, meet at the main concourse
+      person: my cousin
+    mode: replace
+    render_hints:
+    - mention the train number casually

@@ -11,12 +11,12 @@
  ],
  "city_name": "Hollantry",
  "city_slug": "hollantry",
- "content_hash": "c16417644a8681afb5572b0dd7a04244b75242f47b4d9f21395f5b3b88fae448",
+ "content_hash": "f2dc9c0a9bd49079a614c9bf9c574898c61fc4920e8f6e21b96cc21bd7af45ea",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
-  "pois": 548
+  "pois": 222
  },
  "generator_version": "2.1.0",
  "schema_version": "1",

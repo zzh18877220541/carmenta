@@ -471,7 +471,7 @@ class _SemanticStage:
                 return f"{district_stem} People's Hospital"
             if roll < 0.5:
                 return f"{district_stem} No.{rng.randint(1, 9)} Hospital"
-            specialty = rng.choice(["", "", "Dental", "Orthopedic", "Wellness", "Maternity", "Eye"])
+            specialty = rng.choice(["", "", "Dental", "Orthopedic", "Wellness", "Maternity", "Eye", "Pediatrics"])
             brand_name = rng.choice(lex['brands']['hospital'])
             return f"{brand_name} {specialty} Hospital".replace("  ", " ")
         if category == "park":

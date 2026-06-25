@@ -11,12 +11,12 @@
  ],
  "city_name": "Presfield",
  "city_slug": "wrenfield",
- "content_hash": "5b0f9ad800cbda904aaac7b38bb2a8daf1aff89c83c46292f5c0140132f044b4",
+ "content_hash": "7583d420eb2c428c9764a0c4f22ccf17e74f8774e2c9bf3825ff4865a9670234",
  "counts": {
   "anchors": 18,
   "edges": 249,
   "nodes": 144,
-  "pois": 548
+  "pois": 222
  },
  "generator_version": "2.1.0",
  "schema_version": "1",
