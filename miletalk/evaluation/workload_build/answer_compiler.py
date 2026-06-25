@@ -62,6 +62,29 @@ def _load_schedule_pool() -> Dict[str, Any]:
     return _schedule_pool
 
 
+def pick_schedule_canonical(
+    memory_topic_id: str,
+    rng: "random.Random",
+) -> Dict[str, Any]:
+    """从公共 schedule answer pool 选定一个 canonical slot（保留 {city} 占位符）。
+
+    供 scheduler 在 pre/memory 配对时调用，确保 setup 与 recall 共享同一份
+    canonical（同一家医院等）。**不在此填充 city**——city 填充延后到 compiler
+    阶段（那里有可靠的 user_profile），避免 scheduler 依赖可能被污染的 profile。
+    返回去掉模板/品牌字段后的 canonical_slots（含 {city} 占位符）。
+    """
+    pool = _load_schedule_pool()
+    pool_entry = pool.get(memory_topic_id, {})
+    candidates = pool_entry.get("candidates", [])
+    if not candidates:
+        return {}
+    slot = rng.choice(candidates)
+    return {
+        k: v for k, v in slot.items()
+        if v and not k.startswith("_") and k != "car_brand"
+    }
+
+
 # ============================================================
 # 主编译入口
 # ============================================================
@@ -538,6 +561,24 @@ class BenchmarkAnswerCompiler:
 
         canonical_slots: Dict[str, Any] = {}
         render_hints: List[str] = []
+
+        # 0. 优先读 scheduler 在配对时写入的统一 canonical（setup/recall 共享同一家医院）
+        ctx = getattr(schedule, "template_context", None) or {}
+        shared_slots = ctx.get("schedule_canonical_slots")
+        if shared_slots:
+            pool_entry = _load_schedule_pool().get(memory_topic_id, {})
+            filled_slots = self._fill_city_placeholders(dict(shared_slots), user_profile)
+            return ScheduleAnswerSpec(
+                answer_spec_id=spec_id,
+                kind="schedule",
+                test_id=test_id,
+                pre_schedule_id=pre_schedule_id,
+                memory_topic_id=memory_topic_id,
+                event_time=event_time,
+                event_description=schedule.scenario.name if schedule.scenario else "",
+                canonical_slots=filled_slots,
+                render_constraints=list(pool_entry.get("render_hints", [])),
+            )
 
         # 1. 优先查 benchmark answer bank override
         if bank and profile_id and memory_topic_id:

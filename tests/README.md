@@ -333,6 +333,12 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_setup_and_recall_share_event_time_and_location`: 配对 pre/memory 编译出的 event_time 与 canonical_slots（医院名含城市）完全一致。
 - `test_recall_boarding_time_is_before_appointment`: recall 上车时间（start_time）早于预约时间。
 
+### test_schedule_setup_render.py
+> 步骤 1b：schedule_setup stage 由规则逐字渲染 canonical（医院名/科室/预约号/时间）进剧本。
+- `test_schedule_setup_stage_renders_canonical_location_and_identifier`: 渲染后 description 含医院名（{city} 已填）、identifier、appointment 时间线索，且保留 schedule_setup: 前缀。
+- `test_render_does_not_touch_non_setup_stage`: 非 schedule_setup 的 stage 不被改写。
+- `test_render_is_noop_without_canonical_slots`: 无 canonical_slots 时保持原样不抛错。
+
 ### test_topic_manager_update_state.py
 - `test_topic_manager_recalled_and_updated_lifecycle`（参数化 Preference/Procedural）: mark_recalled/updated 后 runtime_state 含话题 ID。
 - `test_topic_manager_reset_clears_runtime_state`（参数化）: reset() 清空 unlocked/recalled/updated。

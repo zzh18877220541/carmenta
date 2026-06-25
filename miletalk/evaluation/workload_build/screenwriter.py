@@ -195,6 +195,71 @@ def _normalize_schedule_recall_stage(
             return
 
 
+def render_schedule_setup_stage(
+    schedule: ScriptSchedule,
+    stages: list[Stage],
+    user_profile: Optional[UserProfile] = None,
+) -> None:
+    """规则化逐字渲染 schedule_setup stage 的 description。
+
+    schedule_setup 承载真值（事实焊在话里），其台词必须由 canonical 逐字渲染，
+    而非由 LLM 即兴生成模糊的"帮你记录"。canonical（医院名/科室/预约号）已由
+    scheduler 在 pre/memory 配对时写入 schedule.template_context，appointment
+    时间同源，二者保证 setup/recall 共享同一真值。
+
+    无 canonical_slots 时保持原样（no-op），不抛错。
+    """
+    ctx = getattr(schedule, "template_context", None) or {}
+    slots = ctx.get("schedule_canonical_slots")
+    if not slots:
+        return
+
+    # 复用 compiler 的 city 填充逻辑，保证渲染进剧本的医院名与 answer_spec 一致。
+    from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
+
+    filled = BenchmarkAnswerCompiler._fill_city_placeholders(dict(slots), user_profile)
+
+    appointment_text = ""
+    raw_appointment = ctx.get("appointment_time")
+    if raw_appointment:
+        try:
+            appointment_text = datetime.fromisoformat(raw_appointment).strftime(
+                "%Y-%m-%d %H:%M"
+            )
+        except (ValueError, TypeError):
+            appointment_text = ""
+
+    # 逐字拼接 canonical 事实：时间 + 地点 + 标识（科室/预约号）+ 备注。
+    facts: list[str] = []
+    if appointment_text:
+        facts.append(f"at {appointment_text}")
+    location = filled.get("location")
+    if location:
+        facts.append(f"to {location}")
+    identifier = filled.get("identifier")
+    if identifier:
+        facts.append(f"({identifier})")
+    note = filled.get("note")
+    if note:
+        facts.append(f"— {note}")
+    if not facts:
+        return
+
+    rendered = (
+        f"{SCHEDULE_SETUP_PREFIX} You tell Mibi about your upcoming appointment "
+        + " ".join(facts)
+        + ", and ask it to remind you on the day."
+    )
+
+    for stage in stages:
+        text = (stage.user_description or stage.description or "").strip()
+        spec = match_stage_prefix(text)
+        if spec and spec.prefix == SCHEDULE_SETUP_PREFIX:
+            stage.description = rendered
+            stage.user_description = rendered
+            return
+
+
 def random_select_topics(
     general_topics: List[GeneralTopic],
     tool_topics: List[ToolCallTopic],
@@ -496,6 +561,7 @@ class ScreenwriterAgent:
                     stages.append(Stage(description=str(raw_stage)))
 
             _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages)
+            render_schedule_setup_stage(schedule, stages, user_profile)
             try:
                 _validate_prefixed_stage_contract(
                     schedule_type=schedule_type,
