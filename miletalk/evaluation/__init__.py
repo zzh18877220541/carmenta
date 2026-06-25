@@ -40,7 +40,7 @@ def __getattr__(name: str):
         return exports[name]
 
     if name in {"script_schedule_factory", "ScriptScheduleFactory"}:
-        from miletalk.evaluation.scheduler import script_schedule_factory, ScriptScheduleFactory
+        from miletalk.evaluation.workload_build.scheduler import script_schedule_factory, ScriptScheduleFactory
 
         exports = {
             "script_schedule_factory": script_schedule_factory,

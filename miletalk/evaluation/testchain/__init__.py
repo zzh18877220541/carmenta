@@ -41,10 +41,6 @@ from miletalk.evaluation.testchain.resolver import (
     get_procedural_recall_setup_id,
 )
 from miletalk.evaluation.testchain.registry import TestCaseRegistry
-from miletalk.evaluation.testchain.answer_compiler import (
-    BenchmarkAnswerCompiler,
-    get_benchmark_compiler,
-)
 
 __all__ = [
     # 模型
@@ -82,7 +78,4 @@ __all__ = [
     "get_procedural_recall_setup_id",
     # registry
     "TestCaseRegistry",
-    # compiler
-    "BenchmarkAnswerCompiler",
-    "get_benchmark_compiler",
 ]

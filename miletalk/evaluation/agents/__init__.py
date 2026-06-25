@@ -6,10 +6,8 @@
 它们与被评估的助手系统是分离的。
 
 数据编排 Agents：
-- screenwriter: 生成对话脚本
 - director: 阶段控制
 - user: 用户模拟
-- profile_generator: 用户画像生成
 - scenario_validator: 场景验证
 
 质量评估 Agents：
@@ -17,27 +15,20 @@
 
 辅助 Agents：
 - world_knowledge: 世界知识生成
+
+（screenwriter / profile_generator / location_planner / answer_generator
+ 已迁至 miletalk.evaluation.workload_build。）
 """
 
-from miletalk.evaluation.agents.screenwriter import (
-    screenwriter,
-    ScreenwriterAgent,
-    random_select_topics,
-    SelectedTopics,
-)
 from miletalk.evaluation.agents.director import director, DirectorAgent
 from miletalk.evaluation.agents.user import user, UserAgent
-from miletalk.evaluation.agents.profile_generator import profile_generator, ProfileGeneratorAgent
 from miletalk.evaluation.agents.scenario_validator import scenario_validator, ScenarioValidatorAgent
 from miletalk.evaluation.agents.reviewer import reviewer, ReviewerAgent
 from miletalk.evaluation.agents.world_knowledge import get_world_knowledge_agent, WorldKnowledgeAgent
 __all__ = [
     # 数据编排
-    "screenwriter", "ScreenwriterAgent",
-    "random_select_topics", "SelectedTopics",
     "director", "DirectorAgent",
     "user", "UserAgent",
-    "profile_generator", "ProfileGeneratorAgent",
     "scenario_validator", "ScenarioValidatorAgent",
     
     # 质量评估
