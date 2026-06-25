@@ -19,6 +19,21 @@
 
 ## 2026-06-25
 
+### core.models 旧别名清理
+
+---
+本文档的索引：用户确认在进入大重构前先单独清掉 `core.models` 的旧兼容别名（Topic/Schedule 系列），避免重构时再绕
+最终的成果：把 3 个真实使用别名的文件迁移到 canonical 类型，删除 9 个别名定义；screenwriter 的 Union 注解简化为普通 list
+---
+
+- 任务记录：`agent_log/updates/2026-06-25-1230-core-models-alias-cleanup.md`
+- 主要结果：
+  - `scheduler.py` / `test_testcase_allocator.py`：`MemoryTopic` → `ScheduleTopic`
+  - `screenwriter.py`：`Preference/Procedural Recall/Update/Verify` 别名 → `PreferenceTopic` / `ProceduralTopic`，`Union[...]` 注解简化为 `List[...]`，移除未用 `Union` import
+  - 删除 `MemoryTopic` 等 7 个 Topic 别名与 `AvoidanceSchedule` / `PreferenceReasoningSchedule` 两个 Schedule 别名定义
+  - 更新 `answer_store.py` 两处引用已删类型名的字段注释
+  - `tests/evaluation/` 145 passed（仅遗留的 allocator pre-existing failure）
+
 ### 大重构前置：固化工作区 + 低风险 core 冗余清理
 
 ---
