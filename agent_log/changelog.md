@@ -17,6 +17,25 @@
 
 ---
 
+## 2026-06-25
+
+### 大重构前置：固化工作区 + 低风险 core 冗余清理
+
+---
+本文档的索引：用户准备开始 build-workload / runtime 分层大重构，要求先固化未提交改动拿到干净回滚点，再原地删除已自证冗余的低风险项
+最终的成果：把 49 改动 + 31 新文件固化为 6 个逻辑 commit（不含 `.env`），随后删除 map_types 路况类型与 address_provider 单实现 ABC/未用方法；修正 codex 把 map_provider 误判为低风险的结论
+---
+
+- 任务记录：`agent_log/updates/2026-06-25-1200-low-risk-core-redundancy-cleanup.md`
+- 主要结果：
+  - 工作区固化为 6 个 commit：output_patches 清理、run_eval 拆分、truth 链收敛、AnswerGenerator+PersonaHub、benchmark/world 再生成、文档与日志同步
+  - 删除 `TrafficRoadInfo` / `TrafficResult`（零引用）
+  - 删除 `AddressProviderInterface` ABC、`Address.to_full_address` / `to_dict`、`search_poi_candidates`（零调用）
+  - 核实 `map_provider` 被 11 处调用，判定为中风险，留待大重构处理
+  - 标记两个独立待办：`.env` 仍被 git 跟踪含真实 key；allocator 测试因 truth pack 再生成而预期过时（pre-existing failure）
+
+---
+
 ## 2026-06-24
 
 ### benchmark/frozen workload truth 链收敛
