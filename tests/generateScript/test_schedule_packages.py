@@ -29,7 +29,7 @@ from miletalk.evaluation.testchain.resolver import (
 from miletalk.registry import SCENARIOS
 
 
-screenwriter_module = import_module("miletalk.evaluation.agents.screenwriter")
+screenwriter_module = import_module("miletalk.evaluation.workload_build.screenwriter")
 
 def _factory(topic_case_targets: dict | None = None) -> ScriptScheduleFactory:
     factory = ScriptScheduleFactory(SCENARIOS)
