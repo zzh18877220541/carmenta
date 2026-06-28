@@ -23,6 +23,17 @@
 
 ## 2026-06
 
+### 2026-06-26 14:08 schedule_answer_pool 与 schedules.json 关系
+- 正文：`agent_log/discovery/2026-06-26-1408-schedule-pool-vs-schedules-json.md`
+- 任务：确认 `data/schedule_answer_pool.yaml` 和 `data/schedules.json` 是否会冲突
+- 目的：区分两个同名近似数据文件在当前 build/eval 链路中的职责与读取方
+- 成果：当前不会冲突；`schedule_answer_pool.yaml` 是当前 benchmark schedule canonical slot 的候选池，`data/schedules.json` 在当前代码中没有读取方，属于旧中文 pipeline 样本/产物
+
+### 2026-06-26 14:04 answer_generator 写入目标
+- 正文：`agent_log/discovery/2026-06-26-1404-answer-generator-write-targets.md`
+- 任务：确认 `answer_generator` 会改哪些文件
+- 目的：区分生成器自身的读取依赖、内存返回值，以及 CLI 落盘时真实会覆盖的文件
+- 成果：`answer_generator.py` 本身不写文件；通过 `scripts/benchmark_generate_answers.py` 默认会写 `data/benchmark/profile_truth_pack.yaml` 与 `data/benchmark/schedule_answer_overrides.yaml`，可用 `--truth-pack` / `--schedule` 改输出路径
 
 ### 2026-06-25 15:30 build workload 纯规则化 screenwriter 设计
 - 正文：`agent_log/discovery/2026-06-25-1530-build-pure-rule-screenwriter-design.md`

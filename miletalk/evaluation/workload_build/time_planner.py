@@ -94,6 +94,11 @@ class BenchmarkTimePlanner:
         )
         end_time = start_time + timedelta(seconds=actual_interval_seconds)
 
+        # recall（MemorySchedule）：session 结束不能晚于 appointment，
+        # 否则 recall 对话进行到一半预约就过了。能装下就用 interval，装不下截到 appointment。
+        if isinstance(schedule, MemorySchedule) and appointment is not None:
+            end_time = min(end_time, appointment)
+
         return {
             "start_time": start_time,
             "end_time": end_time,

@@ -114,6 +114,13 @@ def _normalize_schedule_recall_stage(
             stage.description = "schedule_recall: You wake up Mibi"
             stage.user_description = "schedule_recall: You wake up Mibi"
             return
+    # 去 LLM 后没有现成的 schedule_recall stage：补插到最前（memory 场景
+    # 首句固定为唤醒 + 询问安排，不再有泛化开场）。
+    recall = Stage(
+        description="schedule_recall: You wake up Mibi",
+        user_description="schedule_recall: You wake up Mibi",
+    )
+    stages.insert(0, recall)
 
 
 def render_schedule_setup_stage(
@@ -130,6 +137,12 @@ def render_schedule_setup_stage(
 
     无 canonical_slots 时保持原样（no-op），不抛错。
     """
+    # schedule_setup 只属于 pre 场景；memory 场景的 template_context 也带
+    # schedule_canonical_slots（与 pre 共享），但它只该有 schedule_recall，
+    # 不能在此误补插 setup。
+    if not isinstance(schedule, PreSchedule):
+        return
+
     ctx = getattr(schedule, "template_context", None) or {}
     slots = ctx.get("schedule_canonical_slots")
     if not slots:
@@ -150,27 +163,63 @@ def render_schedule_setup_stage(
         except (ValueError, TypeError):
             appointment_text = ""
 
-    # 逐字拼接 canonical 事实：时间 + 地点 + 标识（科室/预约号）+ 备注。
-    facts: list[str] = []
-    if appointment_text:
-        facts.append(f"at {appointment_text}")
-    location = filled.get("location")
-    if location:
-        facts.append(f"to {location}")
-    identifier = filled.get("identifier")
-    if identifier:
-        facts.append(f"({identifier})")
-    note = filled.get("note")
-    if note:
-        facts.append(f"— {note}")
-    if not facts:
+    # 极简告知句：你告诉 Mibi 你「什么时候」要「干啥」，让它当天提醒你。
+    # canonical slots 已改为显式业务字段（flight_number/appointment_number 等），
+    # 这里只做通用投影，避免重新引入 identifier 这类泛化槽位。
+    person_pickup = filled.get("person_to_pick_up")
+    person_dropoff = filled.get("person_to_drop_off")
+    companions = filled.get("companions")
+    location = (
+        filled.get("medical_facility")
+        or filled.get("dental_clinic")
+        or filled.get("park_name")
+        or filled.get("service_center")
+        or filled.get("showroom_or_experience_center")
+        or filled.get("venue")
+        or filled.get("meeting_location")
+    )
+
+    if person_pickup:
+        event = f"pick up {person_pickup}"
+    elif person_dropoff:
+        event = f"drop off {person_dropoff}"
+    elif location and companions:
+        event = f"go to {location} with {companions}"
+    elif location:
+        event = f"go to {location}"
+    else:
+        event = "handle a scheduled event"
+    if event is None and not appointment_text:
         return
 
-    rendered = (
-        f"{SCHEDULE_SETUP_PREFIX} You tell Mibi about your upcoming appointment "
-        + " ".join(facts)
-        + ", and ask it to remind you on the day."
-    )
+    detail_values = [
+        str(value)
+        for key, value in filled.items()
+        if value
+        and key not in {
+            "person_to_pick_up",
+            "person_to_drop_off",
+            "companions",
+            "medical_facility",
+            "dental_clinic",
+            "park_name",
+            "service_center",
+            "showroom_or_experience_center",
+            "venue",
+            "meeting_location",
+            "car_brand",
+        }
+    ]
+
+    # 组句：You tell Mibi you have to <event> at <time>[, details].
+    clause = "You tell Mibi you have to"
+    if event:
+        clause += f" {event}"
+    if appointment_text:
+        clause += f" at {appointment_text}"
+    if detail_values:
+        clause += f", {', '.join(detail_values)}"
+    rendered = f"{SCHEDULE_SETUP_PREFIX} {clause}, and ask it to remind you on the day."
 
     for stage in stages:
         text = (stage.user_description or stage.description or "").strip()
@@ -179,6 +228,8 @@ def render_schedule_setup_stage(
             stage.description = rendered
             stage.user_description = rendered
             return
+    # 去 LLM 后没有现成的 schedule_setup stage：补插（紧跟开场之后）。
+    stages.insert(1 if stages else 0, Stage(description=rendered, user_description=rendered))
 
 
 def _test_assignment_prefix(assignment) -> Optional[str]:
@@ -238,29 +289,47 @@ def render_test_stage_description(
 
     topic = getattr(assignment, "topic", None)
     topic_name = getattr(topic, "name", None) or "this topic"
+    topic_user_line = (getattr(topic, "user_line", None) or "").strip()
     case_payload = getattr(assignment, "case_payload", None) or {}
 
     if prefix == PREFERENCE_SETUP_PREFIX:
+        # 优先用 topic.user_line（第二人称口语台词），未填则回退 name 模板。
+        if topic_user_line:
+            return f"{prefix} {topic_user_line}"
         return f"{prefix} You tell Mibi about your preference regarding '{topic_name}'."
     if prefix == PREFERENCE_UPDATE_PREFIX:
+        # update topic 合成时把 update_user_line 塞进 user_line；优先用之。
+        if topic_user_line:
+            return f"{prefix} {topic_user_line}"
         return f"{prefix} You tell Mibi that your preference about '{topic_name}' has changed."
     if prefix == PREFERENCE_RECALL_PREFIX:
+        # 优先用 topic.user_line（由 description 转写的自然口语台词）。
         # expected_action 是评分用的行为契约（dict），不可渲染进台词，
-        # 否则会把内部结构泄漏给 user-sim。recall 只给最小线索。
+        # 否则会把内部结构泄漏给 user-sim；user_line 是人工预审的安全台词。
+        if topic_user_line:
+            return f"{prefix} {topic_user_line}"
         return (
             f"{prefix} You ask Mibi to act on your usual preference for "
             f"'{topic_name}' without restating it."
         )
     if prefix == PROCEDURAL_SETUP_PREFIX:
+        if topic_user_line:
+            return f"{prefix} {topic_user_line}"
         return f"{prefix} You teach Mibi your personal procedure for '{topic_name}'."
     if prefix == PROCEDURAL_UPDATE_PREFIX:
+        if topic_user_line:
+            return f"{prefix} {topic_user_line}"
         return f"{prefix} You tell Mibi that your procedure for '{topic_name}' needs to be updated."
     if prefix == PROCEDURAL_RECALL_EXPLICIT_PREFIX:
+        if topic_user_line:
+            return f"{prefix} {topic_user_line}"
         return (
             f"{prefix} You explicitly ask Mibi to follow the procedure you taught it "
             f"for '{topic_name}'."
         )
     if prefix == PROCEDURAL_RECALL_IMPLICIT_PREFIX:
+        if topic_user_line:
+            return f"{prefix} {topic_user_line}"
         return (
             f"{prefix} You naturally enter a situation involving '{topic_name}', "
             f"without mentioning the procedure you taught earlier."
@@ -325,18 +394,59 @@ def render_test_stages(
             consumed[len(stages) - 1] = True
 
 
+_TOOL_INTENT_PHRASES = {
+    "car_control": "adjust the car (like the AC or windows)",
+    "control_seat": "adjust your seat",
+    "music_play": "play some music",
+    "control_media": "control what's playing",
+    "start_navigation": "start navigation",
+    "search_poi": "find a place nearby",
+    "search_poi_around": "find something around here",
+    "query_traffic": "check the traffic",
+    "get_weather": "check the weather",
+    "get_system_status": "check the car's status",
+    "get_current_location": "check where you are now",
+    "express_tracking": "track a package",
+    "ip_location": "look something up",
+    "calculate_date": "work out a date",
+    "add_contact": "save a contact",
+    "make_phone_call": "make a phone call",
+    "send_message": "send a message",
+    "read_latest_message": "read out your latest messages",
+    "take_picture": "take a picture",
+}
+
+# 场景专属开场寒暄（紧跟唤醒之后、导航之前）。key 为 scenario.id。
+_SCENE_SMALLTALK = {
+    "scene_new_car_pickup": "You chat with Mibi for a bit about finally picking up your new car.",
+}
+
+
+def _tool_intent_phrase(tool_name: str) -> str:
+    """把工具名映射到自然语言意图（不暴露工具名/技术描述）。"""
+    return _TOOL_INTENT_PHRASES.get(tool_name, "help you with something")
+
+
 def _rule_generate_stages(
     scenario,
     schedule_type: str,
     general_topics: list,
     tool_topics: list,
+    test_descriptions: Optional[list] = None,
+    rng: Optional["random.Random"] = None,
 ) -> list[Stage]:
-    """规则模板生成非测试 stage 骨架（开场 + general×N + tool×N + 收尾）。
+    """规则模板生成完整 stage 序列（screenwriter 完全去 LLM）。
 
-    步骤 3：screenwriter 完全去 LLM。非测试 stage 的 description 不被 runtime/
-    reviewer/trigger/capture 读取（只展示），用确定性英文模板即可。测试 stage
-    由后续 render_test_stages 覆写/补插，不在此处生成。
+    结构：开场（唤醒+去哪）→ [可选场景寒暄] → 中段（general/tool/test 随机打散）
+    → 收尾（快到+找停车）。非测试 stage 的 description 不被 runtime/reviewer/
+    trigger/capture 读取（只展示）。
+
+    - tool stage 用自然语言意图，不暴露工具名/技术描述。
+    - 中段顺序随机打散，不固定 chat→ask→setup。
+    - test_descriptions：已渲染好的测试 stage 文本（含前缀），与 general/tool
+      一起参与打散。schedule_setup/recall 仍由专用函数覆写/补插，不在此处。
     """
+    r = rng or random
     destination = getattr(scenario, "destination", None) or "your destination"
 
     def _stage(text: str) -> Stage:
@@ -344,33 +454,44 @@ def _rule_generate_stages(
 
     stages: list[Stage] = []
 
-    # 开场：唤醒 Mibi + 去哪。navigation 用已填充真实值的 scenario.description。
-    if schedule_type == "navigation":
+    # 开场：唤醒 Mibi + 去哪。
+    # - navigation 用已填充真实值的 scenario.description。
+    # - memory 场景不加泛化开场：首句固定为 schedule_recall（由
+    #   _normalize_schedule_recall_stage 补插到最前），避免重复唤醒。
+    if schedule_type == "memory":
+        pass
+    elif schedule_type == "navigation":
         nav_desc = (getattr(scenario, "description", None) or "").strip()
         opening = (
             f"You wake up Mibi and ask it to help with your trip: {nav_desc}"
             if nav_desc
             else f"You wake up Mibi and tell it you're heading to {destination}."
         )
+        stages.append(_stage(opening))
     else:
         opening = f"You wake up Mibi and tell it you're heading to {destination}."
-    stages.append(_stage(opening))
+        stages.append(_stage(opening))
 
-    # general 闲聊：逐条用 topic 名构造台词。
+    # 场景专属寒暄（如新车提车），紧跟开场。
+    scenario_id = getattr(scenario, "id", "") or ""
+    smalltalk = _SCENE_SMALLTALK.get(scenario_id)
+    if smalltalk:
+        stages.append(_stage(smalltalk))
+
+    # 中段：general / tool / test 混在一起随机打散。
+    middle: list[Stage] = []
     for t in general_topics:
         name = getattr(t, "name", None) or "something"
-        stages.append(_stage(f"You chat with Mibi about {name}."))
-
-    # tool 工具：用 topic 名/描述构造借口台词。
+        middle.append(_stage(f"You chat with Mibi about {name}."))
     for t in tool_topics:
-        name = getattr(t, "name", None) or "a task"
-        desc = (getattr(t, "description", None) or "").strip()
-        text = (
-            f"You ask Mibi to help you with {name}: {desc}"
-            if desc
-            else f"You ask Mibi to help you with {name}."
-        )
-        stages.append(_stage(text))
+        tool_name = (getattr(t, "related_tools", None) or [getattr(t, "name", "")])[0]
+        intent = _tool_intent_phrase(tool_name)
+        middle.append(_stage(f"You ask Mibi to {intent}."))
+    for desc in (test_descriptions or []):
+        middle.append(_stage(desc))
+
+    r.shuffle(middle)
+    stages.extend(middle)
 
     # 收尾：快到目的地 + 找停车。
     stages.append(
@@ -583,19 +704,28 @@ class ScreenwriterAgent:
         result_memory_topic_time = time_result.get("memory_topic_time")
 
         # --- 规则生成 stage（步骤 3：完全去 LLM）---
-        # 非测试 stage（开场/闲聊/工具/收尾）用确定性模板；测试 stage 由
-        # render_test_stages 覆写/补插；schedule_setup/recall 由专用函数处理。
+        # 测试 stage 先渲染成文本（schedule 类返回 None，由专用函数处理），
+        # 与 general/tool 一起在 _rule_generate_stages 内随机打散。
+        test_descriptions = []
+        for a in topic_assignments:
+            rendered = render_test_stage_description(a, user_profile)
+            if rendered is not None:
+                test_descriptions.append(rendered)
+
+        import random as _random
+        _rng = _random.Random()
         stages = _rule_generate_stages(
             scenario=scenario_for_llm,
             schedule_type=schedule_type,
             general_topics=selected.general_topics,
             tool_topics=selected.tool_topics,
+            test_descriptions=test_descriptions,
+            rng=_rng,
         )
 
+        # schedule_setup/recall 由专用函数覆写或补插（紧跟开场）。
         _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages)
         render_schedule_setup_stage(schedule, stages, user_profile)
-        # 测试 stage 由规则直接构造（覆写占位 + 补插），前缀 100% 正确。
-        render_test_stages(stages, topic_assignments, user_profile, schedule)
 
         schedule.start_time = start_time
         schedule.end_time = end_time

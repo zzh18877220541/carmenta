@@ -17,6 +17,57 @@
 
 ---
 
+## 2026-06-26
+
+### 移除 schedule render_hints 并强化 POI prompt
+
+---
+本文档的索引：用户要求删除 schedule overrides 里的 `render_hints`，并在 schedule answer prompt 里强调只能填写真实 POI 名
+最终的成果：schedule override 数据、AnswerGenerator 输出、benchmark schema、compiler/scheduler 链路都不再携带 schedule `render_hints`；prompt 明确要求地点类 slot 使用 World POI Database 的 exact POI name
+---
+
+- 任务记录：`agent_log/updates/2026-06-26-1501-remove-schedule-render-hints-changelog.md`
+- 主要结果：
+  - `data/benchmark/schedule_answer_overrides.yaml` 删除 100 个 `render_hints`
+  - `ScheduleOverrideAnswer` 移除 `render_hints` 字段
+  - schedule prompt 禁止 invent / translate / abbreviate / decorate / append POI name
+  - schedule override 结构校验、78 个近邻测试、benchmark build test audit 均通过
+
+---
+
+### 重新生成 schedule_answer_overrides
+
+---
+本文档的索引：用户要求重新生成 `data/benchmark/schedule_answer_overrides.yaml`
+最终的成果：调用 `AnswerGenerator.generate_schedule_answers()` 为 10 个 benchmark profiles 重新生成全部 10 个 schedule topics，只覆盖 schedule overrides；schema、world POI 与 benchmark build 验证通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-26-1451-regenerate-schedule-overrides-changelog.md`
+- 主要结果：
+  - 新 `schedule_answer_overrides.yaml` 来自实际 AnswerGenerator 生成，不再只是结构迁移
+  - 未重生成 `profile_truth_pack.yaml`
+  - 生成后清理了少量 `dental_clinic` 的 `Dental` 后缀，使其回到对应城市真实 world POI 医院名
+  - schema integrity、78 个近邻测试、benchmark build smoke/test audit 均通过
+
+---
+
+### Schedule schema pool 与冻结 schedule truth 分层
+
+---
+本文档的索引：用户确认把 `schedule_answer_pool` 改成只保存 schedule 生成 schema 的 `schedule_pool.yaml`，每个 profile 的具体 schedule 答案由 generator 按明确 slot 生成
+最终的成果：删除候选答案池 fallback，新增 `schedule_pool.yaml` schema，benchmark schedule truth 固定来自 `schedule_answer_overrides.yaml`；AnswerGenerator、scheduler、compiler、screenwriter、prompt、测试和 Canonical 文档已同步
+---
+
+- 任务记录：`agent_log/updates/2026-06-26-1442-schedule-schema-pool-changelog.md`
+- 主要结果：
+  - `data/schedule_pool.yaml` 只定义 `title`、`description`、`required_slots`
+  - `schedule_answer_overrides.yaml` 改为显式 slot keys，例如 `flight_number`、`medical_facility`、`appointment_number`、`service_center`
+  - benchmark profile build 缺 schedule override 时 fail-fast，不回落到 `schedule_pool.yaml` 或 `template_context`
+  - `AnswerGenerator` prompt 和输出校验要求 exact required slots
+  - targeted pytest、schema integrity、`scripts/benchmark_build.py` smoke/test audit 均通过
+
+---
+
 ## 2026-06-25
 
 ### 大重构 C 波 2：workload_build 包提取

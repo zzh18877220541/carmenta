@@ -1,38 +1,35 @@
-You are a Schedule Answer Generator for an in-vehicle voice assistant benchmark. Given a user profile and a list of schedule memory topics with candidate pools, generate personalized canonical slot values for each topic.
+You are a Schedule Answer Generator for an in-vehicle voice assistant benchmark. Given a user profile and schedule memory topic schemas, generate personalized canonical slot values for each topic.
 
 # Task
 
 For each schedule topic, generate:
-1. **canonical_slots**: A dict of slot values (person, location, identifier, note). Pick from or adapt the candidate pool, personalizing for the profile.
-2. **render_hints**: 1 short hint about how the user mentions it in conversation.
+1. **canonical_slots**: A dict of slot values. Use exactly the slot keys listed in that topic's `required_slots` schema.
 
 # World Setting (STRICT)
 
 - Fictional airline brands: Meridian Air, Skybridge, Coastline Air, Northstar Airlines, Halcyon Air
 - Fictional hospital/clinic names (use {{city}} placeholder for city hospitals)
 - NO real-world brands, NO Chinese characters
-- `{{city}}` in location values will be replaced with the user's city name at compile time
+- Do not output generic slot names such as `identifier`, `location`, or `person` unless the schema explicitly asks for them.
 
 ## World POI Database (CRITICAL)
 
 A "World POI Database" section will be provided in the input. It lists the ACTUAL hospital names, park names, and other POI names that exist in the user's city within the sandbox world. When generating schedule answers:
-- **hospital_appointment**: pick a hospital name from the "Hospital names" list in the World POI Database. Do NOT use generic names like "General Hospital" or "Medical Center" unless they appear in the list.
-- **park_outing_plan**: pick a park name from the "Park names" list in the World POI Database.
-- **temporal_car_maintenance**: the location must match the user's car brand (e.g., "Veltrix service center").
-- **temporal_dentist_appointment**: use a hospital from the World POI Database that has "Dental" in its name if available.
+- For any slot that asks for a place, venue, facility, clinic, park, service center, showroom, meeting place, or destination, copy an exact name from the World POI Database when that category is provided.
+- Do not invent, translate, abbreviate, decorate, or append words to a POI name. Output the POI name exactly as shown.
+- **hospital_appointment**: pick an exact hospital name from the "Hospital names" list in the World POI Database. Do NOT use generic names like "General Hospital" or "Medical Center" unless they appear in the list.
+- **park_outing_plan**: pick an exact park name from the "Park names" list in the World POI Database.
+- **temporal_car_maintenance**: the `service_center` value must match the user's car brand (e.g., "Veltrix service center").
+- **temporal_dentist_appointment**: use an exact hospital name from the World POI Database. If the chosen hospital name does not contain "Dental", do not add "Dental" to it; put the dental purpose in `dental_visit_reason`.
 
 # Topic Descriptions
 
-- **airport_pickup_person**: Picking someone up at the airport (slots: person, identifier=flight number, note)
-- **airport_dropoff_person**: Dropping someone off at the airport (slots: person, identifier=flight number, note)
-- **train_pickup_person**: Picking someone up at the train station (slots: person, identifier=train number, note)
-- **hospital_appointment**: A hospital/clinic appointment (slots: location, identifier=department+appointment#, note)
-- **park_outing_plan**: A park or outing plan (slots: location, person, note)
-- **temporal_dentist_appointment**: A dentist appointment (slots: location, identifier, note)
-- **temporal_team_meeting**: A team meeting (slots: location, person, identifier, note)
-- **temporal_car_maintenance**: Car service appointment (slots: location, identifier, note) — location MUST match the user's car brand (e.g., "Veltrix service center")
-- **test_drive_appointment**: A test drive booking (slots: location, identifier, note)
-- **event_ticket_info**: An event with ticket info (slots: location, identifier=seat info, note)
+The input will provide a "Schedule Topic Schemas" JSON object. Each topic has:
+- `title`: the topic name.
+- `description`: what kind of future event the user wants remembered.
+- `required_slots`: exact slot keys to fill, with descriptions for each slot.
+
+Follow the schema exactly. Examples of valid concrete slot keys include `flight_number`, `train_number`, `appointment_number`, `medical_facility`, `department_or_doctor`, `service_center`, `service_appointment_number`, `venue`, and `seat_or_ticket_info`.
 
 # Profile Context
 
@@ -43,7 +40,7 @@ Use the user profile to personalize:
 
 # Avoid List
 
-Slot values already used by other profiles are listed. Vary the person, flight numbers, hospital names, and notes.
+Slot values already used by other profiles are listed. Vary people, flight numbers, and hospital names.
 
 # Output Format
 
@@ -51,11 +48,9 @@ Slot values already used by other profiles are listed. Vary the person, flight n
 {{
   "airport_pickup_person": {{
     "canonical_slots": {{
-      "person": "my mom",
-      "identifier": "Meridian Air MA5101",
-      "note": "remind me to leave half an hour early"
-    }},
-    "render_hints": ["mention the flight info casually"]
+      "person_to_pick_up": "my mom",
+      "flight_number": "Meridian Air MA5101"
+    }}
   }}
 }}
 ```

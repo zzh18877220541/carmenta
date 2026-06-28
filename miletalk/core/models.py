@@ -109,6 +109,13 @@ class Topic(BaseModel):
     topic_type: TopicType
     name: str
     description: str
+    # 第二人称口语台词，专供 screenwriter 渲染 setup stage 用（与 description
+    # 的客观第三人称语义分离；description 仍用于 answer_generator/reviewer）。
+    # 未填时 screenwriter 回退到基于 name 的模板。
+    user_line: Optional[str] = None
+    # update 阶段专用口语台词（用户告知偏好/流程变了）。未填时回退 name 模板。
+    # verify 阶段不需要独立字段——verify 本质就是 recall，复用 recall 台词。
+    update_user_line: Optional[str] = None
     model_config = ConfigDict(extra="forbid")
 
 

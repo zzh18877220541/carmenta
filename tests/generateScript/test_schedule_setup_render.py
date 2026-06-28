@@ -6,7 +6,7 @@ schedule.template_context 里的 canonical（医院名/科室/预约号 + appoin
 
 验证：
   1. 渲染后 description 含具体医院名（{city} 已填成 user city）。
-  2. 含 canonical 的 identifier（科室/预约号）。
+  2. 含 canonical 的具体槽位（科室/预约号）。
   3. 含 appointment 时间线索（日期）。
   4. 仍保留 schedule_setup: 前缀（runtime 双轨期靠前缀识别）。
   5. 非 schedule_setup 的 stage 不被改写。
@@ -37,7 +37,7 @@ def _profile() -> UserProfile:
     )
 
 
-def test_schedule_setup_stage_renders_canonical_location_and_identifier():
+def test_schedule_setup_stage_renders_canonical_location_and_slots():
     pre, _memory = _build_pre_memory_pair()
     slots = pre.template_context["schedule_canonical_slots"]
     appointment = datetime.fromisoformat(pre.template_context["appointment_time"])
@@ -51,11 +51,12 @@ def test_schedule_setup_stage_renders_canonical_location_and_identifier():
     # 1. 前缀保留
     assert desc.startswith("schedule_setup:"), f"前缀丢失: {desc}"
     # 2. 医院名逐字出现，且 {city} 已填成 user city
-    expected_location = slots["location"].replace("{city}", "Bramleigh")
+    expected_location = slots["medical_facility"].replace("{city}", "Bramleigh")
     assert "{city}" not in desc, f"description 仍含未填充占位符: {desc}"
     assert expected_location in desc, f"缺少医院名 {expected_location!r}: {desc}"
-    # 3. identifier（科室/预约号）逐字出现
-    assert slots["identifier"] in desc, f"缺少 identifier {slots['identifier']!r}: {desc}"
+    # 3. 具体槽位逐字出现
+    for key in ("department_or_doctor", "appointment_number"):
+        assert slots[key] in desc, f"缺少 {key} {slots[key]!r}: {desc}"
     # 4. appointment 日期线索出现
     assert appointment.strftime("%Y-%m-%d") in desc or appointment.strftime("%H:%M") in desc, (
         f"缺少 appointment 时间线索: {desc}"
@@ -81,3 +82,28 @@ def test_render_is_noop_without_canonical_slots():
     render_schedule_setup_stage(pre, stages, _profile())
     # 没有 canonical 可渲染时保持原样，不抛错
     assert stages[0].description == original
+
+
+def test_schedule_setup_is_inserted_when_no_existing_stage():
+    # 去 LLM 后没有现成的 schedule_setup stage，应补插一条
+    pre, _memory = _build_pre_memory_pair()
+    stages = [
+        Stage(description="You wake up Mibi and tell it you're heading to school."),
+        Stage(description="You chat with Mibi about Pets."),
+    ]
+    render_schedule_setup_stage(pre, stages, _profile())
+    descs = [s.description for s in stages]
+    assert any(d.startswith("schedule_setup:") for d in descs), f"未补插 schedule_setup: {descs}"
+
+
+def test_memory_schedule_does_not_get_schedule_setup():
+    # memory schedule 的 template_context 也带 canonical_slots（与 pre 共享），
+    # 但它只该有 schedule_recall，不能误补插 schedule_setup。
+    _pre, memory = _build_pre_memory_pair()
+    assert "schedule_canonical_slots" in memory.template_context
+    stages = [
+        Stage(description="You chat with Mibi about Pets."),
+    ]
+    render_schedule_setup_stage(memory, stages, _profile())
+    descs = [s.description for s in stages]
+    assert not any(d.startswith("schedule_setup:") for d in descs), f"memory 误插 setup: {descs}"

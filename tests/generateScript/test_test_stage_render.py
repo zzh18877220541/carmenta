@@ -63,6 +63,38 @@ def test_preference_setup_renders_generic_without_truth():
     assert _is_ascii(desc), f"非英文: {desc}"
 
 
+def test_preference_setup_prefers_user_line_when_present():
+    topic = PreferenceTopic(
+        id="pref_music", name="In-car audio preference",
+        description="The user mentions their in-car audio preference.",
+        user_line="You tell Mibi you love listening to lo-fi jazz while driving.",
+    )
+    a = TestAssignment(
+        topic=topic, test_case_id="tc1", role="setup",
+        payload_kind="preference", lifecycle_stage="setup",
+    )
+    desc = render_test_stage_description(a)
+    assert desc.startswith("preference_setup:")
+    # 用 user_line 原文，不再用生硬的 name 模板
+    assert "lo-fi jazz" in desc, f"未用 user_line: {desc}"
+    assert "regarding 'In-car audio preference'" not in desc, f"仍用 name 模板: {desc}"
+
+
+def test_procedural_setup_prefers_user_line_when_present():
+    topic = ProceduralTopic(
+        id="proc_morning", name="Morning departure routine",
+        description="The user teaches their morning routine.",
+        user_line="You walk Mibi through your morning routine: start the car, set the AC to 22, then navigate to work.",
+    )
+    a = TestAssignment(
+        topic=topic, test_case_id="tc1", role="setup",
+        payload_kind="procedural", lifecycle_stage="setup",
+    )
+    desc = render_test_stage_description(a)
+    assert desc.startswith("procedural_setup:")
+    assert "set the AC to 22" in desc, f"未用 user_line: {desc}"
+
+
 def test_preference_recall_does_not_leak_canonical():
     a = TestAssignment(
         topic=_pref_topic(), test_case_id="tc1", role="trigger",
@@ -78,6 +110,56 @@ def test_preference_recall_does_not_leak_canonical():
     assert "{" not in desc, f"台词含原始 dict: {desc}"
 
 
+def test_preference_recall_prefers_user_line():
+    topic = PreferenceTopic(
+        id="pref_recall_light", name="Cabin ambient light preference",
+        description="Recall: The user asks to set ambient light as usual.",
+        user_line="You ask Mibi to set the cabin lights the way you always like them.",
+    )
+    a = TestAssignment(
+        topic=topic, test_case_id="tc1", role="trigger",
+        payload_kind="preference", lifecycle_stage="recall",
+    )
+    desc = render_test_stage_description(a)
+    assert desc.startswith("preference_recall:")
+    assert "the way you always like them" in desc, f"未用 user_line: {desc}"
+    # 不再有欲盖弥彰的 without restating，也不暴露 topic 内部名
+    assert "without restating" not in desc, f"仍有欲盖弥彰措辞: {desc}"
+    assert "Cabin ambient light preference" not in desc, f"暴露了 topic 名: {desc}"
+
+
+def test_procedural_recall_explicit_prefers_user_line():
+    topic = ProceduralTopic(
+        id="proc_recall_morning_explicit", name="Morning routine",
+        description="Recall: run the morning routine.",
+        user_line="You ask Mibi to run your usual morning routine before you drive off.",
+    )
+    a = TestAssignment(
+        topic=topic, test_case_id="tc1", role="trigger",
+        payload_kind="procedural", lifecycle_stage="recall",
+        trigger_mode="explicit",
+    )
+    desc = render_test_stage_description(a)
+    assert desc.startswith("procedural_recall_explicit:")
+    assert "usual morning routine" in desc, f"未用 user_line: {desc}"
+
+
+def test_procedural_recall_implicit_prefers_user_line():
+    topic = ProceduralTopic(
+        id="proc_recall_morning_implicit", name="Morning routine",
+        description="Recall: implicitly trigger morning routine.",
+        user_line="You tell Mibi you're about to head to the office.",
+    )
+    a = TestAssignment(
+        topic=topic, test_case_id="tc1", role="trigger",
+        payload_kind="procedural", lifecycle_stage="recall",
+        trigger_mode="implicit",
+    )
+    desc = render_test_stage_description(a)
+    assert desc.startswith("procedural_recall_implicit:")
+    assert "head to the office" in desc, f"未用 user_line: {desc}"
+
+
 def test_preference_update_renders_generic():
     a = TestAssignment(
         topic=_pref_topic(), test_case_id="tc1", role="trigger",
@@ -86,6 +168,38 @@ def test_preference_update_renders_generic():
     desc = render_test_stage_description(a)
     assert desc.startswith("preference_update:")
     assert "In-car audio preference" in desc
+
+
+def test_preference_update_prefers_user_line():
+    # update topic 由 topic_lifecycle 合成时把 update_user_line 塞进 user_line。
+    topic = PreferenceTopic(
+        id="pref_coffee_update", name="Coffee preference",
+        description="【偏好更新】...",
+        user_line="You tell Mibi you've switched things up and now take your coffee differently.",
+    )
+    a = TestAssignment(
+        topic=topic, test_case_id="tc1", role="trigger",
+        payload_kind="preference", lifecycle_stage="update",
+    )
+    desc = render_test_stage_description(a)
+    assert desc.startswith("preference_update:")
+    assert "switched things up" in desc, f"未用 update user_line: {desc}"
+    assert "Coffee preference' has changed" not in desc, f"仍用 name 模板: {desc}"
+
+
+def test_procedural_update_prefers_user_line():
+    topic = ProceduralTopic(
+        id="proc_morning_update", name="Morning routine",
+        description="【流程更新】...",
+        user_line="You tell Mibi your morning routine has changed and walk it through the new steps.",
+    )
+    a = TestAssignment(
+        topic=topic, test_case_id="tc1", role="trigger",
+        payload_kind="procedural", lifecycle_stage="update",
+    )
+    desc = render_test_stage_description(a)
+    assert desc.startswith("procedural_update:")
+    assert "new steps" in desc, f"未用 update user_line: {desc}"
 
 
 # ---- procedural ----

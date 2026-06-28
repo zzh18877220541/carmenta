@@ -44,11 +44,11 @@ def _hospital_topic() -> ScheduleTopic:
 def _build_pre_memory_pair():
     """构造一对配对的 pre(setup) + memory(recall) schedule（hospital_appointment）。
 
-    模拟 scheduler 在配对时写入的统一 canonical（appointment_time +
-    schedule_canonical_slots），让下游 time_planner/compiler 读同一份真值。
+    模拟 scheduler 在配对时从冻结 override 写入的统一 canonical
+    （appointment_time + schedule_canonical_slots），让下游
+    time_planner/compiler 读同一份真值。
     """
     from miletalk.evaluation.workload_build.time_planner import compute_appointment_time
-    from miletalk.evaluation.workload_build.answer_compiler import pick_schedule_canonical
 
     pre_scenario = Scenario(id="scene_commute_to_work", name="Commute to Work", interval=30)
     mem_scenario = Scenario(id="scene_hospital_visit", name="Hospital Visit", interval=30)
@@ -57,7 +57,11 @@ def _build_pre_memory_pair():
     appointment_iso = compute_appointment_time(
         "2024-06-24", "workday_optional_day"
     ).isoformat()
-    canonical_slots = pick_schedule_canonical("hospital_appointment", __import__("random").Random())
+    canonical_slots = {
+        "medical_facility": "{city} Wellbridge Clinic",
+        "department_or_doctor": "Dr. Walsh in Orthopedics",
+        "appointment_number": "appointment B221",
+    }
 
     mem_ctx = {
         "calendar_date": "2024-06-24",
@@ -158,8 +162,8 @@ def test_setup_and_recall_share_event_time_and_location():
     assert setup_spec.canonical_slots == recall_spec.canonical_slots, (
         f"setup/recall canonical_slots 不一致: {setup_spec.canonical_slots} vs {recall_spec.canonical_slots}"
     )
-    location = setup_spec.canonical_slots.get("location", "")
-    assert location, "canonical_slots 缺少 location（医院名）"
+    location = setup_spec.canonical_slots.get("medical_facility", "")
+    assert location, "canonical_slots 缺少 medical_facility（医院名）"
     assert "{city}" not in location, "医院名仍含未填充的 {city} 占位符"
     assert "Bramleigh" in location, f"医院名未填入 user city: {location}"
 
@@ -190,4 +194,50 @@ def test_recall_boarding_time_is_before_appointment():
     assert memory.start_time is not None, "recall start_time 未设置"
     assert memory.start_time < appointment_time, (
         f"上车时间未提前：start={memory.start_time} >= appointment={appointment_time}"
+    )
+
+
+def test_recall_session_ends_no_later_than_appointment():
+    """recall（memory）session 的 end_time 不能晚于 appointment。
+
+    否则 recall 对话进行到一半，预约时间就已经过去，'提醒即将到来的预约'
+    语义不成立。end = start + interval 可能冲过 appointment，须被截断。
+    """
+    from miletalk.evaluation.workload_build.time_planner import benchmark_time_planner
+
+    pre, memory = _build_pre_memory_pair()
+    appointment = datetime.fromisoformat(
+        memory.template_context["appointment_time"]
+    )
+
+    mem_time = benchmark_time_planner.schedule_time(memory)
+    start_time = mem_time["start_time"]
+    end_time = mem_time["end_time"]
+
+    assert start_time is not None and end_time is not None
+    # interval(30min) > fallback lead(20min)，未截断的话 end 必然冲过 appointment
+    assert end_time <= appointment, (
+        f"recall session 结束晚于预约：end={end_time} > appointment={appointment}"
+    )
+    # 截断后 session 仍应有正向时长（start < end）
+    assert start_time < end_time, (
+        f"截断后 session 时长非正：start={start_time} end={end_time}"
+    )
+
+
+def test_pre_session_end_not_truncated_by_appointment():
+    """pre（setup）session 不该被 appointment 截断——pre 在 appointment 之前几天，
+    end 本就不会跨 appointment，截断逻辑只对 memory 生效。"""
+    from miletalk.evaluation.workload_build.time_planner import benchmark_time_planner
+
+    pre, _memory = _build_pre_memory_pair()
+    pre_time = benchmark_time_planner.schedule_time(pre)
+    start_time = pre_time["start_time"]
+    end_time = pre_time["end_time"]
+    # pre 的 end = start + interval，约等于 interval 分钟；不被截断成 0 时长
+    assert end_time > start_time
+    # pre session 在 appointment 之前（更早的日期）
+    appointment = datetime.fromisoformat(pre.template_context["appointment_time"])
+    assert end_time < appointment, (
+        f"pre session 不应跨到 appointment：end={end_time} appointment={appointment}"
     )

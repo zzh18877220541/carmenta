@@ -68,11 +68,17 @@ def _split_topic_yaml(raw_list: List[Dict[str, Any]]) -> Tuple[
                 comp_fields[key] = value
             elif key in _CHAIN_BLUEPRINT_FIELDS:
                 recall_ids = []
+                recall_user_lines: Dict[str, str] = {}
                 if isinstance(value, list):
                     for entry in value:
                         if isinstance(entry, dict) and "id" in entry:
-                            recall_ids.append(entry["id"])
+                            rid = entry["id"]
+                            recall_ids.append(rid)
+                            ul = entry.get("user_line")
+                            if ul:
+                                recall_user_lines[rid] = ul
                 bp_fields["recall_topic_ids"] = recall_ids
+                bp_fields["recall_user_lines"] = recall_user_lines
             elif key in _RUNTIME_STATE_FIELDS:
                 pass
             else:

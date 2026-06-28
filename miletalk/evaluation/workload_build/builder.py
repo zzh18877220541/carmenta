@@ -15,7 +15,7 @@ import json
 import logging
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -201,12 +201,16 @@ def build_workload(
         future_to_session = {}
 
         try:
+            ordered_futures = []
             for session_id, schedule in skeletons:
                 topics = allocations.get(session_id, [])
                 fut = executor.submit(_process_session, session_id, schedule, topics)
                 future_to_session[fut] = session_id
+                ordered_futures.append(fut)
 
-            for fut in as_completed(future_to_session):
+            # 生成并发，但按 session 顺序消费结果（result() 阻塞到该 future 完成），
+            # 保证展示和副作用（archive/specs/nav_facts）严格有序。
+            for fut in ordered_futures:
                 result = fut.result()
                 session_id = result["session_id"]
                 script = result["script"]
@@ -260,7 +264,7 @@ def build_workload(
                     _progress.update(_task_id, advance=1, description=f"s{session_id} {sname}")
                     console.print(f"\n  {'  '.join(hdr_parts)}")
                     stage_lines = "\n".join(
-                        f"    [dim]{i+1:2d}.[/] {_highlight_stage_desc(stage.description[:90])}"
+                        f"    [dim]{i+1:2d}.[/] {_highlight_stage_desc(stage.description)}"
                         for i, stage in enumerate(script.stages)
                     )
                     if stage_lines:
@@ -383,8 +387,9 @@ _TYPE_STYLES = {
     "navigation": "green",
 }
 
+# avoidance 前缀是光秃秃的 `avoidance:`（无 category_subtype），故 `_\w+` 后缀可选。
 _STAGE_PREFIX_RE = re.compile(
-    r"^((?:preference|procedural|avoidance|reasoning|navigation|schedule)_\w+):\s*"
+    r"^((?:preference|procedural|avoidance|reasoning|navigation|schedule)(?:_\w+)?):\s*"
 )
 _PREFIX_STYLES = {
     "preference": "bright_magenta",

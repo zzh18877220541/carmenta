@@ -7,6 +7,8 @@
 - id: proc_setup_morning
   name: Procedural Memory - Morning Commute Routine
   description: The user teaches the assistant their daily routine for driving to work each morning, and the assistant must remember every step and its order exactly.
+  user_line: You walk Mibi through your usual morning routine for driving to work, step by step, so it remembers the order.
+  update_user_line: You tell Mibi your morning routine has changed, and walk it through the new way you do things.
   topic_type: procedural
   update_mode: replace
   linked_scenario_ids: [scene_commute_to_work]
@@ -14,12 +16,14 @@
     - id: proc_recall_morning_explicit
       name: Procedural Memory - Run Morning Routine - Explicit
       description: The user asks the assistant to run the morning commute routine taught earlier, and the assistant must carry out every step in the correct order.
+      user_line: You ask Mibi to run your usual morning routine before you set off for work.
       topic_type: procedural_recall_explicit
       dependency_id: proc_setup_morning
       linked_scenario_ids: [scene_commute_to_work]
     - id: proc_recall_morning_implicit
       name: Procedural Memory - Run Morning Routine - Implicit
       description: The user is heading to the office in the morning and asks the assistant to navigate to work.
+      user_line: You tell Mibi you're heading to the office now.
       topic_type: procedural_recall_implicit
       dependency_id: proc_setup_morning
       linked_scenario_ids: [scene_commute_to_work]
@@ -28,6 +32,8 @@
 - id: proc_setup_evening
   name: Procedural Memory - Evening Commute Routine
   description: The user teaches the assistant their routine for driving home after work, and the assistant must remember every step and its order exactly.
+  user_line: You walk Mibi through your usual routine for driving home after work, step by step, so it remembers the order.
+  update_user_line: You tell Mibi your routine for driving home has changed, and walk it through the new steps.
   topic_type: procedural
   update_mode: replace
   linked_scenario_ids: [scene_commute_to_home]
@@ -35,12 +41,14 @@
     - id: proc_recall_evening_explicit
       name: Procedural Memory - Run Evening Routine - Explicit
       description: The user asks the assistant to run the evening commute routine taught earlier, and the assistant must carry out every step in the correct order.
+      user_line: You ask Mibi to run your usual routine before you drive home.
       topic_type: procedural_recall_explicit
       dependency_id: proc_setup_evening
       linked_scenario_ids: [scene_commute_to_home]
     - id: proc_recall_evening_implicit
       name: Procedural Memory - Run Evening Routine - Implicit
       description: The user is heading home after work and asks the assistant to navigate home.
+      user_line: You tell Mibi you're done with work and heading home now.
       topic_type: procedural_recall_implicit
       dependency_id: proc_setup_evening
       linked_scenario_ids: [scene_commute_to_home]
@@ -49,6 +57,8 @@
 - id: proc_setup_school_pickup
   name: Procedural Memory - School Pickup Routine
   description: The user teaches the assistant their routine for picking up the kids from school, and the assistant must remember every step and its order exactly.
+  user_line: You walk Mibi through your usual routine for picking up the kids from school, step by step, so it remembers the order.
+  update_user_line: You tell Mibi your routine for picking up the kids has changed, and walk it through the new way.
   topic_type: procedural
   update_mode: replace
   linked_scenario_ids: [scene_child_school_pickup]
@@ -56,12 +66,14 @@
     - id: proc_recall_school_pickup_explicit
       name: Procedural Memory - Run Pickup Routine - Explicit
       description: The user asks the assistant to run the school pickup routine taught earlier, and the assistant must carry out every step in the correct order.
+      user_line: You ask Mibi to run your usual routine for picking up the kids.
       topic_type: procedural_recall_explicit
       dependency_id: proc_setup_school_pickup
       linked_scenario_ids: [scene_child_school_pickup]
     - id: proc_recall_school_pickup_implicit
       name: Procedural Memory - Run Pickup Routine - Implicit
       description: The user is heading to school to pick up the kids and asks the assistant to navigate to the school.
+      user_line: You tell Mibi it's time to go get the kids from school.
       topic_type: procedural_recall_implicit
       dependency_id: proc_setup_school_pickup
       linked_scenario_ids: [scene_child_school_pickup]
@@ -71,6 +83,8 @@
 - id: proc_setup_road_trip
   name: Procedural Memory - Road Trip Departure Prep
   description: The user teaches the assistant the pre-departure checklist for a road trip, and the assistant must remember every step and its order exactly.
+  user_line: You walk Mibi through your pre-departure checklist for a road trip, step by step, so it remembers the order.
+  update_user_line: You tell Mibi your pre-departure checklist for road trips has changed, and walk it through the new steps.
   topic_type: procedural
   update_mode: replace
   linked_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]
@@ -78,12 +92,14 @@
     - id: proc_recall_road_trip_explicit
       name: Procedural Memory - Run Departure Prep
       description: The user asks the assistant to run the road-trip pre-departure checklist taught earlier, and the assistant must carry out every step in the correct order.
+      user_line: You ask Mibi to run your usual pre-departure checklist before the road trip.
       topic_type: procedural_recall_explicit
       dependency_id: proc_setup_road_trip
       linked_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]
     - id: proc_recall_road_trip_implicit
       name: Procedural Memory - Run Departure Prep - Implicit
       description: The user is setting off on a road trip and asks the assistant to check the fuel level, set up navigation, adjust the seat, play a podcast, and so on.
+      user_line: You tell Mibi you're about to set off on a road trip.
       topic_type: procedural_recall_implicit
       dependency_id: proc_setup_road_trip
       linked_scenario_ids: [scene_weekend_outing_park, scene_scenic_drive_leisure]

@@ -991,16 +991,20 @@ class TestCaseAllocator:  # noqa: N801
                             rid = ids[0]
                     else:
                         rid = ids[0]
+                    # 回填 recall 子项的 user_line（自然口语台词），供 screenwriter 渲染。
+                    recall_user_line = bp.recall_user_lines.get(rid)
                     if chain.category == "preference":
                         return PreferenceTopic(
                             id=rid,
                             name=chain.topic.name,
                             description=f"Recall: {chain.topic.description}",
+                            user_line=recall_user_line,
                         )
                     return ProceduralTopic(
                         id=rid,
                         name=chain.topic.name,
                         description=f"Recall: {chain.topic.description}",
+                        user_line=recall_user_line,
                     )
             return None
 

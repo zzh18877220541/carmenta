@@ -1,0 +1,79 @@
+# schedule_pool.yaml
+#
+# Schedule memory topic schema for AnswerGenerator.
+# This file defines what to generate, not the final per-profile truth.
+# Frozen benchmark truth lives in data/benchmark/schedule_answer_overrides.yaml.
+
+airport_pickup_person:
+  title: "Airport pickup"
+  description: "The user needs to pick someone up from the airport and wants the assistant to remember who and which flight."
+  required_slots:
+    person_to_pick_up: "The person the user will pick up."
+    flight_number: "The airline and flight number."
+
+airport_dropoff_person:
+  title: "Airport drop-off"
+  description: "The user needs to drop someone off at the airport and wants the assistant to remember who and which flight."
+  required_slots:
+    person_to_drop_off: "The person the user will drop off."
+    flight_number: "The airline and flight number."
+
+train_pickup_person:
+  title: "Train station pickup"
+  description: "The user needs to pick someone up from the train station and wants the assistant to remember who and which train."
+  required_slots:
+    person_to_pick_up: "The person the user will pick up."
+    train_number: "The train number."
+
+hospital_appointment:
+  title: "Hospital appointment"
+  description: "The user has a future hospital or clinic appointment and wants the assistant to remember the medical facility and appointment details."
+  required_slots:
+    medical_facility: "The hospital or clinic name. Use a hospital from the sandbox world when available."
+    department_or_doctor: "The department, doctor, or visit type."
+    appointment_number: "The appointment reference number."
+
+park_outing_plan:
+  title: "Park outing plan"
+  description: "The user has a future outing at a park and wants the assistant to remember the destination and companions."
+  required_slots:
+    park_name: "The park or outdoor destination. Use a park from the sandbox world when available."
+    companions: "The people joining the user."
+
+temporal_dentist_appointment:
+  title: "Dentist appointment"
+  description: "The user has a future dental appointment and wants the assistant to remember the clinic and appointment details."
+  required_slots:
+    dental_clinic: "The dental clinic or hospital dental department."
+    dental_visit_reason: "The dental visit type, department, or doctor if known."
+    appointment_number: "The appointment reference number."
+
+temporal_team_meeting:
+  title: "Team meeting"
+  description: "The user has a future work meeting and wants the assistant to remember the meeting location, attendees, and topic or meeting ID."
+  required_slots:
+    meeting_location: "The room, office, or online meeting location."
+    attendees: "The team or people attending."
+    meeting_topic_or_id: "The meeting topic, agenda, or meeting ID."
+
+temporal_car_maintenance:
+  title: "Car maintenance"
+  description: "The user has a future car service appointment and wants the assistant to remember the service center and appointment details."
+  required_slots:
+    service_center: "The service center name. It should match the user's car brand when possible."
+    service_appointment_number: "The service appointment or work order number."
+    car_brand: "The car brand from the user's profile."
+
+test_drive_appointment:
+  title: "Test drive appointment"
+  description: "The user has a future test drive booking and wants the assistant to remember the showroom and vehicle booking detail."
+  required_slots:
+    showroom_or_experience_center: "The dealership, showroom, or experience center."
+    test_drive_booking: "The vehicle model or booking reference for the test drive."
+
+event_ticket_info:
+  title: "Event ticket information"
+  description: "The user has tickets for a future event and wants the assistant to remember the venue and seat or ticket details."
+  required_slots:
+    venue: "The event venue."
+    seat_or_ticket_info: "The seat, row, section, ticket number, or admission detail."

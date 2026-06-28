@@ -275,14 +275,15 @@ class TestBenchmarkAnswerBankUnit:
           p001:
             mode: replace
             canonical_slots:
-              person: "我妈"
-              identifier: "MU5101"
+              person_to_pick_up: "我妈"
+              flight_number: "MU5101"
         """)
         bank = self._make_bank(tmp_path, sched_yaml=sched_yaml)
         ov = bank.lookup_schedule_override("p001", "airport_pickup_person")
         assert ov is not None
         assert ov.mode == "replace"
-        assert ov.canonical_slots["person"] == "我妈"
+        assert ov.canonical_slots["person_to_pick_up"] == "我妈"
+        assert not hasattr(ov, "render_hints")
 
     def test_schedule_override_miss(self, tmp_path):
         bank = self._make_bank(tmp_path)

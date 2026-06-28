@@ -28,3 +28,6 @@ class TopicChainBlueprint(BaseModel):
     """
     topic_id: str
     recall_topic_ids: List[str] = Field(default_factory=list)
+    # recall_id -> user_line（由 YAML 中 linked_recall_topic 子项的 user_line 提取），
+    # 供 allocator 构造 recall topic 时回填，渲染自然口语台词。
+    recall_user_lines: Dict[str, str] = Field(default_factory=dict)

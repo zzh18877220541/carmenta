@@ -2,10 +2,10 @@
 AnswerGenerator Agent — 记忆答案生成智能体
 
 根据 UserProfile + topic 定义，用 LLM 生成 4 类记忆答案：
-1. Preference answers (canonical_value + update_replacements + render_hints)
-2. Procedural answers (canonical_steps + update_replacements + render_hints)
+1. Preference answers (canonical_value + update_replacements)
+2. Procedural answers (canonical_steps + update_replacements)
 3. Reasoning answers (domain → label_id)
-4. Schedule answers (canonical_slots + render_hints)
+4. Schedule answers (canonical_slots)
 
 生成时注入工程约束：
 - tool schema 合规（温度范围、风量等级等）
@@ -37,7 +37,7 @@ _DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 _PREF_TOPIC_PATH = _DATA_DIR / "preference_topic.yaml"
 _PROC_TOPIC_PATH = _DATA_DIR / "procedural_topic.yaml"
 _REASONING_TAXONOMY_PATH = _DATA_DIR / "benchmark" / "reasoning_taxonomy.yaml"
-_SCHEDULE_POOL_PATH = _DATA_DIR / "schedule_answer_pool.yaml"
+_SCHEDULE_POOL_PATH = _DATA_DIR / "schedule_pool.yaml"
 _WORLD_DIR = _DATA_DIR / "world"
 
 _WORLD_BRAND_CATEGORIES = {
@@ -157,6 +157,15 @@ def _filter_proc_topics(
     return result
 
 
+def _slot_names(topic_schema: dict) -> List[str]:
+    slots = topic_schema.get("required_slots") or {}
+    if isinstance(slots, dict):
+        return list(slots.keys())
+    if isinstance(slots, list):
+        return [str(s) for s in slots]
+    return []
+
+
 class AnswerGeneratorAgent:
     """记忆答案生成智能体。"""
 
@@ -208,7 +217,7 @@ class AnswerGeneratorAgent:
                 f"Avoid List (values already used by other profiles — generate DIFFERENT ones):\n"
                 f"{json.dumps(avoid_values, ensure_ascii=False, indent=2)}\n\n"
             )
-        context += "Generate canonical_value, update_replacements, and render_hints for each topic_id above."
+        context += "Generate canonical_value and update_replacements for each topic_id above."
         base_messages.append(HumanMessage(content=context))
 
         raw = self.llm.invoke(base_messages)
@@ -250,7 +259,7 @@ class AnswerGeneratorAgent:
                 f"Avoid List (steps already used by other profiles):\n"
                 f"{json.dumps(avoid_values, ensure_ascii=False, indent=2)}\n\n"
             )
-        context += "Generate canonical_steps, update_replacements, and render_hints for each topic_id."
+        context += "Generate canonical_steps and update_replacements for each topic_id."
         base_messages.append(HumanMessage(content=context))
 
         raw = self.llm.invoke(base_messages)
@@ -299,14 +308,14 @@ class AnswerGeneratorAgent:
         avoid_values: Optional[List[str]] = None,
     ) -> Dict[str, dict]:
         """为一个 profile 生成日程答案。"""
-        pool_summary = {}
-        for topic_id, pool in self._schedule_pool.items():
-            if not isinstance(pool, dict):
+        topic_schemas = {}
+        for topic_id, topic in self._schedule_pool.items():
+            if not isinstance(topic, dict):
                 continue
-            candidates = pool.get("candidates", [])
-            pool_summary[topic_id] = {
-                "num_candidates": len(candidates),
-                "example_slots": candidates[0] if candidates else {},
+            topic_schemas[topic_id] = {
+                "title": topic.get("title", topic_id),
+                "description": topic.get("description", ""),
+                "required_slots": topic.get("required_slots") or {},
             }
 
         base_messages = self.schedule_prompt.format_messages()
@@ -314,8 +323,8 @@ class AnswerGeneratorAgent:
             f"User Profile:\n{json.dumps(profile, ensure_ascii=False, indent=2)}\n\n"
             f"Car Brand (for car_maintenance topic): {car_brand or 'unknown'}\n"
             f"Is Parent: {is_parent}\n\n"
-            f"Schedule Topic Pool Overview:\n"
-            f"{json.dumps(pool_summary, ensure_ascii=False, indent=2)}\n\n"
+            f"Schedule Topic Schemas:\n"
+            f"{json.dumps(topic_schemas, ensure_ascii=False, indent=2)}\n\n"
         )
         city_slug = profile.get("city")
         world_constraint = _build_world_constraint_text(city_slug)
@@ -327,15 +336,17 @@ class AnswerGeneratorAgent:
                 f"{json.dumps(avoid_values, ensure_ascii=False, indent=2)}\n\n"
             )
         context += (
-            "Generate canonical_slots and render_hints for each schedule topic. "
-            "For car_maintenance, the location must match the car brand. "
-            "For hospital, parent profiles should use Children's Hospital when appropriate."
+            "Generate canonical_slots for each schedule topic. "
+            "canonical_slots MUST use exactly the required slot keys listed in the schema. "
+            "Any POI or place-like slot MUST use an exact name from the World POI Database when available. "
+            "For car_maintenance, the service center and car_brand must match the user's car brand. "
+            "For hospital, parent profiles may use a children's hospital when appropriate."
         )
         base_messages.append(HumanMessage(content=context))
 
         raw = self.llm.invoke(base_messages)
         result = self.output_parser.invoke(fix_json_output(raw))
-        return self._validate_schedule_answers(result)
+        return self._validate_schedule_answers(result, topic_schemas)
 
     def generate_all_answers(
         self,
@@ -380,7 +391,6 @@ class AnswerGeneratorAgent:
             result[tid] = {
                 "canonical_value": cv,
                 "update_replacements": entry.get("update_replacements") or [],
-                "render_hints": entry.get("render_hints") or [],
             }
         return result
 
@@ -401,7 +411,6 @@ class AnswerGeneratorAgent:
             result[tid] = {
                 "canonical_steps": steps,
                 "update_replacements": entry.get("update_replacements") or [],
-                "render_hints": entry.get("render_hints") or [],
             }
         return result
 
@@ -419,20 +428,43 @@ class AnswerGeneratorAgent:
             result[domain_id] = {"label_id": label_id}
         return result
 
-    def _validate_schedule_answers(self, raw: dict) -> Dict[str, dict]:
+    def _validate_schedule_answers(
+        self,
+        raw: dict,
+        topic_schemas: Optional[Dict[str, dict]] = None,
+    ) -> Dict[str, dict]:
         result = {}
         if not isinstance(raw, dict):
             return result
-        for topic_id, entry in raw.items():
+
+        source = topic_schemas or {
+            topic_id: {} for topic_id in raw.keys()
+        }
+        for topic_id, schema in source.items():
+            entry = raw.get(topic_id)
             if not isinstance(entry, dict):
                 continue
             slots = entry.get("canonical_slots")
             if not slots or not isinstance(slots, dict):
                 continue
+            required = _slot_names(schema)
+            if required:
+                missing = [
+                    slot
+                    for slot in required
+                    if slots.get(slot) in (None, "")
+                ]
+                if missing:
+                    logger.warning(
+                        "[AnswerGen] schedule %s missing required slots %s, skipping",
+                        topic_id,
+                        missing,
+                    )
+                    continue
+                slots = {slot: slots[slot] for slot in required}
             result[topic_id] = {
                 "mode": "replace",
                 "canonical_slots": slots,
-                "render_hints": entry.get("render_hints") or [],
             }
         return result
 

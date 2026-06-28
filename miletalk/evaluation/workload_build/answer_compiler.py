@@ -3,7 +3,7 @@ BenchmarkAnswerCompiler — 在脚本物化完成后编译结构化 CompiledAnsw
 
 职责：
 - 根据 script 的 test_bindings、schedule、topics、case_metadata 决定需要编译什么 spec。
-- 从 preference/procedural/schedule answer pool 随机选取确定性候选值（可用 seed 固定）。
+- 从冻结 answer bank 解析 benchmark 真值；非 benchmark 路径保留 preference/procedural topic fallback。
 - 把 compiled specs 挂到 answer_store 的 compiled 槽或直接返回给 pipeline 集中管理。
 - 不涉及 LLM 调用，全部 deterministic。
 
@@ -18,10 +18,7 @@ from __future__ import annotations
 from collections import Counter
 import random
 import uuid
-from pathlib import Path
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
-
-import yaml
 
 from miletalk.evaluation.testchain.answer_specs import (
     AvoidanceAnswerSpec,
@@ -39,50 +36,8 @@ if TYPE_CHECKING:
     from miletalk.core.models import Script
 
 
-# ============================================================
-# Pool 加载器（懒加载，模块级缓存）
-# ============================================================
-
-_schedule_pool: Optional[Dict[str, Any]] = None
-
-
 class BenchmarkTruthMissingError(RuntimeError):
     """Raised when benchmark profile build cannot find required canonical truth."""
-
-
-def _load_schedule_pool() -> Dict[str, Any]:
-    global _schedule_pool
-    if _schedule_pool is None:
-        pool_path = Path(__file__).resolve().parents[3] / "data" / "schedule_answer_pool.yaml"
-        if pool_path.exists():
-            with pool_path.open(encoding="utf-8") as f:
-                _schedule_pool = yaml.safe_load(f) or {}
-        else:
-            _schedule_pool = {}
-    return _schedule_pool
-
-
-def pick_schedule_canonical(
-    memory_topic_id: str,
-    rng: "random.Random",
-) -> Dict[str, Any]:
-    """从公共 schedule answer pool 选定一个 canonical slot（保留 {city} 占位符）。
-
-    供 scheduler 在 pre/memory 配对时调用，确保 setup 与 recall 共享同一份
-    canonical（同一家医院等）。**不在此填充 city**——city 填充延后到 compiler
-    阶段（那里有可靠的 user_profile），避免 scheduler 依赖可能被污染的 profile。
-    返回去掉模板/品牌字段后的 canonical_slots（含 {city} 占位符）。
-    """
-    pool = _load_schedule_pool()
-    pool_entry = pool.get(memory_topic_id, {})
-    candidates = pool_entry.get("candidates", [])
-    if not candidates:
-        return {}
-    slot = rng.choice(candidates)
-    return {
-        k: v for k, v in slot.items()
-        if v and not k.startswith("_") and k != "car_brand"
-    }
 
 
 # ============================================================
@@ -98,7 +53,8 @@ class BenchmarkAnswerCompiler:
     优先级：
     1. benchmark_profile_id 存在时，preference/procedural 必须命中 profile truth pack
     2. benchmark_profile_id 存在时，reasoning 必须命中 profile truth pack + taxonomy
-    3. 非 benchmark profile 的 live/debug 路径保留 topic fallback
+    3. benchmark_profile_id 存在时，schedule 必须命中 schedule_answer_overrides
+    4. 非 benchmark profile 的 live/debug 路径保留 topic fallback
     """
 
     def __init__(self, seed: Optional[int] = None):
@@ -290,31 +246,45 @@ class BenchmarkAnswerCompiler:
                 result[k] = v
         return result
 
-    @staticmethod
-    def _filter_candidates_by_profile(
-        candidates: List[Dict[str, Any]],
+    @classmethod
+    def _resolve_profile_schedule_override(
+        cls,
+        *,
+        profile_id: str,
+        memory_topic_id: str,
+        test_id: str,
         user_profile: Any,
-    ) -> List[Dict[str, Any]]:
-        """按 user_profile 过滤候选槽位组合，去除明显与 profile 冲突的候选项。
+        bank=None,
+    ) -> Dict[str, Any]:
+        if not memory_topic_id:
+            cls._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="schedule",
+                topic_id=None,
+                test_id=test_id,
+                detail="missing memory_topic_id",
+            )
 
-        当前支持的过滤维度：
-        - car_brand: 候选项携带该字段时，要求 user_profile.car_model 包含对应品牌关键词。
-          若过滤后无结果，回退至所有候选项（避免空集导致崩溃）。
-        """
-        if not user_profile:
-            return candidates
+        bank = bank or cls._get_answer_bank()
+        override = (
+            bank.lookup_schedule_override(profile_id, memory_topic_id)
+            if bank is not None
+            else None
+        )
+        if override is None:
+            cls._raise_missing_profile_truth(
+                profile_id=profile_id,
+                truth_kind="schedule",
+                topic_id=memory_topic_id,
+                test_id=test_id,
+                detail="schedule_answer_overrides has no entry",
+            )
 
-        car_model = getattr(user_profile, "car_model", None) or ""
-
-        filtered: List[Dict[str, Any]] = []
-        for c in candidates:
-            brand = c.get("car_brand", "")
-            if not brand:
-                filtered.append(c)
-            elif brand in car_model:
-                filtered.append(c)
-
-        return filtered if filtered else candidates
+        canonical_slots = cls._fill_city_placeholders(
+            dict(override.canonical_slots),
+            user_profile,
+        )
+        return canonical_slots
 
     @staticmethod
     def _canonical_chain_test_id(test_id: str) -> str:
@@ -559,15 +529,18 @@ class BenchmarkAnswerCompiler:
         mtt = getattr(schedule, "memory_topic_time", None)
         event_time = mtt.isoformat() if mtt and hasattr(mtt, "isoformat") else None
 
-        canonical_slots: Dict[str, Any] = {}
-        render_hints: List[str] = []
-
-        # 0. 优先读 scheduler 在配对时写入的统一 canonical（setup/recall 共享同一家医院）
         ctx = getattr(schedule, "template_context", None) or {}
         shared_slots = ctx.get("schedule_canonical_slots")
-        if shared_slots:
-            pool_entry = _load_schedule_pool().get(memory_topic_id, {})
-            filled_slots = self._fill_city_placeholders(dict(shared_slots), user_profile)
+
+        # 0. benchmark profile 的 schedule 真值必须来自冻结 override。
+        if profile_id:
+            canonical_slots = self._resolve_profile_schedule_override(
+                profile_id=profile_id,
+                memory_topic_id=memory_topic_id,
+                test_id=test_id,
+                user_profile=user_profile,
+                bank=bank,
+            )
             return ScheduleAnswerSpec(
                 answer_spec_id=spec_id,
                 kind="schedule",
@@ -576,58 +549,14 @@ class BenchmarkAnswerCompiler:
                 memory_topic_id=memory_topic_id,
                 event_time=event_time,
                 event_description=schedule.scenario.name if schedule.scenario else "",
-                canonical_slots=filled_slots,
-                render_constraints=list(pool_entry.get("render_hints", [])),
+                canonical_slots=canonical_slots,
+                render_constraints=[],
             )
 
-        # 1. 优先查 benchmark answer bank override
-        if bank and profile_id and memory_topic_id:
-            override = bank.lookup_schedule_override(profile_id, memory_topic_id)
-            if override is not None:
-                if override.mode == "replace":
-                    canonical_slots = dict(override.canonical_slots)
-                    render_hints = list(override.render_hints)
-                    canonical_slots = self._fill_city_placeholders(canonical_slots, user_profile)
-                elif override.mode == "merge":
-                    # merge: 先从 pool 选一个候选，再用 override.canonical_slots 覆盖
-                    pool = _load_schedule_pool()
-                    pool_entry = pool.get(memory_topic_id, {})
-                    candidates = pool_entry.get("candidates", [])
-                    candidates = self._filter_candidates_by_profile(candidates, user_profile)
-                    if candidates:
-                        slot = rng.choice(candidates)
-                        canonical_slots = {
-                            k: v for k, v in slot.items()
-                            if v and not k.startswith("_") and k != "car_brand"
-                        }
-                    canonical_slots.update(override.canonical_slots)
-                    canonical_slots = self._fill_city_placeholders(canonical_slots, user_profile)
-                    render_hints = list(override.render_hints) or pool_entry.get("render_hints", [])
-                return ScheduleAnswerSpec(
-                    answer_spec_id=spec_id,
-                    kind="schedule",
-                    test_id=test_id,
-                    pre_schedule_id=pre_schedule_id,
-                    memory_topic_id=memory_topic_id,
-                    event_time=event_time,
-                    event_description=schedule.scenario.name if schedule.scenario else "",
-                    canonical_slots=canonical_slots,
-                    render_constraints=render_hints,
-                )
-
-        # 2. fallback: 公共 schedule_answer_pool
-        pool = _load_schedule_pool()
-        pool_entry = pool.get(memory_topic_id, {})
-        candidates = pool_entry.get("candidates", [])
-        candidates = self._filter_candidates_by_profile(candidates, user_profile)
-        if candidates:
-            slot = rng.choice(candidates)
-            canonical_slots = {
-                k: v for k, v in slot.items()
-                if v and not k.startswith("_") and k != "car_brand"
-            }
+        canonical_slots: Dict[str, Any] = {}
+        if shared_slots:
+            canonical_slots = dict(shared_slots)
             canonical_slots = self._fill_city_placeholders(canonical_slots, user_profile)
-        render_hints = pool_entry.get("render_hints", [])
 
         return ScheduleAnswerSpec(
             answer_spec_id=spec_id,
@@ -638,7 +567,7 @@ class BenchmarkAnswerCompiler:
             event_time=event_time,
             event_description=schedule.scenario.name if schedule.scenario else "",
             canonical_slots=canonical_slots,
-            render_constraints=render_hints,
+            render_constraints=[],
         )
 
     # ------------------------------------------------------------------
@@ -1135,6 +1064,29 @@ class BenchmarkAnswerCompiler:
             return get_procedural_topic_manager().get_topic(topic_id)
         except Exception:
             return None
+
+
+def resolve_schedule_canonical_slots(
+    memory_topic_id: str,
+    user_profile: Any,
+    *,
+    test_id: str = "scheduler",
+) -> Dict[str, Any]:
+    """Resolve frozen schedule truth for scheduler pairing.
+
+    Benchmark profiles must have an explicit schedule override. Non-benchmark
+    profiles return empty truth because schedule_pool only carries generation
+    schema.
+    """
+    profile_id = BenchmarkAnswerCompiler._get_profile_id(user_profile)
+    if not profile_id:
+        return {}
+    return BenchmarkAnswerCompiler._resolve_profile_schedule_override(
+        profile_id=profile_id,
+        memory_topic_id=memory_topic_id,
+        test_id=test_id,
+        user_profile=user_profile,
+    )
 
 
 # ============================================================

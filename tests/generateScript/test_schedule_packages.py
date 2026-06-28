@@ -280,6 +280,17 @@ def test_memory_schedule_recall_stage_is_normalized_to_wake_word():
     assert stages[0].description == "schedule_recall: You wake up Mibi"
 
 
+def test_schedule_recall_stage_is_inserted_when_missing():
+    # 去 LLM 后 memory 场景没有现成 schedule_recall stage，应补插
+    stages = [Stage(description="You wake up Mibi and tell it you're heading to home.")]
+    scenario = Scenario(id="scene_airport_pickup", name="Airport Pickup", interval=30)
+
+    screenwriter_module._normalize_schedule_recall_stage("memory", scenario, stages)
+
+    descs = [s.description for s in stages]
+    assert any(d.startswith("schedule_recall:") for d in descs), f"未补插 schedule_recall: {descs}"
+
+
 def test_temporal_conflict_schedule_recall_stage_keeps_conflict_statement():
     original = "schedule_recall: 你提到想把一个新的会面安排在2024年07月02日 17:40"
     stages = [Stage(description=original)]

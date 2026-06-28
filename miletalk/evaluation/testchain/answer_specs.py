@@ -42,7 +42,7 @@ class ScheduleAnswerSpec(BaseAnswerSpec):
     schedule_recall / temporal_conflict 类型的答案规格。
 
     时间槽（event_time）由 BenchmarkTimePlanner 在脚本物化时填入；
-    其余槽位（人物、地点、关键标识）由 schedule answer pool 提供。
+    其余槽位（人物、地点、航班号、预约号等）由冻结 schedule override 提供。
     """
     kind: Literal["schedule"] = "schedule"
     pre_schedule_id: str = Field(description="对应的 PreSchedule.id")
@@ -52,7 +52,7 @@ class ScheduleAnswerSpec(BaseAnswerSpec):
     event_description: Optional[str] = Field(default=None, description="事件简要描述（供用户 agent 参考）")
     canonical_slots: Dict[str, Any] = Field(
         default_factory=dict,
-        description="结构化槽位：人物/地点/航班号/预约号等，key 与 schedule pool 定义对应",
+        description="结构化槽位：人物/地点/航班号/预约号等，key 与 schedule schema 定义对应",
     )
     render_constraints: List[str] = Field(
         default_factory=list,

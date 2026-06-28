@@ -76,8 +76,8 @@ scripts/run_eval.py
    - `TestCaseAllocator` 为脚本分配 topic、冻结 `test_chains`，并派生过渡期 compat bindings。
 3. **Stage 3: script materialization**
    - `screenwriter`、位置规划、时间规划、answer compiler 等把 skeleton 物化成最终脚本。
-   - benchmark build 时，`answer compiler` 会把 `profile_truth_pack.yaml` 与 `reasoning_taxonomy.yaml`
-     物化成冻结的 `answer_specs`；其中 reasoning 不再把 leaf 偏好当最终答案，而是冻结
+   - benchmark build 时，`answer compiler` 会把 `profile_truth_pack.yaml`、`reasoning_taxonomy.yaml`
+     与 `schedule_answer_overrides.yaml` 物化成冻结的 `answer_specs`；其中 reasoning 不再把 leaf 偏好当最终答案，而是冻结
      `domain + label + sampled evidence`。
 
 产物：
@@ -150,7 +150,7 @@ output/workloads/<timestamp>/
 | 状态 | 主文件 / 结构 | 作用 |
 | --- | --- | --- |
 | 冻结 workload | `miletalk/evaluation/workload.py` 的 `WorkloadBundle` | build 与 eval 之间的唯一冻结契约 |
-| benchmark build-time truth | `data/benchmark/profile_truth_pack.yaml`、`data/benchmark/reasoning_taxonomy.yaml` | 只在 build 阶段提供 per-profile canonical source；replay 不直接回查静态 YAML |
+| benchmark build-time truth | `data/benchmark/profile_truth_pack.yaml`、`data/benchmark/reasoning_taxonomy.yaml`、`data/benchmark/schedule_answer_overrides.yaml` | 只在 build 阶段提供 per-profile canonical source；replay 不直接回查静态 YAML |
 | 答案真值 | `miletalk/core/answer_store.py` | setup / update 阶段写入的运行时答案；保留 live/debug 兼容 |
 | V2 测试链 | `miletalk/evaluation/workload.py` 的 `WorkloadBundle.test_chains` | build 阶段冻结的 case topology，也是 replay 主真相 |
 | compat bindings / case registry | `miletalk/evaluation/testchain/resolver.py`、`registry.py` | replay 时由 `test_chains` 派生，供未迁移模块过渡使用 |
@@ -199,9 +199,10 @@ output/
 - `preference` / `procedural`：来自 `profile_truth_pack.yaml`
 - `reasoning`：`profile_truth_pack.yaml` 提供每个 profile 在每个 domain 下的 canonical `label`，
   `reasoning_taxonomy.yaml` 提供对应 label 的 `evidence_pool`
-- `schedule` / `navigation` / `avoidance`：仍由 workload/planner 侧冻结，不并入 per-profile truth pack
+- `schedule`：来自 `schedule_answer_overrides.yaml`；`schedule_pool.yaml` 只定义 generator 的 schedule schema，不提供 benchmark build fallback
+- `navigation` / `avoidance`：仍由 workload/planner 侧冻结，不并入 per-profile truth pack
 
-benchmark profile build 中，`preference` / `procedural` / `reasoning` 缺少上述 source 时应 fail-fast 或进入 audit failure，不能回落到 topic `candidate_values` / `benchmark_steps` 生成 benchmark truth。两条来源都通过 primary test binding 与当前 script 对齐。
+benchmark profile build 中，`preference` / `procedural` / `reasoning` / `schedule` 缺少上述 source 时应 fail-fast 或进入 audit failure，不能回落到 topic `candidate_values` / `benchmark_steps` / `schedule_pool.yaml` 生成 benchmark truth。两条来源都通过 primary test binding 与当前 script 对齐。
 
 ### 5.2 Session 结束后的评审链路
 

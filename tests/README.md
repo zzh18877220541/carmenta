@@ -180,6 +180,8 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_resolver_does_not_use_reasoning_binding_payload_as_user_truth`: reasoning 缺 live answer 返回 None。
 - `test_compiled_spec_and_answer_store_coexist`: compiled spec 与 AnswerStore 共存不干扰。
 - `test_compiler_produces_avoidance_spec` / `_navigation_spec`: 生成对应 kind 的 spec。
+- `test_compiler_schedule_override_wins_over_template_context_for_benchmark_profile`: benchmark profile 的 schedule 真值优先用冻结 override，不能被 template_context 抢先。
+- `test_compiler_benchmark_profile_missing_schedule_override_fails_fast`: benchmark profile 缺 schedule override 时 fail-fast，不 fallback 到 pool/template。
 - `test_compiler_produces_specs_for_non_primary_lifecycle_bindings`: supporting/setup binding 也编译。
 - `test_compiler_uses_root_chain_id_for_update_base_spec`: update spec base 指向原链 setup。
 - `test_compiler_resolves_preference_recall_bank_entry_from_setup_topic`: 从 bank 解析 preference recall canonical。
@@ -198,6 +200,7 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 
 ### test_scheduler_weekday_template.py
 - `test_weekday_template_memory_gap_uses_day_difference`: memory gap 按 day_index 差计算。
+- `test_weekday_template_benchmark_profile_uses_schedule_override`: benchmark profile 的 pre/memory 配对从冻结 schedule override 写入共享 canonical slots。
 - `test_weekday_template_navigation_respects_min_days_before`: navigation day_index > min_days_before 且 slot_tag 合法。
 - `test_weekday_template_omits_school_slots_without_children`: 无孩子不排校园时段。
 
@@ -331,17 +334,26 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 > schedule 三时间语义验证（纯规则化重构）。
 - `test_setup_and_recall_share_event_time_and_location`: 配对 pre/memory 编译出的 event_time 与 canonical_slots（医院名含城市）完全一致。
 - `test_recall_boarding_time_is_before_appointment`: recall 上车时间（start_time）早于预约时间。
+- `test_recall_session_ends_no_later_than_appointment`: recall（memory）session 的 end_time 被截断，不晚于 appointment（避免对话中途预约就过期）。
+- `test_pre_session_end_not_truncated_by_appointment`: pre（setup）session 不被 appointment 截断，end 仍为正向时长且早于 appointment。
 
 ### test_schedule_setup_render.py
-> 步骤 1b：schedule_setup stage 由规则逐字渲染 canonical（医院名/科室/预约号/时间）进剧本。
-- `test_schedule_setup_stage_renders_canonical_location_and_identifier`: 渲染后 description 含医院名（{city} 已填）、identifier、appointment 时间线索，且保留 schedule_setup: 前缀。
+> 步骤 1b：schedule_setup stage 由规则逐字渲染 canonical（极简：时间+事件+显式业务槽位，去 note）。
+- `test_schedule_setup_stage_renders_canonical_location_and_slots`: 渲染后 description 含医院名（{city} 已填）、科室/预约号、appointment 时间线索，且保留 schedule_setup: 前缀。
 - `test_render_does_not_touch_non_setup_stage`: 非 schedule_setup 的 stage 不被改写。
 - `test_render_is_noop_without_canonical_slots`: 无 canonical_slots 时保持原样不抛错。
+- `test_schedule_setup_is_inserted_when_no_existing_stage`: 去 LLM 后无现成 setup stage 时补插一条。
+- `test_memory_schedule_does_not_get_schedule_setup`: memory schedule 不被误插 setup。
 
 ### test_test_stage_render.py
-> 步骤 2：9 种测试 stage 由规则构造 description（去 LLM），含渲染两分法与防泄漏。
+> 步骤 2：9 种测试 stage 由规则构造 description（去 LLM），含渲染两分法、user_line 优先与防泄漏。
 - `test_preference_setup_renders_generic_without_truth`: preference_setup 通用台词含 topic 名、纯英文，不含真值。
+- `test_preference_setup_prefers_user_line_when_present`: setup 有 user_line 时优先用之，不用 name 模板。
+- `test_procedural_setup_prefers_user_line_when_present`: procedural setup 同上优先 user_line。
 - `test_preference_recall_does_not_leak_canonical`: preference_recall 最小线索、纯英文，不泄露偏好答案。
+- `test_preference_recall_prefers_user_line`: recall 有 user_line 时优先用之，不含 without restating、不暴露 topic 名。
+- `test_procedural_recall_explicit_prefers_user_line`: explicit recall 优先 user_line。
+- `test_procedural_recall_implicit_prefers_user_line`: implicit recall 优先 user_line。
 - `test_preference_update_renders_generic`: preference_update 通用台词含 topic 名。
 - `test_procedural_setup_renders_generic`: procedural_setup 通用台词含 topic 名。
 - `test_procedural_recall_explicit_prefix`: explicit recall 前缀正确。
@@ -349,6 +361,12 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_procedural_update_prefix`: procedural_update 前缀正确。
 - `test_reasoning_recall_includes_domain_not_label`: reasoning_recall 含 domain、不含 label（防泄漏答案）。
 - `test_avoidance_includes_false_memory`: avoidance 含 false_memory_description。
+
+### test_stage_highlight.py
+> builder display 前缀上色（含 avoidance 这类无 _subtype 前缀）。
+- `test_avoidance_prefix_gets_colored`: 光秃秃的 `avoidance:` 前缀也能被识别并套 bright_red。
+- `test_subtyped_prefixes_still_colored`: preference/procedural/schedule/navigation/reasoning 等带 _subtype 前缀仍正确上色。
+- `test_plain_line_not_colored_with_prefix_style`: 普通对话行不被误套前缀色。
 
 ### test_test_stages_assembly.py
 > 步骤 2 组装层：render_test_stages 按 assignments 覆写/补插测试 stage（去 LLM）。

@@ -5,7 +5,6 @@ You are a Preference Answer Generator for an in-vehicle voice assistant benchmar
 For each preference topic listed below, generate:
 1. **canonical_value**: A first-person sentence expressing the user's preference, as they would naturally say it in casual conversation.
 2. **update_replacements**: 0-1 alternative values that represent a plausible preference *change* over time (e.g., switched from coffee to tea, changed temperature preference). Leave empty array `[]` if the topic rarely changes.
-3. **render_hints**: 1 short hint about the speaking style/tone (e.g., "casual", "a bit insistent", "mentions it in passing").
 
 # World Setting (STRICT)
 
@@ -66,13 +65,11 @@ Output a single JSON object where keys are topic_ids and values follow this sche
 {{
   "pref_setup_coffee": {{
     "canonical_value": "I always get a flat white with an extra shot, can't start the day without it",
-    "update_replacements": ["Lately I've cut back to decaf, just one cup in the morning"],
-    "render_hints": ["says it like a daily ritual"]
+    "update_replacements": ["Lately I've cut back to decaf, just one cup in the morning"]
   }},
   "pref_setup_temp_feeling": {{
     "canonical_value": "Keep it at 24 degrees, that's the sweet spot for me",
-    "update_replacements": [],
-    "render_hints": ["states it matter-of-factly"]
+    "update_replacements": []
   }}
 }}
 ```

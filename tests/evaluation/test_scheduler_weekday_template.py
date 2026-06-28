@@ -58,6 +58,40 @@ def test_weekday_template_memory_gap_uses_day_difference(monkeypatch):
         assert pre_ctx["memory_target_slot_tag"] == memory_ctx["slot_tag"]
 
 
+def test_weekday_template_benchmark_profile_uses_schedule_override(monkeypatch):
+    random.seed(3)
+    profile = SimpleNamespace(
+        metadata={"benchmark_profile_id": "p001"},
+        city="bramleigh",
+    )
+    factory = _factory(monkeypatch, user_profile=profile)
+
+    skeletons = factory.generate_all_skeletons(
+        day_count=10,
+        memory_count=1,
+        navigation_count=0,
+        gap_range=(0, 0),
+        user_profile=profile,
+        schedule_layout="weekday-template",
+        memory_gap_day_range=(2, 2),
+        workday_optional_range=(2, 2),
+        weekend_optional_range=(2, 2),
+        calendar_anchor_date="2024-06-17",
+    )
+
+    schedule_by_id = {schedule.id: schedule for _, schedule in skeletons}
+    pre_schedule = next(schedule for _, schedule in skeletons if isinstance(schedule, PreSchedule))
+    memory_schedule = schedule_by_id[pre_schedule.related_memory_schedule_id]
+    topic_id = pre_schedule.pre_memories[0].id
+
+    from miletalk.evaluation.benchmark.answer_bank import get_answer_bank
+
+    override = get_answer_bank().lookup_schedule_override("p001", topic_id)
+    assert override is not None
+    assert pre_schedule.template_context["schedule_canonical_slots"] == override.canonical_slots
+    assert memory_schedule.template_context["schedule_canonical_slots"] == override.canonical_slots
+
+
 def test_weekday_template_navigation_respects_min_days_before(monkeypatch):
     random.seed(1)
     factory = _factory(monkeypatch, user_profile=None)

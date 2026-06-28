@@ -138,7 +138,6 @@ class ScheduleOverrideAnswer(BaseModel):
     """单个 (memory_topic_id, profile_id) schedule override"""
     mode: str = Field(default="replace", description="'replace' 或 'merge'")
     canonical_slots: Dict[str, Any] = Field(default_factory=dict)
-    render_hints: List[str] = Field(default_factory=list)
     model_config = ConfigDict(extra="forbid")
 
 

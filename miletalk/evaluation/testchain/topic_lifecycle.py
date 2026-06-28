@@ -81,6 +81,7 @@ class PreferenceTopicManager:
                         id=rid,
                         name=topic.name,
                         description=f"回忆：{topic.description}",
+                        user_line=bp.recall_user_lines.get(rid),
                     )
             return topic
         if stage == "update" and getattr(topic, "is_updatable", True):
@@ -91,6 +92,7 @@ class PreferenceTopicManager:
                 id=f"{topic_id}_update",
                 name=f"{topic.name}（更新）",
                 description=desc,
+                user_line=getattr(topic, "update_user_line", None),
             )
         if stage == "verify" and getattr(topic, "is_updatable", True):
             desc = f"【更新验证】检验助手是否已使用「{topic.name}」更新后的新值，而非旧值。"
@@ -190,6 +192,7 @@ class ProceduralTopicManager:
                         id=rid,
                         name=topic.name,
                         description=f"回忆：{topic.description}",
+                        user_line=bp.recall_user_lines.get(rid),
                     )
             return topic
         if stage == "implicit_recall":
@@ -207,6 +210,7 @@ class ProceduralTopicManager:
                 id=f"{topic_id}_update",
                 name=f"{topic.name}（更新）",
                 description=desc,
+                user_line=getattr(topic, "update_user_line", None),
             )
         if stage == "verify" and getattr(topic, "is_updatable", True):
             desc = f"【更新验证】检验助手是否已执行「{topic.name}」更新后的新流程，而非旧流程。"

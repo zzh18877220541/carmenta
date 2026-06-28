@@ -73,7 +73,7 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 - 冻结 workload replay
 - 无 live capture 的历史回放
 
-`AnswerStore` 只在没有对应 compiled spec 时作为兼容路径参与解析。benchmark profile build 中，`preference` / `procedural` / `reasoning` truth 需要来自 `profile_truth_pack.yaml` 和 `reasoning_taxonomy.yaml`，不能静默回落到 topic `candidate_values` 或 `benchmark_steps`。
+`AnswerStore` 只在没有对应 compiled spec 时作为兼容路径参与解析。benchmark profile build 中，`preference` / `procedural` / `reasoning` truth 需要来自 `profile_truth_pack.yaml` 和 `reasoning_taxonomy.yaml`，`schedule` truth 需要来自 `schedule_answer_overrides.yaml`。这些 truth 缺失时不能静默回落到 topic `candidate_values`、`benchmark_steps` 或 `schedule_pool.yaml`。
 
 当前 reasoning 的冻结语义也已经切到 label-level classification：
 

@@ -5,7 +5,6 @@ You are a Procedural Answer Generator for an in-vehicle voice assistant benchmar
 For each procedural topic, generate:
 1. **canonical_steps**: An ordered list of 2-5 steps the user teaches the assistant. Each step is a short first-person or imperative sentence.
 2. **update_replacements**: 0-1 alternative step lists representing a plausible routine change. Each element is a full replacement list (not a delta). Leave empty array `[]` if the routine rarely changes.
-3. **render_hints**: 1 short hint about how the user describes the routine (e.g., "like giving instructions", "casual and brief", "with a sense of ritual").
 
 # World Setting (STRICT)
 
@@ -51,8 +50,7 @@ Steps already used by other profiles are listed. Vary the order, specifics, and 
     ],
     "update_replacements": [
       ["First set the AC to 24 degrees", "Play some news", "Navigate to work avoiding tolls"]
-    ],
-    "render_hints": ["brief and to the point"]
+    ]
   }}
 }}
 ```

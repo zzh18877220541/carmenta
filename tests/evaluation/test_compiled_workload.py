@@ -537,6 +537,121 @@ class TestBenchmarkAnswerCompiler:
         assert specs[0].kind == "navigation"
         assert specs[0].destination == "超市"  # type: ignore[attr-defined]
 
+    def test_compiler_schedule_override_wins_over_template_context_for_benchmark_profile(self):
+        """benchmark profile 的 schedule 真值必须来自冻结 override。"""
+        from types import SimpleNamespace
+
+        from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
+        from miletalk.core.models import (
+            PreSchedule, Scenario, ScheduleTopic, Script, Stage, SessionTestBinding, TestSessionRole,
+        )
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+
+        compiler = BenchmarkAnswerCompiler(seed=3)
+        compiler._get_answer_bank = lambda: SimpleNamespace(
+            lookup_schedule_override=lambda profile_id, topic_id: (
+                SimpleNamespace(
+                    mode="replace",
+                    canonical_slots={
+                        "person_to_pick_up": "my cousin Leo",
+                        "flight_number": "Meridian Air MA5101",
+                    },
+                )
+                if (profile_id, topic_id) == ("p-test", "airport_pickup_person")
+                else None
+            )
+        )
+        topic = ScheduleTopic(
+            id="airport_pickup_person",
+            name="Airport pickup",
+            description="Pick someone up at the airport.",
+        )
+        schedule = PreSchedule(
+            scenario=Scenario(id="scene_pre", name="Pre", interval=30),
+            pre_memories=[topic],
+            related_memory_schedule_id="memory-sched-001",
+            template_context={
+                "schedule_canonical_slots": {
+                    "person_to_pick_up": "stale template value",
+                    "flight_number": "OLD0000",
+                }
+            },
+        )
+        set_schedule_test_bindings(
+            schedule.id,
+            [
+                SessionTestBinding(
+                    test_id="sched-override-001",
+                    role=TestSessionRole.SETUP,
+                    is_primary=True,
+                    payload_kind="schedule",
+                    lifecycle_stage="setup",
+                )
+            ],
+        )
+
+        specs = compiler.compile_for_script(
+            Script(schedule=schedule, topics=[topic], stages=[Stage(description="schedule_setup: test")]),
+            session_id=1,
+            user_profile=SimpleNamespace(metadata={"benchmark_profile_id": "p-test"}, city="Bramleigh"),
+        )
+
+        assert len(specs) == 1
+        assert specs[0].canonical_slots == {
+            "person_to_pick_up": "my cousin Leo",
+            "flight_number": "Meridian Air MA5101",
+        }
+
+    def test_compiler_benchmark_profile_missing_schedule_override_fails_fast(self):
+        """benchmark profile 下 schedule 不应 fallback 到 pool 或 template 空真值。"""
+        from types import SimpleNamespace
+
+        import pytest
+
+        from miletalk.evaluation.workload_build.answer_compiler import (
+            BenchmarkAnswerCompiler,
+            BenchmarkTruthMissingError,
+        )
+        from miletalk.core.models import (
+            PreSchedule, Scenario, ScheduleTopic, Script, Stage, SessionTestBinding, TestSessionRole,
+        )
+        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+
+        compiler = BenchmarkAnswerCompiler(seed=4)
+        compiler._get_answer_bank = lambda: SimpleNamespace(
+            lookup_schedule_override=lambda *_args, **_kwargs: None,
+        )
+        topic = ScheduleTopic(
+            id="airport_pickup_person",
+            name="Airport pickup",
+            description="Pick someone up at the airport.",
+        )
+        schedule = PreSchedule(
+            scenario=Scenario(id="scene_pre", name="Pre", interval=30),
+            pre_memories=[topic],
+            related_memory_schedule_id="memory-sched-001",
+            template_context={"schedule_canonical_slots": {"person_to_pick_up": "fallback must not be used"}},
+        )
+        set_schedule_test_bindings(
+            schedule.id,
+            [
+                SessionTestBinding(
+                    test_id="sched-missing-001",
+                    role=TestSessionRole.SETUP,
+                    is_primary=True,
+                    payload_kind="schedule",
+                    lifecycle_stage="setup",
+                )
+            ],
+        )
+
+        with pytest.raises(BenchmarkTruthMissingError, match="kind=schedule"):
+            compiler.compile_for_script(
+                Script(schedule=schedule, topics=[topic], stages=[Stage(description="schedule_setup: test")]),
+                session_id=1,
+                user_profile=SimpleNamespace(metadata={"benchmark_profile_id": "p-missing"}, city="Bramleigh"),
+            )
+
     def test_compiler_produces_specs_for_non_primary_lifecycle_bindings(self):
         """update/verify 链路里的 supporting/setup bindings 也必须编译出 spec。"""
         from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler

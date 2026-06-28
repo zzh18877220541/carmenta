@@ -1016,12 +1016,12 @@ class ScriptScheduleFactory:
             mem_slot.slot_type = "memory"
             mem_slot.group_id = group_id
 
-            # 统一 canonical：appointment_time（告知=发生）+ schedule_canonical_slots
-            # （同一家医院等）在配对时一次确定，写入 pre/memory 两个 context，
-            # 让后续 time_planner / answer_compiler / screenwriter 共享同一真值。
+            # 统一 canonical：appointment_time（告知=发生）+ schedule_canonical_slots。
+            # benchmark profile 从冻结 schedule_answer_overrides 取值；非 benchmark
+            # profile 不在 scheduler 临时编造 schedule 真值。
             # 用独立 Random 实例，避免污染全局 random 序列（其余配对逻辑依赖它）。
             from miletalk.evaluation.workload_build.time_planner import compute_appointment_time
-            from miletalk.evaluation.workload_build.answer_compiler import pick_schedule_canonical
+            from miletalk.evaluation.workload_build.answer_compiler import resolve_schedule_canonical_slots
 
             _sched_rng = random.Random()
             appointment_dt = compute_appointment_time(
@@ -1034,7 +1034,7 @@ class ScriptScheduleFactory:
                 else ""
             )
             canonical_slots = (
-                pick_schedule_canonical(mem_topic_id, _sched_rng)
+                resolve_schedule_canonical_slots(mem_topic_id, self.user_profile)
                 if mem_topic_id
                 else {}
             )
