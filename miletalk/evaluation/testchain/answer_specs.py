@@ -42,7 +42,7 @@ class ScheduleAnswerSpec(BaseAnswerSpec):
     schedule_recall / temporal_conflict 类型的答案规格。
 
     时间槽（event_time）由 BenchmarkTimePlanner 在脚本物化时填入；
-    其余槽位（人物、地点、航班号、预约号等）由冻结 schedule override 提供。
+    其余槽位（人物、地点、航班号、预约号等）由冻结 schedule answer 提供。
     """
     kind: Literal["schedule"] = "schedule"
     pre_schedule_id: str = Field(description="对应的 PreSchedule.id")

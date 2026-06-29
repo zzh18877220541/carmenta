@@ -58,3 +58,14 @@ conditions:
     benchmark_slot_tags: [workday_optional_day, weekend_optional_day]
     benchmark_day_types: [workday, weekend]
     benchmark_time_buckets: [day]
+
+
+# TODO
+# 1. 要处理 world 和 condition 的一致性问题，condition 构建的场景如何在后续的 runtime 中体现出来？
+#   - vehicle state
+#   - weather query
+#   - traffic jam
+#   - with pets
+
+# 2. 如何避免不同的 condition 出现冲突
+# 3. 还有一个关键的问题就是，我们真的需要 condition 吗？对于这个 agent memory benchmark 而言，condition 是必须的嘛

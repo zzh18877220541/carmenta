@@ -99,10 +99,13 @@ class ReasoningProfileAnswer(BaseModel):
 
 
 class ReasoningEvidenceItem(BaseModel):
-    """taxonomy 中单条 evidence 的可冻结信息。"""
+    """reasoning_topic.yaml 中单条 setup evidence 蓝图。"""
     id: str
+    domain_id: str
+    label_id: str
     name: str
     description: str
+    user_line: str
     canonical_value: str
     render_hints: List[str] = Field(default_factory=list)
     model_config = ConfigDict(extra="forbid")
@@ -111,7 +114,6 @@ class ReasoningEvidenceItem(BaseModel):
 class ReasoningLabelDefinition(BaseModel):
     """taxonomy 中单个 label 的定义。"""
     label_name: str
-    evidence_pool: List[ReasoningEvidenceItem] = Field(default_factory=list)
     model_config = ConfigDict(extra="forbid")
 
 
@@ -122,22 +124,23 @@ class ReasoningDomainDefinition(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# ============================================================
+# Schedule answer
+# ============================================================
+
+class ScheduleAnswer(BaseModel):
+    """单个 (memory_topic_id, profile_id) schedule answer"""
+    mode: str = Field(default="replace", description="'replace' 或 'merge'")
+    canonical_slots: Dict[str, Any] = Field(default_factory=dict)
+    model_config = ConfigDict(extra="forbid")
+
+
 class ProfileTruthPackEntry(BaseModel):
     """profile_truth_pack.yaml 中单个 profile 的统一 truth entry。"""
     preferences: Dict[str, PreferenceCanonicalAnswer] = Field(default_factory=dict)
     procedurals: Dict[str, ProceduralCanonicalAnswer] = Field(default_factory=dict)
     reasoning: Dict[str, ReasoningProfileAnswer] = Field(default_factory=dict)
-    model_config = ConfigDict(extra="forbid")
-
-
-# ============================================================
-# Schedule override
-# ============================================================
-
-class ScheduleOverrideAnswer(BaseModel):
-    """单个 (memory_topic_id, profile_id) schedule override"""
-    mode: str = Field(default="replace", description="'replace' 或 'merge'")
-    canonical_slots: Dict[str, Any] = Field(default_factory=dict)
+    schedules: Dict[str, ScheduleAnswer] = Field(default_factory=dict)
     model_config = ConfigDict(extra="forbid")
 
 

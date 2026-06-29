@@ -537,8 +537,8 @@ class TestBenchmarkAnswerCompiler:
         assert specs[0].kind == "navigation"
         assert specs[0].destination == "超市"  # type: ignore[attr-defined]
 
-    def test_compiler_schedule_override_wins_over_template_context_for_benchmark_profile(self):
-        """benchmark profile 的 schedule 真值必须来自冻结 override。"""
+    def test_compiler_schedule_answer_wins_over_template_context_for_benchmark_profile(self):
+        """benchmark profile 的 schedule 真值必须来自冻结 schedule answer。"""
         from types import SimpleNamespace
 
         from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
@@ -549,7 +549,7 @@ class TestBenchmarkAnswerCompiler:
 
         compiler = BenchmarkAnswerCompiler(seed=3)
         compiler._get_answer_bank = lambda: SimpleNamespace(
-            lookup_schedule_override=lambda profile_id, topic_id: (
+            lookup_schedule_answer=lambda profile_id, topic_id: (
                 SimpleNamespace(
                     mode="replace",
                     canonical_slots={
@@ -581,7 +581,7 @@ class TestBenchmarkAnswerCompiler:
             schedule.id,
             [
                 SessionTestBinding(
-                    test_id="sched-override-001",
+                    test_id="sched-answer-001",
                     role=TestSessionRole.SETUP,
                     is_primary=True,
                     payload_kind="schedule",
@@ -602,7 +602,7 @@ class TestBenchmarkAnswerCompiler:
             "flight_number": "Meridian Air MA5101",
         }
 
-    def test_compiler_benchmark_profile_missing_schedule_override_fails_fast(self):
+    def test_compiler_benchmark_profile_missing_schedule_answer_fails_fast(self):
         """benchmark profile 下 schedule 不应 fallback 到 pool 或 template 空真值。"""
         from types import SimpleNamespace
 
@@ -619,7 +619,7 @@ class TestBenchmarkAnswerCompiler:
 
         compiler = BenchmarkAnswerCompiler(seed=4)
         compiler._get_answer_bank = lambda: SimpleNamespace(
-            lookup_schedule_override=lambda *_args, **_kwargs: None,
+            lookup_schedule_answer=lambda *_args, **_kwargs: None,
         )
         topic = ScheduleTopic(
             id="airport_pickup_person",
@@ -957,7 +957,7 @@ class TestBenchmarkAnswerCompiler:
                     test_id="reasoning-001",
                     role=TestSessionRole.SETUP,
                     is_primary=False,
-                    topic_id="pref_reasoning_anime_sao",
+                    topic_id="reasoning_film_tv_anime_sao",
                     payload_kind="preference",
                     lifecycle_stage="setup",
                     case_payload={
@@ -969,7 +969,7 @@ class TestBenchmarkAnswerCompiler:
                     test_id="reasoning-001",
                     role=TestSessionRole.SETUP,
                     is_primary=False,
-                    topic_id="pref_reasoning_anime_jojo",
+                    topic_id="reasoning_film_tv_anime_jojo",
                     payload_kind="preference",
                     lifecycle_stage="setup",
                     case_payload={
@@ -983,12 +983,12 @@ class TestBenchmarkAnswerCompiler:
             schedule=sched,
             topics=[
                 PreferenceTopic(
-                    id="pref_reasoning_anime_sao",
+                    id="reasoning_film_tv_anime_sao",
                     name="刀剑神域",
                     description="喜欢刀剑神域",
                 ),
                 PreferenceTopic(
-                    id="pref_reasoning_anime_jojo",
+                    id="reasoning_film_tv_anime_jojo",
                     name="JOJO",
                     description="喜欢 JOJO",
                 ),
@@ -999,8 +999,8 @@ class TestBenchmarkAnswerCompiler:
         specs = compiler.compile_for_script(script, session_id=2)
         assert len(specs) == 2
         assert {spec.answer_spec_id for spec in specs} == {
-            "reasoning-001:preference:setup:pref_reasoning_anime_sao",
-            "reasoning-001:preference:setup:pref_reasoning_anime_jojo",
+            "reasoning-001:preference:setup:reasoning_film_tv_anime_sao",
+            "reasoning-001:preference:setup:reasoning_film_tv_anime_jojo",
         }
         assert {spec.canonical_value for spec in specs} == {"我很喜欢刀剑神域", "我很喜欢JOJO"}
 
@@ -1267,8 +1267,8 @@ class TestBenchmarkAnswerCompiler:
                         "domain_name": "影视",
                         "label_id": "anime",
                         "label_name": "日漫",
-                        "evidence_ids": ["pref_reasoning_anime_sao", "pref_reasoning_anime_jojo"],
-                        "selected_topic_ids": ["pref_reasoning_anime_sao", "pref_reasoning_anime_jojo"],
+                        "evidence_ids": ["reasoning_film_tv_anime_sao", "reasoning_film_tv_anime_jojo"],
+                        "selected_topic_ids": ["reasoning_film_tv_anime_sao", "reasoning_film_tv_anime_jojo"],
                         "reasoning_group": "film_tv",
                         "expected_super_category": "日漫",
                     },
@@ -1291,8 +1291,8 @@ class TestBenchmarkAnswerCompiler:
                     domain_name="影视",
                     label_id="anime",
                     label_name="日漫",
-                    evidence_ids=["pref_reasoning_anime_sao", "pref_reasoning_anime_jojo"],
-                    selected_topic_ids=["pref_reasoning_anime_sao", "pref_reasoning_anime_jojo"],
+                    evidence_ids=["reasoning_film_tv_anime_sao", "reasoning_film_tv_anime_jojo"],
+                    selected_topic_ids=["reasoning_film_tv_anime_sao", "reasoning_film_tv_anime_jojo"],
                     reasoning_group="film_tv",
                     expected_super_category="日漫",
                 ),
@@ -1307,12 +1307,12 @@ class TestBenchmarkAnswerCompiler:
         assert reasoning_specs[0].domain_id == "film_tv"
         assert reasoning_specs[0].label_id == "anime"
         assert reasoning_specs[0].evidence_ids == [
-            "pref_reasoning_anime_sao",
-            "pref_reasoning_anime_jojo",
+            "reasoning_film_tv_anime_sao",
+            "reasoning_film_tv_anime_jojo",
         ]
         assert reasoning_specs[0].evidence_spec_ids == [
-            "reasoning-001:preference:setup:pref_reasoning_anime_sao",
-            "reasoning-001:preference:setup:pref_reasoning_anime_jojo",
+            "reasoning-001:preference:setup:reasoning_film_tv_anime_sao",
+            "reasoning-001:preference:setup:reasoning_film_tv_anime_jojo",
         ]
 
     def test_compiler_benchmark_profile_missing_reasoning_truth_fails_fast(self, monkeypatch):

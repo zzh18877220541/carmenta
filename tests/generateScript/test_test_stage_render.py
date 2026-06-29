@@ -5,9 +5,8 @@ preference_setup/recall/update、procedural_setup/recall_explicit/recall_implici
 update、reasoning_recall、avoidance。
 
 渲染两分法（设计 C2/C3）：
-- setup/update（事实焊在话里）：通用台词含 topic 名，**不含真值**
-  （preference/procedural 的 canonical 在 build 阶段不可用，真值由 runtime
-  setup hint 注入；剧本台词只做框架）。
+- preference/procedural setup/update（事实焊在话里）：必须使用 topic.user_line，
+  不再允许 name fallback。
 - recall/trigger（事实藏在话外）：最小线索，**严禁泄露 canonical**。
 - avoidance：故意暴露 false_memory_description（需用户自然提起）。
 - reasoning_recall：只含 domain，**不含 label**（防泄漏答案）。
@@ -18,6 +17,8 @@ update、reasoning_recall、avoidance。
 import re
 import sys
 from pathlib import Path
+
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -52,15 +53,13 @@ def _is_ascii(s: str) -> bool:
 
 # ---- preference ----
 
-def test_preference_setup_renders_generic_without_truth():
+def test_preference_setup_requires_user_line():
     a = TestAssignment(
         topic=_pref_topic(), test_case_id="tc1", role="setup",
         payload_kind="preference", lifecycle_stage="setup",
     )
-    desc = render_test_stage_description(a)
-    assert desc.startswith("preference_setup:")
-    assert "In-car audio preference" in desc
-    assert _is_ascii(desc), f"非英文: {desc}"
+    with pytest.raises(ValueError, match="requires topic.user_line"):
+        render_test_stage_description(a)
 
 
 def test_preference_setup_prefers_user_line_when_present():
@@ -96,8 +95,14 @@ def test_procedural_setup_prefers_user_line_when_present():
 
 
 def test_preference_recall_does_not_leak_canonical():
+    topic = PreferenceTopic(
+        id="pref_recall_music",
+        name="Audio preference recall",
+        description="Recall the user's audio preference.",
+        user_line="You ask Mibi to play the music you usually like.",
+    )
     a = TestAssignment(
-        topic=_pref_topic(), test_case_id="tc1", role="trigger",
+        topic=topic, test_case_id="tc1", role="trigger",
         payload_kind="preference", lifecycle_stage="recall",
         case_payload={"expected_action": {"tool": "control_seat", "check_params": {"x": 1}}},
     )
@@ -160,14 +165,13 @@ def test_procedural_recall_implicit_prefers_user_line():
     assert "head to the office" in desc, f"未用 user_line: {desc}"
 
 
-def test_preference_update_renders_generic():
+def test_preference_update_requires_user_line():
     a = TestAssignment(
         topic=_pref_topic(), test_case_id="tc1", role="trigger",
         payload_kind="preference", lifecycle_stage="update",
     )
-    desc = render_test_stage_description(a)
-    assert desc.startswith("preference_update:")
-    assert "In-car audio preference" in desc
+    with pytest.raises(ValueError, match="requires topic.user_line"):
+        render_test_stage_description(a)
 
 
 def test_preference_update_prefers_user_line():
@@ -204,44 +208,42 @@ def test_procedural_update_prefers_user_line():
 
 # ---- procedural ----
 
-def test_procedural_setup_renders_generic():
+def test_procedural_setup_requires_user_line():
     a = TestAssignment(
         topic=_proc_topic(), test_case_id="tc1", role="setup",
         payload_kind="procedural", lifecycle_stage="setup",
     )
-    desc = render_test_stage_description(a)
-    assert desc.startswith("procedural_setup:")
-    assert "Morning departure routine" in desc
+    with pytest.raises(ValueError, match="requires topic.user_line"):
+        render_test_stage_description(a)
 
 
-def test_procedural_recall_explicit_prefix():
+def test_procedural_recall_explicit_requires_user_line():
     a = TestAssignment(
         topic=_proc_topic(), test_case_id="tc1", role="trigger",
         payload_kind="procedural", lifecycle_stage="recall",
         trigger_mode="explicit",
     )
-    desc = render_test_stage_description(a)
-    assert desc.startswith("procedural_recall_explicit:")
+    with pytest.raises(ValueError, match="requires topic.user_line"):
+        render_test_stage_description(a)
 
 
-def test_procedural_recall_implicit_prefix_and_no_procedure_leak():
+def test_procedural_recall_implicit_requires_user_line():
     a = TestAssignment(
         topic=_proc_topic(), test_case_id="tc1", role="trigger",
         payload_kind="procedural", lifecycle_stage="recall",
         trigger_mode="implicit",
     )
-    desc = render_test_stage_description(a)
-    assert desc.startswith("procedural_recall_implicit:")
-    assert _is_ascii(desc)
+    with pytest.raises(ValueError, match="requires topic.user_line"):
+        render_test_stage_description(a)
 
 
-def test_procedural_update_prefix():
+def test_procedural_update_requires_user_line():
     a = TestAssignment(
         topic=_proc_topic(), test_case_id="tc1", role="trigger",
         payload_kind="procedural", lifecycle_stage="update",
     )
-    desc = render_test_stage_description(a)
-    assert desc.startswith("procedural_update:")
+    with pytest.raises(ValueError, match="requires topic.user_line"):
+        render_test_stage_description(a)
 
 
 # ---- reasoning ----

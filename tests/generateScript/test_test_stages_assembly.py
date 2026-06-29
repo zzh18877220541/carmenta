@@ -21,8 +21,18 @@ from miletalk.evaluation.stage_prefixes import match_stage_prefix
 
 
 def _pref(stage):
+    user_line = (
+        "You tell Mibi about the music you like while driving."
+        if stage == "setup"
+        else "You ask Mibi to play the music you usually like."
+    )
     return TestAssignment(
-        topic=PreferenceTopic(id="pref_music", name="Audio preference", description="d"),
+        topic=PreferenceTopic(
+            id="pref_music",
+            name="Audio preference",
+            description="d",
+            user_line=user_line,
+        ),
         test_case_id="tc1", role="setup" if stage == "setup" else "trigger",
         payload_kind="preference", lifecycle_stage=stage,
     )
@@ -45,7 +55,7 @@ def test_overwrites_existing_prefixed_stage_in_place():
     # general 不动，preference_setup 被规则覆写
     assert stages[0].description == "general: chit chat"
     assert stages[1].description.startswith("preference_setup:")
-    assert "Audio preference" in stages[1].description
+    assert "music you like" in stages[1].description
 
 
 def test_inserts_missing_test_stage():

@@ -73,7 +73,7 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 - 冻结 workload replay
 - 无 live capture 的历史回放
 
-`AnswerStore` 只在没有对应 compiled spec 时作为兼容路径参与解析。benchmark profile build 中，`preference` / `procedural` / `reasoning` truth 需要来自 `profile_truth_pack.yaml` 和 `reasoning_taxonomy.yaml`，`schedule` truth 需要来自 `schedule_answer_overrides.yaml`。这些 truth 缺失时不能静默回落到 topic `candidate_values`、`benchmark_steps` 或 `schedule_pool.yaml`。
+`AnswerStore` 只在没有对应 compiled spec 时作为兼容路径参与解析。benchmark profile build 中，per-profile `preference` / `procedural` / `reasoning` / `schedule` truth 都需要来自 `profile_truth_pack.yaml`；`reasoning_answers.yaml` 只定义全局 reasoning label taxonomy，`reasoning_topic.yaml` 只提供 reasoning setup evidence 蓝图。这些 truth 缺失时不能静默回落到 topic `candidate_values`、`benchmark_steps` 或 `schedule_pool.yaml`。`preference_topic.yaml` / `procedural_topic.yaml` / `topics.yaml` 只提供可调度和可渲染的蓝图字段；`scenarios.yaml` 的 `pre_memories` 只保存 schedule topic id，并由 registry 通过 `schedule_pool.yaml` hydrate 成运行时 topic。运行态状态、派生类型和 answer fallback 不写进这些静态文件。
 
 当前 reasoning 的冻结语义也已经切到 label-level classification：
 

@@ -1,12 +1,11 @@
 """
 tests/evaluation/test_benchmark_answer_bank.py
-BenchmarkAnswerBank 单元测试 — topic_id + profile_id lookup 与 schedule override fallback。
+BenchmarkAnswerBank 单元测试 — topic_id + profile_id lookup。
 
 注意：
 - profiles.yaml 在运行 benchmark-generate-profiles 之前可能为空，
   依赖真实文件的测试会在文件为空时自动跳过。
-- BenchmarkAnswerBank（preference/procedural/schedule）始终可以直接测试，
-  因为它们有独立的 YAML 文件。
+- BenchmarkAnswerBank 直接读取 profile_truth_pack.yaml。
 """
 from __future__ import annotations
 
@@ -18,17 +17,9 @@ import yaml
 
 from miletalk.evaluation.benchmark.profiles import (
     ProfileRegistry,
-    get_benchmark_profile,
     infer_tags_from_profile,
 )
 from miletalk.evaluation.benchmark.answer_bank import BenchmarkAnswerBank
-from miletalk.evaluation.benchmark.schema import (
-    BenchmarkProfile,
-    BenchmarkUserProfile,
-    PreferenceCanonicalAnswer,
-    ProceduralCanonicalAnswer,
-    ScheduleOverrideAnswer,
-)
 
 
 # ============================================================
@@ -221,30 +212,27 @@ class TestInferTagsFromProfile:
 
 
 # ============================================================
-# BenchmarkAnswerBank（依赖 preference/procedural/schedule yaml）
+# BenchmarkAnswerBank（依赖 profile_truth_pack.yaml）
 # ============================================================
 
 class TestBenchmarkAnswerBankUnit:
     """基于临时文件的纯单元测试。"""
 
-    def _make_bank(self, tmp_path, pref_yaml="", proc_yaml="", sched_yaml=""):
-        pref = tmp_path / "preference_answers.yaml"
-        proc = tmp_path / "procedural_answers.yaml"
-        sched = tmp_path / "schedule_answer_overrides.yaml"
-        pref.write_text(pref_yaml, encoding="utf-8")
-        proc.write_text(proc_yaml, encoding="utf-8")
-        sched.write_text(sched_yaml, encoding="utf-8")
-        return BenchmarkAnswerBank(pref_path=pref, proc_path=proc, sched_path=sched)
+    def _make_bank(self, tmp_path, truth_yaml=""):
+        truth_pack = tmp_path / "profile_truth_pack.yaml"
+        truth_pack.write_text(truth_yaml, encoding="utf-8")
+        return BenchmarkAnswerBank(truth_pack_path=truth_pack)
 
     def test_preference_lookup_hit(self, tmp_path):
-        pref_yaml = textwrap.dedent("""
-        pref_setup_coffee:
-          p001:
-            canonical_value: "只喝冰美式"
-            update_replacements: ["改喝绿茶"]
-            render_hints: ["随口一说"]
+        truth_yaml = textwrap.dedent("""
+        p001:
+          preferences:
+            pref_setup_coffee:
+              canonical_value: "只喝冰美式"
+              update_replacements: ["改喝绿茶"]
+              render_hints: ["随口一说"]
         """)
-        bank = self._make_bank(tmp_path, pref_yaml=pref_yaml)
+        bank = self._make_bank(tmp_path, truth_yaml=truth_yaml)
         ans = bank.lookup_preference("p001", "pref_setup_coffee")
         assert ans is not None
         assert ans.canonical_value == "只喝冰美式"
@@ -255,50 +243,59 @@ class TestBenchmarkAnswerBankUnit:
         assert bank.lookup_preference("p001", "pref_setup_coffee") is None
 
     def test_procedural_lookup_hit(self, tmp_path):
-        proc_yaml = textwrap.dedent("""
-        proc_setup_morning:
-          p001:
-            canonical_steps:
-              - "调空调到22度"
-              - "播放早间歌单"
-            render_hints: ["按顺序说"]
+        truth_yaml = textwrap.dedent("""
+        p001:
+          procedurals:
+            proc_setup_morning:
+              canonical_steps:
+                - "调空调到22度"
+                - "播放早间歌单"
+              render_hints: ["按顺序说"]
         """)
-        bank = self._make_bank(tmp_path, proc_yaml=proc_yaml)
+        bank = self._make_bank(tmp_path, truth_yaml=truth_yaml)
         ans = bank.lookup_procedural("p001", "proc_setup_morning")
         assert ans is not None
         assert len(ans.canonical_steps) == 2
         assert "调空调到22度" in ans.canonical_steps
 
-    def test_schedule_override_replace(self, tmp_path):
-        sched_yaml = textwrap.dedent("""
-        airport_pickup_person:
-          p001:
-            mode: replace
-            canonical_slots:
-              person_to_pick_up: "我妈"
-              flight_number: "MU5101"
+    def test_schedule_answer_replace(self, tmp_path):
+        truth_yaml = textwrap.dedent("""
+        p001:
+          schedules:
+            airport_pickup_person:
+              mode: replace
+              canonical_slots:
+                person_to_pick_up: "我妈"
+                flight_number: "MU5101"
         """)
-        bank = self._make_bank(tmp_path, sched_yaml=sched_yaml)
-        ov = bank.lookup_schedule_override("p001", "airport_pickup_person")
-        assert ov is not None
-        assert ov.mode == "replace"
-        assert ov.canonical_slots["person_to_pick_up"] == "我妈"
-        assert not hasattr(ov, "render_hints")
+        bank = self._make_bank(tmp_path, truth_yaml=truth_yaml)
+        answer = bank.lookup_schedule_answer("p001", "airport_pickup_person")
+        assert answer is not None
+        assert answer.mode == "replace"
+        assert answer.canonical_slots["person_to_pick_up"] == "我妈"
+        assert not hasattr(answer, "render_hints")
 
-    def test_schedule_override_miss(self, tmp_path):
+    def test_schedule_answer_miss(self, tmp_path):
         bank = self._make_bank(tmp_path)
-        assert bank.lookup_schedule_override("p001", "missing_topic") is None
+        assert bank.lookup_schedule_answer("p001", "missing_topic") is None
 
     def test_has_methods(self, tmp_path):
-        pref_yaml = "pref_setup_coffee:\n  p001:\n    canonical_value: x\n"
-        bank = self._make_bank(tmp_path, pref_yaml=pref_yaml)
+        truth_yaml = "p001:\n  preferences:\n    pref_setup_coffee:\n      canonical_value: x\n"
+        bank = self._make_bank(tmp_path, truth_yaml=truth_yaml)
         assert bank.has_preference("p001", "pref_setup_coffee")
         assert not bank.has_preference("p001", "missing")
 
     def test_list_topics(self, tmp_path):
-        pref_yaml = "pref_setup_coffee:\n  p001:\n    canonical_value: x\n"
-        proc_yaml = "proc_setup_morning:\n  p001:\n    canonical_steps: [a]\n"
-        bank = self._make_bank(tmp_path, pref_yaml=pref_yaml, proc_yaml=proc_yaml)
+        truth_yaml = textwrap.dedent("""
+        p001:
+          preferences:
+            pref_setup_coffee:
+              canonical_value: x
+          procedurals:
+            proc_setup_morning:
+              canonical_steps: [a]
+        """)
+        bank = self._make_bank(tmp_path, truth_yaml=truth_yaml)
         assert "pref_setup_coffee" in bank.list_preference_topics()
         assert "proc_setup_morning" in bank.list_procedural_topics()
 
@@ -377,6 +374,25 @@ class TestProfileRegistryIntegration:
                         f"topic {topic_id} requires fuel/phev, but profile {profile_id} is {car_type}"
                     )
 
+    def test_profile_truth_pack_covers_all_applicable_preference_topics(self):
+        from miletalk.registry import PREFERENCE_TOPICS
+
+        reg = ProfileRegistry()
+        bank = BenchmarkAnswerBank()
+
+        for profile in reg.get_all():
+            car_type = profile.get_car_type()
+            for topic in PREFERENCE_TOPICS:
+                requires = getattr(topic, "requires", None) or {}
+                req_car = requires.get("car_type")
+                if req_car == "electric" and car_type != "electric":
+                    continue
+                if req_car == "fuel" and car_type not in {"fuel", "phev"}:
+                    continue
+                assert bank.has_preference(profile.id, topic.id), (
+                    f"profile_truth_pack missing preference answer: {profile.id}/{topic.id}"
+                )
+
     def test_procedural_answer_bank_topics_profiles_and_parent_only_rules_are_valid(self):
         from miletalk.registry import PROCEDURAL_TOPICS
 
@@ -394,3 +410,29 @@ class TestProfileRegistryIntegration:
                     assert "parent" in profile.tags, (
                         f"topic {topic_id} 只应绑定 parent profile，但拿到了 {profile_id}"
                     )
+
+    def test_profile_truth_pack_covers_all_applicable_procedural_topics(self):
+        from miletalk.registry import PROCEDURAL_TOPICS
+
+        reg = ProfileRegistry()
+        bank = BenchmarkAnswerBank()
+
+        for profile in reg.get_all():
+            for topic in PROCEDURAL_TOPICS:
+                if topic.id == "proc_setup_school_pickup" and "parent" not in profile.tags:
+                    continue
+                assert bank.has_procedural(profile.id, topic.id), (
+                    f"profile_truth_pack missing procedural answer: {profile.id}/{topic.id}"
+                )
+
+    def test_profile_truth_pack_covers_schedule_pool_for_all_profiles(self):
+        reg = ProfileRegistry()
+        bank = BenchmarkAnswerBank()
+        pool = yaml.safe_load(Path("data/schedule_pool.yaml").read_text(encoding="utf-8"))
+
+        assert set(bank.list_schedule_topics()) == set(pool)
+        for topic_id in pool:
+            for profile_id in reg.profile_ids:
+                assert bank.lookup_schedule_answer(profile_id, topic_id) is not None, (
+                    f"profile_truth_pack missing schedule answer: {profile_id}/{topic_id}"
+                )

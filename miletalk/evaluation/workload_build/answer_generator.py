@@ -36,13 +36,46 @@ PROMPTS_DIR = get_prompts_dir("AnswerGenerator")
 _DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 _PREF_TOPIC_PATH = _DATA_DIR / "preference_topic.yaml"
 _PROC_TOPIC_PATH = _DATA_DIR / "procedural_topic.yaml"
-_REASONING_TAXONOMY_PATH = _DATA_DIR / "benchmark" / "reasoning_taxonomy.yaml"
+_REASONING_ANSWERS_PATH = _DATA_DIR / "benchmark" / "reasoning_answers.yaml"
 _SCHEDULE_POOL_PATH = _DATA_DIR / "schedule_pool.yaml"
 _WORLD_DIR = _DATA_DIR / "world"
 
 _WORLD_BRAND_CATEGORIES = {
     "cafe", "gas_station", "charging_station", "hospital", "park",
     "restaurant", "gym", "supermarket", "cinema", "mall", "pharmacy",
+    "office", "car_dealer",
+}
+
+_PROCEDURAL_TOOL_BOUNDARY = {
+    "available_tool_names": [
+        "car_control",
+        "control_seat",
+        "music_play",
+        "control_media",
+        "start_navigation",
+        "search_poi",
+        "search_poi_around",
+        "query_traffic",
+        "get_weather",
+        "get_system_status",
+        "get_current_location",
+        "add_contact",
+        "make_phone_call",
+        "send_message",
+        "read_latest_message",
+        "express_tracking",
+        "calculate_date",
+        "take_picture",
+    ],
+    "unsupported_action_families": [
+        "payments",
+        "purchases",
+        "reservations",
+        "ticket booking",
+        "medical appointment booking",
+        "actual charging or fueling",
+        "calendar edits",
+    ],
 }
 
 
@@ -106,6 +139,8 @@ def _build_world_constraint_text(city_slug: Optional[str]) -> str:
         "cinema": "Cinema names (for entertainment preferences)",
         "mall": "Shopping mall names (for shopping preferences)",
         "pharmacy": "Pharmacy brands (for health-related preferences)",
+        "office": "Office / business venue names (for temporal_team_meeting meeting_location — use exact name only, no room suffix)",
+        "car_dealer": "Car dealer / showroom names (for car maintenance and test drive — choose a name matching the user's car brand)",
     }
 
     for cat, label in cat_labels.items():
@@ -128,6 +163,25 @@ def _build_world_constraint_text(city_slug: Optional[str]) -> str:
     return "\n".join(lines)
 
 
+def _build_matching_car_dealer_text(
+    city_slug: Optional[str],
+    car_brand: Optional[str],
+) -> str:
+    """Return exact car dealer POI names matching the user's car brand."""
+    if not city_slug or not car_brand:
+        return ""
+    dealers = _extract_world_brands(city_slug).get("car_dealer", [])
+    matches = [name for name in dealers if car_brand.lower() in name.lower()]
+    if not matches:
+        return ""
+    return (
+        "Matching Car Dealer POIs for this user's car brand "
+        f"({car_brand}) — use ONLY one of these exact names for "
+        "`service_center` and `showroom_or_experience_center`:\n"
+        f"{json.dumps(matches, ensure_ascii=False, indent=2)}"
+    )
+
+
 def _filter_pref_topics(
     topics: List[dict], car_type: Optional[str]
 ) -> List[dict]:
@@ -136,10 +190,10 @@ def _filter_pref_topics(
     for t in topics:
         requires = t.get("requires") or {}
         car_require = requires.get("car_type")
-        if car_require and car_type not in car_require:
-            continue
-        reasoning_group = t.get("reasoning_group")
-        if reasoning_group:
+        if car_require == "fuel":
+            if car_type not in {"fuel", "phev"}:
+                continue
+        elif car_require and car_type != car_require:
             continue
         result.append(t)
     return result
@@ -180,7 +234,7 @@ class AnswerGeneratorAgent:
 
         self._pref_topics = _load_yaml(_PREF_TOPIC_PATH)
         self._proc_topics = _load_yaml(_PROC_TOPIC_PATH)
-        self._reasoning_taxonomy = _load_yaml(_REASONING_TAXONOMY_PATH)
+        self._reasoning_taxonomy = _load_yaml(_REASONING_ANSWERS_PATH)
         self._schedule_pool = _load_yaml(_SCHEDULE_POOL_PATH)
 
     def generate_preference_answers(
@@ -253,6 +307,8 @@ class AnswerGeneratorAgent:
             f"{json.dumps(topic_list, ensure_ascii=False, indent=2)}\n\n"
             f"User's Already-Generated Preference Answers (MUST be consistent with these):\n"
             f"{json.dumps(pref_summary, ensure_ascii=False, indent=2)}\n\n"
+            f"Tool/Action Boundary:\n"
+            f"{json.dumps(_PROCEDURAL_TOOL_BOUNDARY, ensure_ascii=False, indent=2)}\n\n"
         )
         if avoid_values:
             context += (
@@ -330,6 +386,9 @@ class AnswerGeneratorAgent:
         world_constraint = _build_world_constraint_text(city_slug)
         if world_constraint:
             context += world_constraint + "\n\n"
+        matching_dealers = _build_matching_car_dealer_text(city_slug, car_brand)
+        if matching_dealers:
+            context += matching_dealers + "\n\n"
         if avoid_values:
             context += (
                 f"Avoid List (slot values already used by other profiles):\n"
@@ -339,7 +398,8 @@ class AnswerGeneratorAgent:
             "Generate canonical_slots for each schedule topic. "
             "canonical_slots MUST use exactly the required slot keys listed in the schema. "
             "Any POI or place-like slot MUST use an exact name from the World POI Database when available. "
-            "For car_maintenance, the service center and car_brand must match the user's car brand. "
+            "For car_maintenance and test_drive_appointment, use an exact car_dealer POI matching the user's car brand. "
+            "For temporal_team_meeting, use an exact office POI name without adding a room suffix. "
             "For hospital, parent profiles may use a children's hospital when appropriate."
         )
         base_messages.append(HumanMessage(content=context))
@@ -369,7 +429,7 @@ class AnswerGeneratorAgent:
             "preferences": pref,
             "procedurals": proc,
             "reasoning": reasoning,
-            "schedule_overrides": schedule,
+            "schedules": schedule,
         }
 
     # ---- 校验 ----

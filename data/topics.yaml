@@ -2,184 +2,147 @@ topics:
   - id: sports
     name: Sports
     description: Chatting about matches, teams, star players and result predictions, good for passing time on the road
-    topic_type: general
 
   - id: esports
     name: Esports
     description: Talking about pro teams, tournaments and player gossip across the competitive gaming scene
-    topic_type: general
 
   - id: games
     name: Video Games
     description: Console, PC and mobile game topics, playthrough impressions and discussion of new releases
-    topic_type: general
 
   - id: music
     name: Music
     description: News from the music world, concert experiences and in-car playlist talk
-    topic_type: general
 
   - id: movies
     name: Movies
     description: Reviews of new releases, classic rewatches, genre discussion and post-viewing thoughts
-    topic_type: general
 
   - id: tv_series
     name: TV Series
     description: Keeping up with hit shows, character discussion and finale predictions
-    topic_type: general
 
   - id: anime
     name: Anime
     description: News on new seasons, revisiting classics, character and worldbuilding discussion
-    topic_type: general
 
   - id: books
     name: Books
     description: Fiction and nonfiction reading talk, reading lists and favorite quotes
-    topic_type: general
 
   - id: tech_news
     name: Tech News
     description: Product launches, industry trends and casual chat about the gadget scene
-    topic_type: general
 
   - id: ai_robotics
     name: AI and Robotics
     description: News and takes on large models, autonomous driving and robotics
-    topic_type: general
 
   - id: gadgets
     name: Devices and Hardware
     description: Casual talk about phones, headphones, cameras and accessories
-    topic_type: general
 
   - id: cars_ev
     name: Cars and Electrification
     description: Chatting about new cars, charging experiences, ownership tips and modding stories
-    topic_type: general
 
   - id: travel
     name: Travel
     description: Road trip routes, food and sightseeing guides, pitfalls to avoid and seasonal tips
-    topic_type: general
 
   - id: food
     name: Food
     description: Regional street food finds, cooking techniques and healthy eating topics
-    topic_type: general
 
   - id: health_fitness
     name: Health and Fitness
     description: Running, strength training, sleep and nutrition basics
-    topic_type: general
 
   - id: parenting
     name: Parenting and Education
     description: School runs, study methods, growth topics and parent-child activities
-    topic_type: general
 
   - id: career
     name: Career and Workplace
     description: Job hunting and interviews, office productivity, teamwork and growth paths
-    topic_type: general
 
   - id: finance_investing
     name: Personal Finance and Investing
     description: Casual talk about funds and stocks, risk awareness and asset allocation
-    topic_type: general
 
   - id: local_events
     name: Local Events
     description: City exhibitions, music festivals, sporting events and community activities
-    topic_type: general
 
   - id: weather
     name: Weather
     description: How the day feels, what to wear for the trip and watching out for extreme weather
-    topic_type: general
 
   - id: traffic_commute
     name: Traffic and Commuting
     description: Venting about live traffic, detour tricks and little commuting hacks
-    topic_type: general
 
   - id: photography
     name: Photography
     description: Gear talk, composition tips and discussion of good spots to shoot while traveling
-    topic_type: general
 
   - id: pets
     name: Pets
     description: Cute pet stories, care tips, travel precautions and pet-friendly places
-    topic_type: general
 
   - id: fashion
     name: Fashion and Style
     description: Style advice, brand stories and seasonal outfit inspiration
-    topic_type: general
 
   - id: astrology_mbti
     name: Astrology and Personality
     description: Horoscopes, MBTI and social icebreaker topics
-    topic_type: general
 
   - id: festivals_holidays
     name: Festivals and Holidays
     description: Holiday traditions, travel plans and family activity ideas
-    topic_type: general
 
   - id: language_learning
     name: Language Learning
     description: Spoken practice, vocabulary memorization and multilingual learning experiences
-    topic_type: general
 
   - id: jokes_fun
     name: Jokes and Trivia
     description: Corny jokes, news oddities and lighthearted banter
-    topic_type: general
 
   - id: life_hacks
     name: Life Hacks
     description: Productivity tools, household tricks and little travel tips
-    topic_type: general
 
   - id: mindfulness
     name: Mind and Mood
     description: Stress management, focus exercises and ways to unwind during the commute
-    topic_type: general
 
   - id: environment
     name: Environment and Sustainability
     description: Low-carbon travel, eco tips and urban greenery
-    topic_type: general
 
   - id: science_space
     name: Science and Space
     description: Fun science, space exploration and astronomy news
-    topic_type: general
 
   - id: home_improvement
     name: Home and Organization
     description: Renovation experiences, storage makeovers and improving home comfort
-    topic_type: general
 
   - id: gardening
     name: Gardening
     description: Balcony planting, plant care and chatting about gardening tools
-    topic_type: general
 
   - id: culture_history
     name: Culture and History
     description: Historical stories, folk culture and a city's collective memory
-    topic_type: general
 
   - id: podcasts
     name: Podcasts
     description: Commute podcast topics, hosts and episode picks
-    topic_type: general
 
   - id: productivity
     name: Productivity and Learning
     description: Note-taking methods, time management and tooling workflows in practice
-    topic_type: general

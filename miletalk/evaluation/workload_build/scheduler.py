@@ -199,7 +199,7 @@ class ScriptScheduleFactory:
         
         # 调度计数器：按实际产出的 session 数递增
         # - memory_group 产出 2+ session（pre + inserts + memory），+N
-        # - preference_reasoning_group 产出 N+1 session，+N+1
+        # - reasoning case 产出 N+1 session，+N+1
         # - 其他类型产出 1 session，+1
         # - checkpoint 恢复时：用 sessions_completed 初始化
         self.schedule_count = initial_schedule_count
@@ -1017,7 +1017,7 @@ class ScriptScheduleFactory:
             mem_slot.group_id = group_id
 
             # 统一 canonical：appointment_time（告知=发生）+ schedule_canonical_slots。
-            # benchmark profile 从冻结 schedule_answer_overrides 取值；非 benchmark
+            # benchmark profile 从冻结 profile truth pack 取值；非 benchmark
             # profile 不在 scheduler 临时编造 schedule 真值。
             # 用独立 Random 实例，避免污染全局 random 序列（其余配对逻辑依赖它）。
             from miletalk.evaluation.workload_build.time_planner import compute_appointment_time
@@ -1525,7 +1525,6 @@ class ScriptScheduleFactory:
             if topic.id not in self._reserved_topic_case_topics["preference"]
             and not pref_manager.is_unlocked(topic.id)
             and self._setup_topic_has_recall_chain(topic.id, preference=True)
-            and not getattr(topic, "reasoning_group", None)
         ]
         return random.choice(candidates) if candidates else None
 
@@ -1754,116 +1753,31 @@ class ScriptScheduleFactory:
         pr_min = getattr(self.preference_reasoning_scenario, 'min_sessions_before', 5)
         return self.schedule_count >= pr_min
     
-    def _get_reasoning_groups(self) -> Dict[str, list]:
-        """获取所有偏好推理组，返回 {group_id: [PreferenceTopic, ...]}"""
-        from miletalk.registry import PREFERENCE_TOPICS
-        groups: Dict[str, list] = {}
-        for topic in PREFERENCE_TOPICS:
-            group_id = getattr(topic, 'reasoning_group', None)
-            if group_id:
-                if group_id not in groups:
-                    groups[group_id] = []
-                groups[group_id].append(topic)
+    def _get_reasoning_groups(self) -> Dict[str, Dict[str, Any]]:
+        """从 reasoning taxonomy 获取推理组，返回 {domain:label: group_meta}。"""
+        from miletalk.evaluation.benchmark.profile_truth_pack import (
+            build_reasoning_evidence_topic,
+            get_reasoning_topic_catalog,
+            get_reasoning_taxonomy,
+        )
+
+        taxonomy = get_reasoning_taxonomy()
+        topic_catalog = get_reasoning_topic_catalog()
+        groups: Dict[str, Dict[str, Any]] = {}
+        for domain_id, domain in taxonomy.domains.items():
+            for label_id, label in domain.labels.items():
+                evidence_topics = topic_catalog.list_for_label(domain_id, label_id)
+                if len(evidence_topics) < 2:
+                    continue
+                group_id = f"{domain_id}:{label_id}"
+                groups[group_id] = {
+                    "domain_id": domain_id,
+                    "domain_name": domain.domain_name,
+                    "label_id": label_id,
+                    "label_name": label.label_name,
+                    "topics": [build_reasoning_evidence_topic(evidence) for evidence in evidence_topics],
+                }
         return groups
-    
-    def create_preference_reasoning_group(self, sub_pref_count: Optional[int] = None) -> int:
-        """
-        创建偏好推理调度组（多次埋点 + 一次触发）
-        
-        流程：
-        1. 从偏好推理组中随机选择一个 reasoning_group
-        2. 随机选取 N 个子偏好（N >= 2）
-        3. 为每个子偏好创建 StandardSchedule（子偏好作为 preference_setup: topic 植入）
-        4. 创建 StandardSchedule 触发会话（reasoning binding + case_payload）
-        5. 入队：SubPref_1 → SubPref_2 → ... → ReasoningTrigger
-        
-        Returns:
-            int: 实际入队的 schedule 数量（= len(selected_topics) + 1 reasoning_trigger）
-        """
-        import uuid as _uuid
-
-        groups = self._get_reasoning_groups()
-        if not groups:
-            raise ValueError("没有可用的偏好推理组")
-        
-        group_id = random.choice(list(groups.keys()))
-        topics_in_group = groups[group_id]
-        
-        from miletalk.configs import REASONING_SUB_PREF_RANGE
-        if sub_pref_count is None:
-            n = random.randint(REASONING_SUB_PREF_RANGE[0], min(len(topics_in_group), REASONING_SUB_PREF_RANGE[1]))
-        else:
-            n = min(len(topics_in_group), sub_pref_count)
-            if n < 2:
-                raise ValueError("偏好推理至少需要 2 个子偏好")
-        selected_topics = random.sample(topics_in_group, n)
-        
-        super_category = selected_topics[0].reasoning_super_category or group_id
-
-        test_id = f"reasoning-{_uuid.uuid4()}"
-        self._register_test_case(
-            test_id=test_id,
-            primary_case_type=TestCaseType.REASONING.value,
-            topic_refs=[t.id for t in selected_topics],
-        )
-        
-        case_payload = {
-            "selected_topic_ids": [t.id for t in selected_topics],
-            "reasoning_group": group_id,
-            "expected_super_category": super_category,
-        }
-        td = self.test_cases.get(test_id)
-        if td is not None:
-            td.case_payload = case_payload
-
-        for topic in selected_topics:
-            standard_schedule = self.create_standard_schedule()
-            self._attach_test_bindings(
-                standard_schedule,
-                [
-                    self._make_test_binding(
-                        test_id=test_id,
-                        role=TestSessionRole.SETUP,
-                        topic_id=topic.id,
-                        payload_kind="preference",
-                        lifecycle_stage="setup",
-                    )
-                ],
-            )
-            self._enqueue_schedule(standard_schedule)
-
-        try:
-            trigger_scenario = self.random_extract_scenario(use_memory=False)
-        except ValueError:
-            if self.preference_reasoning_scenario is not None:
-                trigger_scenario = self.preference_reasoning_scenario
-            else:
-                from miletalk.core.models import Scenario as _Scenario
-                trigger_scenario = _Scenario(
-                    id="scene_preference_reasoning_fallback",
-                    name="Preference Reasoning Test",
-                    description="Test whether the assistant can infer a super-category from multiple sub-preferences",
-                    interval=30,
-                )
-
-        reasoning_schedule = StandardSchedule(
-            scenario=trigger_scenario,
-            start_time=None,
-            end_time=None,
-        )
-        trigger_binding = self._make_test_binding(
-            test_id=test_id,
-            role=TestSessionRole.TRIGGER,
-            is_primary=True,
-            payload_kind="reasoning",
-        )
-        trigger_binding = trigger_binding.model_copy(update={"case_payload": case_payload})
-        self._attach_test_bindings(reasoning_schedule, [trigger_binding])
-        self._enqueue_schedule(reasoning_schedule)
-        
-        print(f"🧠 [偏好推理] 创建: group={group_id}, 子偏好={[t.name for t in selected_topics]}, 超类别={super_category}")
-        
-        return len(selected_topics) + 1
     
     def _can_use_avoidance(self) -> bool:
         """检查是否可以使用 avoidance 场景"""
@@ -2013,7 +1927,8 @@ class ScriptScheduleFactory:
             raise ValueError("没有可用的偏好推理组")
 
         group_id = random.choice(list(groups.keys()))
-        topics_in_group = groups[group_id]
+        group = groups[group_id]
+        topics_in_group = group["topics"]
 
         from miletalk.configs import REASONING_SUB_PREF_RANGE
         if sub_pref_count is None:
@@ -2023,7 +1938,7 @@ class ScriptScheduleFactory:
             if n < 2:
                 raise ValueError("偏好推理至少需要 2 个子偏好")
         selected_topics = random.sample(topics_in_group, n)
-        super_category = selected_topics[0].reasoning_super_category or group_id
+        super_category = group["label_name"]
 
         test_id = f"reasoning-{_uuid.uuid4()}"
         self._register_test_case(
@@ -2033,8 +1948,13 @@ class ScriptScheduleFactory:
         )
 
         case_payload = {
+            "domain_id": group["domain_id"],
+            "domain_name": group["domain_name"],
+            "label_id": group["label_id"],
+            "label_name": group["label_name"],
             "selected_topic_ids": [t.id for t in selected_topics],
-            "reasoning_group": group_id,
+            "evidence_ids": [t.id for t in selected_topics],
+            "reasoning_group": group["domain_id"],
             "expected_super_category": super_category,
         }
         td = self.test_cases.get(test_id)

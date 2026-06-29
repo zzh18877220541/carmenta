@@ -109,11 +109,11 @@ class Topic(BaseModel):
     topic_type: TopicType
     name: str
     description: str
-    # 第二人称口语台词，专供 screenwriter 渲染 setup stage 用（与 description
+    # 第二人称口语台词，专供 screenwriter 渲染 setup/recall stage 用（与 description
     # 的客观第三人称语义分离；description 仍用于 answer_generator/reviewer）。
-    # 未填时 screenwriter 回退到基于 name 的模板。
+    # preference/procedural 测试 stage 缺此字段会 fail-fast。
     user_line: Optional[str] = None
-    # update 阶段专用口语台词（用户告知偏好/流程变了）。未填时回退 name 模板。
+    # update 阶段专用口语台词（用户告知偏好/流程变了）。
     # verify 阶段不需要独立字段——verify 本质就是 recall，复用 recall 台词。
     update_user_line: Optional[str] = None
     model_config = ConfigDict(extra="forbid")
@@ -137,9 +137,9 @@ class PreferenceTopic(Topic):
     不是评测框架施加的检查规则。
     """
     topic_type: TopicType = Field(default=TopicType.PREFERENCE, frozen=True)
+    category: Optional[str] = Field(default=None, description="偏好领域，如 food/cabin/driving/entertainment/interaction")
+    answer_kind: Literal["text", "tool_action"] = Field(default="text", description="偏好回忆的验证形态")
     expected_action: Optional[Dict[str, Any]] = Field(default=None, description="偏好被正确应用时的行为契约")
-    reasoning_group: Optional[str] = Field(default=None, description="偏好推理组 ID")
-    reasoning_super_category: Optional[str] = Field(default=None, description="期望推理出的超类别")
     requires: Optional[Dict[str, str]] = Field(default=None, description="话题适用条件，如 {car_type: electric}")
     is_updatable: bool = Field(default=True, description="是否允许后续进入 update 流程")
     update_mode: Literal["replace"] = Field(default="replace", description="更新语义")

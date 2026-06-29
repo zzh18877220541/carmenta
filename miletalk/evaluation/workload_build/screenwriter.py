@@ -268,6 +268,14 @@ def _test_assignment_prefix(assignment) -> Optional[str]:
     return None
 
 
+def _required_user_line(topic, prefix: str) -> str:
+    topic_id = getattr(topic, "id", "<unknown>")
+    line = (getattr(topic, "user_line", None) or "").strip()
+    if not line:
+        raise ValueError(f"{prefix} stage requires topic.user_line (topic_id={topic_id})")
+    return line
+
+
 def render_test_stage_description(
     assignment,
     user_profile: Optional[UserProfile] = None,
@@ -275,8 +283,7 @@ def render_test_stage_description(
     """规则化构造单个测试 stage 的 description（含前缀，纯英文）。
 
     渲染两分法：
-    - setup/update：通用台词含 topic 名，不含 canonical 真值（真值在 build
-      阶段不可用，由 runtime setup hint 注入；剧本台词只做框架）。
+    - preference/procedural setup/update：使用人工预审的 user_line，缺失时 fail-fast。
     - recall/trigger：最小线索，严禁泄露 canonical。
     - avoidance：故意暴露 false_memory_description。
     - reasoning_recall：只含 domain，不含 label。
@@ -288,52 +295,24 @@ def render_test_stage_description(
         return None
 
     topic = getattr(assignment, "topic", None)
-    topic_name = getattr(topic, "name", None) or "this topic"
-    topic_user_line = (getattr(topic, "user_line", None) or "").strip()
     case_payload = getattr(assignment, "case_payload", None) or {}
 
     if prefix == PREFERENCE_SETUP_PREFIX:
-        # 优先用 topic.user_line（第二人称口语台词），未填则回退 name 模板。
-        if topic_user_line:
-            return f"{prefix} {topic_user_line}"
-        return f"{prefix} You tell Mibi about your preference regarding '{topic_name}'."
+        return f"{prefix} {_required_user_line(topic, prefix)}"
     if prefix == PREFERENCE_UPDATE_PREFIX:
-        # update topic 合成时把 update_user_line 塞进 user_line；优先用之。
-        if topic_user_line:
-            return f"{prefix} {topic_user_line}"
-        return f"{prefix} You tell Mibi that your preference about '{topic_name}' has changed."
+        return f"{prefix} {_required_user_line(topic, prefix)}"
     if prefix == PREFERENCE_RECALL_PREFIX:
-        # 优先用 topic.user_line（由 description 转写的自然口语台词）。
         # expected_action 是评分用的行为契约（dict），不可渲染进台词，
         # 否则会把内部结构泄漏给 user-sim；user_line 是人工预审的安全台词。
-        if topic_user_line:
-            return f"{prefix} {topic_user_line}"
-        return (
-            f"{prefix} You ask Mibi to act on your usual preference for "
-            f"'{topic_name}' without restating it."
-        )
+        return f"{prefix} {_required_user_line(topic, prefix)}"
     if prefix == PROCEDURAL_SETUP_PREFIX:
-        if topic_user_line:
-            return f"{prefix} {topic_user_line}"
-        return f"{prefix} You teach Mibi your personal procedure for '{topic_name}'."
+        return f"{prefix} {_required_user_line(topic, prefix)}"
     if prefix == PROCEDURAL_UPDATE_PREFIX:
-        if topic_user_line:
-            return f"{prefix} {topic_user_line}"
-        return f"{prefix} You tell Mibi that your procedure for '{topic_name}' needs to be updated."
+        return f"{prefix} {_required_user_line(topic, prefix)}"
     if prefix == PROCEDURAL_RECALL_EXPLICIT_PREFIX:
-        if topic_user_line:
-            return f"{prefix} {topic_user_line}"
-        return (
-            f"{prefix} You explicitly ask Mibi to follow the procedure you taught it "
-            f"for '{topic_name}'."
-        )
+        return f"{prefix} {_required_user_line(topic, prefix)}"
     if prefix == PROCEDURAL_RECALL_IMPLICIT_PREFIX:
-        if topic_user_line:
-            return f"{prefix} {topic_user_line}"
-        return (
-            f"{prefix} You naturally enter a situation involving '{topic_name}', "
-            f"without mentioning the procedure you taught earlier."
-        )
+        return f"{prefix} {_required_user_line(topic, prefix)}"
     if prefix == REASONING_RECALL_PREFIX:
         domain = _reasoning_prompt_label(case_payload)
         return (

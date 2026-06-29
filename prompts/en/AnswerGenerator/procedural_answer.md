@@ -30,6 +30,21 @@ The procedural steps MUST be consistent with the user's preference answers:
 - EV profiles: include "check battery" not "check fuel"
 - Parent profiles: school_pickup steps should reference the child naturally
 
+# Tool/Action Boundary (CRITICAL)
+
+Generated routine steps may include user-owned checklist actions, but assistant-executable steps must stay within the MileTalk tool surface.
+
+Supported assistant-executable action families:
+- car controls: climate, fan, windows, doors, lights
+- seat controls
+- music and media playback
+- navigation, route choice, POI search, traffic checks
+- weather, car status, current location
+- calls, messages, latest-message readout
+- package tracking, date calculation, camera
+
+Do NOT make the assistant execute unsupported actions such as payments, purchases, reservations, ticket booking, medical appointment booking, actual charging/fueling, or calendar edits. If a routine involves those actions, phrase them as something the user checks or does, while the assistant can remind, search, navigate, or read status.
+
 # Profile Context
 
 The user profile and their preference answers are provided as JSON. Use them to make the routines personalized and consistent.

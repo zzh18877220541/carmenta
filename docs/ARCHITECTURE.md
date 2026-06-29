@@ -76,8 +76,8 @@ scripts/run_eval.py
    - `TestCaseAllocator` 为脚本分配 topic、冻结 `test_chains`，并派生过渡期 compat bindings。
 3. **Stage 3: script materialization**
    - `screenwriter`、位置规划、时间规划、answer compiler 等把 skeleton 物化成最终脚本。
-   - benchmark build 时，`answer compiler` 会把 `profile_truth_pack.yaml`、`reasoning_taxonomy.yaml`
-     与 `schedule_answer_overrides.yaml` 物化成冻结的 `answer_specs`；其中 reasoning 不再把 leaf 偏好当最终答案，而是冻结
+   - benchmark build 时，`answer compiler` 会把 `profile_truth_pack.yaml`、`reasoning_answers.yaml` 与 `reasoning_topic.yaml`
+     物化成冻结的 `answer_specs`；其中 reasoning 不再把 leaf 偏好当最终答案，而是冻结
      `domain + label + sampled evidence`。
 
 产物：
@@ -150,7 +150,12 @@ output/workloads/<timestamp>/
 | 状态 | 主文件 / 结构 | 作用 |
 | --- | --- | --- |
 | 冻结 workload | `miletalk/evaluation/workload.py` 的 `WorkloadBundle` | build 与 eval 之间的唯一冻结契约 |
-| benchmark build-time truth | `data/benchmark/profile_truth_pack.yaml`、`data/benchmark/reasoning_taxonomy.yaml`、`data/benchmark/schedule_answer_overrides.yaml` | 只在 build 阶段提供 per-profile canonical source；replay 不直接回查静态 YAML |
+| scenario skeleton | `data/scenarios.yaml` | 定义可调度场景、起终点语义、benchmark slot metadata，以及 schedule pre-memory topic id |
+| general topic blueprint | `data/topics.yaml` | 定义普通闲聊话题的 ID、名称和描述；topic 类型由模型默认值提供 |
+| preference topic blueprint | `data/preference_topic.yaml` | 定义普通偏好记忆的 setup/recall/update 台词蓝图、类别、验证形态与可选行为契约；不再承载 reasoning evidence |
+| procedural topic blueprint | `data/procedural_topic.yaml` | 定义程序性记忆的 setup/update 台词、implicit recall 适用场景，以及 explicit/implicit recall 台词蓝图 |
+| schedule topic catalog / generator schema | `data/schedule_pool.yaml` | 定义 schedule topic 的标题、描述和 AnswerGenerator 要生成的 slots；不承载 per-profile truth |
+| benchmark build-time truth | `data/benchmark/profile_truth_pack.yaml`、`data/benchmark/reasoning_answers.yaml`、`data/reasoning_topic.yaml` | 只在 build 阶段提供 canonical source；per-profile answer truth 只在 `profile_truth_pack.yaml`，replay 不直接回查静态 YAML |
 | 答案真值 | `miletalk/core/answer_store.py` | setup / update 阶段写入的运行时答案；保留 live/debug 兼容 |
 | V2 测试链 | `miletalk/evaluation/workload.py` 的 `WorkloadBundle.test_chains` | build 阶段冻结的 case topology，也是 replay 主真相 |
 | compat bindings / case registry | `miletalk/evaluation/testchain/resolver.py`、`registry.py` | replay 时由 `test_chains` 派生，供未迁移模块过渡使用 |
@@ -196,11 +201,13 @@ output/
 
 对 benchmark build 来说，当前 build-time source 的边界是：
 
-- `preference` / `procedural`：来自 `profile_truth_pack.yaml`
+- `preference` / `procedural` / `schedule`：来自 `profile_truth_pack.yaml`
 - `reasoning`：`profile_truth_pack.yaml` 提供每个 profile 在每个 domain 下的 canonical `label`，
-  `reasoning_taxonomy.yaml` 提供对应 label 的 `evidence_pool`
-- `schedule`：来自 `schedule_answer_overrides.yaml`；`schedule_pool.yaml` 只定义 generator 的 schedule schema，不提供 benchmark build fallback
+  `reasoning_answers.yaml` 定义 domain/label taxonomy，`reasoning_topic.yaml` 提供各 label 的 setup evidence 蓝图
+- `schedule_pool.yaml` 只定义 schedule topic catalog 和 generator schema，不提供 benchmark build fallback
 - `navigation` / `avoidance`：仍由 workload/planner 侧冻结，不并入 per-profile truth pack
+
+`preference_topic.yaml` 只保留普通偏好话题蓝图。`linked_recall_topic` 子项只保留 `id` 与安全的 `user_line`；`category` 与 `answer_kind` 用于后续 coverage / audit 分组。`procedural_topic.yaml` 同样把 recall 子项收敛为 `id` / `user_line`，并用两个 recall 子项的顺序表达 explicit → implicit。`topics.yaml` 不再写静态 `topic_type`，类型由 `GeneralTopic` 默认值决定。`scenarios.yaml` 的 `pre_memories` 只写 schedule topic id，registry 会用 `schedule_pool.yaml` hydrate 成运行时 `ScheduleTopic`。C4 reasoning 的 label 由 `reasoning_answers.yaml` 维护，setup evidence topic 由 `reasoning_topic.yaml` 维护。
 
 benchmark profile build 中，`preference` / `procedural` / `reasoning` / `schedule` 缺少上述 source 时应 fail-fast 或进入 audit failure，不能回落到 topic `candidate_values` / `benchmark_steps` / `schedule_pool.yaml` 生成 benchmark truth。两条来源都通过 primary test binding 与当前 script 对齐。
 

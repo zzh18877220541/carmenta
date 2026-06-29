@@ -58,7 +58,7 @@ def test_weekday_template_memory_gap_uses_day_difference(monkeypatch):
         assert pre_ctx["memory_target_slot_tag"] == memory_ctx["slot_tag"]
 
 
-def test_weekday_template_benchmark_profile_uses_schedule_override(monkeypatch):
+def test_weekday_template_benchmark_profile_uses_schedule_answer(monkeypatch):
     random.seed(3)
     profile = SimpleNamespace(
         metadata={"benchmark_profile_id": "p001"},
@@ -86,10 +86,10 @@ def test_weekday_template_benchmark_profile_uses_schedule_override(monkeypatch):
 
     from miletalk.evaluation.benchmark.answer_bank import get_answer_bank
 
-    override = get_answer_bank().lookup_schedule_override("p001", topic_id)
-    assert override is not None
-    assert pre_schedule.template_context["schedule_canonical_slots"] == override.canonical_slots
-    assert memory_schedule.template_context["schedule_canonical_slots"] == override.canonical_slots
+    answer = get_answer_bank().lookup_schedule_answer("p001", topic_id)
+    assert answer is not None
+    assert pre_schedule.template_context["schedule_canonical_slots"] == answer.canonical_slots
+    assert memory_schedule.template_context["schedule_canonical_slots"] == answer.canonical_slots
 
 
 def test_weekday_template_navigation_respects_min_days_before(monkeypatch):

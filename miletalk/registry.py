@@ -16,7 +16,7 @@ from pydantic import TypeAdapter
 
 from miletalk.core.models import (
     Condition, Scenario, GeneralTopic, ToolCallTopic,
-    PreferenceTopic, ProceduralTopic,
+    PreferenceTopic, ProceduralTopic, ScheduleTopic,
 )
 from miletalk.evaluation.benchmark.compilation_spec import (
     TopicCompilationSpec,
@@ -30,10 +30,12 @@ CONDITIONS_PATH = BASE_DIR / "conditions.yaml"
 TOPICS_PATH = BASE_DIR / "topics.yaml"
 PREFERENCE_TOPICS_PATH = BASE_DIR / "preference_topic.yaml"
 PROCEDURAL_TOPICS_PATH = BASE_DIR / "procedural_topic.yaml"
+SCHEDULE_POOL_PATH = BASE_DIR / "schedule_pool.yaml"
 
 ScenarioListAdapter = TypeAdapter(List[Scenario])
 ConditionListAdapter = TypeAdapter(List[Condition])
 GeneralTopicListAdapter = TypeAdapter(List[GeneralTopic])
+ScheduleTopicAdapter = TypeAdapter(ScheduleTopic)
 
 # YAML 中的编译期字段名集合——加载时从 raw dict 中剥离
 _COMPILATION_FIELDS = {
@@ -42,7 +44,7 @@ _COMPILATION_FIELDS = {
 }
 _CHAIN_BLUEPRINT_FIELDS = {"linked_recall_topic"}
 _RUNTIME_STATE_FIELDS = {
-    "is_unlocked", "old_value_summary",
+    "old_value_summary",
     "linked_update_scenario_ids", "linked_verify_scenario_ids",
 }
 
@@ -97,10 +99,60 @@ def _split_topic_yaml(raw_list: List[Dict[str, Any]]) -> Tuple[
     return domain_dicts, compilation_specs, chain_blueprints
 
 
+def _hydrate_pre_memory_ids(
+    raw_scenarios: List[Dict[str, Any]],
+    schedule_pool: Dict[str, Any],
+) -> List[Dict[str, Any]]:
+    """把 scenarios.yaml 中的 schedule topic id 补成运行时 ScheduleTopic。"""
+    hydrated: List[Dict[str, Any]] = []
+    for scenario in raw_scenarios:
+        item = dict(scenario)
+        pre_memories = item.get("pre_memories") or []
+        if pre_memories:
+            item["pre_memories"] = [
+                _build_schedule_topic_dict(entry, schedule_pool, item["id"])
+                for entry in pre_memories
+            ]
+        hydrated.append(item)
+    return hydrated
+
+
+def _build_schedule_topic_dict(
+    entry: Any,
+    schedule_pool: Dict[str, Any],
+    scenario_id: str,
+) -> Dict[str, Any]:
+    if isinstance(entry, str):
+        topic_id = entry
+    elif isinstance(entry, dict):
+        topic_id = entry.get("id")
+    else:
+        raise ValueError(f"scenario {scenario_id} has invalid pre_memory entry: {entry!r}")
+
+    schema = schedule_pool.get(topic_id)
+    if not isinstance(schema, dict):
+        raise ValueError(
+            f"scenario {scenario_id} references unknown schedule_pool topic: {topic_id}"
+        )
+
+    topic = {
+        "id": topic_id,
+        "name": schema.get("title") or topic_id,
+        "description": schema.get("description") or "",
+    }
+    return ScheduleTopicAdapter.validate_python(topic).model_dump(mode="python")
+
+
+# 加载 schedule topic schema（用于 AnswerGenerator，也作为 scenario pre_memory id catalog）
+with SCHEDULE_POOL_PATH.open(encoding="utf-8") as fp:
+    _schedule_pool_raw = yaml.safe_load(fp) or {}
+
+
 # 加载场景
 with SCENARIOS_PATH.open(encoding="utf-8") as fp:
     _scenarios_raw = yaml.safe_load(fp)["scenarios"]
-    SCENARIOS: List[Scenario] = ScenarioListAdapter.validate_python(_scenarios_raw)
+    _scenarios_hydrated = _hydrate_pre_memory_ids(_scenarios_raw, _schedule_pool_raw)
+    SCENARIOS: List[Scenario] = ScenarioListAdapter.validate_python(_scenarios_hydrated)
 
 # 加载 conditions
 with CONDITIONS_PATH.open(encoding="utf-8") as fp:
@@ -162,6 +214,7 @@ ALL_CHAIN_BLUEPRINTS: List[TopicChainBlueprint] = PREFERENCE_CHAIN_BLUEPRINTS + 
 
 # 原始数据（用于调试）
 SCENARIOS_RAW = _scenarios_raw
+SCHEDULE_POOL_RAW = _schedule_pool_raw
 CONDITIONS_RAW = _conditions_raw
 TOPICS_RAW = _topics_raw
 TOOL_TOPICS_RAW = [{"id": t.id, "name": t.name, "description": t.description} for t in TOOL_TOPICS]

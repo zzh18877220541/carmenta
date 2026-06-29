@@ -149,6 +149,7 @@ class TestCaseAllocator:  # noqa: N801
         self._load_topic_catalogs()
         from miletalk.evaluation.benchmark.profile_truth_pack import (
             get_profile_truth_pack,
+            get_reasoning_topic_catalog,
             get_reasoning_taxonomy,
         )
         from miletalk.evaluation.benchmark.answer_bank import get_answer_bank
@@ -156,6 +157,7 @@ class TestCaseAllocator:  # noqa: N801
         self._answer_bank = get_answer_bank()
         self._profile_truth_pack = get_profile_truth_pack()
         self._reasoning_taxonomy = get_reasoning_taxonomy()
+        self._reasoning_topic_catalog = get_reasoning_topic_catalog()
 
     def _load_topic_catalogs(self) -> None:
         from miletalk.registry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
@@ -164,8 +166,7 @@ class TestCaseAllocator:  # noqa: N801
 
         self._all_preferences = [
             t for t in PREFERENCE_TOPICS
-            if not getattr(t, "reasoning_group", None)
-            and self._topic_matches_profile(t)
+            if self._topic_matches_profile(t)
         ]
         self._all_procedurals = [
             t for t in PROCEDURAL_TOPICS
@@ -242,12 +243,9 @@ class TestCaseAllocator:  # noqa: N801
 
     @staticmethod
     def _build_reasoning_evidence_topic(evidence) -> PreferenceTopic:
-        return PreferenceTopic(
-            id=evidence.id,
-            name=evidence.name,
-            description=evidence.description,
-            is_updatable=False,
-        )
+        from miletalk.evaluation.benchmark.profile_truth_pack import build_reasoning_evidence_topic
+
+        return build_reasoning_evidence_topic(evidence)
 
     # ============================================================
     # 主入口
@@ -777,11 +775,15 @@ class TestCaseAllocator:  # noqa: N801
             if domain is None or reasoning_truth is None:
                 continue
             label = self._reasoning_taxonomy.get_label(domain_id, reasoning_truth.label_id)
-            if label is None or len(label.evidence_pool) < 2:
+            evidence_topics = self._reasoning_topic_catalog.list_for_label(
+                domain_id,
+                reasoning_truth.label_id,
+            )
+            if label is None or len(evidence_topics) < 2:
                 continue
 
-            sample_size = self._rng.randint(2, min(3, len(label.evidence_pool)))
-            selected_evidence = self._reasoning_taxonomy.sample_evidence(
+            sample_size = self._rng.randint(2, min(3, len(evidence_topics)))
+            selected_evidence = self._reasoning_topic_catalog.sample_evidence(
                 domain_id,
                 reasoning_truth.label_id,
                 rng=self._rng,

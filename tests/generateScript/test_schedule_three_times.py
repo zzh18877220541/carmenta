@@ -44,7 +44,7 @@ def _hospital_topic() -> ScheduleTopic:
 def _build_pre_memory_pair():
     """构造一对配对的 pre(setup) + memory(recall) schedule（hospital_appointment）。
 
-    模拟 scheduler 在配对时从冻结 override 写入的统一 canonical
+    模拟 scheduler 在配对时从冻结 schedule answer 写入的统一 canonical
     （appointment_time + schedule_canonical_slots），让下游
     time_planner/compiler 读同一份真值。
     """

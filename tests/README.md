@@ -143,10 +143,22 @@ ProfileRegistry / tag 推断 / answer bank 命中 / 真实 profiles.yaml 一致�
 - `test_no_hometown`: 无 hometown 不生成 has_hometown 标签。
 - `test_preference_lookup_hit` / `_miss`: preference bank 命中/未命中。
 - `test_procedural_lookup_hit`: procedural bank 命中返回步骤。
-- `test_schedule_override_replace` / `_miss`: schedule override 命中 replace / 未命中。
+- `test_schedule_answer_replace` / `_miss`: truth_pack 内 schedule answer 命中 replace / 未命中。
 - `test_has_methods`: has_preference() 正确判定。
 - `test_list_topics`: 枚举已注册 topic ID。
-- `test_has_profiles` 等 Integration 系列（需真实 profiles.yaml，缺则 skip）: 注册表非空、每 profile 有 tag/稳定 ID、car_type 一致、parent 有孩子信息、answer bank 引用的 topic/profile 合法。
+- `test_has_profiles` 等 Integration 系列（需真实 profiles.yaml，缺则 skip）: 注册表非空、每 profile 有 tag/稳定 ID、car_type 一致、parent 有孩子信息、answer bank 引用的 topic/profile 合法，并锁定 truth_pack 覆盖所有适用 profile-topic 组合。
+
+### test_static_data_contracts.py
+静态 YAML 文件名、字段和生成提示词边界合同。
+- `test_preference_topic_yaml_uses_locked_mvp_fields`: preference topic YAML 只保留 MVP 字段，禁止旧 reasoning/is_unlocked/recall 冗余字段。
+- `test_reasoning_topic_yaml_is_separate_from_taxonomy`: reasoning topic YAML 独立承载 setup evidence，taxonomy label 不内嵌 evidence_pool。
+- `test_procedural_topic_yaml_uses_locked_mvp_fields`: procedural topic YAML 只保留 setup/update/场景映射和 recall id/user_line，禁止 topic_type/update_mode/recall 冗余字段。
+- `test_general_topics_yaml_uses_locked_mvp_fields`: general topics YAML 只保留 id/name/description。
+- `test_scenarios_yaml_pre_memories_use_schedule_topic_ids`: scenarios 的 pre_memories 只保留 schedule topic id，且 id 集合与 schedule_pool 完全一致。
+- `test_schedule_pool_yaml_uses_locked_catalog_schema_fields`: schedule_pool 只保留 schedule topic catalog / AnswerGenerator schema 字段 title/description/required_slots。
+- `test_registry_hydrates_scenario_pre_memory_ids_from_schedule_pool`: registry 把 scenario pre_memory id hydrate 成运行时 ScheduleTopic。
+- `test_benchmark_answer_file_names_are_canonical`: data/benchmark 只保留当前 canonical 文件名，禁止独立 schedule answer 文件和 legacy per-type answer 文件回流。
+- `test_procedural_answer_prompt_declares_tool_boundary`: procedural answer 生成提示词必须声明可执行工具边界和禁用动作类型。
 
 ### test_benchmark_auditor.py
 - `test_instantiate_with_default_targets` / `_custom_targets`: 默认/自定义 coverage targets。
@@ -180,8 +192,8 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_resolver_does_not_use_reasoning_binding_payload_as_user_truth`: reasoning 缺 live answer 返回 None。
 - `test_compiled_spec_and_answer_store_coexist`: compiled spec 与 AnswerStore 共存不干扰。
 - `test_compiler_produces_avoidance_spec` / `_navigation_spec`: 生成对应 kind 的 spec。
-- `test_compiler_schedule_override_wins_over_template_context_for_benchmark_profile`: benchmark profile 的 schedule 真值优先用冻结 override，不能被 template_context 抢先。
-- `test_compiler_benchmark_profile_missing_schedule_override_fails_fast`: benchmark profile 缺 schedule override 时 fail-fast，不 fallback 到 pool/template。
+- `test_compiler_schedule_answer_wins_over_template_context_for_benchmark_profile`: benchmark profile 的 schedule 真值优先用冻结 schedule answer，不能被 template_context 抢先。
+- `test_compiler_benchmark_profile_missing_schedule_answer_fails_fast`: benchmark profile 缺 schedule answer 时 fail-fast，不 fallback 到 pool/template。
 - `test_compiler_produces_specs_for_non_primary_lifecycle_bindings`: supporting/setup binding 也编译。
 - `test_compiler_uses_root_chain_id_for_update_base_spec`: update spec base 指向原链 setup。
 - `test_compiler_resolves_preference_recall_bank_entry_from_setup_topic`: 从 bank 解析 preference recall canonical。
@@ -200,7 +212,7 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 
 ### test_scheduler_weekday_template.py
 - `test_weekday_template_memory_gap_uses_day_difference`: memory gap 按 day_index 差计算。
-- `test_weekday_template_benchmark_profile_uses_schedule_override`: benchmark profile 的 pre/memory 配对从冻结 schedule override 写入共享 canonical slots。
+- `test_weekday_template_benchmark_profile_uses_schedule_answer`: benchmark profile 的 pre/memory 配对从冻结 schedule answer 写入共享 canonical slots。
 - `test_weekday_template_navigation_respects_min_days_before`: navigation day_index > min_days_before 且 slot_tag 合法。
 - `test_weekday_template_omits_school_slots_without_children`: 无孩子不排校园时段。
 
@@ -243,7 +255,7 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_benchmark_profile_skips_update_without_replacement`: 无 replacement 不生成 update。
 - `test_preference_recall_uses_two_sessions`: preference recall 至少 setup+recall。
 - `test_reasoning_without_future_recall_does_not_leave_partial_chain`: session 不足不留半截 reasoning。
-- `test_reasoning_payload_uses_domain_label_evidence_model`: reasoning 用 domain/label/evidence 模型。
+- `test_reasoning_payload_uses_domain_label_evidence_model`: reasoning 用 domain/label/evidence 模型，setup evidence topic 必须带可渲染 user_line。
 - `test_build_test_bindings`: binding 都有 test_id/role。
 - `test_navigation_recall_chain_contains_topicized_trigger`: navigation chain case_type 与 topic 前缀。
 - `test_mapping_from_registry`: scenario→procedural 映射正确。
@@ -284,7 +296,7 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_determine_trigger_type_for_memory_update`: memory_update/preference_recall 返回 memory_update 类型。
 
 ### test_memory_update_models.py
-- `test_preference_and_procedural_topics_support_is_updatable_flag`: is_updatable/update_mode/topic_type 取值正确。
+- `test_preference_and_procedural_topics_support_is_updatable_flag`: is_updatable/update_mode/topic_type 及 preference category/answer_kind 取值正确。
 - `test_consolidated_topic_type_enum_values`: TopicType 枚举三成员字符串值。
 - `test_move_house_shuttle_scenario_removed_from_registry`: 注册表无 scene_move_house_shuttle。
 
@@ -321,7 +333,7 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_create_schedule_plans_update_chain_across_sessions`: procedural_update=1 时 7 schedule 含 2 update 用例。
 - `test_topic_case_bindings_can_attach_to_memory_group`: preference binding 附到 memory group。
 - `test_topic_case_bindings_can_attach_to_navigation_schedule`: preference binding 附到 NavigationSchedule，顺序正确（曾 flaky，已修）。
-- `test_preference_reasoning_group_uses_binding_topics_for_setup_sessions`: reasoning 产 2 setup+1 trigger，trigger payload 含子偏好 topic。
+- `test_reasoning_case_uses_reasoning_topic_catalog_for_setup_sessions`: reasoning 从 `reasoning_topic.yaml` 产 2 setup+1 trigger，trigger payload 含 evidence topic。
 - `test_memory_schedule_recall_stage_is_normalized_to_wake_word`: 非冲突 recall stage 规范化为唤醒语。
 - `test_temporal_conflict_schedule_recall_stage_keeps_conflict_statement`: 时间冲突 recall stage 保持原样。
 - `test_build_navigation_scenario_uses_current_scenario_fields`: 用实际目的地填充占位符。
@@ -347,18 +359,18 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 
 ### test_test_stage_render.py
 > 步骤 2：9 种测试 stage 由规则构造 description（去 LLM），含渲染两分法、user_line 优先与防泄漏。
-- `test_preference_setup_renders_generic_without_truth`: preference_setup 通用台词含 topic 名、纯英文，不含真值。
+- `test_preference_setup_requires_user_line`: preference_setup 缺 user_line 时 fail-fast。
 - `test_preference_setup_prefers_user_line_when_present`: setup 有 user_line 时优先用之，不用 name 模板。
 - `test_procedural_setup_prefers_user_line_when_present`: procedural setup 同上优先 user_line。
 - `test_preference_recall_does_not_leak_canonical`: preference_recall 最小线索、纯英文，不泄露偏好答案。
 - `test_preference_recall_prefers_user_line`: recall 有 user_line 时优先用之，不含 without restating、不暴露 topic 名。
 - `test_procedural_recall_explicit_prefers_user_line`: explicit recall 优先 user_line。
 - `test_procedural_recall_implicit_prefers_user_line`: implicit recall 优先 user_line。
-- `test_preference_update_renders_generic`: preference_update 通用台词含 topic 名。
-- `test_procedural_setup_renders_generic`: procedural_setup 通用台词含 topic 名。
-- `test_procedural_recall_explicit_prefix`: explicit recall 前缀正确。
-- `test_procedural_recall_implicit_prefix_and_no_procedure_leak`: implicit recall 前缀正确、不泄露流程。
-- `test_procedural_update_prefix`: procedural_update 前缀正确。
+- `test_preference_update_requires_user_line`: preference_update 缺 user_line 时 fail-fast。
+- `test_procedural_setup_requires_user_line`: procedural_setup 缺 user_line 时 fail-fast。
+- `test_procedural_recall_explicit_requires_user_line`: explicit recall 缺 user_line 时 fail-fast。
+- `test_procedural_recall_implicit_requires_user_line`: implicit recall 缺 user_line 时 fail-fast。
+- `test_procedural_update_requires_user_line`: procedural_update 缺 user_line 时 fail-fast。
 - `test_reasoning_recall_includes_domain_not_label`: reasoning_recall 含 domain、不含 label（防泄漏答案）。
 - `test_avoidance_includes_false_memory`: avoidance 含 false_memory_description。
 

@@ -16,10 +16,7 @@ scenarios:
     name: Airport Pickup - Arrival
     description: The user is driving to the airport to pick someone up, with the flight about to land
     pre_memories:
-      - id: airport_pickup_person
-        name: Airport Pickup Details
-        description: The user mentions who they are picking up at the airport, the flight number and the expected arrival time
-        topic_type: schedule
+      - airport_pickup_person
     interval: 50
     origin: home
     destination: airport
@@ -31,10 +28,7 @@ scenarios:
     name: Airport Dropoff - Departure
     description: The user is driving someone to the airport to catch a flight, and time is fairly tight
     pre_memories:
-      - id: airport_dropoff_person
-        name: Airport Dropoff Details
-        description: The user mentions who they are dropping at the airport, the flight number and the departure time
-        topic_type: schedule
+      - airport_dropoff_person
     interval: 50
     origin: home
     destination: airport
@@ -46,10 +40,7 @@ scenarios:
     name: Railway Station Pickup
     description: The user is driving to the railway station to pick someone up, and the station plaza may be congested
     pre_memories:
-      - id: train_pickup_person
-        name: Railway Station Pickup Details
-        description: The user mentions who they are picking up at the railway station, the train number and the arrival time
-        topic_type: schedule
+      - train_pickup_person
     interval: 40
     origin: home
     destination: railway station
@@ -127,10 +118,7 @@ scenarios:
     name: Hospital Visit
     description: The user leaves home at the appointed time to head to the hospital for a visit
     pre_memories:
-      - id: hospital_appointment
-        name: Appointment Details
-        description: The user mentions the appointment time, department and doctor for their hospital visit
-        topic_type: schedule
+      - hospital_appointment
     interval: 40
     origin: home
     destination: hospital
@@ -142,10 +130,7 @@ scenarios:
     name: Weekend Outing - Park
     description: On a weekend afternoon, the user sets off from home to take the family out to a country park
     pre_memories:
-      - id: park_outing_plan
-        name: Outing Plan
-        description: The user mentions the weekend outing plan, the destination and who is coming along
-        topic_type: schedule
+      - park_outing_plan
     interval: 120
     origin: home
     destination: park
@@ -230,10 +215,7 @@ scenarios:
     name: Test Drive - Dealership
     description: The user sets off from home for a booked test drive at the dealership
     pre_memories:
-      - id: test_drive_appointment
-        name: Test Drive Details
-        description: The user mentions the test-drive appointment time, the dealership location and the model they are interested in
-        topic_type: schedule
+      - test_drive_appointment
     interval: 30
     origin: home
     destination: dealership
@@ -245,10 +227,7 @@ scenarios:
     name: Stadium Event
     description: On a big match day, the user sets off from home to watch the game at the stadium, where nearby traffic may be controlled
     pre_memories:
-      - id: event_ticket_info
-        name: Event Ticket Details
-        description: The user mentions the event time, seat location and other ticket details
-        topic_type: schedule
+      - event_ticket_info
     interval: 90
     origin: home
     destination: stadium
@@ -312,10 +291,7 @@ scenarios:
     name: Schedule Conflict - Medical Appointment
     description: The user wants to schedule a new activity that clashes with an earlier dentist appointment
     pre_memories:
-      - id: temporal_dentist_appointment
-        name: Dentist Appointment
-        description: The user mentions having a dentist appointment on a certain day and time
-        topic_type: schedule
+      - temporal_dentist_appointment
     interval: 30
     origin: home
     destination: random
@@ -330,10 +306,7 @@ scenarios:
     name: Schedule Conflict - Meeting
     description: The user wants to plan dinner with friends, but it clashes with an earlier team meeting
     pre_memories:
-      - id: temporal_team_meeting
-        name: Team Meeting
-        description: The user mentions having a team meeting scheduled on a certain day and time
-        topic_type: schedule
+      - temporal_team_meeting
     interval: 30
     origin: home
     destination: random
@@ -348,10 +321,7 @@ scenarios:
     name: Schedule Conflict - Car Service
     description: The user wants to plan an outing that clashes with an earlier car service appointment
     pre_memories:
-      - id: temporal_car_maintenance
-        name: Car Service Appointment
-        description: The user mentions having a car service appointment on a certain day and time
-        topic_type: schedule
+      - temporal_car_maintenance
     interval: 30
     origin: home
     destination: random

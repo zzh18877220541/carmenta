@@ -401,6 +401,7 @@ class TestReasoningAllocation:
         assert all(a.case_payload.get("label_id") for a in trigger_assignments)
         assert all(len(a.case_payload.get("evidence_ids", [])) >= 2 for a in trigger_assignments)
         assert all(a.case_payload.get("reasoning_evidence_value") for a in setup_assignments)
+        assert all(getattr(a.topic, "user_line", "").startswith("You tell Mibi:") for a in setup_assignments)
 
 
 class TestBindingBridge:

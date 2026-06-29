@@ -13,6 +13,8 @@ def test_preference_and_procedural_topics_support_is_updatable_flag():
         id="pref_setup_coffee",
         name="咖啡偏好",
         description="建立咖啡偏好",
+        category="food",
+        answer_kind="text",
         is_updatable=False,
         update_mode="replace",
     )
@@ -25,6 +27,8 @@ def test_preference_and_procedural_topics_support_is_updatable_flag():
 
     assert pref.is_updatable is False
     assert pref.update_mode == "replace"
+    assert pref.category == "food"
+    assert pref.answer_kind == "text"
     assert pref.topic_type == TopicType.PREFERENCE
     assert proc.is_updatable is True
     assert proc.update_mode == "replace"

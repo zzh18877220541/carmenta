@@ -53,7 +53,7 @@ class BenchmarkAnswerCompiler:
     优先级：
     1. benchmark_profile_id 存在时，preference/procedural 必须命中 profile truth pack
     2. benchmark_profile_id 存在时，reasoning 必须命中 profile truth pack + taxonomy
-    3. benchmark_profile_id 存在时，schedule 必须命中 schedule_answer_overrides
+    3. benchmark_profile_id 存在时，schedule 必须命中 profile truth pack
     4. 非 benchmark profile 的 live/debug 路径保留 topic fallback
     """
 
@@ -125,11 +125,13 @@ class BenchmarkAnswerCompiler:
 
         from miletalk.evaluation.benchmark.profile_truth_pack import (
             get_profile_truth_pack,
+            get_reasoning_topic_catalog,
             get_reasoning_taxonomy,
         )
 
         truth_pack = get_profile_truth_pack()
         taxonomy = get_reasoning_taxonomy()
+        topic_catalog = get_reasoning_topic_catalog()
         reasoning_truth = truth_pack.lookup_reasoning(profile_id, domain_id)
         if reasoning_truth is None:
             cls._raise_missing_profile_truth(
@@ -163,7 +165,7 @@ class BenchmarkAnswerCompiler:
         missing_evidence = [
             evidence_id
             for evidence_id in evidence_ids
-            if taxonomy.get_evidence(domain_id, expected_label_id, evidence_id) is None
+            if topic_catalog.get_evidence(domain_id, expected_label_id, evidence_id) is None
         ]
         if missing_evidence:
             cls._raise_missing_profile_truth(
@@ -171,7 +173,7 @@ class BenchmarkAnswerCompiler:
                 truth_kind="reasoning",
                 topic_id=domain_id,
                 test_id=test_id,
-                detail=f"taxonomy missing evidence_ids={missing_evidence}",
+                detail=f"reasoning_topic missing evidence_ids={missing_evidence}",
             )
 
         return expected_label_id, label.label_name
@@ -247,7 +249,7 @@ class BenchmarkAnswerCompiler:
         return result
 
     @classmethod
-    def _resolve_profile_schedule_override(
+    def _resolve_profile_schedule_answer(
         cls,
         *,
         profile_id: str,
@@ -266,22 +268,22 @@ class BenchmarkAnswerCompiler:
             )
 
         bank = bank or cls._get_answer_bank()
-        override = (
-            bank.lookup_schedule_override(profile_id, memory_topic_id)
+        answer = (
+            bank.lookup_schedule_answer(profile_id, memory_topic_id)
             if bank is not None
             else None
         )
-        if override is None:
+        if answer is None:
             cls._raise_missing_profile_truth(
                 profile_id=profile_id,
                 truth_kind="schedule",
                 topic_id=memory_topic_id,
                 test_id=test_id,
-                detail="schedule_answer_overrides has no entry",
+                detail="profile_truth_pack has no schedule entry",
             )
 
         canonical_slots = cls._fill_city_placeholders(
-            dict(override.canonical_slots),
+            dict(answer.canonical_slots),
             user_profile,
         )
         return canonical_slots
@@ -532,9 +534,9 @@ class BenchmarkAnswerCompiler:
         ctx = getattr(schedule, "template_context", None) or {}
         shared_slots = ctx.get("schedule_canonical_slots")
 
-        # 0. benchmark profile 的 schedule 真值必须来自冻结 override。
+        # 0. benchmark profile 的 schedule 真值必须来自冻结 answer。
         if profile_id:
-            canonical_slots = self._resolve_profile_schedule_override(
+            canonical_slots = self._resolve_profile_schedule_answer(
                 profile_id=profile_id,
                 memory_topic_id=memory_topic_id,
                 test_id=test_id,
@@ -607,9 +609,9 @@ class BenchmarkAnswerCompiler:
                     label_id=label_id,
                     evidence_ids=[evidence_id] if evidence_id else [],
                 )
-                from miletalk.evaluation.benchmark.profile_truth_pack import get_reasoning_taxonomy
+                from miletalk.evaluation.benchmark.profile_truth_pack import get_reasoning_topic_catalog
 
-                evidence = get_reasoning_taxonomy().get_evidence(
+                evidence = get_reasoning_topic_catalog().get_evidence(
                     domain_id,
                     resolved_label_id,
                     evidence_id,
@@ -620,7 +622,7 @@ class BenchmarkAnswerCompiler:
                         truth_kind="reasoning",
                         topic_id=domain_id,
                         test_id=test_id,
-                        detail=f"taxonomy missing evidence_id={evidence_id}",
+                        detail=f"reasoning_topic missing evidence_id={evidence_id}",
                     )
                 canonical_value = evidence.canonical_value
                 render_hints = list(evidence.render_hints)
@@ -1074,14 +1076,14 @@ def resolve_schedule_canonical_slots(
 ) -> Dict[str, Any]:
     """Resolve frozen schedule truth for scheduler pairing.
 
-    Benchmark profiles must have an explicit schedule override. Non-benchmark
+    Benchmark profiles must have an explicit schedule answer. Non-benchmark
     profiles return empty truth because schedule_pool only carries generation
     schema.
     """
     profile_id = BenchmarkAnswerCompiler._get_profile_id(user_profile)
     if not profile_id:
         return {}
-    return BenchmarkAnswerCompiler._resolve_profile_schedule_override(
+    return BenchmarkAnswerCompiler._resolve_profile_schedule_answer(
         profile_id=profile_id,
         memory_topic_id=memory_topic_id,
         test_id=test_id,

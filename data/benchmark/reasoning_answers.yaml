@@ -1,0 +1,31 @@
+# benchmark/reasoning_answers.yaml
+#
+# 说明：
+# - 本文件定义 reasoning answer label space（domain -> labels）
+# - domain 定义 reasoning 题面边界
+# - label 是 reasoning 的 canonical answer（label key 即 profile_truth_pack 引用的 label_id）
+# - setup evidence/topic 蓝图维护在 data/reasoning_topic.yaml
+
+music:
+  domain_name: Music
+  labels:
+    classical_music:
+      label_name: Classical music
+    rock_music:
+      label_name: Rock music
+
+film_tv:
+  domain_name: Film and TV
+  labels:
+    anime:
+      label_name: Japanese anime
+    korean_drama:
+      label_name: Korean drama
+
+sports:
+  domain_name: Sports
+  labels:
+    outdoor_sports:
+      label_name: Outdoor sports
+    basketball:
+      label_name: Basketball

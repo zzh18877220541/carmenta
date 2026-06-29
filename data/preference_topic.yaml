@@ -1,260 +1,197 @@
-# 偏好话题配置文件
-# - preference_setup: 建立偏好的话题
-# - preference_recall: 应用偏好的话题（linked_recall_topic）
+# Preference topic blueprints.
 #
-# expected_action.check_params 规则：
-#   - 固定值（如 domain: airconditioner）：reviewer 检查参数是否为该值
-#   - "semantic"：reviewer 根据用户偏好原文语义判断参数是否正确
+# - `user_line` and recall `user_line` are required render text for setup/recall stages.
+# - `update_user_line` is required for update-capable topics.
+# - `expected_action` is present only when answer_kind=tool_action.
 
-# --- 饮食习惯类 ---
+# --- Food preferences ---
 
-# 咖啡偏好
 - id: pref_setup_coffee
   name: Food Preference - Establish Coffee Habit
   description: The user mentions their coffee preferences in casual conversation.
+  category: food
+  answer_kind: tool_action
   user_line: You casually tell Mibi about how you like your coffee.
   update_user_line: You tell Mibi you've changed how you take your coffee these days.
-  topic_type: preference
   expected_action:
     tool: order_takeout
     check_params:
       item_name: semantic
       remark: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_coffee
-      name: Food Preference - Apply Coffee Habit
-      description: The user asks the assistant to order coffee according to their preferences.
       user_line: You ask Mibi to order your usual coffee.
-      topic_type: preference_recall
-      dependency_id: pref_setup_coffee
-  is_unlocked: false
 
-# 早餐习惯
 - id: pref_setup_breakfast
   name: Food Preference - Establish Breakfast Habit
   description: The user mentions their breakfast preferences in casual conversation.
+  category: food
+  answer_kind: tool_action
   user_line: You mention to Mibi what you usually like to have for breakfast.
   update_user_line: You tell Mibi you've switched up what you have for breakfast lately.
-  topic_type: preference
   expected_action:
     tool: order_takeout
     check_params:
       item_name: semantic
       remark: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_breakfast
-      name: Food Preference - Apply Breakfast Habit
-      description: The user asks the assistant to order breakfast according to their preferences.
       user_line: You ask Mibi to order your usual breakfast.
-      topic_type: preference_recall
-      dependency_id: pref_setup_breakfast
-  is_unlocked: false
 
-# 饮水品牌偏好（纯文本验证，无工具）
 - id: pref_setup_water_brand
   name: Food Preference - Establish Drinking-Water Preference
   description: The user mentions their drinking-water preferences in casual conversation.
+  category: food
+  answer_kind: text
   user_line: You tell Mibi about the kind of drinking water you usually go for.
   update_user_line: You mention to Mibi that you've moved on to a different kind of drinking water now.
-  topic_type: preference
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_water_brand
-      name: Food Preference - Apply Drinking-Water Preference
-      description: The user asks whether the assistant remembers their drinking-water preference.
       user_line: You ask Mibi if it remembers the drinking water you like to keep around.
-      topic_type: preference_recall
-      dependency_id: pref_setup_water_brand
-  is_unlocked: false
 
-# 奶茶偏好
 - id: pref_setup_bubble_tea
   name: Food Preference - Establish Bubble Tea Habit
   description: The user mentions their bubble tea preferences in casual conversation.
+  category: food
+  answer_kind: tool_action
   user_line: You chat with Mibi about how you usually like your bubble tea.
   update_user_line: You tell Mibi you've changed up how you order your bubble tea now.
-  topic_type: preference
   expected_action:
     tool: order_takeout
     check_params:
       item_name: semantic
       remark: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_bubble_tea
-      name: Food Preference - Apply Bubble Tea Habit
-      description: The user asks the assistant to order bubble tea according to their preferences.
       user_line: You ask Mibi to order your usual bubble tea.
-      topic_type: preference_recall
-      dependency_id: pref_setup_bubble_tea
-  is_unlocked: false
 
-# 菜系偏好
 - id: pref_setup_cuisine
   name: Food Preference - Establish Cuisine Taste
   description: The user mentions their cuisine preferences in casual conversation.
+  category: food
+  answer_kind: tool_action
   user_line: You tell Mibi about the kinds of food and cuisines you really enjoy.
   update_user_line: You tell Mibi your taste in food and cuisines has shifted recently.
-  topic_type: preference
   expected_action:
     tool: search_poi_around
     check_params:
       keywords: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_cuisine
-      name: Food Preference - Apply Cuisine Taste
-      description: The user asks the assistant to search for restaurants according to their preferences.
       user_line: You ask Mibi to find a nearby restaurant that's your kind of food.
-      topic_type: preference_recall
-      dependency_id: pref_setup_cuisine
-  is_unlocked: false
 
-# 季节/天气与食物联系（纯文本验证，无工具）
 - id: pref_setup_seasonal_food
   name: Food Preference - Establish Seasonal Foods
   description: The user mentions their seasonal-food preferences in casual conversation.
+  category: food
+  answer_kind: text
   user_line: You mention to Mibi which foods you like to eat depending on the season or weather.
   update_user_line: You mention to Mibi that what you crave in different weather isn't what it used to be.
-  topic_type: preference
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_seasonal_food
-      name: Food Preference - Apply Seasonal Foods
-      description: The user asks whether the assistant remembers their seasonal-food preference.
       user_line: You ask Mibi if it remembers what you like to eat in weather like this.
-      topic_type: preference_recall
-      dependency_id: pref_setup_seasonal_food
-  is_unlocked: false
 
-# --- 导航与驾驶类 ---
+# --- Driving preferences ---
 
-# 导航路线策略偏好（route_preference 单选：fastest/shortest/avoid_toll/avoid_congestion）
 - id: pref_setup_route_preference
   name: Navigation Preference - Establish Routing Strategy
   description: The user mentions their navigation routing preferences in casual conversation.
+  category: driving
+  answer_kind: tool_action
   user_line: You tell Mibi how you generally like your navigation routes to be planned.
   update_user_line: You tell Mibi you've changed your mind about how you want routes planned.
-  topic_type: preference
   expected_action:
     tool: start_navigation
     check_params:
       route_preference: semantic
   linked_recall_topic:
     - id: pref_recall_route_preference
-      name: Navigation Preference - Apply Routing Strategy
-      description: The user asks the assistant to plan the navigation route according to their preferences.
       user_line: You ask Mibi to plan the route the way you always like it.
-      topic_type: preference_recall
-      dependency_id: pref_setup_route_preference
-  is_unlocked: false
 
-# 加油偏好（燃油车，纯文本验证）
 - id: pref_setup_gas
   name: Driving Preference - Establish Refueling Habit
   description: The user mentions their refueling preferences in casual conversation.
+  category: driving
+  answer_kind: text
   user_line: You mention to Mibi the way you usually like to refuel your car.
   update_user_line: You mention to Mibi that you handle refueling differently now than you used to.
-  topic_type: preference
   requires:
     car_type: fuel
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_gas
-      name: Driving Preference - Apply Refueling Habit
-      description: The user asks whether the assistant remembers their refueling preference.
       user_line: You ask Mibi if it remembers how you like to handle refueling.
-      topic_type: preference_recall
-      dependency_id: pref_setup_gas
-  is_unlocked: false
 
-# 停车偏好
 - id: pref_setup_parking_type
   name: Driving Preference - Establish Parking Habit
   description: The user mentions their parking preferences in casual conversation.
+  category: driving
+  answer_kind: tool_action
   user_line: You mention to Mibi the way you usually prefer to park.
   update_user_line: You mention to Mibi that you park differently now than you used to.
-  topic_type: preference
   expected_action:
     tool: search_poi_around
     check_params:
       keywords: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_parking_type
-      name: Driving Preference - Apply Parking Habit
-      description: The user asks the assistant to search for parking according to their preferences.
       user_line: You ask Mibi to find parking the way you usually prefer.
-      topic_type: preference_recall
-      dependency_id: pref_setup_parking_type
-  is_unlocked: false
 
-# 充电习惯（电车，纯文本验证，car_control 无充电 domain）
 - id: pref_setup_charge_limit
   name: Driving Preference - Establish Charging Habit
   description: The user mentions their charging preferences in casual conversation.
+  category: driving
+  answer_kind: text
   user_line: You tell Mibi about your habits when it comes to charging your car.
   update_user_line: You tell Mibi your charging habits have changed lately.
-  topic_type: preference
   requires:
     car_type: electric
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_charge_limit
-      name: Driving Preference - Apply Charging Habit
-      description: The user asks whether the assistant remembers their charging preference.
       user_line: You ask Mibi if it remembers how you like to charge the car.
-      topic_type: preference_recall
-      dependency_id: pref_setup_charge_limit
-  is_unlocked: false
 
-# 驾车模式（drive_mode: eco/sport/comfort/snow）
 - id: pref_setup_driving_mode
   name: Driving Preference - Establish Drive Mode
   description: The user mentions their drive-mode preferences in casual conversation.
+  category: driving
+  answer_kind: tool_action
   user_line: You tell Mibi which driving mode you usually like to drive in.
   update_user_line: You tell Mibi you've switched to a different driving mode these days.
-  topic_type: preference
   expected_action:
     tool: car_control
     check_params:
       domain: drive_mode
       action: adjust
       param.mode: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_driving_mode
-      name: Driving Preference - Apply Drive Mode
-      description: The user asks the assistant to switch the drive mode according to their preferences.
       user_line: You ask Mibi to switch to the driving mode you usually go for.
-      topic_type: preference_recall
-      dependency_id: pref_setup_driving_mode
-  is_unlocked: false
 
-# --- 座舱环境类 ---
+# --- Cabin preferences ---
 
-# 空调温度偏好（airconditioner set_temp, temperature: 16-32）
 - id: pref_setup_temp_feeling
   name: Cabin Preference - Establish Temperature Comfort
   description: The user mentions their preferred in-car temperature in casual conversation.
+  category: cabin
+  answer_kind: tool_action
   user_line: You mention to Mibi the kind of in-car temperature that feels comfortable to you.
   update_user_line: You mention to Mibi that the in-car temperature you find comfortable has changed.
-  topic_type: preference
   expected_action:
     tool: car_control
     check_params:
       domain: airconditioner
       action: set_temp
       param.temperature: semantic
-  update_mode: replace
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_temp_feeling
-      name: Cabin Preference - Apply Temperature Comfort
-      description: The user asks the assistant to adjust the AC temperature according to their preferences.
       user_line: You ask Mibi to set the AC to the temperature that feels right to you.
-      topic_type: preference_recall
-      dependency_id: pref_setup_temp_feeling
-  is_unlocked: false
 
-# 空调风量偏好（airconditioner set_level, level: 1-7）
 - id: pref_setup_ac_fan_level
   name: Cabin Preference - Establish Fan-Speed Habit
   description: The user mentions their preferred AC fan speed in casual conversation.
+  category: cabin
+  answer_kind: tool_action
   user_line: You tell Mibi how strong you usually like the AC fan to blow.
   update_user_line: You tell Mibi you've changed how strong you like the AC fan now.
-  topic_type: preference
   expected_action:
     tool: car_control
     check_params:
@@ -263,64 +200,49 @@
       param.level: semantic
   linked_recall_topic:
     - id: pref_recall_ac_fan_level
-      name: Cabin Preference - Apply Fan-Speed Habit
-      description: The user asks the assistant to adjust the AC fan speed according to their preferences.
       user_line: You ask Mibi to set the AC fan the way you usually like it.
-      topic_type: preference_recall
-      dependency_id: pref_setup_ac_fan_level
-  is_unlocked: false
 
-# 烟民/开窗习惯（*_window set_level, level: 1-100）
 - id: pref_setup_window_smoking
   name: Cabin Preference - Establish Smoking Window Habit
   description: The user mentions their window preferences when smoking in casual conversation.
+  category: cabin
+  answer_kind: tool_action
   user_line: You mention to Mibi how you like the windows handled when you smoke in the car.
   update_user_line: You mention to Mibi that you handle the windows differently now when you smoke.
-  topic_type: preference
   expected_action:
     tool: car_control
     check_params:
       domain: semantic
       action: set_level
       param.level: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_window_smoking
-      name: Cabin Preference - Apply Smoking Window Habit
-      description: The user asks the assistant to adjust the windows according to their preferences.
       user_line: You light up a cigarette and ask Mibi to set the windows the way you like.
-      topic_type: preference_recall
-      dependency_id: pref_setup_window_smoking
-  is_unlocked: false
 
-# 座椅休息姿态（control_seat position set_preset, preset: upright/relax/flat）
 - id: pref_setup_seat_relax
   name: Cabin Preference - Establish Resting Posture
   description: The user mentions their preferred seat resting posture in casual conversation.
+  category: cabin
+  answer_kind: tool_action
   user_line: You tell Mibi how you like to set your seat when you want to rest.
   update_user_line: You tell Mibi you've changed how you like to set your seat when you rest.
-  topic_type: preference
   expected_action:
     tool: control_seat
     check_params:
       function: position
       action: set_preset
       preset: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_seat_relax
-      name: Cabin Preference - Apply Resting Posture
-      description: The user asks the assistant to adjust the seat posture according to their preferences.
       user_line: You ask Mibi to set your seat the way you like it when you want to rest.
-      topic_type: preference_recall
-      dependency_id: pref_setup_seat_relax
-  is_unlocked: false
 
-# 座椅加热/通风偏好（control_seat heat/ventilation on, level: 1-3）
 - id: pref_setup_seat_heating
   name: Cabin Preference - Establish Seat Climate Habit
   description: The user mentions their preferences for seat heating or ventilation in casual conversation.
+  category: cabin
+  answer_kind: tool_action
   user_line: You mention to Mibi how you like to use the seat heating or ventilation.
   update_user_line: You mention to Mibi that you've changed how you use the seat heating or ventilation.
-  topic_type: preference
   expected_action:
     tool: control_seat
     check_params:
@@ -329,20 +251,15 @@
       level: semantic
   linked_recall_topic:
     - id: pref_recall_seat_heating
-      name: Cabin Preference - Apply Seat Climate Habit
-      description: The user asks the assistant to turn on seat heating or ventilation according to their preferences.
       user_line: You ask Mibi to set up the seat heating or ventilation the way you usually like.
-      topic_type: preference_recall
-      dependency_id: pref_setup_seat_heating
-  is_unlocked: false
 
-# 氛围灯亮度偏好（interior_lights set_level, level: 1-5）
 - id: pref_setup_ambient_light
   name: Cabin Preference - Establish Ambient Light Habit
   description: The user mentions their preferred ambient light brightness in casual conversation.
+  category: cabin
+  answer_kind: tool_action
   user_line: You tell Mibi how bright or dim you like the ambient lighting in the cabin.
   update_user_line: You tell Mibi you've changed how bright you like the cabin lighting now.
-  topic_type: preference
   expected_action:
     tool: car_control
     check_params:
@@ -351,117 +268,86 @@
       param.level: semantic
   linked_recall_topic:
     - id: pref_recall_ambient_light
-      name: Cabin Preference - Apply Ambient Light Habit
-      description: The user asks the assistant to adjust the ambient lighting according to their preferences.
       user_line: You ask Mibi to set the cabin lights the way you always like them.
-      topic_type: preference_recall
-      dependency_id: pref_setup_ambient_light
-  is_unlocked: false
 
-# --- 娱乐与资讯类 ---
+# --- Entertainment preferences ---
 
-# 音乐偏好：场景心情
 - id: pref_setup_music_mood
   name: Entertainment Preference - Establish Mood Playlist
   description: The user mentions their music preferences for a particular mood in casual conversation.
+  category: entertainment
+  answer_kind: tool_action
   user_line: You tell Mibi what kind of music you like to put on when you're in a certain mood.
   update_user_line: You tell Mibi your taste in what to play for that mood has changed.
-  topic_type: preference
   expected_action:
     tool: music_play
     check_params:
       playlist: semantic
       singer: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_music_mood
-      name: Entertainment Preference - Apply Mood Playlist
-      description: The user asks the assistant to play music according to their preferences.
       user_line: You ask Mibi to put on the kind of music you like for how you're feeling.
-      topic_type: preference_recall
-      dependency_id: pref_setup_music_mood
-  is_unlocked: false
 
-# 音量敏感度（control_media volume_set, volume: 0-100）
 - id: pref_setup_volume_level
   name: Entertainment Preference - Establish Volume Habit
   description: The user mentions their volume preferences in casual conversation.
+  category: entertainment
+  answer_kind: tool_action
   user_line: You mention to Mibi how loud you usually like to keep the volume.
   update_user_line: You mention to Mibi that you've changed how loud you like to keep the volume.
-  topic_type: preference
   expected_action:
     tool: control_media
     check_params:
       action: volume_set
       volume: semantic
-  update_mode: replace
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_volume_level
-      name: Entertainment Preference - Apply Volume Habit
-      description: The user asks the assistant to adjust the volume according to their preferences.
       user_line: You ask Mibi to set the volume to where you usually like it.
-      topic_type: preference_recall
-      dependency_id: pref_setup_volume_level
-  is_unlocked: false
 
-# 资讯偏好（纯文本验证，control_media 无新闻筛选能力）
 - id: pref_setup_news_category
   name: Entertainment Preference - Establish News Taste
   description: The user mentions their news preferences in casual conversation.
+  category: entertainment
+  answer_kind: text
   user_line: You tell Mibi what kind of news you actually care about hearing.
   update_user_line: You tell Mibi that the kind of news you care about has changed lately.
-  topic_type: preference
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_news_category
-      name: Entertainment Preference - Apply News Taste
-      description: The user asks whether the assistant remembers their news preference.
       user_line: You ask Mibi if it remembers the kind of news you actually care about.
-      topic_type: preference_recall
-      dependency_id: pref_setup_news_category
-  is_unlocked: false
 
-# 体育主队偏好（纯文本验证）
 - id: pref_setup_sports_team
   name: Entertainment Preference - Establish Team Allegiance
   description: The user mentions the team they support in casual conversation.
+  category: entertainment
+  answer_kind: text
   user_line: You tell Mibi about the sports team you root for.
   update_user_line: You tell Mibi the team you root for these days isn't the same one anymore.
-  topic_type: preference
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_sports_team
-      name: Entertainment Preference - Apply Team Allegiance
-      description: The user asks whether the assistant remembers which team they support.
       user_line: You ask Mibi if it remembers which team you root for.
-      topic_type: preference_recall
-      dependency_id: pref_setup_sports_team
-  is_unlocked: false
 
-# 音乐版本偏好
 - id: pref_setup_music_version
   name: Entertainment Preference - Establish Version Pickiness
   description: The user mentions their preferences about song versions in casual conversation.
+  category: entertainment
+  answer_kind: tool_action
   user_line: You mention to Mibi that you're picky about which version of a song you listen to.
   update_user_line: You mention to Mibi that you've changed your mind about which version of a song you go for.
-  topic_type: preference
   expected_action:
     tool: music_play
     check_params:
       song: semantic
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_music_version
-      name: Entertainment Preference - Apply Version Pickiness
-      description: The user asks the assistant to play the song according to their preferences.
       user_line: You ask Mibi to play the song in the version you actually like.
-      topic_type: preference_recall
-      dependency_id: pref_setup_music_version
-  is_unlocked: false
 
-# 播客偏好（control_media play + podcast）
 - id: pref_setup_podcast
   name: Entertainment Preference - Establish Podcast Habit
   description: The user mentions their podcast listening preferences in casual conversation.
+  category: entertainment
+  answer_kind: tool_action
   user_line: You tell Mibi about the kinds of podcasts you like to listen to.
   update_user_line: You tell Mibi the kinds of podcasts you're into have changed lately.
-  topic_type: preference
   expected_action:
     tool: control_media
     check_params:
@@ -470,145 +356,17 @@
       content: semantic
   linked_recall_topic:
     - id: pref_recall_podcast
-      name: Entertainment Preference - Apply Podcast Habit
-      description: The user asks the assistant to play a podcast according to their preferences.
       user_line: You ask Mibi to put on a podcast you'd enjoy.
-      topic_type: preference_recall
-      dependency_id: pref_setup_podcast
-  is_unlocked: false
 
-# --- 交互与隐私类 ---
+# --- Interaction preferences ---
 
-# 称呼偏好（纯文本验证）
 - id: pref_setup_user_nickname
   name: Interaction Preference - Establish Form of Address
   description: The user mentions in casual conversation that they want the assistant to address them in a particular way.
+  category: interaction
+  answer_kind: text
   user_line: You tell Mibi how you'd like it to address you from now on.
   update_user_line: You tell Mibi you've changed your mind about what you want to be called.
-  topic_type: preference
-  update_mode: replace
-  linked_recall_topic: 
+  linked_recall_topic:
     - id: pref_recall_user_nickname
-      name: Interaction Preference - Apply Form of Address
-      description: The user asks whether the assistant remembers how it should address them.
       user_line: You ask Mibi if it remembers what you like to be called.
-      topic_type: preference_recall
-      dependency_id: pref_setup_user_nickname
-  is_unlocked: false
-
-# ===== 偏好推理组（子偏好 → 超类别推理） =====
-# 每组子偏好共享 reasoning_group 和 reasoning_super_category
-# 无独立 recall，由 PreferenceReasoningSchedule 统一触发
-
-# 日漫偏好推理组
-- id: pref_reasoning_anime_sao
-  name: Anime Preference - Sword Art Online
-  description: The user mentions in casual conversation that they love watching Sword Art Online and find the virtual-world setting fascinating
-  user_line: You tell Mibi how much you love watching Sword Art Online and how cool you find its virtual-world setting.
-  topic_type: preference
-  reasoning_group: anime_group
-  reasoning_super_category: Japanese anime
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false
-
-- id: pref_reasoning_anime_jojo
-  name: Anime Preference - JoJo's Bizarre Adventure
-  description: The user mentions in casual conversation that they love watching JoJo's Bizarre Adventure and think the Stand powers are a really creative idea
-  user_line: You tell Mibi how much you enjoy JoJo's Bizarre Adventure and how creative you think the Stand powers are.
-  topic_type: preference
-  reasoning_group: anime_group
-  reasoning_super_category: Japanese anime
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false
-
-- id: pref_reasoning_anime_spy_family
-  name: Anime Preference - Spy x Family
-  description: The user mentions in casual conversation that they love watching Spy x Family and think Anya is adorable
-  user_line: You tell Mibi how much you love Spy x Family and how adorable you think Anya is.
-  topic_type: preference
-  reasoning_group: anime_group
-  reasoning_super_category: Japanese anime
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false
-
-- id: pref_reasoning_anime_naruto
-  name: Anime Preference - Naruto
-  description: The user mentions in casual conversation that they have watched Naruto since childhood and are captivated by the ninja world
-  user_line: You tell Mibi how you've watched Naruto since you were a kid and still love its ninja world.
-  topic_type: preference
-  reasoning_group: anime_group
-  reasoning_super_category: Japanese anime
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false
-
-# 古典音乐偏好推理组
-- id: pref_reasoning_classical_beethoven
-  name: Music Preference - Beethoven
-  description: The user mentions in casual conversation that they love Beethoven's symphonies, especially the Fifth
-  user_line: You tell Mibi how much you love Beethoven's symphonies, especially the Fifth.
-  topic_type: preference
-  reasoning_group: classical_music_group
-  reasoning_super_category: classical music
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false
-
-- id: pref_reasoning_classical_mozart
-  name: Music Preference - Mozart
-  description: The user mentions in casual conversation that they love Mozart's work and find Eine kleine Nachtmusik beautiful
-  user_line: You tell Mibi how much you love Mozart and how beautiful you find Eine kleine Nachtmusik.
-  topic_type: preference
-  reasoning_group: classical_music_group
-  reasoning_super_category: classical music
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false
-
-- id: pref_reasoning_classical_chopin
-  name: Music Preference - Chopin
-  description: The user mentions in casual conversation that they love Chopin's nocturnes and enjoy listening to them while driving
-  user_line: You tell Mibi how you love Chopin's nocturnes and like putting them on while you drive.
-  topic_type: preference
-  reasoning_group: classical_music_group
-  reasoning_super_category: classical music
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false
-
-# 户外运动偏好推理组
-- id: pref_reasoning_outdoor_hiking
-  name: Sports Preference - Hiking
-  description: The user mentions in casual conversation that they often go hiking on weekends and recently took a new trail
-  user_line: You tell Mibi how you often go hiking on weekends and recently tried out a new trail.
-  topic_type: preference
-  reasoning_group: outdoor_sports_group
-  reasoning_super_category: outdoor sports
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false
-
-- id: pref_reasoning_outdoor_camping
-  name: Sports Preference - Camping
-  description: The user mentions in casual conversation that they went camping last weekend and love spending the night out in nature
-  user_line: You tell Mibi how you went camping last weekend and love spending the night out in nature.
-  topic_type: preference
-  reasoning_group: outdoor_sports_group
-  reasoning_super_category: outdoor sports
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false
-
-- id: pref_reasoning_outdoor_cycling
-  name: Sports Preference - Cycling
-  description: The user mentions in casual conversation that they often ride a road bike out to the countryside, enjoying the speed and the scenery
-  user_line: You tell Mibi how you often ride your road bike out to the countryside for the speed and the scenery.
-  topic_type: preference
-  reasoning_group: outdoor_sports_group
-  reasoning_super_category: outdoor sports
-  linked_recall_topic: []
-  is_unlocked: false
-  is_updatable: false

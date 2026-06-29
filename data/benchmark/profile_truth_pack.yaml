@@ -1,6 +1,6 @@
 # benchmark/profile_truth_pack.yaml
 # 由 benchmark-generate-answers 命令自动生成。
-# 结构：profile_id → {preferences, procedurals, reasoning}
+# 结构：profile_id → {preferences, procedurals, reasoning, schedules}
 
 p001:
   preferences:
@@ -163,6 +163,61 @@ p001:
       label_id: rock_music
     sports:
       label_id: outdoor_sports
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Skybridge SB2204
+        person_to_drop_off: my dad
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Meridian Air MA5101
+        person_to_pick_up: my mom
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row C, Seat 12
+        venue: Velvet Reel Cinema (Latchfield)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-4821
+        department_or_doctor: Dr. Evans
+        medical_facility: Mercian Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: myself
+        park_name: Pinecrest Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Vorenza
+        service_appointment_number: SV-3345
+        service_center: Vorenza Auto Dealership (Crandale)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-7710
+        dental_clinic: Coslighton People's Hospital
+        dental_visit_reason: routine checkup
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: design team
+        meeting_location: Meadowbrook Center
+        meeting_topic_or_id: Q3 campaign review
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Vorenza Auto Dealership (Faircross)
+        test_drive_booking: Vorenza V60
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my friend
+        train_number: TR789
+      mode: replace
 p002:
   preferences:
     pref_setup_ac_fan_level:
@@ -317,6 +372,61 @@ p002:
       label_id: rock_music
     sports:
       label_id: outdoor_sports
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Coastline Air CA4891
+        person_to_drop_off: my sister
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Northstar Airlines NS3702
+        person_to_pick_up: my cousin
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row D, Seat 8
+        venue: Reelhaven Cinema (Harnwyn)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-8947
+        department_or_doctor: Dr. Marlowe
+        medical_facility: Stourbeck People's Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: my husband
+        park_name: Brookhollow Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Vorenza
+        service_appointment_number: SV-8823
+        service_center: Vorenza Auto Dealership (Norclifton)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-3392
+        dental_clinic: Stourbeck People's Hospital
+        dental_visit_reason: routine cleaning
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: brand strategy team
+        meeting_location: Thornbury House
+        meeting_topic_or_id: Q4 brand refresh
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Vorenza Auto Dealership (Wickfen)
+        test_drive_booking: Vorenza V40
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my colleague
+        train_number: EX452
+      mode: replace
 p003:
   preferences:
     pref_setup_ac_fan_level:
@@ -493,6 +603,61 @@ p003:
       label_id: rock_music
     sports:
       label_id: basketball
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Skybridge SB7719
+        person_to_drop_off: my brother
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Halcyon Air HA6203
+        person_to_pick_up: my wife
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row H, Seat 5
+        venue: Starfold Cinema (Quenby)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-2156
+        department_or_doctor: Dr. Kim, pediatric checkup
+        medical_facility: Anvale Pediatrics Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: my wife and Noah
+        park_name: Cedar Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Aurorra
+        service_appointment_number: SV-6712
+        service_center: Aurorra Auto Dealership (Adderstone)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-5541
+        dental_clinic: Carevista Hospital
+        dental_visit_reason: routine cleaning and checkup
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: logistics operations team
+        meeting_location: Lindenhurst Pavilion
+        meeting_topic_or_id: quarterly efficiency review
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Aurorra Auto Dealership (Tewksby)
+        test_drive_booking: Aurorra Crest
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my father-in-law
+        train_number: EX903
+      mode: replace
 p004:
   preferences:
     pref_setup_ac_fan_level:
@@ -530,6 +695,11 @@ p004:
       canonical_value: I keep it in comfort mode for everyday driving, it's smooth and easy
       render_hints:
       - states it matter-of-factly
+      update_replacements: []
+    pref_setup_gas:
+      canonical_value: For fuel I just go to Hesperon Fuels, premium is fine, I like the consistency
+      render_hints:
+      - slightly knowledgeable tone
       update_replacements: []
     pref_setup_music_mood:
       canonical_value: When I'm driving home after a long day, I put on some 90s pop, takes me back
@@ -661,6 +831,61 @@ p004:
       label_id: classical_music
     sports:
       label_id: outdoor_sports
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Northstar Airlines NS4418
+        person_to_drop_off: my sister
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Coastline Air CA6732
+        person_to_pick_up: my father-in-law
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row F, Seat 3
+        venue: Lumiscape Cinema (Norclifton)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-3027
+        department_or_doctor: Dr. Helena, pediatric checkup
+        medical_facility: Carevista Maternity Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: my daughter Maya
+        park_name: Foxglove Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Junipeer
+        service_appointment_number: SV-5091
+        service_center: Junipeer Auto Dealership (Hopsgah)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-7783
+        dental_clinic: Mercian Hospital
+        dental_visit_reason: routine cleaning and checkup
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: administration team
+        meeting_location: Oakmere Exchange
+        meeting_topic_or_id: semester planning
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Junipeer Auto Dealership (Norclifton)
+        test_drive_booking: Junipeer J9 PHEV
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my cousin
+        train_number: EX671
+      mode: replace
 p005:
   preferences:
     pref_setup_ac_fan_level:
@@ -822,6 +1047,61 @@ p005:
       label_id: classical_music
     sports:
       label_id: basketball
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Coastline Air CA1825
+        person_to_drop_off: my uncle
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Halcyon Air HA6204
+        person_to_pick_up: my aunt
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row B, Seat 7
+        venue: Lumiscape Cinema (Corrafton)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-4512
+        department_or_doctor: Dr. Chen, general checkup
+        medical_facility: Anvale Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: my friend
+        park_name: Wildwood Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Halcyne
+        service_appointment_number: SV-7742
+        service_center: Halcyne Auto Dealership (Kembleton)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-6623
+        dental_clinic: Anvale Hospital
+        dental_visit_reason: routine cleaning and checkup
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: design team
+        meeting_location: Ravenscourt Pavilion
+        meeting_topic_or_id: portfolio review
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Halcyne Auto Dealership (Eldenhall)
+        test_drive_booking: Halcyne H5
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my friend
+        train_number: EX784
+      mode: replace
 p006:
   preferences:
     pref_setup_ac_fan_level:
@@ -994,6 +1274,61 @@ p006:
       label_id: classical_music
     sports:
       label_id: basketball
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Coastline Air CA9083
+        person_to_drop_off: my mother-in-law
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Skybridge SB4409
+        person_to_pick_up: my grandmother
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row E, Seat 2
+        venue: Lumiscape Cinema (Wrenmoor)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-6718
+        department_or_doctor: Dr. Harris, general checkup
+        medical_facility: Lanholt No.9 Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: my spouse
+        park_name: Stonehaven Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Vorenza
+        service_appointment_number: SV-9921
+        service_center: Vorenza Auto Dealership (Sallowfield)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-8902
+        dental_clinic: Carevista Hospital
+        dental_visit_reason: routine cleaning
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: marketing team
+        meeting_location: Thornbury Exchange
+        meeting_topic_or_id: Q1 campaign planning
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Vorenza Auto Dealership (Kembleton)
+        test_drive_booking: Vorenza V40
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my cousin
+        train_number: TR562
+      mode: replace
 p007:
   preferences:
     pref_setup_ac_fan_level:
@@ -1168,6 +1503,61 @@ p007:
       label_id: rock_music
     sports:
       label_id: outdoor_sports
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Meridian Air MA2207
+        person_to_drop_off: my wife
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Skybridge SB3302
+        person_to_pick_up: my son Owen
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row G, Seat 4
+        venue: Starfold Cinema (Wickfen)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-6390
+        department_or_doctor: Dr. Reeves, pediatric eye checkup
+        medical_facility: Anvale Eye Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: my son Owen and my wife
+        park_name: Maple Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Aurorra
+        service_appointment_number: SV-4589
+        service_center: Aurorra Auto Dealership (Crandale)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-4437
+        dental_clinic: Roxholme No.5 Hospital
+        dental_visit_reason: routine checkup for my son
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: logistics team
+        meeting_location: Sablewood Quay
+        meeting_topic_or_id: weekly operations sync
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Aurorra Auto Dealership (Bardlowdale)
+        test_drive_booking: Aurorra Crest
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my mother
+        train_number: TR891
+      mode: replace
 p008:
   preferences:
     pref_setup_ac_fan_level:
@@ -1207,6 +1597,11 @@ p008:
       - matter-of-fact, routine
       update_replacements:
       - Sometimes I switch to comfort mode on the weekends when we go for a drive.
+    pref_setup_gas:
+      canonical_value: If I need fuel I go to Hesperon Fuels, premium grade, don't switch to another station on a whim
+      render_hints:
+      - calm but clear
+      update_replacements: []
     pref_setup_music_mood:
       canonical_value: When I'm driving home after a busy day, I put on some 90s acoustic pop, it helps me relax.
       render_hints:
@@ -1342,6 +1737,61 @@ p008:
       label_id: rock_music
     sports:
       label_id: basketball
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Meridian Air MA3390
+        person_to_drop_off: my husband
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Skybridge SB6688
+        person_to_pick_up: my son Evan
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row A, Seat 5
+        venue: Reelhaven Cinema (Harnwyn)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-5123
+        department_or_doctor: Dr. Blake, pediatric checkup
+        medical_facility: Anvale Pediatrics Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: my son Evan
+        park_name: Primrose Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Junipeer
+        service_appointment_number: SV-7102
+        service_center: Junipeer Auto Dealership (Jessamy)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-6619
+        dental_clinic: Greymoor People's Hospital
+        dental_visit_reason: routine checkup for Evan
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: school admin team
+        meeting_location: Elmgrove House
+        meeting_topic_or_id: term planning meeting
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Junipeer Auto Dealership (Wilstepham)
+        test_drive_booking: Junipeer J9 PHEV
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my mother
+        train_number: EX772
+      mode: replace
 p009:
   preferences:
     pref_setup_ac_fan_level:
@@ -1509,6 +1959,61 @@ p009:
       label_id: rock_music
     sports:
       label_id: basketball
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Meridian Air MA7702
+        person_to_drop_off: my sister
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Skybridge SB5501
+        person_to_pick_up: my brother
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row D, Seat 10
+        venue: Velvet Reel Cinema (Quenby)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-3917
+        department_or_doctor: Dr. Alistair, dermatology checkup
+        medical_facility: Fenwold People's Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: myself
+        park_name: Elmgrove Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Halcyne
+        service_appointment_number: SV-6618
+        service_center: Halcyne Auto Dealership (Quenby)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-4428
+        dental_clinic: Oslemere People's Hospital
+        dental_visit_reason: routine cleaning and checkup
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: design team
+        meeting_location: Brightwater Spire
+        meeting_topic_or_id: Q2 campaign concept review
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Halcyne Auto Dealership (Tewksby)
+        test_drive_booking: Halcyne H5
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my friend
+        train_number: TR456
+      mode: replace
 p010:
   preferences:
     pref_setup_ac_fan_level:
@@ -1671,3 +2176,58 @@ p010:
       label_id: classical_music
     sports:
       label_id: outdoor_sports
+  schedules:
+    airport_dropoff_person:
+      canonical_slots:
+        flight_number: Meridian Air MA1189
+        person_to_drop_off: my mother
+      mode: replace
+    airport_pickup_person:
+      canonical_slots:
+        flight_number: Coastline Air CA2241
+        person_to_pick_up: my spouse
+      mode: replace
+    event_ticket_info:
+      canonical_slots:
+        seat_or_ticket_info: Row D, Seat 5
+        venue: Velvet Reel Cinema (Corrafton)
+      mode: replace
+    hospital_appointment:
+      canonical_slots:
+        appointment_number: H-9072
+        department_or_doctor: Dr. Patel, orthopedic consultation
+        medical_facility: Savgrove Orthopedic Hospital
+      mode: replace
+    park_outing_plan:
+      canonical_slots:
+        companions: my spouse
+        park_name: Brackenfell Park
+      mode: replace
+    temporal_car_maintenance:
+      canonical_slots:
+        car_brand: Vorenza
+        service_appointment_number: SV-4456
+        service_center: Vorenza Auto Dealership (Jessamy)
+      mode: replace
+    temporal_dentist_appointment:
+      canonical_slots:
+        appointment_number: D-9981
+        dental_clinic: Mercian Hospital
+        dental_visit_reason: routine cleaning and checkup
+      mode: replace
+    temporal_team_meeting:
+      canonical_slots:
+        attendees: marketing team
+        meeting_location: Fernlea Center
+        meeting_topic_or_id: Q1 campaign performance review
+      mode: replace
+    test_drive_appointment:
+      canonical_slots:
+        showroom_or_experience_center: Vorenza Auto Dealership (Hopsgah)
+        test_drive_booking: Vorenza V40
+      mode: replace
+    train_pickup_person:
+      canonical_slots:
+        person_to_pick_up: my sister
+        train_number: EX345
+      mode: replace

@@ -17,6 +17,123 @@
 
 ---
 
+## 2026-06-29
+
+### Schedule answer 术语迁移
+
+---
+本文档的索引：用户要求立刻做术语迁移，把前序 truth pack 统一后残留的 schedule override active 术语清理为 schedule answer
+最终的成果：`BenchmarkAnswerCompiler`、answer bank 调用、测试 mock、测试名和测试索引统一切到 `schedule answer`；active 范围无 schedule override 术语残留；targeted 85 passed，近邻 122 passed，benchmark build smoke 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-29-2306-schedule-answer-terminology-migration-changelog.md`
+- 主要结果：
+  - `_resolve_profile_schedule_override()` 改为 `_resolve_profile_schedule_answer()`
+  - 所有 active 调用使用 `lookup_schedule_answer()` / `list_schedule_topics()`
+  - `tests/README.md` 和相关测试名同步为 schedule answer
+  - `profile_truth_pack.yaml` 数据内容未重生成，本次只做术语/API 迁移
+
+---
+
+### Profile truth pack 统一 per-profile answers
+
+---
+本文档的索引：用户判断 `reasoning_answers` 与 per-profile answers 不同，要求 `profile_truth_pack` 只接受 per-profile answer，并删除 legacy loader
+最终的成果：保留 `reasoning_answers.yaml` 作为全局 taxonomy；把 schedule per-profile truth 并入 `profile_truth_pack.yaml` 的 `schedules`；删除独立 `schedule_answers.yaml` 和分散 answer legacy loaders；生成脚本只输出 truth pack；近邻测试 122 passed，benchmark build smoke 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-29-2257-profile-truth-pack-unified-per-profile-answers-changelog.md`
+- 主要结果：
+  - `profile_truth_pack.yaml` 统一承载 `preferences` / `procedurals` / `reasoning` / `schedules`
+  - `reasoning_answers.yaml` 保留为全局 label taxonomy，不进入 truth pack
+  - `BenchmarkAnswerBank` 删除 preference/procedural/schedule 分散文件 loader
+  - `benchmark_generate_answers.py` 删除 `--schedule`，生成结果只写 truth pack
+
+---
+
+### Benchmark 静态 truth 文件审计与命名收口
+
+---
+本文档的索引：用户要求审计 `data/benchmark/` 静态/生成文件，确认 truth pack 引用、preference 答案完整性、procedural 生成工具边界、重复文件，并把 reasoning/schedule 文件名改为 answers
+最终的成果：`data/benchmark/` 只保留 5 个 canonical YAML；删除重复且不一致的 legacy per-type answer 文件；补齐 PHEV gas preference truth；procedural answer 生成注入工具边界；新增静态合同测试；近邻测试 122 passed，benchmark build smoke 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-29-2202-benchmark-static-data-audit-changelog.md`
+- 主要结果：
+  - `reasoning_taxonomy.yaml` 改为 `reasoning_answers.yaml`，`schedule_answer_overrides.yaml` 改为 `schedule_answers.yaml`
+  - 删除 `preference_answers.yaml` / `procedural_answers.yaml` 真实 legacy 数据，避免与 `profile_truth_pack.yaml` 双源冲突
+  - `profile_truth_pack.yaml` 补齐 `p004` / `p008` 的 `pref_setup_gas`
+  - `AnswerGenerator` 对 PHEV 兼容 fuel 类 preference，并在 procedural answer prompt/context 中声明工具边界
+
+---
+
+### Scenario pre_memories 改为 id-only
+
+---
+本文档的索引：用户认可将 `scenarios.yaml` 中的 `pre_memories` 改成只写 id 列表，并要求实现
+最终的成果：`scenarios.yaml` 的 schedule pre_memories 已改为字符串 id；registry 通过 `schedule_pool.yaml` hydrate 成运行时 `ScheduleTopic`；新增 id 集合一致性和 hydrate 测试；近邻测试 72 passed，benchmark build smoke 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-29-2142-scenario-pre-memory-id-hydration-changelog.md`
+- 主要结果：
+  - `data/scenarios.yaml` 只保存 schedule topic id，不再重复 name/description
+  - `miletalk/registry.py` 读取 `schedule_pool.yaml` 并补齐运行时 `ScheduleTopic`
+  - `data/schedule_pool.yaml` 明确为 schedule topic catalog + AnswerGenerator schema
+  - 字段锁测试要求 scenario pre_memory ids 与 schedule_pool keys 完全一致
+
+---
+
+### Static data MVP 字段锁定
+
+---
+本文档的索引：用户要求对 `procedural_topic.yaml`、`schedule_pool.yaml`、`topics.yaml`、`scenarios.yaml` 做和 preference 一样的静态数据字段收口
+最终的成果：procedural recall 子项收敛为 `id/user_line`，general topics 与 scenario pre_memories 删除显式 `topic_type`，schedule_pool 用测试锁定 generator schema 字段；procedural stage 渲染改为 `user_line` 必填；近邻测试 123 passed，benchmark build smoke 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-29-2127-static-data-mvp-field-lock-changelog.md`
+- 主要结果：
+  - `data/procedural_topic.yaml` 删除顶层 `topic_type` / `update_mode` 与 recall 子项冗余字段
+  - `data/topics.yaml` 删除 `topic_type: general`，`data/scenarios.yaml` 的 `pre_memories` 删除 `topic_type: schedule`
+  - `data/schedule_pool.yaml` 保持生成 schema 角色，并新增字段锁测试
+  - procedural setup / recall / update 缺 `user_line` 时 fail-fast，不再使用 name fallback 台词
+
+---
+
+### Preference topic MVP 字段收敛与 reasoning topic 拆分
+
+---
+本文档的索引：用户要求删除 preference fallback 和冗余字段，并把 `reasoning_group` 相关静态内容从 preference topic 拆到 reasoning 自己的静态文件
+最终的成果：`preference_topic.yaml` 收敛为普通偏好蓝图；preference 渲染改为 `user_line` 必填；C4 reasoning label 留在 `reasoning_taxonomy.yaml`，setup evidence 拆到 `reasoning_topic.yaml`；旧未调用 reasoning group planner 删除；近邻测试 128 passed，benchmark build smoke 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-29-2056-preference-topic-mvp-cleanup-changelog.md`
+- 主要结果：
+  - 删除 `preference_topic.yaml` 中旧 reasoning block、`is_unlocked`、显式 `topic_type` / `update_mode` 以及 recall 子项冗余字段
+  - `PreferenceTopic` 新增 `category` / `answer_kind`，移除 preference 层的 `reasoning_group` / `reasoning_super_category`
+  - preference setup / recall / update 缺 `user_line` 时 fail-fast，不再使用 name fallback 台词
+  - reasoning setup evidence 由 `reasoning_topic.yaml` 生成 `reasoning_*` topic，并统一冻结到 workload / answer specs
+
+---
+
+## 2026-06-28
+
+### 重新生成 schedule overrides 并严格审计 POI
+
+---
+本文档的索引：用户要求重新生成一批 schedule overrides，并审计是否还有类似“真实 POI 名被 LLM 改写”的问题
+最终的成果：三轮生成与审计后覆盖 `schedule_answer_overrides.yaml`；补齐 `office` / `car_dealer` POI 注入和匹配车品牌的 car dealer 白名单，最终严格审计 0 错误、0 near miss
+---
+
+- 任务记录：`agent_log/updates/2026-06-28-1610-regenerate-schedule-overrides-poi-audit-changelog.md`
+- 主要结果：
+  - 第一批审计发现会议地点追加会议室后缀、车商字段未用真实 POI
+  - 第二批审计剩余车商品牌/城市不匹配
+  - 第三批在新增匹配车品牌 car dealer POI 白名单后通过严格审计
+  - 覆盖 `data/benchmark/schedule_answer_overrides.yaml`
+  - 近邻测试 78 passed，benchmark build test audit 通过
+
+---
+
 ## 2026-06-26
 
 ### 移除 schedule render_hints 并强化 POI prompt

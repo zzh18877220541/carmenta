@@ -1,7 +1,7 @@
 """
 profile_truth_pack.py
 
-统一加载 per-profile benchmark truth pack 与 reasoning taxonomy。
+统一加载 per-profile benchmark truth pack、reasoning taxonomy 与 reasoning topic catalog。
 """
 from __future__ import annotations
 
@@ -21,16 +21,20 @@ from miletalk.evaluation.benchmark.schema import (
     ReasoningEvidenceItem,
     ReasoningLabelDefinition,
     ReasoningProfileAnswer,
+    ScheduleAnswer,
 )
 
 logger = logging.getLogger(__name__)
 
-_DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "benchmark"
-_TRUTH_PACK_PATH = _DATA_DIR / "profile_truth_pack.yaml"
-_REASONING_TAXONOMY_PATH = _DATA_DIR / "reasoning_taxonomy.yaml"
+_DATA_ROOT = Path(__file__).resolve().parents[3] / "data"
+_BENCHMARK_DIR = _DATA_ROOT / "benchmark"
+_TRUTH_PACK_PATH = _BENCHMARK_DIR / "profile_truth_pack.yaml"
+_REASONING_ANSWERS_PATH = _BENCHMARK_DIR / "reasoning_answers.yaml"
+_REASONING_TOPIC_PATH = _DATA_ROOT / "reasoning_topic.yaml"
 
 _default_truth_pack: Optional["ProfileTruthPack"] = None
 _default_reasoning_taxonomy: Optional["ReasoningTaxonomy"] = None
+_default_reasoning_topic_catalog: Optional["ReasoningTopicCatalog"] = None
 
 
 class ProfileTruthPack:
@@ -91,6 +95,16 @@ class ProfileTruthPack:
             return None
         return entry.reasoning.get(domain_id)
 
+    def lookup_schedule(
+        self,
+        profile_id: str,
+        topic_id: str,
+    ) -> Optional[ScheduleAnswer]:
+        entry = self.get(profile_id)
+        if entry is None:
+            return None
+        return entry.schedules.get(topic_id)
+
     def list_reasoning_domains(self, profile_id: str) -> List[str]:
         entry = self.get(profile_id)
         if entry is None:
@@ -103,16 +117,16 @@ class ProfileTruthPack:
 
 
 class ReasoningTaxonomy:
-    """加载 `domain -> label -> evidence_pool` taxonomy。"""
+    """加载 `domain -> labels` taxonomy。"""
 
-    def __init__(self, path: Path = _REASONING_TAXONOMY_PATH):
+    def __init__(self, path: Path = _REASONING_ANSWERS_PATH):
         self._path = path
         self._domains: Dict[str, ReasoningDomainDefinition] = {}
         self._load(path)
 
     def _load(self, path: Path) -> None:
         if not path.exists():
-            logger.warning("[ReasoningTaxonomy] reasoning_taxonomy.yaml not found: %s", path)
+            logger.warning("[ReasoningTaxonomy] reasoning_answers.yaml not found: %s", path)
             return
         with path.open(encoding="utf-8") as f:
             raw = yaml.safe_load(f) or {}
@@ -140,19 +154,62 @@ class ReasoningTaxonomy:
             return None
         return domain.labels.get(label_id)
 
+    def list_domain_ids(self) -> List[str]:
+        return list(self._domains.keys())
+
+    @property
+    def domains(self) -> Dict[str, ReasoningDomainDefinition]:
+        return dict(self._domains)
+
+
+class ReasoningTopicCatalog:
+    """加载 reasoning setup evidence topic 蓝图。"""
+
+    def __init__(self, path: Path = _REASONING_TOPIC_PATH):
+        self._path = path
+        self._topics_by_id: Dict[str, ReasoningEvidenceItem] = {}
+        self._topic_ids_by_label: Dict[tuple[str, str], List[str]] = {}
+        self._load(path)
+
+    def _load(self, path: Path) -> None:
+        if not path.exists():
+            logger.warning("[ReasoningTopicCatalog] reasoning_topic.yaml not found: %s", path)
+            return
+        with path.open(encoding="utf-8") as f:
+            raw = yaml.safe_load(f) or []
+        if not isinstance(raw, list):
+            logger.warning("[ReasoningTopicCatalog] invalid root type in %s", path)
+            return
+        for entry in raw:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                topic = ReasoningEvidenceItem.model_validate(entry)
+            except Exception as exc:
+                logger.warning("[ReasoningTopicCatalog] skip topic %s: %s", entry.get("id"), exc)
+                continue
+            self._topics_by_id[topic.id] = topic
+            self._topic_ids_by_label.setdefault((topic.domain_id, topic.label_id), []).append(topic.id)
+
+    def get(self, topic_id: str) -> Optional[ReasoningEvidenceItem]:
+        return self._topics_by_id.get(topic_id)
+
     def get_evidence(
         self,
         domain_id: str,
         label_id: str,
         evidence_id: str,
     ) -> Optional[ReasoningEvidenceItem]:
-        label = self.get_label(domain_id, label_id)
-        if label is None:
+        topic = self.get(evidence_id)
+        if topic is None:
             return None
-        return next((item for item in label.evidence_pool if item.id == evidence_id), None)
+        if topic.domain_id != domain_id or topic.label_id != label_id:
+            return None
+        return topic
 
-    def list_domain_ids(self) -> List[str]:
-        return list(self._domains.keys())
+    def list_for_label(self, domain_id: str, label_id: str) -> List[ReasoningEvidenceItem]:
+        ids = self._topic_ids_by_label.get((domain_id, label_id), [])
+        return [self._topics_by_id[topic_id] for topic_id in ids if topic_id in self._topics_by_id]
 
     def sample_evidence(
         self,
@@ -162,15 +219,15 @@ class ReasoningTaxonomy:
         rng: Random,
         count: int,
     ) -> List[ReasoningEvidenceItem]:
-        label = self.get_label(domain_id, label_id)
-        if label is None or not label.evidence_pool:
+        topics = self.list_for_label(domain_id, label_id)
+        if not topics:
             return []
-        sample_size = min(count, len(label.evidence_pool))
-        return rng.sample(label.evidence_pool, sample_size)
+        sample_size = min(count, len(topics))
+        return rng.sample(topics, sample_size)
 
     @property
-    def domains(self) -> Dict[str, ReasoningDomainDefinition]:
-        return dict(self._domains)
+    def topics(self) -> Dict[str, ReasoningEvidenceItem]:
+        return dict(self._topics_by_id)
 
 
 def get_profile_truth_pack() -> ProfileTruthPack:
@@ -187,9 +244,31 @@ def get_reasoning_taxonomy() -> ReasoningTaxonomy:
     return _default_reasoning_taxonomy
 
 
+def get_reasoning_topic_catalog() -> ReasoningTopicCatalog:
+    global _default_reasoning_topic_catalog
+    if _default_reasoning_topic_catalog is None:
+        _default_reasoning_topic_catalog = ReasoningTopicCatalog()
+    return _default_reasoning_topic_catalog
+
+
+def build_reasoning_evidence_topic(evidence: ReasoningEvidenceItem):
+    """Convert catalog evidence into a setup topic that the screenwriter can render."""
+    from miletalk.core.models import PreferenceTopic
+
+    return PreferenceTopic(
+        id=evidence.id,
+        name=evidence.name,
+        description=evidence.description,
+        user_line=evidence.user_line,
+        category="reasoning",
+        answer_kind="text",
+        is_updatable=False,
+    )
+
+
 def get_profile_truth_pack_version() -> str:
     digest = hashlib.sha256()
-    for path in (_TRUTH_PACK_PATH, _REASONING_TAXONOMY_PATH):
+    for path in (_TRUTH_PACK_PATH, _REASONING_ANSWERS_PATH, _REASONING_TOPIC_PATH):
         digest.update(path.name.encode("utf-8"))
         if not path.exists():
             digest.update(b"<missing>")

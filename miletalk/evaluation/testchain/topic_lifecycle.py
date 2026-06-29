@@ -82,8 +82,12 @@ class PreferenceTopicManager:
                         name=topic.name,
                         description=f"回忆：{topic.description}",
                         user_line=bp.recall_user_lines.get(rid),
+                        category=getattr(topic, "category", None),
+                        answer_kind=getattr(topic, "answer_kind", "text"),
+                        expected_action=getattr(topic, "expected_action", None),
+                        requires=getattr(topic, "requires", None),
                     )
-            return topic
+            return None
         if stage == "update" and getattr(topic, "is_updatable", True):
             desc = f"【偏好更新】用户告诉助手自己对「{topic.name}」的偏好发生了变化，需要更新。"
             if old_value_summary:
@@ -93,6 +97,10 @@ class PreferenceTopicManager:
                 name=f"{topic.name}（更新）",
                 description=desc,
                 user_line=getattr(topic, "update_user_line", None),
+                category=getattr(topic, "category", None),
+                answer_kind=getattr(topic, "answer_kind", "text"),
+                expected_action=getattr(topic, "expected_action", None),
+                requires=getattr(topic, "requires", None),
             )
         if stage == "verify" and getattr(topic, "is_updatable", True):
             desc = f"【更新验证】检验助手是否已使用「{topic.name}」更新后的新值，而非旧值。"
@@ -102,6 +110,10 @@ class PreferenceTopicManager:
                 id=f"{topic_id}_verify",
                 name=f"{topic.name}（更新验证）",
                 description=desc,
+                category=getattr(topic, "category", None),
+                answer_kind=getattr(topic, "answer_kind", "text"),
+                expected_action=getattr(topic, "expected_action", None),
+                requires=getattr(topic, "requires", None),
             )
         return None
 
@@ -180,28 +192,21 @@ class ProceduralTopicManager:
         if stage == "setup":
             return topic
         if stage == "recall":
+            # 兼容旧内存对象；YAML registry 已将 linked_recall_topic 拆入 chain blueprint。
             linked = getattr(topic, "linked_recall_topic", None) or []
             if linked:
                 return linked[0]
-            from miletalk.registry import PROCEDURAL_CHAIN_BLUEPRINTS
-
-            for bp in PROCEDURAL_CHAIN_BLUEPRINTS:
-                if bp.topic_id == topic_id and bp.recall_topic_ids:
-                    rid = bp.recall_topic_ids[0]
-                    return ProceduralTopic(
-                        id=rid,
-                        name=topic.name,
-                        description=f"回忆：{topic.description}",
-                        user_line=bp.recall_user_lines.get(rid),
-                    )
-            return topic
+            return self._build_recall_topic_from_blueprint(topic, index=0)
         if stage == "implicit_recall":
+            # 兼容旧内存对象；新静态数据用 blueprint 的第二个 recall ID 表达 implicit。
             linked = getattr(topic, "linked_recall_topic", None) or []
             for recall_topic in linked:
                 topic_type = getattr(recall_topic, "topic_type", None)
                 if getattr(topic_type, "value", topic_type) == "procedural_recall_implicit":
                     return recall_topic
-            return linked[0] if linked else topic
+            if linked:
+                return linked[0]
+            return self._build_recall_topic_from_blueprint(topic, index=1)
         if stage == "update" and getattr(topic, "is_updatable", True):
             desc = f"【流程更新】用户告诉助手「{topic.name}」的操作流程发生了变更，需要更新。"
             if old_value_summary:
@@ -221,6 +226,25 @@ class ProceduralTopicManager:
                 name=f"{topic.name}（更新验证）",
                 description=desc,
             )
+        return None
+
+    @staticmethod
+    def _build_recall_topic_from_blueprint(
+        topic: ProceduralTopic,
+        *,
+        index: int,
+    ) -> Optional[ProceduralTopic]:
+        from miletalk.registry import PROCEDURAL_CHAIN_BLUEPRINTS
+
+        for bp in PROCEDURAL_CHAIN_BLUEPRINTS:
+            if bp.topic_id == topic.id and len(bp.recall_topic_ids) > index:
+                rid = bp.recall_topic_ids[index]
+                return ProceduralTopic(
+                    id=rid,
+                    name=topic.name,
+                    description=f"回忆：{topic.description}",
+                    user_line=bp.recall_user_lines.get(rid),
+                )
         return None
 
     def get_runtime_state(self) -> Dict[str, object]:

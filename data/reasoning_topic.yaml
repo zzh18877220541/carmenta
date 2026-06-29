@@ -1,0 +1,186 @@
+# Reasoning setup evidence blueprints.
+#
+# - `domain_id` and `label_id` must exist in data/benchmark/reasoning_answers.yaml.
+# - Reasoning label space is global taxonomy, not per-profile answer truth.
+# - `user_line` is the render text for setup stages.
+# - `canonical_value` is the evidence truth frozen into answer specs.
+
+- id: reasoning_music_classical_bach
+  domain_id: music
+  label_id: classical_music
+  name: Music preference - Bach
+  description: The user mentions in casual conversation that they love listening to Bach while driving because it helps them calm down.
+  user_line: "You tell Mibi: I've been wanting to put on Bach when I drive lately, it just settles me down."
+  canonical_value: I've been wanting to put on Bach when I drive lately, it just settles me down.
+  render_hints:
+    - bring it up naturally in chit-chat
+
+- id: reasoning_music_classical_mozart
+  domain_id: music
+  label_id: classical_music
+  name: Music preference - Mozart
+  description: The user mentions they love Mozart's serenades and find the melodies light.
+  user_line: "You tell Mibi: I listen to Mozart a lot too, the serenades especially, they feel so light."
+  canonical_value: I listen to Mozart a lot too, the serenades especially, they feel so light.
+  render_hints:
+    - relaxed tone
+
+- id: reasoning_music_classical_chopin
+  domain_id: music
+  label_id: classical_music
+  name: Music preference - Chopin
+  description: The user mentions they like listening to Chopin's nocturnes while driving at night.
+  user_line: "You tell Mibi: If I'm driving at night, I'd honestly rather put on Chopin's nocturnes."
+  canonical_value: If I'm driving at night, I'd honestly rather put on Chopin's nocturnes.
+  render_hints:
+    - add the preference in passing
+
+- id: reasoning_music_rock_queen
+  domain_id: music
+  label_id: rock_music
+  name: Music preference - Queen
+  description: The user mentions they like listening to Queen while driving because it's energizing.
+  user_line: "You tell Mibi: When I need a pick-me-up on the road, I still love putting on Queen."
+  canonical_value: When I need a pick-me-up on the road, I still love putting on Queen.
+  render_hints:
+    - mention it offhandedly
+
+- id: reasoning_music_rock_beatles
+  domain_id: music
+  label_id: rock_music
+  name: Music preference - The Beatles
+  description: Beatles songs always lift their mood.
+  user_line: "You tell Mibi: I've always loved The Beatles, one song and a bad mood just lifts."
+  canonical_value: I've always loved The Beatles, one song and a bad mood just lifts.
+  render_hints:
+    - natural conversation
+
+- id: reasoning_music_rock_linkin_park
+  domain_id: music
+  label_id: rock_music
+  name: Music preference - Linkin Park
+  description: The user mentions they like Linkin Park on long drives.
+  user_line: "You tell Mibi: On long drives I usually put on Linkin Park, the tempo keeps me awake."
+  canonical_value: On long drives I usually put on Linkin Park, the tempo keeps me awake.
+  render_hints:
+    - state it directly
+
+- id: reasoning_film_tv_anime_sao
+  domain_id: film_tv
+  label_id: anime
+  name: Anime preference - Sword Art Online
+  description: The user mentions they really like the virtual-world setting in Sword Art Online.
+  user_line: "You tell Mibi: I've always really liked Sword Art Online, that virtual-world setting is right up my alley."
+  canonical_value: I've always really liked Sword Art Online, that virtual-world setting is right up my alley.
+  render_hints:
+    - bring it up naturally in chit-chat
+
+- id: reasoning_film_tv_anime_jojo
+  domain_id: film_tv
+  label_id: anime
+  name: Anime preference - JoJo's Bizarre Adventure
+  description: The user mentions the Stand powers in JoJo's Bizarre Adventure are very creative.
+  user_line: "You tell Mibi: I follow JoJo's Bizarre Adventure too, the Stand concept is just so creative."
+  canonical_value: I follow JoJo's Bizarre Adventure too, the Stand concept is just so creative.
+  render_hints:
+    - mention it naturally
+
+- id: reasoning_film_tv_anime_naruto
+  domain_id: film_tv
+  label_id: anime
+  name: Anime preference - Naruto
+  description: The user mentions they have watched Naruto since childhood.
+  user_line: "You tell Mibi: I've watched Naruto since I was a kid, I still remember so many moments."
+  canonical_value: I've watched Naruto since I was a kid, I still remember so many moments.
+  render_hints:
+    - with a touch of nostalgia
+
+- id: reasoning_film_tv_kdrama_reply_1988
+  domain_id: film_tv
+  label_id: korean_drama
+  name: TV preference - Reply 1988
+  description: The user mentions they love the atmosphere and ensemble cast of Reply 1988.
+  user_line: "You tell Mibi: I really love shows like Reply 1988, the atmosphere is so comforting."
+  canonical_value: I really love shows like Reply 1988, the atmosphere is so comforting.
+  render_hints:
+    - gentle phrasing
+
+- id: reasoning_film_tv_kdrama_crash_landing
+  domain_id: film_tv
+  label_id: korean_drama
+  name: TV preference - Crash Landing on You
+  description: The user mentions they like fast-paced Korean dramas like Crash Landing on You.
+  user_line: "You tell Mibi: Among Korean dramas I quite like ones like Crash Landing on You, the brisk pace is addictive."
+  canonical_value: Among Korean dramas I quite like ones like Crash Landing on You, the brisk pace is addictive.
+  render_hints:
+    - relaxed tone
+
+- id: reasoning_film_tv_kdrama_the_glory
+  domain_id: film_tv
+  label_id: korean_drama
+  name: TV preference - The Glory
+  description: The user mentions the plot of The Glory is gripping.
+  user_line: "You tell Mibi: The Glory really hooked me, I'm into that kind of pacing."
+  canonical_value: The Glory really hooked me, I'm into that kind of pacing.
+  render_hints:
+    - state it directly
+
+- id: reasoning_sports_outdoor_hiking
+  domain_id: sports
+  label_id: outdoor_sports
+  name: Sports preference - Hiking
+  description: The user mentions they often go hiking on weekends lately.
+  user_line: "You tell Mibi: These days I just want to head into the hills on weekends, hiking really clears my head."
+  canonical_value: These days I just want to head into the hills on weekends, hiking really clears my head.
+  render_hints:
+    - bring up weekend plans naturally
+
+- id: reasoning_sports_outdoor_camping
+  domain_id: sports
+  label_id: outdoor_sports
+  name: Sports preference - Camping
+  description: The user mentions they enjoy camping overnight.
+  user_line: "You tell Mibi: I'm pretty hooked on camping too, a night out there beats being in the city."
+  canonical_value: I'm pretty hooked on camping too, a night out there beats being in the city.
+  render_hints:
+    - mention it in chit-chat
+
+- id: reasoning_sports_outdoor_cycling
+  domain_id: sports
+  label_id: outdoor_sports
+  name: Sports preference - Cycling
+  description: The user mentions they often cycle out to the countryside.
+  user_line: "You tell Mibi: As soon as the weather's nice, I want to ride out to the countryside."
+  canonical_value: As soon as the weather's nice, I want to ride out to the countryside.
+  render_hints:
+    - relaxed phrasing
+
+- id: reasoning_sports_basketball_nba
+  domain_id: sports
+  label_id: basketball
+  name: Sports preference - NBA
+  description: The user mentions they have been watching NBA highlights a lot lately.
+  user_line: "You tell Mibi: I'm back to watching NBA highlights every day, once the games pile up I can't stop."
+  canonical_value: I'm back to watching NBA highlights every day, once the games pile up I can't stop.
+  render_hints:
+    - mention it naturally
+
+- id: reasoning_sports_basketball_pickup
+  domain_id: sports
+  label_id: basketball
+  name: Sports preference - Pickup games
+  description: The user mentions they often play pickup basketball with friends on weekends.
+  user_line: "You tell Mibi: Whenever I'm free on weekends, I usually round up friends for a pickup game."
+  canonical_value: Whenever I'm free on weekends, I usually round up friends for a pickup game.
+  render_hints:
+    - mention it in passing
+
+- id: reasoning_sports_basketball_curry
+  domain_id: sports
+  label_id: basketball
+  name: Sports preference - Stephen Curry
+  description: The user mentions they love watching Stephen Curry play.
+  user_line: "You tell Mibi: My favorite to watch is Curry, when his shooting heats up it's just unreal."
+  canonical_value: My favorite to watch is Curry, when his shooting heats up it's just unreal.
+  render_hints:
+    - slightly excited

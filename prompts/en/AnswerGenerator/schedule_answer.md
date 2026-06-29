@@ -19,7 +19,10 @@ A "World POI Database" section will be provided in the input. It lists the ACTUA
 - Do not invent, translate, abbreviate, decorate, or append words to a POI name. Output the POI name exactly as shown.
 - **hospital_appointment**: pick an exact hospital name from the "Hospital names" list in the World POI Database. Do NOT use generic names like "General Hospital" or "Medical Center" unless they appear in the list.
 - **park_outing_plan**: pick an exact park name from the "Park names" list in the World POI Database.
-- **temporal_car_maintenance**: the `service_center` value must match the user's car brand (e.g., "Veltrix service center").
+- **event_ticket_info**: pick an exact cinema name from the "Cinema names" list in the World POI Database for `venue`.
+- **temporal_team_meeting**: pick an exact office or business venue name from the "Office / business venue names" list for `meeting_location`. Do not add room numbers or suffixes such as "Conference Room A".
+- **temporal_car_maintenance**: pick an exact car dealer / showroom name from the "Car dealer / showroom names" list for `service_center`. The name must match the user's car brand.
+- **test_drive_appointment**: pick an exact car dealer / showroom name from the "Car dealer / showroom names" list for `showroom_or_experience_center`. The name must match the user's car brand.
 - **temporal_dentist_appointment**: use an exact hospital name from the World POI Database. If the chosen hospital name does not contain "Dental", do not add "Dental" to it; put the dental purpose in `dental_visit_reason`.
 
 # Topic Descriptions

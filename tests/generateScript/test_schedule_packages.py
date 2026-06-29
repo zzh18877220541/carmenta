@@ -243,8 +243,8 @@ def test_topic_case_bindings_can_attach_to_navigation_schedule():
     assert get_schedule_test_bindings_for_schedule(queued[2])[-1].is_primary is True
 
 
-def test_preference_reasoning_group_uses_binding_topics_for_setup_sessions():
-    """测试 _plan_reasoning_case() 产出正确的 testcase 链（已迁移到新 planner）。"""
+def test_reasoning_case_uses_reasoning_topic_catalog_for_setup_sessions():
+    """_plan_reasoning_case() 从 reasoning_topic.yaml 取 evidence，不再读 preference topics。"""
     factory = _factory()
     factory.schedule_count = 10
 
@@ -267,8 +267,12 @@ def test_preference_reasoning_group_uses_binding_topics_for_setup_sessions():
     assert payload is not None
     sub1_topic = get_schedule_test_bindings_for_schedule(sub1)[-1].topic_id
     sub2_topic = get_schedule_test_bindings_for_schedule(sub2)[-1].topic_id
+    assert sub1_topic.startswith("reasoning_")
+    assert sub2_topic.startswith("reasoning_")
     assert sub1_topic in payload.get("selected_topic_ids", [])
     assert sub2_topic in payload.get("selected_topic_ids", [])
+    assert payload.get("domain_id")
+    assert payload.get("label_id")
 
 
 def test_memory_schedule_recall_stage_is_normalized_to_wake_word():
