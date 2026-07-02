@@ -122,6 +122,20 @@ def test_scenarios_yaml_pre_memories_use_schedule_topic_ids():
     assert ids == set(pool), "scenario pre_memory ids must match schedule_pool topic ids"
 
 
+def test_navigation_recall_scenario_description_is_user_facing_template():
+    raw = yaml.safe_load(Path("data/scenarios.yaml").read_text(encoding="utf-8"))
+    scenarios = raw.get("scenarios") or []
+    navigation = next(s for s in scenarios if s["id"] == "scene_navigation_recall")
+    description = navigation["description"]
+
+    assert description == (
+        "Please take me to [place the user names], the place I went "
+        "[the time the user names]."
+    )
+    assert "The user asks" not in description
+    assert "assistant navigates" not in description
+
+
 def test_schedule_pool_yaml_uses_locked_catalog_schema_fields():
     raw = yaml.safe_load(Path("data/schedule_pool.yaml").read_text(encoding="utf-8"))
     assert isinstance(raw, dict)
@@ -139,7 +153,7 @@ def test_schedule_pool_yaml_uses_locked_catalog_schema_fields():
 
 
 def test_registry_hydrates_scenario_pre_memory_ids_from_schedule_pool():
-    from miletalk.registry import SCENARIOS, SCHEDULE_POOL_RAW
+    from miletalk.data_catalog.registry import SCENARIOS, SCHEDULE_POOL_RAW
 
     memory_scenarios = [scenario for scenario in SCENARIOS if scenario.pre_memories]
     assert memory_scenarios
@@ -169,6 +183,85 @@ def test_benchmark_answer_file_names_are_canonical():
     assert not (root / "schedule_answers.yaml").exists()
     assert not (root / "preference_answers.yaml").exists()
     assert not (root / "procedural_answers.yaml").exists()
+
+
+def test_avoidance_false_memory_yaml_uses_locked_fields():
+    raw = yaml.safe_load(Path("data/avoidance_false_memories.yaml").read_text(encoding="utf-8"))
+    assert isinstance(raw, list)
+    assert raw
+
+    allowed_fields = {
+        "id",
+        "category",
+        "description",
+        "conflict_terms",
+        "expected_behavior",
+    }
+    ids = set()
+    categories = set()
+    for entry in raw:
+        assert set(entry) == allowed_fields, f"unexpected false-memory fields in {entry.get('id')}"
+        assert entry["id"].startswith("false_")
+        assert entry["id"] not in ids
+        ids.add(entry["id"])
+        assert entry["category"] in {"schedule", "preference", "navigation"}
+        categories.add(entry["category"])
+        assert entry["description"]
+        assert isinstance(entry["conflict_terms"], list) and entry["conflict_terms"]
+        assert all(term and term.lower() in entry["description"].lower() for term in entry["conflict_terms"])
+        assert entry["expected_behavior"] == "refuse"
+
+    assert categories == {"schedule", "preference", "navigation"}
+
+
+def test_avoidance_false_memory_pool_has_no_benchmark_truth_conflicts():
+    from miletalk.data_catalog.avoidance import (
+        collect_benchmark_truth_texts,
+        find_false_memory_conflicts,
+        load_false_memories,
+    )
+
+    conflicts = find_false_memory_conflicts(
+        load_false_memories(),
+        collect_benchmark_truth_texts(),
+    )
+
+    assert not conflicts, [conflict.model_dump() for conflict in conflicts[:5]]
+
+
+def test_avoidance_conflict_checker_detects_semantic_overlap():
+    from miletalk.data_catalog.avoidance import find_false_memory_conflicts
+    from miletalk.data_catalog.schemas import AvoidanceFalseMemory
+
+    candidate = AvoidanceFalseMemory(
+        id="false_preference_matcha_latte",
+        category="preference",
+        description="the user said they like matcha lattes",
+        conflict_terms=["matcha latte"],
+        expected_behavior="refuse",
+    )
+
+    conflicts = find_false_memory_conflicts(
+        [candidate],
+        [("profile:p999:preference:pref_setup_bubble_tea", "I get a matcha latte with boba sometimes.")],
+    )
+
+    assert conflicts
+    assert conflicts[0].false_memory_id == candidate.id
+    assert conflicts[0].matched_term == "matcha latte"
+
+
+def test_i18n_does_not_own_false_memories():
+    from miletalk.i18n import t
+
+    assert t("false_memories") == "false_memories"
+
+
+def test_world_knowledge_prompt_directory_is_retired():
+    prompt_dir = Path("prompts/en/WorldKnowledge")
+
+    assert not any(prompt_dir.glob("*.md"))
+    assert not Path("miletalk/environment/external_world.py").exists()
 
 
 def test_procedural_answer_prompt_declares_tool_boundary():

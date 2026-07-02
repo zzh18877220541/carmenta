@@ -16,7 +16,7 @@
 
 ## 2. 导航固定地点排除
 
-**位置**：`miletalk/evaluation/agents/screenwriter.py`（`run_navigation_schedule` 方法）
+**位置**：`miletalk/configs/topic.py` 与 `miletalk/evaluation/runtime/helpers.py`
 
 ```python
 FIXED_DESTINATIONS = {"家", "学校", "公司"}

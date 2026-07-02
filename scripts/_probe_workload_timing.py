@@ -43,7 +43,7 @@ def install_probes():
     import miletalk.evaluation.workload_build.screenwriter  # noqa
     import miletalk.evaluation.workload_build.location_planner  # noqa
     import miletalk.evaluation.workload_build.profile_generator  # noqa
-    import miletalk.evaluation.agents.scenario_validator  # noqa
+    import miletalk.evaluation.workload_build.validators  # noqa
 
     sw_mod = _sys.modules["miletalk.evaluation.workload_build.screenwriter"]
     _wrap_method(sw_mod.screenwriter, "screenwriter.generate_script", "generate_script")
@@ -51,14 +51,14 @@ def install_probes():
     from miletalk.evaluation.workload_build.location_planner import get_location_planner
     _wrap_method(get_location_planner(), "location_planner.plan_locations", "plan_locations")
 
-    sv_mod = _sys.modules["miletalk.evaluation.agents.scenario_validator"]
+    sv_mod = _sys.modules["miletalk.evaluation.workload_build.validators"]
     _wrap_method(sv_mod.scenario_validator, "scenario_validator.validate", "validate")
 
     pg_mod = _sys.modules["miletalk.evaluation.workload_build.profile_generator"]
     _wrap_method(pg_mod.profile_generator, "profile_generator.generate_profile", "generate_profile")
 
     # 非 LLM 但可能耗时：route prefill
-    from miletalk.evaluation.pipeline import helpers as h_mod
+    from miletalk.evaluation.runtime import helpers as h_mod
     _wrap_method(h_mod, "helpers._prefill_route_for_script", "_prefill_route_for_script")
 
 

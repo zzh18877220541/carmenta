@@ -1,4 +1,4 @@
-r"""验证 builder 的 stage 前缀上色（含 avoidance 这种无 _subtype 的前缀）。
+r"""验证 build console 的 stage 前缀上色（含 avoidance 这种无 _subtype 的前缀）。
 
 display 用 _highlight_stage_desc 给 test-chain 前缀着色。avoidance 的前缀是光秃秃的
 `avoidance:`（没有 category_subtype 结构），曾因正则要求 `_\w+` 后缀而漏色。
@@ -11,7 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from miletalk.evaluation.workload_build.builder import (
+from miletalk.evaluation.workload_build.build_console import (
     _highlight_stage_desc,
     _PREFIX_STYLES,
 )

@@ -27,7 +27,7 @@ class TestWorkloadExportContents:
     def test_workload_bundle_accepts_answer_specs(self, tmp_path: Path):
         """WorkloadBundle V2 能存储 answer_specs，而不再嵌入 live answers。"""
         from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata
-        from miletalk.evaluation.testchain.answer_specs import AvoidanceAnswerSpec
+        from miletalk.evaluation.cases.answer_specs import AvoidanceAnswerSpec
 
         spec = AvoidanceAnswerSpec(
             answer_spec_id="test-avoidance:avoidance",
@@ -67,7 +67,7 @@ class TestWorkloadExportContents:
 
     def test_extract_canonical_nav_fact_returns_none_for_fixed_dest(self):
         """固定地点（家/公司）不应被提取为 canonical nav fact。"""
-        from miletalk.evaluation.pipeline.helpers import _extract_canonical_nav_fact
+        from miletalk.evaluation.runtime.helpers import _extract_canonical_nav_fact
         from miletalk.core.models import Script, StandardSchedule, Scenario, Location
 
         script = Script(
@@ -85,9 +85,30 @@ class TestWorkloadExportContents:
         result = _extract_canonical_nav_fact(script, session_id=1)
         assert result is None
 
+    def test_extract_canonical_nav_fact_returns_none_for_english_fixed_dest(self):
+        """build 产物里固定目的地是英文 Home/Work，也不能进入 navigation recall 池。"""
+        from miletalk.evaluation.runtime.helpers import _extract_canonical_nav_fact
+        from miletalk.core.models import Script, StandardSchedule, Scenario, Location
+
+        script = Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="s1", name="Commute Home", interval=30),
+                start_time=datetime(2024, 6, 15, 18, 0, 0),
+            ),
+            topics=[],
+            stages=[],
+            resolved_destination=Location(
+                type="destination",
+                name="Home",
+                coordinates=(120.16, 30.25),
+            ),
+        )
+
+        assert _extract_canonical_nav_fact(script, session_id=1) is None
+
     def test_extract_canonical_nav_fact_returns_record_for_real_dest(self):
         """真实目的地应被提取为 canonical nav fact。"""
-        from miletalk.evaluation.pipeline.helpers import _extract_canonical_nav_fact
+        from miletalk.evaluation.runtime.helpers import _extract_canonical_nav_fact
         from miletalk.core.models import Script, StandardSchedule, Scenario, Location
 
         script = Script(
@@ -105,6 +126,185 @@ class TestWorkloadExportContents:
         assert result is not None
         assert result.destination == "宇宝洗车行"
         assert result.metadata.get("session_id") == 1
+
+    def test_fill_navigation_schedules_uses_prior_canonical_fact(self):
+        from miletalk.core.models import NavigationSchedule, Scenario
+        from miletalk.evaluation.workload import NavigationFact
+        from miletalk.evaluation.workload_build.navigation_fill import fill_navigation_schedules_from_facts
+
+        nav_schedule = NavigationSchedule(
+            scenario=Scenario(
+                id="scene_navigation_recall",
+                name="Navigation Recall",
+                description=(
+                    "The user asks to go to the [place the user names] they visited "
+                    "[the time the user names]."
+                ),
+                interval=30,
+                is_navigation=True,
+                origin="home",
+                destination="historical_poi",
+            ),
+            user_time_expression="last week",
+            pre_link_number=7,
+            correct=True,
+            template_context={"calendar_date": "2024-06-24"},
+        )
+        facts = [
+            NavigationFact(
+                destination="Brightway Market",
+                timestamp="2024-06-21T20:18:17",
+                metadata={"session_id": 14, "source": "canonical"},
+            )
+        ]
+
+        fill_navigation_schedules_from_facts([(19, nav_schedule)], facts, seed=42)
+
+        assert nav_schedule.is_ready is True
+        assert nav_schedule.destination == "Brightway Market"
+        assert nav_schedule.pre_link_number == 3
+        assert nav_schedule.user_time_expression == "three days ago"
+        assert nav_schedule.actual_time_expression == "three days ago"
+        assert nav_schedule.actual_date == datetime(2024, 6, 21, 20, 18, 17)
+
+    def test_fill_navigation_schedules_preserves_incorrect_user_time(self):
+        from miletalk.core.models import NavigationSchedule, Scenario
+        from miletalk.evaluation.workload import NavigationFact
+        from miletalk.evaluation.workload_build.navigation_fill import fill_navigation_schedules_from_facts
+
+        nav_schedule = NavigationSchedule(
+            scenario=Scenario(
+                id="scene_navigation_recall",
+                name="Navigation Recall",
+                interval=30,
+                is_navigation=True,
+                origin="home",
+                destination="historical_poi",
+            ),
+            user_time_expression="three days ago",
+            pre_link_number=3,
+            correct=False,
+            template_context={"calendar_date": "2024-06-24"},
+        )
+        facts = [
+            NavigationFact(
+                destination="Brightway Market",
+                timestamp="2024-06-21T20:18:17",
+                metadata={"session_id": 14, "source": "canonical"},
+            )
+        ]
+
+        fill_navigation_schedules_from_facts([(19, nav_schedule)], facts, seed=42)
+
+        assert nav_schedule.is_ready is True
+        assert nav_schedule.destination == "Brightway Market"
+        assert nav_schedule.correct is False
+        assert nav_schedule.actual_date == datetime(2024, 6, 21, 20, 18, 17)
+        assert nav_schedule.actual_time_expression == "three days ago"
+        assert nav_schedule.user_time_expression != nav_schedule.actual_time_expression
+        assert nav_schedule.pre_link_number != 3
+
+    def test_fill_navigation_schedules_prefers_distinct_destinations(self):
+        from miletalk.core.models import NavigationSchedule, Scenario
+        from miletalk.evaluation.workload import NavigationFact
+        from miletalk.evaluation.workload_build.navigation_fill import fill_navigation_schedules_from_facts
+
+        def _nav():
+            return NavigationSchedule(
+                scenario=Scenario(
+                    id="scene_navigation_recall",
+                    name="Navigation Recall",
+                    interval=30,
+                    is_navigation=True,
+                    origin="home",
+                    destination="historical_poi",
+                ),
+                user_time_expression="three days ago",
+                pre_link_number=3,
+                correct=True,
+                template_context={"calendar_date": "2024-06-24"},
+            )
+
+        nav_one = _nav()
+        nav_two = _nav()
+        facts = [
+            NavigationFact(
+                destination="Brightway Market",
+                timestamp="2024-06-21T10:00:00",
+                metadata={"session_id": 10, "source": "canonical"},
+            ),
+            NavigationFact(
+                destination="Velvet Reel Cinema",
+                timestamp="2024-06-21T20:00:00",
+                metadata={"session_id": 11, "source": "canonical"},
+            ),
+        ]
+
+        fill_navigation_schedules_from_facts(
+            [(20, nav_one), (21, nav_two)],
+            facts,
+            seed=1,
+        )
+
+        assert nav_one.destination != nav_two.destination
+
+    def test_fill_navigation_schedules_fails_without_prior_canonical_fact(self):
+        from miletalk.core.models import NavigationSchedule, Scenario
+        from miletalk.evaluation.workload_build.navigation_fill import fill_navigation_schedules_from_facts
+
+        nav_schedule = NavigationSchedule(
+            scenario=Scenario(
+                id="scene_navigation_recall",
+                name="Navigation Recall",
+                interval=30,
+                is_navigation=True,
+                origin="home",
+                destination="historical_poi",
+            ),
+            user_time_expression="three days ago",
+            pre_link_number=3,
+            correct=True,
+            template_context={"calendar_date": "2024-06-24"},
+        )
+
+        with pytest.raises(ValueError, match="could not be filled"):
+            fill_navigation_schedules_from_facts([(20, nav_schedule)], [], seed=1)
+
+    def test_log_scripts_in_session_order_sorts_completed_scripts(self):
+        from miletalk.core.models import Script, StandardSchedule, Scenario
+        from miletalk.evaluation.workload_build.builder import _log_scripts_in_session_order
+
+        class Recorder:
+            def __init__(self):
+                self.ids = []
+
+            def log_script(self, script, script_id=None):
+                self.ids.append(script_id)
+
+        def _script(session_id: int) -> Script:
+            return Script(
+                schedule=StandardSchedule(
+                    scenario=Scenario(
+                        id=f"s{session_id}",
+                        name=f"Session {session_id}",
+                        interval=30,
+                    ),
+                ),
+                topics=[],
+                stages=[],
+            )
+
+        output_manager = Recorder()
+        _log_scripts_in_session_order(
+            output_manager,
+            {
+                3: _script(3),
+                1: _script(1),
+                2: _script(2),
+            },
+        )
+
+        assert output_manager.ids == [1, 2, 3]
 
 
 # ============================================================
@@ -149,7 +349,7 @@ class TestWorkloadReplayUsageOfFrozenData:
     def test_workload_answer_specs_round_trip(self, tmp_path: Path):
         """answer_specs round-trip 后仍可反序列化为 CompiledAnswerSpec。"""
         from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata
-        from miletalk.evaluation.testchain.answer_specs import NavigationAnswerSpec, deserialize_answer_specs
+        from miletalk.evaluation.cases.answer_specs import NavigationAnswerSpec, deserialize_answer_specs
 
         spec = NavigationAnswerSpec(
             answer_spec_id="nav-001:navigation",
@@ -180,7 +380,7 @@ class TestWorkloadReplayUsageOfFrozenData:
 class TestPlannerDrivenAvoidanceReasoning:
     def _make_factory(self, **pkg_targets):
         from miletalk.evaluation.workload_build.scheduler import ScriptScheduleFactory
-        from miletalk.registry import SCENARIOS
+        from miletalk.data_catalog.registry import SCENARIOS
         factory = ScriptScheduleFactory(SCENARIOS)
         factory.reset(
             memory_ratio=0.0,
@@ -214,7 +414,7 @@ class TestPlannerDrivenAvoidanceReasoning:
         schedule = queued[0]
         assert isinstance(schedule, StandardSchedule)
 
-        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule
+        from miletalk.evaluation.cases.resolver import get_schedule_test_bindings_for_schedule
 
         # 确认有 avoidance primary binding
         primary = next((b for b in get_schedule_test_bindings_for_schedule(schedule) if b.is_primary), None)
@@ -245,7 +445,7 @@ class TestPlannerDrivenAvoidanceReasoning:
         for sched in queued:
             assert isinstance(sched, StandardSchedule)
 
-        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule
+        from miletalk.evaluation.cases.resolver import get_schedule_test_bindings_for_schedule
 
         # 最后一个有 reasoning primary binding with case_payload
         trigger = queued[-1]
@@ -258,9 +458,9 @@ class TestPlannerDrivenAvoidanceReasoning:
 
     def test_avoidance_case_payload_resolver_works_with_binding(self):
         """_resolve_avoidance_payload 从 binding.case_payload 能正确读取。"""
-        from miletalk.evaluation.workload_build.screenwriter import _resolve_avoidance_payload
+        from miletalk.evaluation.cases.payloads import _resolve_avoidance_payload
         from miletalk.core.models import StandardSchedule, Scenario, SessionTestBinding, TestSessionRole
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         schedule = StandardSchedule(
             scenario=Scenario(id="s1", name="test", interval=30),
@@ -287,8 +487,8 @@ class TestPlannerDrivenAvoidanceReasoning:
     def test_scoring_infers_c7_from_avoidance_payload_kind(self):
         """build_scoreable_case 通过 avoidance binding 推断 C7 capability。"""
         from miletalk.core.models import Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole
-        from miletalk.evaluation.scoring import MileTalkScorer
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.review.scoring import MileTalkScorer
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         schedule = StandardSchedule(
             scenario=Scenario(id="scene_commute_morning", name="通勤", interval=30),
@@ -342,7 +542,7 @@ class TestLiveModeAnswerStoreCompat:
         """live 模式：没有 compiled spec 时，resolver 仍从 AnswerStore 读取 ground truth。"""
         from miletalk.core.answer_store import AnswerStore, PreferenceAnswer, SourcedText
         from miletalk.core.models import Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole
-        from miletalk.evaluation.testchain.resolver import resolve_ground_truth_for_user, set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import resolve_ground_truth_for_user, set_schedule_test_bindings
 
         store = AnswerStore(tmp_path / "answers")
         store.save_preference_answer(PreferenceAnswer(
@@ -392,7 +592,7 @@ class TestLiveModeAnswerStoreCompat:
         """reasoning replay 缺少 live answer 时，resolver 应返回 None，让 compiled spec 接管。"""
         from miletalk.core.answer_store import AnswerStore
         from miletalk.core.models import Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole
-        from miletalk.evaluation.testchain.resolver import resolve_ground_truth_for_user, set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import resolve_ground_truth_for_user, set_schedule_test_bindings
 
         store = AnswerStore(tmp_path / "answers")
         sched = StandardSchedule(
@@ -436,7 +636,7 @@ class TestLiveModeAnswerStoreCompat:
         """compiled spec 与独立 AnswerStore 可以共存，不要求 bundle 持久化 live answers。"""
         from miletalk.core.answer_store import AnswerStore, AvoidanceAnswer
         from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata
-        from miletalk.evaluation.testchain.answer_specs import AvoidanceAnswerSpec
+        from miletalk.evaluation.cases.answer_specs import AvoidanceAnswerSpec
 
         store = AnswerStore(tmp_path / "answers")
         av_ans = AvoidanceAnswer(
@@ -475,7 +675,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=42)
         schedule = StandardSchedule(
@@ -490,8 +690,10 @@ class TestBenchmarkAnswerCompiler:
                     is_primary=True,
                     payload_kind="avoidance",
                     case_payload={
+                        "false_memory_id": "false_schedule_test_trip",
                         "false_memory_description": "不存在的旅游计划",
                         "false_memory_category": "schedule",
+                        "expected_behavior": "refuse",
                     },
                 )
             ],
@@ -500,6 +702,7 @@ class TestBenchmarkAnswerCompiler:
         specs = compiler.compile_for_script(script, session_id=1)
         assert len(specs) == 1
         assert specs[0].kind == "avoidance"
+        assert specs[0].false_memory_id == "false_schedule_test_trip"
 
     def test_compiler_produces_navigation_spec(self):
         from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
@@ -507,7 +710,7 @@ class TestBenchmarkAnswerCompiler:
             Script, Stage, NavigationSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
         from datetime import datetime
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=99)
         schedule = NavigationSchedule(
@@ -545,7 +748,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             PreSchedule, Scenario, ScheduleTopic, Script, Stage, SessionTestBinding, TestSessionRole,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=3)
         compiler._get_answer_bank = lambda: SimpleNamespace(
@@ -615,7 +818,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             PreSchedule, Scenario, ScheduleTopic, Script, Stage, SessionTestBinding, TestSessionRole,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=4)
         compiler._get_answer_bank = lambda: SimpleNamespace(
@@ -658,7 +861,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
-        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule, set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import get_schedule_test_bindings_for_schedule, set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=7)
         sched = StandardSchedule(
@@ -716,7 +919,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
         )
-        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule, set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import get_schedule_test_bindings_for_schedule, set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=11)
         sched = StandardSchedule(
@@ -763,7 +966,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=12)
         fake_bank = SimpleNamespace(
@@ -825,7 +1028,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=13)
         fake_bank = SimpleNamespace(
@@ -892,7 +1095,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=21)
         compiler._get_answer_bank = lambda: SimpleNamespace(
@@ -944,7 +1147,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=13)
         sched = StandardSchedule(
@@ -1010,7 +1213,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ProceduralTopic,
         )
-        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule, set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import get_schedule_test_bindings_for_schedule, set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=17)
         sched = StandardSchedule(
@@ -1057,7 +1260,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ProceduralTopic,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=18)
         fake_bank = SimpleNamespace(
@@ -1119,7 +1322,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ProceduralTopic,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=19)
         fake_bank = SimpleNamespace(
@@ -1186,7 +1389,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ProceduralTopic,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=22)
         compiler._get_answer_bank = lambda: SimpleNamespace(
@@ -1238,7 +1441,7 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, PreferenceTopic, ReasoningTopic,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         compiler = BenchmarkAnswerCompiler(seed=19)
         sched = StandardSchedule(
@@ -1327,14 +1530,14 @@ class TestBenchmarkAnswerCompiler:
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole, ReasoningTopic,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         monkeypatch.setattr(
-            "miletalk.evaluation.benchmark.profile_truth_pack.get_profile_truth_pack",
+            "miletalk.data_catalog.profile_answers.get_profile_truth_pack",
             lambda: SimpleNamespace(lookup_reasoning=lambda *_args, **_kwargs: None),
         )
         monkeypatch.setattr(
-            "miletalk.evaluation.benchmark.profile_truth_pack.get_reasoning_taxonomy",
+            "miletalk.data_catalog.profile_answers.get_reasoning_taxonomy",
             lambda: SimpleNamespace(),
         )
 
@@ -1394,18 +1597,18 @@ class TestBenchmarkAnswerCompiler:
 
     def test_find_compiled_spec_for_verify_returns_linked_update_spec(self):
         """verify session 回放时，应通过 verify spec 找到其对应的 update spec 作为当前 truth。"""
-        from miletalk.evaluation.testchain.answer_specs import (
+        from miletalk.evaluation.cases.answer_specs import (
             MemoryUpdateAnswerSpec,
             MemoryVerifyAnswerSpec,
         )
-        from miletalk.evaluation.testchain.resolver import (
+        from miletalk.evaluation.cases.resolver import (
             find_compiled_spec_for_script,
             render_spec_truth_for_user,
         )
         from miletalk.core.models import (
             Script, Stage, StandardSchedule, Scenario, SessionTestBinding, TestSessionRole,
         )
-        from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
         update_spec = MemoryUpdateAnswerSpec(
             answer_spec_id="verify-case-001:preference:update",
@@ -1465,8 +1668,8 @@ class TestBenchmarkAnswerCompiler:
 
     def test_find_compiled_spec_for_post_update_recall_returns_linked_update_spec(self):
         """recall-only 主路径下，post_update_recall 应直接回链到 update spec。"""
-        from miletalk.evaluation.testchain.answer_specs import MemoryUpdateAnswerSpec, PreferenceAnswerSpec
-        from miletalk.evaluation.testchain.resolver import (
+        from miletalk.evaluation.cases.answer_specs import MemoryUpdateAnswerSpec, PreferenceAnswerSpec
+        from miletalk.evaluation.cases.resolver import (
             clear_schedule_test_bindings_registry,
             clear_test_chains_registry,
             find_compiled_spec_for_script,

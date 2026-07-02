@@ -27,15 +27,15 @@ def main():
             "  python scripts/benchmark_build.py --benchmark-profile p001 --profile smoke --audit\n"
             "  python scripts/benchmark_build.py --benchmark-profile p001 --profile production --schedule-layout weekday-template\n"
         ),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        formatter_class=lambda prog: argparse.RawDescriptionHelpFormatter(prog, width=120),
     )
     parser.add_argument("--benchmark-profile", type=str, required=True, metavar="PROFILE_ID",
                         help="固定 benchmark profile ID（如 p001）")
     parser.add_argument("--profile", type=str, default=None,
-                        help="workload scale profile (smoke/test/production)")
-    parser.add_argument("--schedule-layout", type=str, default="weekday-template",
+                        help="workload scale profile (smoke/short-test/test/production)")
+    parser.add_argument("--schedule-layout", type=str, default=None,
                         choices=["weekday-template", "legacy-flat"],
-                        help="调度布局（默认 weekday-template）")
+                        help="调度布局（默认使用 profile 配置）")
     parser.add_argument("--audit", action="store_true", help="构建完成后自动运行 BenchmarkAuditor")
     parser.add_argument("-o", "--open", action="store_true", help="生成后在浏览器打开 HTML 报告")
     args = parser.parse_args()
@@ -50,7 +50,7 @@ def main():
         f"benchmark profile: {benchmark_profile_id}\n"
         f"scale profile: {getattr(cfg, 'WORKLOAD_PROFILE', 'default')}\n"
         f"天数: {cfg.DAY_COUNT}\n"
-        f"schedule layout: {args.schedule_layout}\n"
+        f"schedule layout: {args.schedule_layout or cfg.SCHEDULE_LAYOUT}\n"
         f"输出: {output_manager.output_dir}",
         title="[bold]benchmark-build[/]", subtitle="构建可复现 benchmark workload", border_style="magenta",
     ))

@@ -136,7 +136,7 @@ class TestProceduralImplicitAllocation:
         assert len(setup_topics) >= 1
 
     def test_procedural_update_waits_for_both_explicit_and_implicit_recalls(self):
-        from miletalk.registry import PROCEDURAL_TOPICS
+        from miletalk.data_catalog.registry import PROCEDURAL_TOPICS
 
         skeletons = _make_skeletons(
             "scene_commute_to_work",
@@ -179,10 +179,43 @@ class TestProceduralImplicitAllocation:
         )
         assert getattr(implicit_assignment.topic, "id", "") == "proc_recall_morning_implicit"
 
+    def test_compact_procedural_explicit_recall_leaves_room_for_update(self):
+        from miletalk.data_catalog.registry import PROCEDURAL_TOPICS
+
+        skeletons = _make_skeletons(
+            "scene_new_car_pickup",
+            "scene_parking_mall",
+            "scene_scenic_drive_leisure",
+            "scene_weekend_outing_park",
+            "scene_commute_to_home",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons,
+            user_profile=_benchmark_user_profile("p001"),
+            seed=42,
+            preference_count=0,
+            procedural_count=1,
+            avoidance_count=0,
+            second_round_preference=0,
+            second_round_procedural=0,
+            compact_case_packing=True,
+        )
+        allocator._all_procedurals = [
+            t for t in PROCEDURAL_TOPICS if t.id == "proc_setup_road_trip"
+        ]
+
+        allocator.allocate()
+        chain = next(c for c in allocator._chains if c.topic_id == "proc_setup_road_trip")
+
+        assert chain.recall_session is not None
+        assert chain.implicit_recall_session is not None
+        assert chain.recall_session < 5
+        assert chain.update_session == 5
+
 
 class TestPreferenceRecallAllocation:
     def test_benchmark_profile_allocates_only_answer_backed_preferences(self):
-        from miletalk.evaluation.benchmark.answer_bank import get_answer_bank
+        from miletalk.data_catalog.answer_bank import get_answer_bank
 
         skeletons = _make_skeletons(
             "scene_commute_to_work",
@@ -213,7 +246,7 @@ class TestPreferenceRecallAllocation:
         # 契约：只分配 answer pack 里有 backing 的 preference。
         assert all(bank.has_preference("p008", topic_id) for topic_id in selected_pref_ids)
         # 反向校验：任何对 p008 没有 backing 的 preference 都不该被分配。
-        from miletalk.registry import PREFERENCE_TOPICS
+        from miletalk.data_catalog.registry import PREFERENCE_TOPICS
         unbacked_ids = [
             t.id for t in PREFERENCE_TOPICS if not bank.has_preference("p008", t.id)
         ]
@@ -221,7 +254,7 @@ class TestPreferenceRecallAllocation:
         assert not (set(unbacked_ids) & set(selected_pref_ids))
 
     def test_benchmark_profile_skips_update_without_replacement(self):
-        from miletalk.registry import PREFERENCE_TOPICS
+        from miletalk.data_catalog.registry import PREFERENCE_TOPICS
 
         skeletons = _make_skeletons(
             "scene_commute_to_work",
@@ -292,7 +325,7 @@ class TestPreferenceRecallAllocation:
         assert any(any(node.stage == "recall" for node in chain.nodes) for chain in chains)
 
     def test_procedural_post_update_recalls_keep_explicit_trigger_mode(self):
-        from miletalk.registry import PROCEDURAL_TOPICS
+        from miletalk.data_catalog.registry import PROCEDURAL_TOPICS
 
         skeletons = _make_skeletons(
             "scene_commute_to_work",
@@ -465,6 +498,46 @@ class TestChainMaterialization:
         assert chains[0].nodes[0].topic_id.startswith("nav_topic:")
         assert chains[0].nodes[0].stage == "recall"
 
+    def test_avoidance_assignment_materializes_test_chain(self):
+        skeletons = _make_skeletons(
+            "scene_commute_to_work",
+            "scene_parking_mall",
+            "scene_scenic_drive_leisure",
+            "scene_commute_to_home",
+            "scene_grocery_trip",
+            "scene_pharmacy_urgent",
+        )
+        allocator = TestCaseAllocator(
+            skeletons=skeletons,
+            seed=42,
+            preference_count=0,
+            procedural_count=0,
+            avoidance_count=1,
+            second_round_preference=0,
+            second_round_procedural=0,
+        )
+        allocator.allocate()
+
+        chains = [chain for chain in allocator.test_chains if chain.case_type.value == "avoidance"]
+
+        assert len(chains) == 1
+        assert len(chains[0].nodes) == 1
+        assert chains[0].nodes[0].topic_id.startswith("avoidance_topic:")
+        assert chains[0].nodes[0].stage == "recall"
+
+        from miletalk.data_catalog.avoidance import get_false_memories
+
+        bindings = allocator.build_test_bindings_for_session(chains[0].nodes[0].session_id)
+        avoidance_binding = next(binding for binding in bindings if binding.payload_kind == "avoidance")
+        payload = avoidance_binding.case_payload or {}
+        false_memories = {entry.id: entry for entry in get_false_memories()}
+
+        assert payload["false_memory_id"] in false_memories
+        source = false_memories[payload["false_memory_id"]]
+        assert payload["false_memory_description"] == source.description
+        assert payload["false_memory_category"] == source.category
+        assert payload["expected_behavior"] == source.expected_behavior
+
 
 def _build_scenario_to_procedural_map(topics):
     """由 ProceduralTopic.linked_scenario_ids 构建场景 → 流程话题映射（测试辅助）。"""
@@ -479,7 +552,7 @@ def _build_scenario_to_procedural_map(topics):
 
 class TestScenarioToProceduralMap:
     def test_mapping_from_registry(self):
-        from miletalk.registry import PROCEDURAL_TOPICS
+        from miletalk.data_catalog.registry import PROCEDURAL_TOPICS
         mapping = _build_scenario_to_procedural_map(PROCEDURAL_TOPICS)
         assert "scene_commute_to_home" in mapping
         assert "scene_commute_to_work" in mapping

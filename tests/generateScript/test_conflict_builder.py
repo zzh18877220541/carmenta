@@ -11,8 +11,8 @@ if str(PROJECT_ROOT) not in sys.path:
 from miletalk.assistants import AssistantType
 from miletalk.core.answer_store import AnswerStore, ScheduleAnswer, SourcedText
 from miletalk.core.models import MemorySchedule, Scenario, Script, Session, UserProfile
-from miletalk.evaluation.agents.reviewer import reviewer
-from miletalk.evaluation.pipeline import EvaluationPipeline
+from miletalk.evaluation.review.reviewer import reviewer
+from miletalk.evaluation.runtime import EvaluationPipeline
 
 
 class DummyAssistant:
@@ -101,8 +101,8 @@ def test_pipeline_attaches_conflict_spec_to_scenario_info(tmp_path):
 
 def test_pipeline_attaches_conflict_spec_from_compiled_schedule_spec(tmp_path):
     from miletalk.core.models import SessionTestBinding, TestSessionRole
-    from miletalk.evaluation.testchain.answer_specs import ScheduleAnswerSpec
-    from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+    from miletalk.evaluation.cases.answer_specs import ScheduleAnswerSpec
+    from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
     pipeline = EvaluationPipeline(
         assistant=DummyAssistant(),

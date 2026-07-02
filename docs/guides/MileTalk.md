@@ -46,9 +46,9 @@ MileTalk 不把记忆评测当作单轮问答。
 对应到命令层，最常见的是：
 
 ```bash
-python scripts/run_eval.py benchmark-generate-profiles --count 10
-python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile smoke --audit
-python scripts/run_eval.py benchmark-replay --workload output/workloads/<id>/workload.json --assistant-type mem0
+python scripts/benchmark_generate_profiles.py --count 10
+python scripts/benchmark_build.py --benchmark-profile p001 --profile smoke --audit
+python scripts/benchmark_replay.py --workload output/workloads/<id>/workload.json --assistant-type mem0
 ```
 
 这套设计的好处是：

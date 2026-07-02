@@ -12,7 +12,7 @@
               ↓ 被调用
 ┌─────────────────────────────────────┐
 │  Workflow Layer (流程层)             │
-│  - pipeline.py                       │
+│  - evaluation/runtime/               │
 └─────────────────────────────────────┘
 ```
 
@@ -39,7 +39,7 @@
 ### 1. 基本使用（控制台输出）
 
 ```python
-from miletalk.evaluation.pipeline import generate_pipeline
+from miletalk.evaluation.runtime import generate_pipeline
 
 # 默认使用控制台输出
 conversation = generate_conversation(scripts, tools)
@@ -49,7 +49,7 @@ conversation = generate_conversation(scripts, tools)
 
 ```python
 from miletalk.presentation.formatters import ConsoleOutputFormatter, MultiOutputFormatter
-from miletalk.evaluation.pipeline import generate_pipeline
+from miletalk.evaluation.runtime import generate_pipeline
 
 # 创建自定义格式化器
 formatter = ConsoleOutputFormatter()

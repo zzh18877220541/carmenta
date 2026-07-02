@@ -9,7 +9,7 @@
 
 如果你需要为一次具体改动决定“现在该跑哪些验证”，请执行 `./.cursor/skills/test-changes/SKILL.md`。
 
-当前统一入口是 `scripts/run_eval.py`。
+当前串联入口是 `scripts/run_all.py`；单步验证优先直接调用 `scripts/` 下对应独立脚本。
 不再使用 `scripts/run_pipeline.py`、`checkpoint`、`rewind`、`live-eval` 或已删除的专项脚本。
 
 ---
@@ -19,7 +19,13 @@
 ### 1.1 只生成 workload
 
 ```bash
-python scripts/run_eval.py build-workload --profile smoke
+python scripts/build_workload.py --profile smoke
+```
+
+5-session 短测入口：
+
+```bash
+python scripts/build_workload.py --profile short-test
 ```
 
 用途：
@@ -31,19 +37,31 @@ python scripts/run_eval.py build-workload --profile smoke
 ### 1.2 基于 workload 回放一个助手
 
 ```bash
-python scripts/run_eval.py eval --workload output/workloads/<id>/workload.json --assistant-type carmenta
+python scripts/eval_workload.py --workload output/workloads/<id>/workload.json --assistant-type carmenta
+```
+
+快速只跑前 1-2 个 session 时：
+
+```bash
+python scripts/eval_workload.py --workload output/workloads/<id>/workload.json --assistant-type carmenta --max-sessions 2
+```
+
+只跑指定 session 做局部 runtime 调试时：
+
+```bash
+python scripts/eval_workload.py --workload output/workloads/<id>/workload.json --assistant-type carmenta --session-ids 2
 ```
 
 用途：
 
 - 验证 workload replay 入口
-- 验证 assistant 适配层与 pipeline 执行
+- 验证 assistant 适配层与 runtime 执行
 - 验证 run 产物写盘
 
 ### 1.3 同一 workload 跑多个助手
 
 ```bash
-python scripts/run_eval.py batch-eval --workload output/workloads/<id>/workload.json --assistants carmenta,mem0
+python scripts/batch_eval.py --workload output/workloads/<id>/workload.json --assistants carmenta,mem0
 ```
 
 用途：
@@ -54,7 +72,7 @@ python scripts/run_eval.py batch-eval --workload output/workloads/<id>/workload.
 ### 1.4 比较多个 run
 
 ```bash
-python scripts/run_eval.py compare --runs output/runs/<id1>,output/runs/<id2>
+python scripts/compare_runs.py output/runs/<id1> output/runs/<id2>
 ```
 
 用途：
@@ -65,7 +83,7 @@ python scripts/run_eval.py compare --runs output/runs/<id1>,output/runs/<id2>
 ### 1.5 生成 benchmark profiles
 
 ```bash
-python scripts/run_eval.py benchmark-generate-profiles --count 10
+python scripts/benchmark_generate_profiles.py --count 10
 ```
 
 用途：
@@ -76,7 +94,13 @@ python scripts/run_eval.py benchmark-generate-profiles --count 10
 ### 1.6 构建固定 benchmark workload
 
 ```bash
-python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile smoke --audit
+python scripts/benchmark_build.py --benchmark-profile p001 --profile smoke --audit
+```
+
+需要固定 5 个 session 且尽量覆盖核心记忆类型时：
+
+```bash
+python scripts/benchmark_build.py --benchmark-profile p001 --profile short-test --audit
 ```
 
 用途：
@@ -88,24 +112,57 @@ python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile sm
 补充：
 
 - 当前 `smoke` profile 是快速反馈档，优先覆盖 `preference` / `procedural` / `reasoning` 主链路。
+- `short-test` profile 固定 5 个 session，并在 compact packing 下尽量覆盖 schedule / navigation / preference / procedural / avoidance / reasoning。
 - `smoke` 下出现 `coverage gaps` 不一定代表 build 失败；先看 `validation errors` 是否为 0。
-- 如果你需要更广 coverage，而不是更快反馈，改用 `--profile test` 或 `--profile production`。
+- 如果你需要更广 coverage，改用 `--profile test` 或 `--profile production`。
 
 ### 1.7 回放 benchmark workload
 
 ```bash
-python scripts/run_eval.py benchmark-replay --workload output/workloads/<id>/workload.json --assistant-type mem0
+python scripts/benchmark_replay.py --workload output/workloads/<id>/workload.json --assistant-type mem0
 ```
+
+调试某个前缀 session 时可加：
+
+```bash
+python scripts/benchmark_replay.py --workload output/workloads/<id>/workload.json --assistant-type mem0 --max-sessions 2
+```
+
+如果 bug 位于后段 session，可只重跑指定 session，避免等待前缀 session：
+
+```bash
+python scripts/benchmark_replay.py --workload output/workloads/<id>/workload.json --assistant-type mem0 --session-ids 5
+```
+
+注意：`--session-ids` 不会自动回放前置 session 的助手记忆状态，只适合定位 user-simulator、工具世界、review/scoring 或单 session 行为问题。
 
 用途：
 
 - 验证 benchmark replay 路径
 - 检查助手在冻结 workload 上的表现
 
-### 1.8 审计 benchmark workload
+### 1.8 离线重算 benchmark scoring
 
 ```bash
-python scripts/run_eval.py benchmark-audit --workload output/workloads/<id>/workload.json
+python scripts/benchmark_rescore.py --run output/runs/<id>
+```
+
+如需把重算出的 scoring 产物写到单独目录：
+
+```bash
+python scripts/benchmark_rescore.py --run output/runs/<id> --output-dir output/runs/<id>/rescore-current
+```
+
+用途：
+
+- 不重新调用 assistant / user-simulator / reviewer，仅用既有 `reviews.json` 和 `run_manifest.json` 里的 workload 重算 `case_scores` / `scoring_report`
+- 快速验证 scoring、case metadata 和报告聚合修复
+- 当 `run_manifest.json` 缺少 workload 路径时，用 `--workload output/workloads/<id>/workload.json` 显式指定
+
+### 1.9 审计 benchmark workload
+
+```bash
+python scripts/benchmark_audit.py --workload output/workloads/<id>/workload.json
 ```
 
 用途：
@@ -113,10 +170,10 @@ python scripts/run_eval.py benchmark-audit --workload output/workloads/<id>/work
 - 检查 workload 结构、case 分布和审计输出
 - 在不跑 assistant 的情况下验证 benchmark workload
 
-### 1.9 生成离线世界沙盒数据
+### 1.10 生成离线世界沙盒数据
 
 ```bash
-python scripts/run_eval.py world-build --city all --seed 42 --sample
+python scripts/world_build.py --city all --seed 42 --sample
 ```
 
 用途：
@@ -138,7 +195,7 @@ python scripts/run_eval.py world-build --city all --seed 42 --sample
 ### 2.1 CLI 契约
 
 ```bash
-pytest -q tests/cli/test_run_eval_cli.py
+pytest -q tests/cli/test_run_all_cli.py
 ```
 
 覆盖：
@@ -221,7 +278,7 @@ pytest -q tests/generateScript/test_memory_update_pipeline.py
 
 - answer capture
 - memory update
-- pipeline 时序
+- runtime 时序
 
 ### 2.8 离线世界沙盒
 

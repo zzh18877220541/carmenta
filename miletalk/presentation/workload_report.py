@@ -348,7 +348,6 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
     scripts = bundle_data.get("scripts", [])
     test_chains = bundle_data.get("test_chains", [])
     nav_facts = bundle_data.get("navigation_facts", [])
-    world_fixtures = bundle_data.get("world_fixtures", [])
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     type_counts: Dict[str, int] = {}
@@ -368,7 +367,6 @@ def generate_workload_html(bundle_data: Dict[str, Any], source_path: str = "") -
         for spec in answer_specs
         if spec.get("answer_spec_id", "")
     }
-    total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
     template_scripts = []
     day_groups: Dict[int, List[Dict[str, Any]]] = {}
     slot_counts: Dict[str, int] = {}
@@ -448,7 +446,6 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
         (str(len(set(type_counts.keys()))), "Schedule 类型"),
         (str(len(cap_counts)), "能力维度"),
         (str(len(nav_facts)), "Canonical Nav Facts"),
-        (str(total_fixtures), "World Fixtures"),
     ]
     for val, label in stats:
         parts.append(f'<div class="stat-box"><div class="stat-value">{val}</div><div class="stat-label">{label}</div></div>')
@@ -883,19 +880,6 @@ pre {{ background: var(--accent-light); padding: 8px; border-radius: 4px; overfl
             parts.append(f'<tr><td>{_esc(nf.get("destination", ""))}</td><td class="meta">{_esc(nf.get("timestamp", ""))}</td></tr>')
         parts.append('</table></div>')
 
-    # ==================== World Fixtures ====================
-    if world_fixtures:
-        parts.append(f'<h2>World Fixtures ({total_fixtures})</h2>')
-        for swf in world_fixtures:
-            swf_sid = swf.get("session_id", "?")
-            fixtures = swf.get("fixtures", [])
-            parts.append(f'<details><summary>Session {swf_sid} ({len(fixtures)} fixtures)</summary>')
-            for fx in fixtures:
-                parts.append(f'<div class="stage"><b>{_esc(fx.get("tool_name", ""))}</b>'
-                             f'<span class="meta"> args={_esc(json.dumps(fx.get("tool_args", {}), ensure_ascii=False))}</span>')
-                parts.append(f'<pre>{_esc(json.dumps(fx.get("result"), ensure_ascii=False, indent=2))}</pre></div>')
-            parts.append('</details>')
-
     parts.append('</body></html>')
     return "\n".join(parts)
 
@@ -958,9 +942,7 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
     scripts = data.get("scripts", [])
     test_chains = data.get("test_chains", [])
     nav_facts = data.get("navigation_facts", [])
-    world_fixtures = data.get("world_fixtures", [])
 
-    total_fixtures = sum(len(swf.get("fixtures", [])) for swf in world_fixtures)
     answer_specs = data.get("answer_specs", []) or []
     day_groups: Dict[int, List[Dict[str, Any]]] = {}
     slot_counts: Dict[str, int] = {}
@@ -1001,7 +983,6 @@ def cli_summary(data: Dict[str, Any], path: str) -> None:
         ("Test Chains", str(len(test_chains))),
         ("Answer Specs", str(len(answer_specs))),
         ("Nav Facts", str(len(nav_facts))),
-        ("Fixtures", str(total_fixtures)),
     ]
     if day_groups:
         stat_pairs.insert(0, ("Days", str(config.get("day_count", len(day_groups)))))

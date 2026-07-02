@@ -32,8 +32,8 @@ def main():
     parser.add_argument("--sample", action="store_true", help="打印道路/POI/anchor 样本")
     args = parser.parse_args()
 
-    from miletalk.world import CITY_REGISTRY, generate_world, resolve_city
-    from miletalk.world.generator import world_dir_for
+    from miletalk.data_catalog.world import CITY_REGISTRY, generate_world, resolve_city
+    from miletalk.data_catalog.world.generator import world_dir_for
 
     HOMETOWN_SCALE = 0.4
 

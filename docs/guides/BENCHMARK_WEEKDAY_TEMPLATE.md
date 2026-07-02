@@ -25,7 +25,7 @@
 
 weekday-template 主要服务于：
 
-- `python scripts/run_eval.py benchmark-build ...`
+- `python scripts/benchmark_build.py ...`
 
 说明：
 
@@ -148,7 +148,7 @@ benchmark 时间不再依赖 LLM `time_scheduler`，而是由规则式 `Benchmar
 ```bash
 pytest -q tests/evaluation/test_scheduler_weekday_template.py
 pytest -q tests/presentation/test_workload_report.py
-pytest -q tests/cli/test_run_eval_cli.py
+pytest -q tests/cli/test_run_all_cli.py
 ```
 
 这三组测试基本覆盖：

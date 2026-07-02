@@ -1,6 +1,6 @@
 """虚构地名 vs 真实地名词典（GeoNames / USGS GNIS）碰撞校验。
 
-核心逻辑在 miletalk.world.name_validator；本脚本只负责 CLI 参数解析与输出。
+核心逻辑在 miletalk.data_catalog.world.name_validator；本脚本只负责 CLI 参数解析与输出。
 
 数据集（不入库，下载后通过 CLI 参数指定路径）：
   - GeoNames 全球地名：https://download.geonames.org/export/dump/allCountries.zip
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 from miletalk.configs import DATA_DIR
-from miletalk.world.name_validator import (
+from miletalk.data_catalog.world.name_validator import (
     BLOCKING_LEVELS,
     build_collision_report,
     collect_world_names,

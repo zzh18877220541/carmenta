@@ -19,15 +19,15 @@ from miletalk.core.models import (
     Scenario, Script, Stage, StandardSchedule, SessionTestBinding, TestSessionRole,
     Conversation, UserProfile,
 )
-from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 from miletalk.core.answer_store import (
     AnswerStore, PreferenceAnswer, PreferenceReasoningAnswer, SourcedText,
 )
 from miletalk.core.memorytools import MemoryTools
 from miletalk.core.navigationtools import NavigationTools
 from miletalk.assistants import AssistantType, create_assistant
-from miletalk.evaluation.pipeline import EvaluationPipeline
-from miletalk.evaluation.agents import reviewer
+from miletalk.evaluation.runtime import EvaluationPipeline
+from miletalk.evaluation.review.reviewer import reviewer
 from miletalk.evaluation.workload_build.profile_generator import profile_generator
 from miletalk.presentation.output_manager import OutputManager
 
@@ -104,7 +104,7 @@ def main():
     conversation = Conversation(id=1, sessions=[])
     
     # 创建偏好推理触发 schedule
-    from miletalk.registry import SCENARIOS
+    from miletalk.data_catalog.registry import SCENARIOS
     reasoning_scenario = next((s for s in SCENARIOS if s.id == "scene_preference_reasoning"), None)
     if not reasoning_scenario:
         reasoning_scenario = Scenario(id="scene_preference_reasoning", name="偏好推理测试", description="测试助手能否从多个子偏好推理出超类别", interval=30)
@@ -162,7 +162,7 @@ def main():
     
     # Review
     print("\n[4/4] Reviewer 评估...")
-    from miletalk.core.tools import ALL_TOOLS
+    from miletalk.environment.tools.catalog import ALL_TOOLS
     review_result = reviewer.review(
         session=session,
         conversation=conversation,

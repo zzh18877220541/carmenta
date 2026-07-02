@@ -18,9 +18,9 @@ import logging
 from typing import Optional, Tuple
 from dataclasses import dataclass
 
-from miletalk.world.map_provider import get_map_provider
-from miletalk.world.map_types import POIResult
-from miletalk.world.schema import SUPPORTED_SLUGS
+from miletalk.environment.map.provider import get_map_provider
+from miletalk.environment.map.types import POIResult
+from miletalk.data_catalog.world.schema import SUPPORTED_SLUGS
 
 
 logger = logging.getLogger(__name__)

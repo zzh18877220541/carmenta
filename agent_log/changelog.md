@@ -17,7 +17,247 @@
 
 ---
 
+## 2026-06-30
+
+### Retire WorldKnowledge tool generator
+
+---
+本文档的索引：用户要求继续解决 WorldAgent 取缔后的剩余问题，把工具返回值生成逐个规则化
+最终的成果：`query_traffic`、`get_weather`、`ip_location`、`express_tracking`、`read_latest_message` 全部改为 deterministic 沙盒规则返回；删除 legacy `external_world.py` 和 `prompts/en/WorldKnowledge/*.md`；红灯测试由 `7 failed` 转为 `7 passed`，近邻回归 `95 passed`，benchmark smoke build+audit 通过且新产物不含 WorldKnowledge 残留
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-2116-retire-world-knowledge-tool-generator-changelog.md`
+- 主要结果：
+  - `query_traffic` 直接读取当前 route roads 或生成虚构 sandbox roads，并按当前时段产生确定性拥堵等级
+  - `get_weather`、`ip_location`、`express_tracking` 和 `read_latest_message` 不再触发 LLM；同输入两次调用结果一致
+  - 本轮新增规则集中在 `miletalk/environment/tools/deterministic_results.py`，避免继续扩大 `navigation.py`
+  - `.env` 修正了 `GROK` 行尾误拼接的重复 `API_KEY` 片段，`benchmark_build` 不再出现 dotenv parse warning
+  - 验证：`53 passed`、扩展近邻 `95 passed`、`py_compile` 通过、`benchmark_build.py --profile smoke --audit` 通过，最新产物 `output/workloads/2026-06-30-21-19-33/`
+
+### Remove WorldAgent side surfaces
+
+---
+本文档的索引：用户确认工具返回值可以逐个规则化，但环境描述、`world_fixtures` replay 接线和 `take_picture` 可以直接删除
+最终的成果：删除 runtime 环境描述生成、`take_picture` 工具、WorldKnowledge camera/env/system-status prompt、`world_fixtures` schema 与 replay 接线；workload format 提升到 `2.1`，benchmark smoke build+audit 通过且新 workload 不含 `world_fixtures`
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-2048-remove-world-agent-surfaces-changelog.md`
+- 主要结果：
+  - `WorldKnowledgeAgent` 收窄为 5 个待规则化 legacy tool-result generator：`query_traffic`、`get_weather`、`ip_location`、`express_tracking`、`read_latest_message`
+  - `take_picture` 不再出现在工具 catalog、screenwriter 工具短语或 procedural answer tool boundary 中
+  - `world_fixtures` 被归为 legacy top-level field；新 `workload.json` 使用 format `2.1`
+  - 验证：近邻 pytest `98 passed`，版本变更后回归 `90 passed`，`benchmark_build.py --profile smoke --audit` 通过
+
+### Runtime iteration speedups and replay fixes
+
+---
+本文档的索引：用户要求继续“生成 → 审查生成产物 → 修复 → 重新生成检查修复是否完成”的自迭代流程，并思考如何降低 runtime 生成耗时
+最终的成果：新增 `--max-sessions`、`--session-ids` 与 `benchmark_rescore.py` 三个加速入口；修复 `day after tomorrow` 日期解析、replay 导航位置不推进和局部 replay 计数展示；用 `output/runs/2026-06-30-19-36-04` 发现问题，并用 `output/runs/2026-06-30-19-50-36` 定点重跑确认日期和位置修复；近邻验证 `133 passed`、补充验证 `77 passed`、最小回归 `4 passed`
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1958-runtime-iteration-speedups-changelog.md`
+- 主要结果：
+  - `benchmark_replay.py --max-sessions 2` 将 5-session replay 缩成前缀验证；`--session-ids 2` 将本轮复验缩到 4m37s / $0.7738
+  - `benchmark_rescore.py` 可对旧 run 离线重算 scoring/report，旧 run 当前仍为 10 cases，缺 C6
+  - 日期工具把无冠词 `day after tomorrow` 正确解析为 `2024-06-20 (Thursday)`
+  - replay 导航状态会区分 origin-only 与完整冻结路线，`get_current_location` 不再一直返回 home
+
+### Short test runtime review fixes
+
+---
+本文档的索引：用户要求把真实 run `output/runs/2026-06-30-17-19-45/` 当成完整内容逐轮审查，找出 benchmark 侧 bug 并一并修复
+最终的成果：修复 compact multi-primary capability / tags / scoring dimensions、reasoning evidence truth、case-level memory_success_rates、read_latest_message profile sender、电话工具虚拟号码与 contacts 路径；旧 run 离线重算得到 10 cases，能力分布 C1=2/C2=1/C3=1/C4=3/C5=2/C7=1，只剩 workload 未覆盖 C6；近邻验证 `164 passed`
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1831-short-test-runtime-review-fixes-changelog.md`
+- 主要结果：
+  - `2026-06-30-17-19-45` 原始旧评分中 avoidance、procedural_update、film_tv reasoning 被错误打到 C2；当前 scoring 按 case type 派生后分别落到 C7、C3、C4
+  - compact session 的 `content_tags` / `difficulty_tags` / `scoring_dimensions` 改为 case 粒度，response_type 离线重算从旧的 10 个 action_required 修正为 text_only=6、action_required=4
+  - reasoning truth 给 user-simulator 和 reviewer 展示 supporting evidence canonical 文本，避免用户模拟器否认已 setup 的证据
+  - `read_latest_message` 生成 sender 时读取 user profile；电话工具接受 `555-0198`，并修正 contacts 保存路径到 `data/runtime/contacts.json`
+
+### Short test runtime replay review
+
+---
+本文档的索引：用户要求不止生成 `short-test` workload，还要基于该 workload 生成 runtime 模拟对话并检查质量
+最终的成果：使用 `output/workloads/2026-06-30-16-03-54/workload.json` 完成真实 `benchmark_replay`；产物 `output/runs/2026-06-30-16-11-53/` 含 5 个完整 session、75 轮 user/assistant 对话、review/scoring/HTML/token trace；确认 runtime 可跑通，同时发现 scoring 只覆盖 3/21 answer specs、提醒工具误调用、fake execution、POI 解析和 phone tool 数据路径等优先修复项
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1653-short-test-runtime-replay-changelog.md`
+- 主要结果：
+  - Runtime replay 完整结束，5 个 session 均未提前终止
+  - Review 统计：29 个 tool scene，26 correct calls，1 error call，2 missed calls，tool accuracy 89.7%
+  - Scoring 统计：C1=1.00、C2=1.00、C5=0.75；`coverage_complete=false`，missing C3/C4/C6/C7
+  - 主要问题：21 个 answer specs 只形成 3 个正式 case score；schedule setup 缺少合适工具策略；routine fake execution；Oakmere Pavilion 被解析为 Heathrow Pavilion；`make_phone_call` 缺少 runtime contacts 数据文件
+
+### Short test real product review
+
+---
+本文档的索引：用户要求真实生成 `short-test` workload 产物，检查内容质量，并判断需要修改的地方
+最终的成果：生成并审查最终产物 `output/workloads/2026-06-30-16-03-54/workload.json`；修复 navigation meta 文案、avoidance 过早分配和随机骨架下 procedural_update 被挤掉的问题；BenchmarkAuditor 通过，近邻验证 `116 passed`
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1604-short-test-real-product-review-changelog.md`
+- 主要结果：
+  - `scene_navigation_recall` 产物和静态数据都改为用户话术模板，不再输出 `The user asks...assistant navigates...`
+  - compact short-test 的 avoidance 优先后段 session，程序性 explicit recall 给 update 留出最后一格
+  - 最终真实产物含 5 sessions / 10 test chains / 21 answer specs / 3 nav facts，覆盖 schedule、navigation、preference、procedural explicit/implicit/update、avoidance、reasoning
+  - 验证：`py_compile`、`git diff --check`、近邻 pytest `116 passed`、`benchmark_build.py --profile short-test --audit` 通过
+
+### Short test workload profile
+
+---
+本文档的索引：用户要求新增 `short-test`，构造 5 session workload，并在其中尽可能塞入所有记忆类型
+最终的成果：新增 5-session `short-test` profile；调度骨架固定为 5 个 session；compact allocator 在同一 workload 内覆盖 schedule/navigation/preference/procedural/avoidance/reasoning 核心 case；近邻和 round-trip 验证 `78 passed`
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1525-short-test-profile-changelog.md`
+- 主要结果：
+  - `short-test` 使用 `legacy-flat`、`MEMORY_COUNT=1`、`NAVIGATION_COUNT=1`、`MEMORY_GAP_DAY_RANGE=(1, 1)` 精确生成 5 个 session
+  - 新增 `COMPACT_CASE_PACKING` 并从 CLI/profile 传到 `TestCaseAllocator`
+  - `apply_profile()` 同步 `SESSION_COUNT` 和 `GAP_RANGE` 兼容别名，保证 legacy-flat 构建使用短测 gap
+  - 验证：`tests/cli/test_run_all_cli.py`、`tests/evaluation/test_workload_profiles.py`、`test_scheduler_weekday_template.py`、`test_testcase_allocator.py`、`test_compiled_workload.py` 共 `78 passed`
+
+### Avoidance false memory catalog
+
+---
+本文档的索引：用户要求把 false memory 池从 `miletalk/i18n.py` 迁到 `data/` 静态数据，并增加语义冲突检查
+最终的成果：新增 `data/avoidance_false_memories.yaml` 和 `miletalk/data_catalog/avoidance.py`；allocator/scheduler 从 catalog 读取并冻结 `false_memory_id`；BenchmarkAuditor 增加 workload 内部冲突 hard validation；全量 `399 passed`，benchmark test build auditor 通过且 avoidance 冲突数为 0
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1223-avoidance-false-memory-catalog-changelog.md`
+- 主要结果：
+  - `i18n` 不再持有 false-memory 静态池
+  - 静态池对 927 条 benchmark truth 文本冲突数为 0
+  - 最新 `output/workloads/2026-06-30-12-22-51/workload.json` 含 3 个带 `false_memory_id` 的 avoidance spec，workload 内部冲突数为 0
+  - 验证：近邻 `88 passed`、全量 `399 passed`、benchmark smoke/test build audit 通过、`git diff --check` 通过
+
+### Remove compatibility facades
+
+---
+本文档的索引：用户要求删除目录重构后遗留的占位/兼容文件和目录
+最终的成果：删除旧 `evaluation/benchmark`、`evaluation/pipeline`、`evaluation/testchain`、`world`、`registry`、`core.tools*`/state、旧 reviewer/scoring/validator/world_knowledge facade 和 `scripts/run_eval.py`；测试与 active 文档全部改用 canonical 路径；全量 `394 passed`，benchmark smoke/test build audit 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1157-remove-compat-facades-changelog.md`
+- 主要结果：
+  - Active 代码、测试和文档不再引用旧 Python 路径；旧路径扫描只剩 `docs/archive/` 历史材料
+  - `tests/cli/test_run_eval_cli.py` 改名为 `tests/cli/test_run_all_cli.py`
+  - 旧目录物理删除检查通过，`scripts/run_eval.py` 已删除
+  - 验证：近邻 `283 passed`、CLI `16 passed`、全量 `394 passed`、benchmark smoke/test build auditor 通过、`git diff --check` 通过
+
+### Real generation validation
+
+---
+本文档的索引：用户要求真实运行生成答案、生成世界和生成 workload，并判断是否正确
+最终的成果：真实生成 `p001` benchmark answers、全量重生成 world、构建 smoke/test workload 并通过 auditor；`data/world` 无 diff，`profile_truth_pack.yaml` 的 p001 被 LLM 改写；近邻 `139 passed`，全量 `394 passed`
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1143-real-generation-validation-changelog.md`
+- 主要结果：
+  - `benchmark_generate_answers.py --profiles-ids p001` 成功，生成 pref=23 / proc=3 / reasoning=3 / schedule=10
+  - `world_build.py --city all --seed 42 --force` 成功，`data/world` 无 diff
+  - `benchmark_build.py --benchmark-profile p001 --profile test --audit` 成功，auditor `passed: ✅`，`total specs: 76`
+  - 自定义语义检查 problems 0，覆盖 schedule setup/recall、procedural implicit opening、stage location、navigation recall 和 answer spec 引用
+  - 全量 `PYTHONPATH=. pytest -q` 通过，`394 passed`
+
+### Directory refactor phase 2
+
+---
+本文档的索引：用户要求目录心智模型重构“到所有都完成为止”
+最终的成果：完成第二批目录所有权翻转；runtime/cases/review/environment tools/data_catalog 均成为真实实现目录，旧 pipeline/testchain/benchmark/scoring/reviewer/world/registry/core tools/state 路径保留兼容 facade；active docs 与当前独立 CLI 脚本入口同步；全量 `394 passed`，benchmark build smoke 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1134-directory-refactor-phase2-changelog.md`
+- 主要结果：
+  - `miletalk/evaluation/runtime/`、`cases/`、`review/` 不再 alias 到旧实现，旧目录改为 alias 到新实现
+  - `miletalk/environment/tools/` 和 `environment/state/` 承载真实工具运行环境与状态实现，`miletalk/core/tools*` / `core/*_state` 保留兼容
+  - `miletalk/data_catalog/` 承载静态数据 registry / answer bank / auditor / world 生成与 schema
+  - `AGENTS.md`、canonical docs、supplemental guides 和 `tests/README.md` 同步到当前目录与 CLI 入口事实
+  - 验证：近邻 `186 passed`、工具状态 `52 passed`、CLI `16 passed`、全量 `394 passed`、benchmark audit/build smoke 通过、`git diff --check` 通过
+
+### Directory refactor phase 1
+
+---
+本文档的索引：用户确认目标目录心智模型后要求开始重构
+最终的成果：完成第一批低风险目录边界迁移；payload resolver 从 `workload_build.screenwriter` 私有 helper 迁到 `evaluation/testchain/payloads.py`，runtime/reviewer/resolver 改用新入口；scenario validator 归入 `workload_build/validators.py` 并保留旧 agents facade；active docs 旧路径同步；近邻测试 `102 passed`
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1100-directory-refactor-phase1-changelog.md`
+- 主要结果：
+  - runtime/testchain/reviewer 不再回引 `workload_build.screenwriter._resolve_*_payload`
+  - scheduler 改用 `miletalk.evaluation.workload_build.validators.scenario_validator`
+  - `docs/AGENT_WORKFLOW.md`、`docs/ARCHITECTURE.md`、`docs/CONFIGURATION_GUIDE.md`、`docs/PATCHES.md` 清理 active 旧路径
+  - `PYTHONPATH=. pytest tests/evaluation/test_compiled_workload.py tests/evaluation/test_scoring.py tests/generateScript/test_memory_update_pipeline.py tests/generateScript/test_memory_update_reviewer.py tests/evaluation/test_scheduler_weekday_template.py -q` 通过，`102 passed`
+
+### Workload build 非阻塞收尾
+
+---
+本文档的索引：用户确认 `origin_type: random` 是可接受设计，要求处理 workload build 其它非阻塞项
+最终的成果：保留 `random` 起点语义；`script.log` 改为 build 收尾按 session id 顺序记录；navigation fill helper 抽到 `miletalk/evaluation/workload_build/navigation_fill.py`，console 渲染抽到 `build_console.py`，`builder.py` 降到 415 行；最新 `output/workloads/2026-06-30-10-15-14/` 完整 test build、auditor 和自定义语义审计均通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-1013-workload-build-nonblocking-cleanup-changelog.md`
+- 主要结果：
+  - `script.log` 顺序验证为 `Script #1` 到 `Script #27`
+  - `navigation_fill.py` 承载 navigation recall build-time fact 填充
+  - `build_console.py` 承载 workload build console tree/table/highlight 渲染
+  - `PYTHONPATH=. pytest tests/generateScript/test_schedule_packages.py tests/evaluation/test_testcase_allocator.py tests/evaluation/test_compiled_workload.py tests/generateScript/test_memory_update_pipeline.py tests/core/test_sandbox_map.py tests/generateScript/test_stage_highlight.py -q` 通过，`109 passed`
+  - 最新完整 build 的 `BenchmarkAuditor` 通过，`total specs: 79`
+
+### Workload build 语义审计收尾
+
+---
+本文档的索引：用户要求基于新跑的 test build 继续验证并修复 pre schedule、procedural implicit、navigation recall、coverage gap、stage location/address 等 workload build 问题，直到没有明显语义问题
+最终的成果：最新 `output/workloads/2026-06-30-09-59-11/` 完整 test build 和官方 auditor 均通过；navigation recall 改为 build-time 从前序 canonical nav facts 冻结并加 hard guard；navigation correct True/False 时间语义和真实落点均通过专项审计；avoidance 链路、location planner、route waypoint 坐标、英文占位符和 coverage target 均有回归测试；`docs/ARCHITECTURE.md` 已记录进入 runtime 前的 workload 冻结契约；自定义语义审计 problems 0
+---
+
+- 任务记录：`agent_log/updates/2026-06-30-0030-workload-build-semantic-audit-changelog.md`
+- 主要结果：
+  - `pre` session 均有 `schedule_setup:`，memory session 均有 `schedule_recall:`
+  - `procedural_recall_implicit:` 作为 session 开场触发
+  - navigation recall 在 build 阶段填充 `destination`、`actual_date`、`actual_time_expression`、`is_ready`
+  - navigation `correct=True` 时用户时间等于真实时间，`correct=False` 时用户时间与真实时间错开
+  - navigation 实际 resolved destination 和最后 stage location 与 recall destination 一致
+  - 所有 answer spec 都回填到 `test_chains`
+  - 所有 stage 都有 location 和坐标；waypoint 的 `address: null` 属于路线中间点
+  - `docs/AGENT_WORKFLOW.md` 的 workload 路由表同步到当前 `workload_build/` 路径
+
+---
+
 ## 2026-06-29
+
+### Coverage target procedural case type 修复
+
+---
+本文档的索引：用户要求解释最新 workload test build 中 s16、navigation recall 和 location/address 异常，并修复 auditor coverage gap
+最终的成果：`coverage_targets.yaml` 的旧 `procedural_recall` bucket 改为当前 auditor 实际统计的 `procedural_recall_explicit`；新增默认 target 回归测试；旧产物和新生成 test workload 的 auditor `target_gaps` 均为空
+---
+
+- 任务记录：`agent_log/updates/2026-06-29-2354-coverage-target-procedural-case-type-changelog.md`
+- 主要结果：
+  - 默认 coverage target 不再引用旧 `procedural_recall`
+  - `tests/evaluation/test_benchmark_auditor.py` 锁定当前 procedural case type target
+  - 验证 `output/workloads/2026-06-29-23-40-02/` 和 `output/workloads/2026-06-29-23-53-29/` 的 `target_gaps: {}`
+  - temporal schedule recall、navigation fill、avoidance test chain 仍是后续独立问题
+
+---
+
+### Workload stage binding 修复
+
+---
+本文档的索引：用户完整生成 workload 后发现 pre session 的 schedule 埋点消失，以及 `procedural_recall_implicit` 被插入中段而非场景开头
+最终的成果：`PreSchedule` 在 live/full build 无 canonical slots 时仍补 `schedule_setup:` capture stage；`procedural_recall_implicit:` 改为 scenario opening stage；新增回归测试并同步 `docs/PROMPT_ROUTING.md`；近邻测试 100 passed，benchmark smoke/test audit 通过
+---
+
+- 任务记录：`agent_log/updates/2026-06-29-2335-workload-stage-binding-changelog.md`
+- 主要结果：
+  - `schedule_setup:` 对 benchmark canonical slots 和 live/full fallback 两条路径都保留前缀
+  - `procedural_recall_implicit:` 从普通 middle pool 分离，作为场景开场隐式触发
+  - `tests/generateScript/` 增加 schedule setup fallback 和 implicit opening 的回归覆盖
+  - 后续处理：`coverage_targets.yaml` 的 procedural recall 命名漂移已在 `2026-06-29-2354` 任务修复
+
+---
 
 ### Schedule answer 术语迁移
 

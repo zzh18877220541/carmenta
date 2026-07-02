@@ -168,7 +168,7 @@ def get_letta_client_tools():
         return _client_tools_cache
 
     from langchain_core.utils.function_calling import convert_to_openai_function
-    from miletalk.core.tools import get_all_tools
+    from miletalk.environment.tools.catalog import get_all_tools
 
     tools = get_all_tools()
     client_tools = []
@@ -190,7 +190,7 @@ def get_letta_client_tools():
 
 def execute_tool(name: str, arguments: Dict[str, Any], current_time: datetime = None) -> str:
     """执行 miletalk 工具调用"""
-    from miletalk.core.tools import get_tool_by_name, set_current_time
+    from miletalk.environment.tools.catalog import get_tool_by_name, set_current_time
 
     if current_time:
         set_current_time(current_time)

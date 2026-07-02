@@ -5,218 +5,170 @@
 p001:
   preferences:
     pref_setup_ac_fan_level:
-      canonical_value: Keep the fan on 3, not too loud but enough to feel it
-      render_hints:
-      - matter-of-fact
+      canonical_value: Set the fan to level 5, I like a strong airflow especially after a bike ride
       update_replacements: []
     pref_setup_ambient_light:
-      canonical_value: I set the ambient light to level 3, just a nice glow without being distracting
-      render_hints:
-      - describes the feel
+      canonical_value: I set the ambient light to level 4, I like a bit of brightness to see the cabin at night
       update_replacements: []
     pref_setup_breakfast:
-      canonical_value: I'll pick up a bacon and egg roll from Bramblebrew Coffee if I'm in the mood for something savory
-      render_hints:
-      - said like it's a quick decision
+      canonical_value: On shoot days I grab a spinach and feta croissant from Pennylane Cafe, otherwise just a smoothie at
+        home
       update_replacements: []
     pref_setup_bubble_tea:
-      canonical_value: Not really my thing, I'd rather have a cold brew
-      render_hints:
-      - slightly dismissive, but polite
+      canonical_value: I get a honey milk tea with pearls from Corvella Coffee now and then, but it's a rare treat
       update_replacements: []
     pref_setup_coffee:
-      canonical_value: I usually grab a flat white from Corvella Coffee on the way to work, just part of the routine
-      render_hints:
-      - casual and matter-of-fact
+      canonical_value: I'm into single-origin light roasts from Bramblebrew Coffee, I love tasting the different flavor notes
       update_replacements: []
     pref_setup_cuisine:
-      canonical_value: I love a good ramen from Wharfside Noodle Bar, especially after a long run
-      render_hints:
-      - enthusiastic, mentions it as a treat
+      canonical_value: I'm all about Korean barbecue, the grilled pork belly at Ashen Oak Dumpling House is amazing
       update_replacements: []
     pref_setup_driving_mode:
-      canonical_value: I keep it in comfort mode for daily driving, but flick to sport on the weekends
-      render_hints:
-      - casual, contrast between week and weekend
+      canonical_value: I keep it in comfort for the daily grind, but if I'm heading out to the countryside for photos I'll
+        switch to sport
       update_replacements: []
     pref_setup_gas:
-      canonical_value: I fill up with Univex Energy premium at the Gambhill station, it's close to home
-      render_hints:
-      - casual, mentions convenience
+      canonical_value: I fill up with Hesperon Fuels premium at the Norclifton station, it's on my way to the studio
       update_replacements: []
     pref_setup_music_mood:
-      canonical_value: When I'm driving home late, I put on some mellow indie rock, like slowcore stuff
-      render_hints:
-      - evocative, mood-based
+      canonical_value: When I'm driving to a photoshoot, I put on some upbeat indie rock to get the creative juices flowing
       update_replacements: []
     pref_setup_music_version:
-      canonical_value: I want the original recording, not a remaster or live version, the original has the right energy
-      render_hints:
-      - particular, slightly pedantic
+      canonical_value: I love live acoustic versions, they feel so much more intimate than the polished studio cuts
       update_replacements: []
     pref_setup_news_category:
-      canonical_value: I listen to tech and design news, keeps me inspired for work
-      render_hints:
-      - professional, interested
+      canonical_value: I like to hear about art and design news, it keeps me inspired for my projects
       update_replacements: []
     pref_setup_parking_type:
-      canonical_value: I try to find street parking or a quiet lot, hate paying for garages
-      render_hints:
-      - slightly frustrated tone
+      canonical_value: I always look for free street parking, I don't mind walking a bit to save on garage fees
       update_replacements: []
     pref_setup_podcast:
-      canonical_value: I'm into photography podcasts, especially ones about street photography techniques
-      render_hints:
-      - enthusiastic, niche interest
+      canonical_value: I listen to a podcast about coffee roasting techniques on my commute, it's helped me improve my home
+        roasting
       update_replacements: []
     pref_setup_route_preference:
-      canonical_value: I usually go for the fastest route, but I'll avoid toll roads if I can
-      render_hints:
-      - practical, slight preference
+      canonical_value: I prefer the route that avoids overpasses, they make me a bit uneasy, I'll take a longer surface street
+        instead
       update_replacements: []
     pref_setup_seasonal_food:
-      canonical_value: In autumn I always get a pumpkin spice latte from Embercup Cafe, just feels right
-      render_hints:
-      - nostalgic, seasonal
+      canonical_value: In summer I'm obsessed with fresh heirloom tomatoes from the farmer's market, and in winter I make
+        big pots of chili
       update_replacements: []
     pref_setup_seat_heating:
-      canonical_value: I like the seat heating on level 2 in winter, warms up quick
-      render_hints:
-      - seasonal context
+      canonical_value: In winter I put the seat heating on level 3, I like it really warm when it's cold out
       update_replacements: []
     pref_setup_seat_relax:
-      canonical_value: I just keep it upright when driving, but if I'm parked waiting I'll lean back a bit
-      render_hints:
-      - casual, describes two scenarios
+      canonical_value: If I'm waiting for a concert to start, I'll put the seat in relax mode and just listen to some tunes
       update_replacements: []
     pref_setup_sports_team:
-      canonical_value: I don't really follow sports, more into music and photography
-      render_hints:
-      - dismissive, honest
+      canonical_value: I don't really follow sports, I'm more into cycling and photography
       update_replacements: []
     pref_setup_temp_feeling:
-      canonical_value: Set it to 22 degrees, that's perfect for me
-      render_hints:
-      - direct, simple
+      canonical_value: I like it at 20 degrees, cool enough to keep me awake but not freezing
       update_replacements: []
     pref_setup_user_nickname:
-      canonical_value: Just call me Callum, that's fine
-      render_hints:
-      - simple, no fuss
+      canonical_value: Just call me Cal, that's what my mates call me
       update_replacements: []
     pref_setup_volume_level:
-      canonical_value: Volume at around 35, loud enough to enjoy but not drown out my thoughts
-      render_hints:
-      - casual, self-aware
+      canonical_value: Volume at 45, I like it loud enough to feel the music but not so loud I miss traffic sounds
       update_replacements: []
     pref_setup_water_brand:
-      canonical_value: I just refill a bottle at home, don't really care about the brand
-      render_hints:
-      - dismissive tone
+      canonical_value: I just fill a reusable bottle from my tap filter at home, nothing fancy
       update_replacements: []
     pref_setup_window_smoking:
-      canonical_value: I don't smoke, so no need for that
-      render_hints:
-      - flat, dismissive
+      canonical_value: I don't smoke, so no need to roll down windows for that
       update_replacements: []
   procedurals:
     proc_setup_evening:
       canonical_steps:
-      - Set AC to 22 degrees, fan on 3
-      - Put on some mellow indie rock, slowcore stuff
-      - Navigate home to Heathrow Highmarsh Residences, fastest route avoiding tolls
-      - Stop for a cold brew if I feel like it
-      render_hints:
-      - casual and brief, winding down after work
+      - Switch ambient light to level 4
+      - Set the AC to 20 degrees with fan on level 5
+      - Play some late-90s alternative music, live acoustic versions
+      - Navigate home to Heathrow Highmarsh Residences on surface streets avoiding overpasses
       update_replacements: []
     proc_setup_morning:
       canonical_steps:
-      - Set the AC to 22 degrees with fan on 3
-      - Start my Indie rock playlist, originals only
-      - Navigate to Oakmere Pavilion on fastest route avoiding tolls
-      - Stop by Corvella Coffee for a flat white
-      render_hints:
-      - like giving a checklist, step by step
+      - Set the AC to 20 degrees with fan on level 5
+      - Put on my indie rock playlist with live acoustic versions at volume 45
+      - Navigate to Oakmere Pavilion on surface streets avoiding overpasses
       update_replacements:
-      - - Set AC to 24 degrees
-        - Play tech and design news
-        - Navigate to work avoiding toll roads
+      - - Set the AC to 20 degrees with fan on level 5
+        - Play the coffee roasting podcast I saved
+        - Navigate to Oakmere Pavilion avoiding overpasses
     proc_setup_road_trip:
       canonical_steps:
       - Check tire pressure and fluid levels
-      - Set AC to 22 degrees, fan on 3
-      - Queue up my road trip Indie rock playlist
-      - Navigate to destination with fastest route but no tolls
-      - Fill up at Gambhill Univex Energy premium
-      render_hints:
-      - like a pre-flight checklist, methodical and thorough
+      - Top up fuel at Hesperon Fuels premium Norclifton station
+      - Set climate to 20 degrees with fan on level 5
+      - Queue up my indie rock and late-90s alternative playlist with live acoustic versions
+      - Set navigation to destination on surface streets avoiding overpasses
       update_replacements:
-      - - Check tire pressure and fluids
-        - Set AC to 22
-        - Queue Indie rock playlist
-        - Navigate to destination avoiding tolls
-        - Top up fuel at Gambhill Univex
+      - - Check tire pressure and fluid levels
+        - Top up fuel at Hesperon Fuels premium Norclifton station
+        - Set climate to 20 degrees with fan on level 5
+        - Queue up my coffee roasting podcast for the drive
+        - Set navigation to destination avoiding overpasses
   reasoning:
     film_tv:
-      label_id: anime
+      label_id: korean_drama
     music:
       label_id: rock_music
     sports:
-      label_id: outdoor_sports
+      label_id: basketball
   schedules:
     airport_dropoff_person:
       canonical_slots:
-        flight_number: Skybridge SB2204
-        person_to_drop_off: my dad
+        flight_number: Coastline Air CA9083
+        person_to_drop_off: my cousin
       mode: replace
     airport_pickup_person:
       canonical_slots:
-        flight_number: Meridian Air MA5101
-        person_to_pick_up: my mom
+        flight_number: Skybridge SB7719
+        person_to_pick_up: my friend
       mode: replace
     event_ticket_info:
       canonical_slots:
-        seat_or_ticket_info: Row C, Seat 12
-        venue: Velvet Reel Cinema (Latchfield)
+        seat_or_ticket_info: Row G, Seat 4
+        venue: Starfold Cinema (Gambhill)
       mode: replace
     hospital_appointment:
       canonical_slots:
-        appointment_number: H-4821
-        department_or_doctor: Dr. Evans
-        medical_facility: Mercian Hospital
+        appointment_number: H-9072
+        department_or_doctor: Dr. Kim, general checkup
+        medical_facility: Carevista Hospital
       mode: replace
     park_outing_plan:
       canonical_slots:
         companions: myself
-        park_name: Pinecrest Park
+        park_name: Riverstone Park
       mode: replace
     temporal_car_maintenance:
       canonical_slots:
         car_brand: Vorenza
-        service_appointment_number: SV-3345
-        service_center: Vorenza Auto Dealership (Crandale)
+        service_appointment_number: SV-9921
+        service_center: Vorenza Auto Dealership (Grington)
       mode: replace
     temporal_dentist_appointment:
       canonical_slots:
-        appointment_number: D-7710
-        dental_clinic: Coslighton People's Hospital
-        dental_visit_reason: routine checkup
+        appointment_number: D-8902
+        dental_clinic: Carevista Hospital
+        dental_visit_reason: routine cleaning and checkup
       mode: replace
     temporal_team_meeting:
       canonical_slots:
         attendees: design team
-        meeting_location: Meadowbrook Center
-        meeting_topic_or_id: Q3 campaign review
+        meeting_location: Oakmere Pavilion
+        meeting_topic_or_id: portfolio review
       mode: replace
     test_drive_appointment:
       canonical_slots:
-        showroom_or_experience_center: Vorenza Auto Dealership (Faircross)
+        showroom_or_experience_center: Vorenza Auto Dealership (Healassage)
         test_drive_booking: Vorenza V60
       mode: replace
     train_pickup_person:
       canonical_slots:
-        person_to_pick_up: my friend
-        train_number: TR789
+        person_to_pick_up: my uncle
+        train_number: TR562
       mode: replace
 p002:
   preferences:

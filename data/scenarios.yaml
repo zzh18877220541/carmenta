@@ -335,7 +335,7 @@ scenarios:
   # ===== 导航回忆场景 =====
   - id: scene_navigation_recall
     name: Navigation Recall
-    description: The user asks to go to the [place the user names] they visited [the time the user names], and the assistant navigates there based on the navigation history.
+    description: Please take me to [place the user names], the place I went [the time the user names].
     interval: 30
     is_navigation: true
     min_sessions_before: 7

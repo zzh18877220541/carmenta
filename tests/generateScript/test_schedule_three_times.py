@@ -30,7 +30,7 @@ from miletalk.core.models import (
     UserProfile,
 )
 from miletalk.evaluation.workload_build.answer_compiler import BenchmarkAnswerCompiler
-from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 
 
 def _hospital_topic() -> ScheduleTopic:

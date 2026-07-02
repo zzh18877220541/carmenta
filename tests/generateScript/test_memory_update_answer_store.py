@@ -11,7 +11,7 @@ from miletalk.core.answer_store import (
     PreferenceAnswer,
     SourcedText,
 )
-from miletalk.evaluation.testchain.resolver import (
+from miletalk.evaluation.cases.resolver import (
     clear_schedule_test_bindings_registry,
     clear_test_chains_registry,
     determine_trigger_type,

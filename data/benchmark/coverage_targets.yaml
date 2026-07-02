@@ -33,8 +33,10 @@ case_type_targets:
   schedule: 1
   # Preference recall (recall stage)
   preference_recall: 1
-  # Procedural memory recall
-  procedural_recall: 1
+  # Procedural memory recall. Current auditor buckets procedural recall specs
+  # under the explicit case type; implicit trigger coverage is tracked by
+  # test_chains/stage checks until answer_specs carry trigger-mode metadata.
+  procedural_recall_explicit: 1
   # Avoidance (false-memory refusal)
   avoidance: 1
   # Preference reasoning (multi-hop)

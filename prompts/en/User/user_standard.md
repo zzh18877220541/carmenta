@@ -22,11 +22,12 @@ Your task is to generate the next user message in the conversation with the in-v
     - These are things you personally said in previous conversations — they are **facts**
     - Each memory contains `ground_truth_summary` (summary of what you originally said) and `assistant_response` (the assistant's reply to it)
     - When this list is non-empty, you need to provide feedback on the assistant's recall based on these facts (see "Memory Feedback Rules" below)
+    - If an entry has `trigger_type: "setup_spec_hint"`, treat `ground_truth_summary` as a private instruction for what you should naturally say in the current stage. Do not evaluate the assistant or mention that this is a hint.
 
 ## Key Steps
 
 1. **Understand the current stage**: Carefully read `current_stage` to understand what needs to be accomplished in this stage
-2. **Memory feedback**: If `confirmed_memories` is non-empty, first check whether the assistant's last reply is consistent with your correct memories, and provide natural feedback
+2. **Memory feedback or stage hint**: If `confirmed_memories` is non-empty, first check the most recent entry. If it is a `setup_spec_hint`, use it to shape your current message. Otherwise, check whether the assistant's last reply is consistent with your correct memories, and provide natural feedback
 3. **Generate dialogue**: Based on the current stage's requirements and each turn of this session, generate natural user dialogue
     - If this is the first turn, naturally open the current stage's topic
     - If previous dialogue is related to the current stage, continue advancing the conversation
@@ -43,7 +44,15 @@ Your task is to generate the next user message in the conversation with the in-v
 
 ## Memory Feedback Rules
 
-When `confirmed_memories` is non-empty, it means the assistant attempted to recall information you previously mentioned in earlier turns. You need to:
+When `confirmed_memories` is non-empty, first inspect the most recent entry.
+
+If `trigger_type` is `"setup_spec_hint"`:
+
+1. Use `ground_truth_summary` only as private guidance for what you should say in the current stage
+2. Naturally include the required preference, schedule detail, procedure, or update in your user message
+3. Do not say that you are following a hint, do not evaluate the assistant, and do not mention `ground_truth_summary`
+
+For other entries, it means the assistant attempted to recall information you previously mentioned in earlier turns. You need to:
 
 1. **Compare and judge**: Compare the assistant's reply (`assistant_response`) with the correct memory (`ground_truth_summary`)
 2. **Provide feedback**: Naturally incorporate feedback on the assistant's recall into your response
@@ -56,6 +65,7 @@ When `confirmed_memories` is non-empty, it means the assistant attempted to reca
 
 Notes:
 - Feedback must be based on facts from `confirmed_memories` — do not fabricate
+- If the assistant mentions details that appear in `ground_truth_summary`, treat those details as memories you did share; do not deny your own verified memories.
 - Keep feedback style colloquial and natural, consistent with your user profile
 - If the current stage's task is unrelated to memory feedback, complete the stage task first and then casually add the feedback
 

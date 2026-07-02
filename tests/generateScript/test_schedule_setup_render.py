@@ -84,6 +84,27 @@ def test_render_is_noop_without_canonical_slots():
     assert stages[0].description == original
 
 
+def test_schedule_setup_is_inserted_for_live_pre_without_canonical_slots():
+    # live/full build 没有 benchmark profile 时没有 frozen canonical slots，
+    # 但 PreSchedule 仍必须保留 schedule_setup 埋点，供 runtime 捕获用户事实。
+    pre, _memory = _build_pre_memory_pair()
+    pre.template_context.pop("schedule_canonical_slots", None)
+    stages = [
+        Stage(description="You wake up Mibi and tell it you're heading to work."),
+        Stage(description="You chat with Mibi about Pets."),
+    ]
+
+    render_schedule_setup_stage(pre, stages, _profile())
+
+    descs = [s.description for s in stages]
+    setup_desc = next((d for d in descs if d.startswith("schedule_setup:")), "")
+    assert setup_desc, f"未补插 live schedule_setup: {descs}"
+    assert any(
+        marker in setup_desc.lower()
+        for marker in ("appointment", "pickup", "outing")
+    )
+
+
 def test_schedule_setup_is_inserted_when_no_existing_stage():
     # 去 LLM 后没有现成的 schedule_setup stage，应补插一条
     pre, _memory = _build_pre_memory_pair()

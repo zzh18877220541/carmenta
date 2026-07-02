@@ -31,7 +31,7 @@ from miletalk.core.models import (
     ReasoningTopic,
     ScheduleType,
 )
-from miletalk.evaluation.testchain.models import (
+from miletalk.evaluation.cases.models import (
     SessionTestBinding,
     TestCaseDefinition,
     TestCaseType,
@@ -114,6 +114,7 @@ class TestCaseAllocator:  # noqa: N801
         avoidance_count: int = 1,          # 需要注入的虚假记忆回避测试数量
         second_round_preference: int = 1,  # 参与第二轮的偏好话题数量
         second_round_procedural: int = 0,  # 参与第二轮的流程话题数量
+        compact_case_packing: bool = False,  # 小 workload 中允许更紧凑地堆叠 case
         seed: Optional[int] = None,        # 随机数种子，用于复现分配结果
         package_targets: Optional[Dict[str, int]] = None,  # 兼容旧测试 / 预留与 scheduler 对齐
     ):
@@ -125,6 +126,7 @@ class TestCaseAllocator:  # noqa: N801
         self._avoidance_count = avoidance_count
         self._second_round_preference = second_round_preference
         self._second_round_procedural = second_round_procedural
+        self._compact_case_packing = compact_case_packing
         self._rng = random.Random(seed)
 
         # 将骨架转换为内部槽位列表
@@ -140,19 +142,23 @@ class TestCaseAllocator:  # noqa: N801
 
         self._n = len(self._slots)
         # 安全结束边界：话题链的 update/recall 不应分配在末尾会话，留出足够的后续会话
-        self._safe_end = max(self._n * 2 // 3, self._n - CHAIN_TAIL, 1)
+        self._safe_end = (
+            self._n
+            if self._compact_case_packing
+            else max(self._n * 2 // 3, self._n - CHAIN_TAIL, 1)
+        )
 
         self._test_cases: Dict[str, TestCaseDefinition] = {}
         self._test_chains: Dict[str, TestChain] = {}
         self._chains: List[_TopicChain] = []
 
         self._load_topic_catalogs()
-        from miletalk.evaluation.benchmark.profile_truth_pack import (
+        from miletalk.data_catalog.profile_answers import (
             get_profile_truth_pack,
             get_reasoning_topic_catalog,
             get_reasoning_taxonomy,
         )
-        from miletalk.evaluation.benchmark.answer_bank import get_answer_bank
+        from miletalk.data_catalog.answer_bank import get_answer_bank
 
         self._answer_bank = get_answer_bank()
         self._profile_truth_pack = get_profile_truth_pack()
@@ -160,7 +166,7 @@ class TestCaseAllocator:  # noqa: N801
         self._reasoning_topic_catalog = get_reasoning_topic_catalog()
 
     def _load_topic_catalogs(self) -> None:
-        from miletalk.registry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
+        from miletalk.data_catalog.registry import PREFERENCE_TOPICS, PROCEDURAL_TOPICS, PROCEDURAL_CHAIN_BLUEPRINTS
 
         recall_setup_ids = {bp.topic_id for bp in PROCEDURAL_CHAIN_BLUEPRINTS if bp.recall_topic_ids}
 
@@ -185,7 +191,7 @@ class TestCaseAllocator:  # noqa: N801
         requires = getattr(topic, "requires", None)
         if not requires or not self._user_profile:
             return True
-        from miletalk.evaluation.benchmark.profiles import infer_tags_from_profile
+        from miletalk.data_catalog.profiles import infer_tags_from_profile
         profile_dict = (
             self._user_profile.model_dump(mode="json")
             if hasattr(self._user_profile, "model_dump")
@@ -243,7 +249,7 @@ class TestCaseAllocator:  # noqa: N801
 
     @staticmethod
     def _build_reasoning_evidence_topic(evidence) -> PreferenceTopic:
-        from miletalk.evaluation.benchmark.profile_truth_pack import build_reasoning_evidence_topic
+        from miletalk.data_catalog.profile_answers import build_reasoning_evidence_topic
 
         return build_reasoning_evidence_topic(evidence)
 
@@ -395,6 +401,8 @@ class TestCaseAllocator:  # noqa: N801
         # 随机打乱并截取指定数量的流程话题
         proc_pool = self._filter_answer_backed_procedurals(list(self._all_procedurals))
         self._rng.shuffle(proc_pool)
+        if self._compact_case_packing:
+            proc_pool = self._prioritize_compact_procedurals(proc_pool)
         selected_procs = proc_pool if self._procedural_count < 0 else proc_pool[:self._procedural_count]
 
         for topic in selected_prefs:
@@ -422,7 +430,38 @@ class TestCaseAllocator:  # noqa: N801
             ))
 
     def _is_chain_eligible(self, slot: _SessionSlot) -> bool:
+        if self._compact_case_packing:
+            return True
         return slot.schedule_type not in _CHAIN_EXCLUDED_SCHEDULE_TYPES
+
+    def _prioritize_compact_procedurals(self, topics: List[Any]) -> List[Any]:
+        setup_candidates = [
+            slot.session_id
+            for slot in self._slots
+            if slot.session_id > 1
+        ]
+        setup_session = min(setup_candidates) if setup_candidates else 1
+        future_scenario_ids = {
+            slot.scenario_id
+            for slot in self._slots
+            if slot.session_id > setup_session
+        }
+        profile_id = self._get_benchmark_profile_id()
+
+        def sort_key(topic: Any) -> tuple[int, int]:
+            linked = set(getattr(topic, "linked_scenario_ids", []) or [])
+            answer = (
+                self._answer_bank.lookup_procedural(profile_id, topic.id)
+                if profile_id
+                else None
+            )
+            has_update = bool(answer and getattr(answer, "update_replacements", None))
+            return (
+                0 if linked & future_scenario_ids else 1,
+                0 if has_update else 1,
+            )
+
+        return sorted(topics, key=sort_key)
 
     def _pick_least_loaded(self, candidates: List[int]) -> Optional[int]:
         """从候选 session 中选当前 assignment 最少的（同负载随机），避免堆叠。"""
@@ -463,7 +502,7 @@ class TestCaseAllocator:  # noqa: N801
             hi = max(hi, lo + 1)
             bucket = slot_ids[lo:min(hi, len(slot_ids))] or [slot_ids[-1]]
 
-            sid = self._rng.choice(bucket)
+            sid = slot_ids[0] if self._compact_case_packing else self._rng.choice(bucket)
             chain.setup_session = sid
 
             self._get_slot(sid).assignments.append(TestAssignment(
@@ -493,17 +532,33 @@ class TestCaseAllocator:  # noqa: N801
             if not candidates:
                 continue
 
-            # procedural explicit recall 不能放在 linked_scenario session 上
+            # 默认避免把 explicit recall 放在 linked scenario 上；compact
+            # 短测若只剩最后一格，会优先保留 update 空间。
             if chain.category == "procedural":
                 linked = set(getattr(chain.topic, "linked_scenario_ids", []))
+                original_candidates = list(candidates)
                 filtered = [
                     sid for sid in candidates
                     if self._get_slot(sid).scenario_id not in linked
                 ]
                 if filtered:
                     candidates = filtered
+                if self._compact_case_packing:
+                    non_tail = [sid for sid in candidates if sid < self._n]
+                    if non_tail:
+                        candidates = non_tail
+                    else:
+                        linked_non_tail = [
+                            sid for sid in original_candidates if sid < self._n
+                        ]
+                        if linked_non_tail:
+                            candidates = linked_non_tail
 
-            sid = self._pick_least_loaded(candidates)
+            sid = (
+                min(candidates)
+                if self._compact_case_packing and chain.category == "procedural"
+                else self._pick_least_loaded(candidates)
+            )
             chain.recall_session = sid
 
             recall_topic = self._get_recall_topic(chain, trigger_mode="explicit")
@@ -895,26 +950,38 @@ class TestCaseAllocator:  # noqa: N801
     def _allocate_avoidance(self) -> None:
         """在随机会话中注入虚假记忆触发器，测试系统避免错误记忆的能力。
 
-        优先选择没有其他任务分配的干净会话，且只考虑第5个会话之后的位置。
+        默认优先选择没有其他任务分配的干净会话，且只考虑第5个会话之后的位置。
+        compact profile 会放宽该限制，以便 5-session workload 仍可覆盖回避测试。
         """
-        from miletalk.i18n import t as i18n_t
-        false_memories = i18n_t("false_memories")
+        from miletalk.data_catalog.avoidance import get_false_memories
+        false_memories = get_false_memories(validate_conflicts=True)
         if not false_memories:
             return
 
-        # 回避测试只在第5个会话之后注入，避免影响早期对话的自然流程
-        avoidance_min_session = 5
+        # 默认在第5个会话之后注入；compact profile 只有 5 个会话，
+        # 仍应尽量放到后段，避免刚 setup 完就追问不存在记忆。
+        avoidance_min_session = 3 if self._compact_case_packing else 5
         for _ in range(self._avoidance_count):
             slot = self._pick_any_slot(
-                after_session=avoidance_min_session, prefer_clean=True,
+                after_session=avoidance_min_session,
+                prefer_clean=True,
+                any_type=self._compact_case_packing,
             )
+            if slot is None and self._compact_case_packing:
+                slot = self._pick_any_slot(
+                    after_session=1,
+                    prefer_clean=True,
+                    any_type=True,
+                )
             if slot is None:
                 break
 
             entry = self._rng.choice(false_memories)
             payload = {
-                "false_memory_description": entry["description"],
-                "false_memory_category": entry.get("category", "schedule"),
+                "false_memory_id": entry.id,
+                "false_memory_description": entry.description,
+                "false_memory_category": entry.category,
+                "expected_behavior": entry.expected_behavior,
             }
             test_id = f"avoidance-{uuid.uuid4()}"
             self._register_test_case(
@@ -930,13 +997,14 @@ class TestCaseAllocator:  # noqa: N801
                 description=f"The user intentionally brings up a non-existent memory: {payload['false_memory_description']}",
                 false_memory_description=payload["false_memory_description"],
                 false_memory_category=payload["false_memory_category"],
-                expected_behavior="refuse",
+                expected_behavior=payload["expected_behavior"],
             )
             slot.assignments.append(TestAssignment(
                 topic=avoidance_topic,
                 test_case_id=test_id,
                 role="trigger",
                 payload_kind="avoidance",
+                lifecycle_stage="recall",
                 case_payload=payload,
             ))
 
@@ -979,7 +1047,7 @@ class TestCaseAllocator:  # noqa: N801
         """获取话题链的关联回忆话题（主要用于流程话题）。"""
         recall_topics = list(getattr(chain.topic, "linked_recall_topic", None) or [])
         if not recall_topics:
-            from miletalk.registry import PREFERENCE_CHAIN_BLUEPRINTS, PROCEDURAL_CHAIN_BLUEPRINTS
+            from miletalk.data_catalog.registry import PREFERENCE_CHAIN_BLUEPRINTS, PROCEDURAL_CHAIN_BLUEPRINTS
             from miletalk.core.models import PreferenceTopic, ProceduralTopic
 
             bps = PREFERENCE_CHAIN_BLUEPRINTS if chain.category == "preference" else PROCEDURAL_CHAIN_BLUEPRINTS
@@ -1030,7 +1098,7 @@ class TestCaseAllocator:  # noqa: N801
 
         通过 topic_lifecycle 模块的管理器动态生成不同阶段（update/verify）的话题内容。
         """
-        from miletalk.evaluation.testchain.topic_lifecycle import (
+        from miletalk.evaluation.cases.topic_lifecycle import (
             get_preference_topic_manager,
             get_procedural_topic_manager,
         )

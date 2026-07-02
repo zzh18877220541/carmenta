@@ -21,7 +21,7 @@ from typing import Optional, Tuple, TYPE_CHECKING
 from langchain_core.output_parsers import JsonOutputParser
 
 from miletalk.configs import get_prompts_dir
-from miletalk.world.schema import SUPPORTED_SLUGS
+from miletalk.data_catalog.world.schema import SUPPORTED_SLUGS
 from miletalk.llm import get_llm, load_prompt_with_kvcache
 from miletalk.core.models import (
     UserProfile, 
@@ -38,6 +38,30 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 PROMPTS_DIR = get_prompts_dir("LocationPlanner")
+
+_DESTINATION_POI_TYPE_ALIASES = {
+    "shopping mall": "mall",
+    "railway station": "railway_station",
+    "train station": "railway_station",
+    "charging station": "charging_station",
+    "gas station": "gas_station",
+    "dealership": "car_dealer",
+    "car dealership": "car_dealer",
+    "tutoring center": "training",
+    "scenic spot": "scenic",
+    "parcel pickup point": "supermarket",
+    "car wash": "car_dealer",
+    "stadium": "gym",
+}
+
+
+def _location_from_poi(poi, *, location_type: str = "destination") -> Location:
+    return Location(
+        type=location_type,
+        name=poi.name,
+        address=poi.address,
+        coordinates=poi.location,
+    )
 
 
 class LocationPlannerAgent:
@@ -132,6 +156,8 @@ class LocationPlannerAgent:
                 f"位置规划(scenario直接): origin={origin_type}, "
                 f"dest_type={destination_type}, dest_query={destination_query}"
             )
+        elif scenario_destination == "random":
+            logger.info(f"位置规划(scenario随机): origin={origin_type}, dest=random")
         else:
             start_time = script.schedule.start_time if script.schedule else None
             stages_desc = [s.description for s in script.stages] if script.stages else []
@@ -170,9 +196,14 @@ class LocationPlannerAgent:
 
         origin_location = self._get_origin_location(origin_type, user_profile)
 
-        destination_location = self._get_destination_location(
-            destination_type, user_profile,
-        )
+        if scenario_destination == "random":
+            destination_location = self._get_random_location(
+                user_profile.city or SUPPORTED_SLUGS[0]
+            )
+        else:
+            destination_location = self._get_destination_location(
+                destination_type, user_profile,
+            )
         if destination_location is None and destination_query:
             destination_location = self._search_poi_destination(
                 destination_query, user_profile,
@@ -331,7 +362,7 @@ class LocationPlannerAgent:
             经纬度元组 (lng, lat)，失败时返回 None
         """
         try:
-            from miletalk.world.map_provider import get_map_provider, is_map_available
+            from miletalk.environment.map.provider import get_map_provider, is_map_available
             
             if not is_map_available():
                 return None
@@ -347,7 +378,7 @@ class LocationPlannerAgent:
     def _get_nearby_4s_location(self, user_profile: UserProfile) -> Optional[Location]:
         """在用户家附近搜索 4S 店作为起点"""
         try:
-            from miletalk.world.map_provider import get_map_provider, is_map_available
+            from miletalk.environment.map.provider import get_map_provider, is_map_available
             
             if not is_map_available():
                 return None
@@ -394,7 +425,7 @@ class LocationPlannerAgent:
     def _get_random_location(self, city: str) -> Optional[Location]:
         """获取随机位置"""
         try:
-            from miletalk.world.map_provider import get_map_provider, is_map_available
+            from miletalk.environment.map.provider import get_map_provider, is_map_available
             
             if not is_map_available():
                 return None
@@ -427,13 +458,29 @@ class LocationPlannerAgent:
     ) -> Optional[Location]:
         """通过地图 POI 搜索定位任意终点（药店、商场、餐厅等）。"""
         try:
-            from miletalk.world.map_provider import get_map_provider, is_map_available
+            from miletalk.environment.map.provider import get_map_provider, is_map_available
 
             if not is_map_available():
                 return None
 
             client = get_map_provider()
             city = user_profile.city or SUPPORTED_SLUGS[0]
+            normalized_query = query.strip().lower()
+
+            alias_type = _DESTINATION_POI_TYPE_ALIASES.get(normalized_query)
+            if alias_type:
+                pois = client.search_poi_by_type(city=city, poi_type=alias_type, limit=10)
+                if pois:
+                    poi = random.choice(pois[:5])
+                    return _location_from_poi(poi)
+
+            named_pois = client.search_poi(keywords=query, city=city, offset=10)
+            exact_matches = [
+                poi for poi in named_pois
+                if poi.name.strip().lower() == normalized_query
+            ]
+            if exact_matches:
+                return _location_from_poi(exact_matches[0])
 
             if user_profile.home_address:
                 home_coords = self._geocode_address(user_profile.home_address, city)
@@ -447,22 +494,11 @@ class LocationPlannerAgent:
                     )
                     if pois:
                         poi = random.choice(pois[:5])
-                        return Location(
-                            type="destination",
-                            name=poi.name,
-                            address=poi.address,
-                            coordinates=poi.location,
-                        )
+                        return _location_from_poi(poi)
 
-            pois = client.search_poi(keywords=query, city=city, offset=10)
-            if pois:
-                poi = random.choice(pois[:5])
-                return Location(
-                    type="destination",
-                    name=poi.name,
-                    address=poi.address,
-                    coordinates=poi.location,
-                )
+            if named_pois:
+                poi = random.choice(named_pois[:5])
+                return _location_from_poi(poi)
 
         except Exception as e:
             logger.warning(f"POI 搜索终点失败 ({query}): {e}")

@@ -29,7 +29,7 @@ def main():
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--profile", type=str, default=None, help="workload profile (smoke/test/production)")
+    parser.add_argument("--profile", type=str, default=None, help="workload profile (smoke/short-test/test/production)")
     parser.add_argument("--benchmark-profile", type=str, default=None, metavar="PROFILE_ID",
                         help="使用固定 benchmark profile（如 p001），指定后跳过 LLM 生成 profile")
     parser.add_argument("-o", "--open", action="store_true", help="生成后在浏览器打开 HTML 报告")

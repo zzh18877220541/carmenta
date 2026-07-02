@@ -15,11 +15,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from miletalk.evaluation.benchmark.profiles import (
+from miletalk.data_catalog.profiles import (
     ProfileRegistry,
     infer_tags_from_profile,
 )
-from miletalk.evaluation.benchmark.answer_bank import BenchmarkAnswerBank
+from miletalk.data_catalog.answer_bank import BenchmarkAnswerBank
 
 
 # ============================================================
@@ -349,7 +349,7 @@ class TestProfileRegistryIntegration:
                     f"profile {p.id} 有 parent tag 但无孩子信息"
 
     def test_preference_answer_bank_topics_profiles_and_requires_are_valid(self):
-        from miletalk.registry import PREFERENCE_TOPICS
+        from miletalk.data_catalog.registry import PREFERENCE_TOPICS
 
         reg = ProfileRegistry()
         bank = BenchmarkAnswerBank()
@@ -375,7 +375,7 @@ class TestProfileRegistryIntegration:
                     )
 
     def test_profile_truth_pack_covers_all_applicable_preference_topics(self):
-        from miletalk.registry import PREFERENCE_TOPICS
+        from miletalk.data_catalog.registry import PREFERENCE_TOPICS
 
         reg = ProfileRegistry()
         bank = BenchmarkAnswerBank()
@@ -394,7 +394,7 @@ class TestProfileRegistryIntegration:
                 )
 
     def test_procedural_answer_bank_topics_profiles_and_parent_only_rules_are_valid(self):
-        from miletalk.registry import PROCEDURAL_TOPICS
+        from miletalk.data_catalog.registry import PROCEDURAL_TOPICS
 
         reg = ProfileRegistry()
         bank = BenchmarkAnswerBank()
@@ -412,7 +412,7 @@ class TestProfileRegistryIntegration:
                     )
 
     def test_profile_truth_pack_covers_all_applicable_procedural_topics(self):
-        from miletalk.registry import PROCEDURAL_TOPICS
+        from miletalk.data_catalog.registry import PROCEDURAL_TOPICS
 
         reg = ProfileRegistry()
         bank = BenchmarkAnswerBank()

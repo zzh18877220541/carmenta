@@ -11,7 +11,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from miletalk.core.models import MemorySchedule, NavigationSchedule, PreSchedule
 from miletalk.evaluation.workload_build.scheduler import ScriptScheduleFactory
-from miletalk.registry import SCENARIOS
+from miletalk.data_catalog.registry import SCENARIOS
 
 
 def _factory(monkeypatch, user_profile=None) -> ScriptScheduleFactory:
@@ -84,7 +84,7 @@ def test_weekday_template_benchmark_profile_uses_schedule_answer(monkeypatch):
     memory_schedule = schedule_by_id[pre_schedule.related_memory_schedule_id]
     topic_id = pre_schedule.pre_memories[0].id
 
-    from miletalk.evaluation.benchmark.answer_bank import get_answer_bank
+    from miletalk.data_catalog.answer_bank import get_answer_bank
 
     answer = get_answer_bank().lookup_schedule_answer("p001", topic_id)
     assert answer is not None

@@ -17,13 +17,14 @@ from miletalk.core.models import (
     Scenario, Script, Stage, StandardSchedule, SessionTestBinding, TestSessionRole,
     Conversation, UserProfile,
 )
-from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
+from miletalk.evaluation.cases.resolver import set_schedule_test_bindings
 from miletalk.core.answer_store import AnswerStore, AvoidanceAnswer
 from miletalk.core.memorytools import MemoryTools
 from miletalk.core.navigationtools import NavigationTools
 from miletalk.assistants import AssistantType, create_assistant
-from miletalk.evaluation.pipeline import EvaluationPipeline
-from miletalk.evaluation.agents import reviewer, director
+from miletalk.evaluation.runtime import EvaluationPipeline
+from miletalk.evaluation.agents import director
+from miletalk.evaluation.review.reviewer import reviewer
 from miletalk.evaluation.workload_build.profile_generator import profile_generator
 from miletalk.presentation.output_manager import OutputManager
 
@@ -69,9 +70,9 @@ def main():
         output_manager.save_user_profile(user_profile)
     
     # 先跑 2 个标准 session 积累一些记忆（让助手有记忆库，回避才有意义）
-    from miletalk.registry import SCENARIOS
+    from miletalk.data_catalog.registry import SCENARIOS
     from miletalk.evaluation.workload_build import screenwriter  # noqa: F401
-    from miletalk.core.tools import set_navigation_tools
+    from miletalk.environment.tools.catalog import set_navigation_tools
     set_navigation_tools(navigation_tools)
     
     standard_scenarios = [s for s in SCENARIOS if not s.pre_memories and not getattr(s, 'is_navigation', False) and s.id not in ('scene_avoidance', 'scene_preference_reasoning')]
@@ -139,7 +140,7 @@ def main():
     
     # Review
     print("\n[4/4] Reviewer 评估...")
-    from miletalk.core.tools import ALL_TOOLS
+    from miletalk.environment.tools.catalog import ALL_TOOLS
     review_result = reviewer.review(
         session=session,
         conversation=conversation,

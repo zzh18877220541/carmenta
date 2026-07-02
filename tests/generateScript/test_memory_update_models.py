@@ -4,7 +4,7 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from miletalk.registry import SCENARIOS
+from miletalk.data_catalog.registry import SCENARIOS
 from miletalk.core.models import PreferenceTopic, ProceduralTopic, TopicType
 
 

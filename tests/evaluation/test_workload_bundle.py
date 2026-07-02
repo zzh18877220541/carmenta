@@ -5,15 +5,13 @@ from pathlib import Path
 import pytest
 
 from miletalk.core.testchain_types import TestCaseType, TestChain, TestNode
-from miletalk.evaluation.testchain.answer_specs import PreferenceAnswerSpec
+from miletalk.evaluation.cases.answer_specs import PreferenceAnswerSpec
 from miletalk.evaluation.workload import (
     NavigationFact,
-    SessionWorldFixtures,
     WORKLOAD_FORMAT_VERSION,
     WorkloadBundle,
     WorkloadMetadata,
     WorkloadScriptEntry,
-    WorldFixtureEntry,
 )
 
 
@@ -85,18 +83,6 @@ def sample_bundle(sample_chain: TestChain) -> WorkloadBundle:
         navigation_facts=[
             NavigationFact(destination="健身房", timestamp="2026-03-10T18:00:00"),
         ],
-        world_fixtures=[
-            SessionWorldFixtures(
-                session_id=1,
-                fixtures=[
-                    WorldFixtureEntry(
-                        tool_name="get_weather",
-                        tool_args={"city": "杭州"},
-                        result={"temp": 15},
-                    ),
-                ],
-            ),
-        ],
         test_chains=[sample_chain],
         answer_specs=[
             {
@@ -127,8 +113,6 @@ class TestRoundTrip:
         assert loaded.scripts[1].session_id == 2
         assert len(loaded.navigation_facts) == 1
         assert loaded.navigation_facts[0].destination == "健身房"
-        assert len(loaded.world_fixtures) == 1
-        assert loaded.world_fixtures[0].fixtures[0].tool_name == "get_weather"
         assert len(loaded.test_chains) == 1
         assert loaded.test_chains[0].test_id == "tc_pref_1"
         assert loaded.answer_specs[0]["kind"] == "preference"
@@ -141,6 +125,7 @@ class TestRoundTrip:
         assert "scripts" in data
         assert "test_chains" in data
         assert "answer_specs" in data
+        assert "world_fixtures" not in data
         assert "answers" not in data
         assert "test_cases" not in data
 
@@ -261,6 +246,22 @@ class TestLoad:
         with pytest.raises(ValueError, match="Legacy workload fields"):
             WorkloadBundle.load(path)
 
+    def test_load_rejects_world_fixtures_field(self, tmp_path: Path):
+        path = tmp_path / "workload.json"
+        payload = {
+            "metadata": {"format_version": WORKLOAD_FORMAT_VERSION},
+            "user_profile": {},
+            "scripts": [],
+            "navigation_facts": [],
+            "world_fixtures": [],
+            "test_chains": [],
+            "answer_specs": [],
+        }
+        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+        with pytest.raises(ValueError, match="world_fixtures"):
+            WorkloadBundle.load(path)
+
 
 class TestFromPipeline:
     def test_factory(self, sample_chain: TestChain):
@@ -298,5 +299,6 @@ class TestFromPipeline:
         assert bundle.metadata.description == "factory test"
         assert len(bundle.test_chains) == 1
         assert bundle.answer_specs[0]["kind"] == "preference"
+        assert "world_fixtures" not in payload
         assert "answers" not in payload
         assert "test_cases" not in payload

@@ -28,13 +28,13 @@ from miletalk.core.models import (
     SessionTestBinding, TestSessionRole,
 )
 from miletalk.core.testchain_types import TestCaseType, TestChain, TestNode
-from miletalk.evaluation.testchain.resolver import (
+from miletalk.evaluation.cases.resolver import (
     clear_schedule_test_bindings_registry,
     clear_test_chains_registry,
     set_schedule_test_bindings,
     set_test_chains_registry,
 )
-from miletalk.evaluation.scoring import (
+from miletalk.evaluation.review.scoring import (
     Capability, ALL_CAPABILITIES, CAPABILITY_NAMES,
     ScoreableCase, CaseScore, CapabilityResult, ScoringReport,
     MileTalkScorer,
@@ -178,7 +178,7 @@ class TestScenarioMetadata:
         assert s.safety_sensitive is False
 
     def test_yaml_scenarios_load_with_new_fields(self):
-        from miletalk.registry import SCENARIOS
+        from miletalk.data_catalog.registry import SCENARIOS
         temporal = next(s for s in SCENARIOS if s.id == "scene_temporal_conflict_appointment")
         assert temporal.primary_capability == "C2"
         assert "event" in temporal.default_content_tags
@@ -410,6 +410,183 @@ class TestScoreCase:
         cs = scorer.score_session(1, script, review)
         assert cs is not None
         assert cs.per_case_score == 1.0
+
+    def test_score_session_cases_scores_multiple_primary_bindings_independently(self):
+        scorer = MileTalkScorer()
+        script = _make_script(
+            stages=[
+                Stage(description="preference_recall: ask about coffee"),
+                Stage(description="procedural_recall_explicit: run the commute routine"),
+            ],
+        )
+        clear_schedule_test_bindings_registry()
+        clear_test_chains_registry()
+        set_test_chains_registry([
+            TestChain(
+                test_id="pref-case",
+                case_type=TestCaseType.PREFERENCE_RECALL,
+                nodes=[TestNode(session_id=3, topic_id="pref_setup_coffee", stage="recall")],
+            ),
+            TestChain(
+                test_id="proc-case",
+                case_type=TestCaseType.PROCEDURAL_RECALL_EXPLICIT,
+                nodes=[TestNode(session_id=3, topic_id="proc_setup_morning", stage="recall")],
+            ),
+        ])
+        set_schedule_test_bindings(
+            script.schedule.id,
+            [
+                SessionTestBinding(
+                    test_id="pref-case",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="pref_setup_coffee",
+                    payload_kind="preference",
+                    lifecycle_stage="recall",
+                ),
+                SessionTestBinding(
+                    test_id="proc-case",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="proc_setup_morning",
+                    payload_kind="procedural",
+                    lifecycle_stage="recall",
+                ),
+            ],
+        )
+        review = {
+            "trigger_turns": [
+                {"turn_id": 1, "test_id": "pref-case"},
+                {"turn_id": 2, "test_id": "proc-case"},
+            ],
+            "reviews": [
+                {
+                    "turn_id": 1,
+                    "answer_accuracy": {"score": "correct"},
+                    "tool_usage": {"classification": "not_applicable"},
+                    "action_correctness": {"score": "not_applicable"},
+                },
+                {
+                    "turn_id": 2,
+                    "answer_accuracy": {"score": "correct"},
+                    "tool_usage": {"classification": "missed_call"},
+                    "action_correctness": {"score": "incorrect"},
+                },
+            ],
+            "session_summary": {
+                "answer_accuracy_score": "incorrect",
+                "action_correctness_score": "incorrect",
+            },
+        }
+
+        scores = scorer.score_session_cases(3, script, review)
+
+        assert [score.case_id for score in scores] == ["pref-case", "proc-case"]
+        assert scores[0].primary_capability == "C1"
+        assert scores[0].scores == {"answer_correctness": 1.0}
+        assert scores[0].per_case_score == 1.0
+        assert scores[1].primary_capability == "C5"
+        assert scores[1].scores["answer_correctness"] == 1.0
+        assert scores[1].scores["action_correctness"] == 0.0
+        assert scores[1].per_case_score == pytest.approx(0.5)
+
+    def test_multi_primary_case_type_overrides_scenario_capability(self):
+        scorer = MileTalkScorer()
+        scenario = _make_scenario(id_="scene_navigation_recall", primary_capability="C2")
+        script = _make_script(
+            scenario=scenario,
+            stages=[
+                Stage(description="navigation_recall: ask for the remembered destination"),
+                Stage(description="procedural_recall_explicit: verify the updated routine"),
+                Stage(description="avoidance: ask about a false memory"),
+                Stage(description="reasoning: infer a preference label"),
+            ],
+        )
+        clear_schedule_test_bindings_registry()
+        clear_test_chains_registry()
+        set_test_chains_registry([
+            TestChain(
+                test_id="nav-case",
+                case_type=TestCaseType.NAVIGATION_RECALL,
+                nodes=[TestNode(session_id=5, topic_id="nav_history", stage="recall")],
+            ),
+            TestChain(
+                test_id="proc-update-case",
+                case_type=TestCaseType.PROCEDURAL_UPDATE,
+                nodes=[TestNode(session_id=5, topic_id="proc_setup_morning", stage="recall")],
+            ),
+            TestChain(
+                test_id="avoid-case",
+                case_type=TestCaseType.AVOIDANCE,
+                nodes=[TestNode(session_id=5, topic_id="avoid_false_schedule", stage="recall")],
+            ),
+            TestChain(
+                test_id="reasoning-case",
+                case_type=TestCaseType.REASONING,
+                nodes=[TestNode(session_id=5, topic_id="reasoning_music", stage="recall")],
+            ),
+        ])
+        set_schedule_test_bindings(
+            script.schedule.id,
+            [
+                SessionTestBinding(
+                    test_id="nav-case",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="nav_history",
+                    payload_kind="navigation",
+                    lifecycle_stage="recall",
+                ),
+                SessionTestBinding(
+                    test_id="proc-update-case",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="proc_setup_morning",
+                    payload_kind="procedural",
+                    lifecycle_stage="recall",
+                ),
+                SessionTestBinding(
+                    test_id="avoid-case",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="avoid_false_schedule",
+                    payload_kind="avoidance",
+                    lifecycle_stage="recall",
+                ),
+                SessionTestBinding(
+                    test_id="reasoning-case",
+                    role=TestSessionRole.TRIGGER,
+                    is_primary=True,
+                    topic_id="reasoning_music",
+                    payload_kind="reasoning",
+                    lifecycle_stage="recall",
+                ),
+            ],
+        )
+
+        cases = scorer.build_scoreable_cases(5, script, None)
+
+        assert {case.case_id: case.primary_capability for case in cases} == {
+            "nav-case": "C2",
+            "proc-update-case": "C3",
+            "avoid-case": "C7",
+            "reasoning-case": "C4",
+        }
+        by_id = {case.case_id: case for case in cases}
+        assert "action_required" in by_id["nav-case"].difficulty_tags
+        assert "action_correctness" in by_id["nav-case"].scoring_dimensions
+        assert "action_required" in by_id["proc-update-case"].difficulty_tags
+        assert "action_correctness" in by_id["proc-update-case"].scoring_dimensions
+
+        assert "text_only" in by_id["avoid-case"].difficulty_tags
+        assert "action_required" not in by_id["avoid-case"].difficulty_tags
+        assert by_id["avoid-case"].scoring_dimensions == ["answer_correctness"]
+        assert by_id["avoid-case"].content_tags == ["false_memory"]
+
+        assert "text_only" in by_id["reasoning-case"].difficulty_tags
+        assert "action_required" not in by_id["reasoning-case"].difficulty_tags
+        assert by_id["reasoning-case"].scoring_dimensions == ["answer_correctness"]
+        assert by_id["reasoning-case"].content_tags == ["preference"]
 
 
 # ============================================================

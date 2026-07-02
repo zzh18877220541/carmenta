@@ -79,7 +79,9 @@ def parse_relative_weekday(text: str, reference_date: datetime) -> Optional[Tupl
     # substrings ("the day after tomorrow" before "tomorrow").
     special_days = [
         ("the day after tomorrow", 2),
+        ("day after tomorrow", 2),
         ("the day before yesterday", -2),
+        ("day before yesterday", -2),
         ("tomorrow", 1),
         ("yesterday", -1),
         ("today", 0),
@@ -189,7 +191,9 @@ def extract_and_replace_relative_dates(text: str, reference_date: datetime) -> T
     # Special day words (longest first to avoid partial matches).
     special_days = [
         ("the day after tomorrow", 2),
+        ("day after tomorrow", 2),
         ("the day before yesterday", -2),
+        ("day before yesterday", -2),
         ("tomorrow", 1),
         ("yesterday", -1),
         ("today", 0),

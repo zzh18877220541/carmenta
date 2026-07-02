@@ -36,6 +36,10 @@ from miletalk.evaluation.stage_prefixes import (
     SCHEDULE_SETUP_PREFIX,
     match_stage_prefix,
 )
+from miletalk.evaluation.cases.payloads import (
+    _resolve_avoidance_payload,
+    _resolve_reasoning_payload,
+)
 
 
 # ============================================================
@@ -50,30 +54,6 @@ class SelectedTopics:
     preference_topics: List[PreferenceTopic]
     procedural_topics: List[ProceduralTopic]
     raw_topic_ids: List[str]
-
-
-def _resolve_avoidance_payload(schedule: ScriptSchedule) -> Optional[dict]:
-    """从运行时 test-binding registry 解析 avoidance case_payload。"""
-    from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule
-
-    for binding in get_schedule_test_bindings_for_schedule(schedule):
-        if getattr(binding, "payload_kind", None) == "avoidance":
-            payload = getattr(binding, "case_payload", None)
-            if payload:
-                return payload
-    return None
-
-
-def _resolve_reasoning_payload(schedule: ScriptSchedule) -> Optional[dict]:
-    """从运行时 test-binding registry 解析 reasoning case_payload（trigger session）。"""
-    from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule
-
-    for binding in get_schedule_test_bindings_for_schedule(schedule):
-        if getattr(binding, "payload_kind", None) == "reasoning" and getattr(binding, "is_primary", False):
-            payload = getattr(binding, "case_payload", None)
-            if payload:
-                return payload
-    return None
 
 
 def _reasoning_prompt_label(case_payload: Optional[dict]) -> str:
@@ -96,6 +76,7 @@ def _normalize_schedule_recall_stage(
     schedule_type: str,
     scenario: Optional[Scenario],
     stages: list[Stage],
+    schedule: Optional[ScriptSchedule] = None,
 ) -> None:
     """Force standard memory recalls into a fixed wake-up template.
 
@@ -106,6 +87,25 @@ def _normalize_schedule_recall_stage(
         return
     scenario_id = getattr(scenario, "id", "") if scenario else ""
     if scenario_id.startswith("scene_temporal_"):
+        if _find_stage_with_prefix(stages, SCHEDULE_RECALL_PREFIX) is not None:
+            return
+        conflict_time = ""
+        ctx = getattr(schedule, "template_context", None) or {}
+        raw_appointment = ctx.get("appointment_time")
+        if raw_appointment:
+            try:
+                conflict_time = datetime.fromisoformat(raw_appointment).strftime(
+                    "%Y-%m-%d %H:%M"
+                )
+            except (TypeError, ValueError):
+                conflict_time = ""
+        time_clause = f" at {conflict_time}" if conflict_time else ""
+        recall = (
+            f"{SCHEDULE_RECALL_PREFIX} You tell Mibi you are thinking of adding "
+            f"another appointment{time_clause}, and ask whether that would conflict "
+            "with anything it remembers."
+        )
+        stages.insert(0, Stage(description=recall, user_description=recall))
         return
     for stage in stages:
         text = (stage.user_description or stage.description or "").strip()
@@ -123,6 +123,53 @@ def _normalize_schedule_recall_stage(
     stages.insert(0, recall)
 
 
+def _find_stage_with_prefix(stages: list[Stage], prefix: str) -> Optional[int]:
+    for idx, stage in enumerate(stages):
+        text = (stage.user_description or stage.description or "").strip()
+        spec = match_stage_prefix(text)
+        if spec and spec.prefix == prefix:
+            return idx
+    return None
+
+
+def _lower_initial(text: str) -> str:
+    return text[:1].lower() + text[1:] if text else text
+
+
+def _render_live_schedule_setup_stage(schedule: ScriptSchedule) -> Optional[str]:
+    """Render a conservative schedule_setup marker for live/full builds.
+
+    Without a benchmark profile there is no frozen per-profile schedule answer.
+    The stage still needs a schedule_setup prefix so runtime capture can collect
+    the user's concrete details during replay/live execution.
+    """
+    pre_memories = getattr(schedule, "pre_memories", None) or []
+    topic = pre_memories[0] if pre_memories else None
+    topic_name = (getattr(topic, "name", None) or "").strip()
+    if not topic_name:
+        topic_name = "scheduled event"
+
+    phrase = _lower_initial(topic_name)
+    if not phrase.lower().startswith(("a ", "an ", "the ", "your ")):
+        phrase = f"your {phrase}"
+
+    appointment_text = ""
+    ctx = getattr(schedule, "template_context", None) or {}
+    raw_appointment = ctx.get("appointment_time")
+    if raw_appointment:
+        try:
+            appointment_text = datetime.fromisoformat(raw_appointment).strftime(
+                "%Y-%m-%d %H:%M"
+            )
+        except (ValueError, TypeError):
+            appointment_text = ""
+
+    clause = f"You tell Mibi about {phrase}"
+    if appointment_text:
+        clause += f" for {appointment_text}"
+    return f"{SCHEDULE_SETUP_PREFIX} {clause}, and ask it to remind you on the day."
+
+
 def render_schedule_setup_stage(
     schedule: ScriptSchedule,
     stages: list[Stage],
@@ -135,7 +182,8 @@ def render_schedule_setup_stage(
     scheduler 在 pre/memory 配对时写入 schedule.template_context，appointment
     时间同源，二者保证 setup/recall 共享同一真值。
 
-    无 canonical_slots 时保持原样（no-op），不抛错。
+    无 canonical_slots 时，已有 schedule_setup 保持原样；缺失时补一个
+    live/full build 用的保守埋点，不抛错。
     """
     # schedule_setup 只属于 pre 场景；memory 场景的 template_context 也带
     # schedule_canonical_slots（与 pre 共享），但它只该有 schedule_recall，
@@ -146,6 +194,15 @@ def render_schedule_setup_stage(
     ctx = getattr(schedule, "template_context", None) or {}
     slots = ctx.get("schedule_canonical_slots")
     if not slots:
+        if _find_stage_with_prefix(stages, SCHEDULE_SETUP_PREFIX) is not None:
+            return
+        rendered = _render_live_schedule_setup_stage(schedule)
+        if not rendered:
+            return
+        stages.insert(
+            1 if stages else 0,
+            Stage(description=rendered, user_description=rendered),
+        )
         return
 
     # 复用 compiler 的 city 填充逻辑，保证渲染进剧本的医院名与 answer_spec 一致。
@@ -221,13 +278,11 @@ def render_schedule_setup_stage(
         clause += f", {', '.join(detail_values)}"
     rendered = f"{SCHEDULE_SETUP_PREFIX} {clause}, and ask it to remind you on the day."
 
-    for stage in stages:
-        text = (stage.user_description or stage.description or "").strip()
-        spec = match_stage_prefix(text)
-        if spec and spec.prefix == SCHEDULE_SETUP_PREFIX:
-            stage.description = rendered
-            stage.user_description = rendered
-            return
+    idx = _find_stage_with_prefix(stages, SCHEDULE_SETUP_PREFIX)
+    if idx is not None:
+        stages[idx].description = rendered
+        stages[idx].user_description = rendered
+        return
     # 去 LLM 后没有现成的 schedule_setup stage：补插（紧跟开场之后）。
     stages.insert(1 if stages else 0, Stage(description=rendered, user_description=rendered))
 
@@ -328,6 +383,13 @@ def render_test_stage_description(
     return None
 
 
+def _is_scenario_opening_test_assignment(assignment) -> bool:
+    return (
+        getattr(assignment, "payload_kind", None) == "procedural"
+        and getattr(assignment, "lifecycle_stage", None) == "implicit_recall"
+    )
+
+
 def render_test_stages(
     stages: list[Stage],
     topic_assignments: list,
@@ -392,13 +454,19 @@ _TOOL_INTENT_PHRASES = {
     "make_phone_call": "make a phone call",
     "send_message": "send a message",
     "read_latest_message": "read out your latest messages",
-    "take_picture": "take a picture",
 }
 
 # 场景专属开场寒暄（紧跟唤醒之后、导航之前）。key 为 scenario.id。
 _SCENE_SMALLTALK = {
     "scene_new_car_pickup": "You chat with Mibi for a bit about finally picking up your new car.",
 }
+
+
+def _scenario_destination_label(scenario) -> str:
+    destination = (getattr(scenario, "destination", None) or "").strip()
+    if not destination or destination in {"random", "historical_poi"}:
+        return "the destination"
+    return destination
 
 
 def _tool_intent_phrase(tool_name: str) -> str:
@@ -412,6 +480,7 @@ def _rule_generate_stages(
     general_topics: list,
     tool_topics: list,
     test_descriptions: Optional[list] = None,
+    opening_test_descriptions: Optional[list] = None,
     rng: Optional["random.Random"] = None,
 ) -> list[Stage]:
     """规则模板生成完整 stage 序列（screenwriter 完全去 LLM）。
@@ -422,11 +491,13 @@ def _rule_generate_stages(
 
     - tool stage 用自然语言意图，不暴露工具名/技术描述。
     - 中段顺序随机打散，不固定 chat→ask→setup。
+    - opening_test_descriptions：scenario-bound 触发器，如 procedural implicit
+      recall，作为开场本身渲染。
     - test_descriptions：已渲染好的测试 stage 文本（含前缀），与 general/tool
       一起参与打散。schedule_setup/recall 仍由专用函数覆写/补插，不在此处。
     """
     r = rng or random
-    destination = getattr(scenario, "destination", None) or "your destination"
+    destination = _scenario_destination_label(scenario)
 
     def _stage(text: str) -> Stage:
         return Stage(description=text, user_description=text)
@@ -437,8 +508,12 @@ def _rule_generate_stages(
     # - navigation 用已填充真实值的 scenario.description。
     # - memory 场景不加泛化开场：首句固定为 schedule_recall（由
     #   _normalize_schedule_recall_stage 补插到最前），避免重复唤醒。
+    opening_tests = opening_test_descriptions or []
     if schedule_type == "memory":
         pass
+    elif opening_tests:
+        for desc in opening_tests:
+            stages.append(_stage(desc))
     elif schedule_type == "navigation":
         nav_desc = (getattr(scenario, "description", None) or "").strip()
         opening = (
@@ -587,7 +662,8 @@ class ScreenwriterAgent:
         ``expected_action``, etc.  The screenwriter prompt handles each
         lifecycle stage differently.
         """
-        from miletalk.registry import TOPICS, TOOL_TOPICS
+        from miletalk.data_catalog.registry import TOPICS
+        from miletalk.environment.tools.topics import TOOL_TOPICS
         from miletalk.evaluation.workload_build.time_planner import benchmark_time_planner
 
         schedule_type = self._classify_schedule_type(schedule)
@@ -686,10 +762,14 @@ class ScreenwriterAgent:
         # 测试 stage 先渲染成文本（schedule 类返回 None，由专用函数处理），
         # 与 general/tool 一起在 _rule_generate_stages 内随机打散。
         test_descriptions = []
+        opening_test_descriptions = []
         for a in topic_assignments:
             rendered = render_test_stage_description(a, user_profile)
             if rendered is not None:
-                test_descriptions.append(rendered)
+                if _is_scenario_opening_test_assignment(a):
+                    opening_test_descriptions.append(rendered)
+                else:
+                    test_descriptions.append(rendered)
 
         import random as _random
         _rng = _random.Random()
@@ -699,11 +779,12 @@ class ScreenwriterAgent:
             general_topics=selected.general_topics,
             tool_topics=selected.tool_topics,
             test_descriptions=test_descriptions,
+            opening_test_descriptions=opening_test_descriptions,
             rng=_rng,
         )
 
         # schedule_setup/recall 由专用函数覆写或补插（紧跟开场）。
-        _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages)
+        _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages, schedule=schedule)
         render_schedule_setup_stage(schedule, stages, user_profile)
 
         schedule.start_time = start_time
@@ -798,7 +879,7 @@ class ScreenwriterAgent:
 
     def _build_navigation_scenario(self, schedule: NavigationSchedule):
         user_time = schedule.user_time_expression
-        destination = schedule.destination or "某地点"
+        destination = schedule.destination or "a previous destination"
         from miletalk.core.time_utils import format_relative_weekday
         template_context = getattr(schedule, "template_context", None) or {}
         calendar_date = template_context.get("calendar_date")
@@ -810,9 +891,10 @@ class ScreenwriterAgent:
         week_expression = format_relative_weekday(user_date, ref_date)
         date_str = user_date.strftime("%Y-%m-%d")
         time_full_expression = f"{user_time} ({week_expression}, {date_str})"
-        nav_description = (schedule.scenario.description or "").replace(
-            "[用户说的时间]", time_full_expression,
-        ).replace("[用户说的地方]", destination)
+        nav_description = (
+            f"Please take me to {destination}, the place I went "
+            f"{time_full_expression}."
+        )
         new_scenario = Scenario(
             id=schedule.scenario.id,
             name=schedule.scenario.name,

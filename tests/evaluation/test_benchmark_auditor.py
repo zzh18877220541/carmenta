@@ -7,8 +7,8 @@ from __future__ import annotations
 import pytest
 
 from miletalk.core.testchain_types import TestCaseType, TestChain, TestNode
-from miletalk.evaluation.benchmark.auditor import BenchmarkAuditor
-from miletalk.evaluation.benchmark.schema import AuditorReport, CoverageTargets
+from miletalk.data_catalog.auditor import BenchmarkAuditor
+from miletalk.data_catalog.schemas import AuditorReport, CoverageTargets
 
 
 class _MinimalBundle:
@@ -29,14 +29,20 @@ class _MinimalBundle:
         self.scripts = scripts or []
 
 
-def _pref_spec(*, spec_id="tc-pref-1:preference:recall", test_id="tc-pref-1", topic_id="pref_setup_coffee"):
+def _pref_spec(
+    *,
+    spec_id="tc-pref-1:preference:recall",
+    test_id="tc-pref-1",
+    topic_id="pref_setup_coffee",
+    canonical_value="只喝冰美式",
+):
     return {
         "answer_spec_id": spec_id,
         "kind": "preference",
         "test_id": test_id,
         "topic_id": topic_id,
         "lifecycle_stage": "recall",
-        "canonical_value": "只喝冰美式",
+        "canonical_value": canonical_value,
         "render_hints": [],
     }
 
@@ -95,7 +101,7 @@ class TestBenchmarkAuditorAudit:
     def test_valid_profile_no_profile_errors(self, tmp_path):
         """合法 profile_id + build_mode，无 profile 相关 errors。用临时 profile 文件。"""
         import yaml
-        from miletalk.evaluation.benchmark.profiles import ProfileRegistry, infer_tags_from_profile
+        from miletalk.data_catalog.profiles import ProfileRegistry, infer_tags_from_profile
         # 写入一个最小 profiles.yaml
         p = tmp_path / "profiles.yaml"
         entry = {
@@ -109,8 +115,8 @@ class TestBenchmarkAuditorAudit:
         p.write_text(yaml.dump([entry], allow_unicode=True), encoding="utf-8")
 
         # Monkeypatch get_benchmark_profile 使用临时文件
-        import miletalk.evaluation.benchmark.profiles as _profiles_mod
-        import miletalk.evaluation.benchmark.auditor as _auditor_mod
+        import miletalk.data_catalog.profiles as _profiles_mod
+        import miletalk.data_catalog.auditor as _auditor_mod
         reg = ProfileRegistry(path=p)
         original_fn = _profiles_mod.get_benchmark_profile
         _profiles_mod.get_benchmark_profile = reg.get
@@ -233,6 +239,28 @@ class TestBenchmarkAuditorAudit:
 
         assert "preference_empty_canonical_value" in [e.rule for e in report.validation_errors]
 
+    def test_avoidance_false_memory_conflict_with_specs_is_reported(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(
+            profile_id="p001",
+            build_mode="live",
+            answer_specs=[
+                _pref_spec(canonical_value="I get a matcha latte with boba sometimes."),
+                {
+                    "answer_spec_id": "tc-av-1:avoidance",
+                    "kind": "avoidance",
+                    "test_id": "tc-av-1",
+                    "false_memory_description": "the user said they like matcha lattes",
+                    "false_memory_category": "preference",
+                    "expected_behavior": "refuse",
+                },
+            ],
+        )
+
+        report = auditor.audit(bundle)
+
+        assert "avoidance_false_memory_conflict" in [e.rule for e in report.validation_errors]
+
     def test_empty_procedural_canonical_steps_are_reported(self):
         spec = _proc_spec()
         spec["canonical_steps"] = []
@@ -279,6 +307,12 @@ class TestBenchmarkAuditorCoverage:
         bundle = _MinimalBundle(profile_id="p001", build_mode="live")
         report = auditor.audit(bundle)
         assert "capability:preference" not in report.coverage.target_gaps
+
+    def test_default_targets_use_current_procedural_case_types(self):
+        """默认 coverage target 不再引用旧 procedural_recall bucket。"""
+        auditor = BenchmarkAuditor()
+        assert "procedural_recall" not in auditor._targets.case_type_targets
+        assert auditor._targets.case_type_targets["procedural_recall_explicit"] == 1
 
 
 class TestBenchmarkAuditorMarkdown:

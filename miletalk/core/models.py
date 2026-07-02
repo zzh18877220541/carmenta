@@ -427,7 +427,7 @@ class Turn(BaseModel):
     revisedcontent: Optional[str] = None
     tool_call: Optional[ToolCall] = None
     tool_calls: List[dict] = Field(default_factory=list, description="所有工具调用记录，格式: [{'name': str, 'args': dict, 'result': Any}]")
-    environment_description: Optional[str] = None  # 工具调用后的环境描述
+    environment_description: Optional[str] = None  # legacy output field; runtime no longer generates it
     stage_description: Optional[str] = Field(default=None, description="该 turn 所属的 stage 描述")
     model_config = ConfigDict(extra="forbid")
 

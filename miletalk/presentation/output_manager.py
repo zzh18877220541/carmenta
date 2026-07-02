@@ -245,7 +245,7 @@ class OutputManager:
                 "total_tool_scenes": 0,
             }
             for session_data in output_data["sessions"]:
-                summary = session_data.get("session_summary", {})
+                summary = session_data.get("session_summary") or {}
                 ts = summary.get("tool_statistics", {})
                 for key in tool_stats_total:
                     tool_stats_total[key] += ts.get(key, 0)
@@ -259,12 +259,44 @@ class OutputManager:
             # 聚合记忆成功率（按 answer_accuracy_score 分类统计）
             memory_results = {
                 "schedule_recall": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+                "navigation_recall": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
                 "preference_recall": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+                "preference_update": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
                 "procedural_recall_explicit": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
                 "procedural_recall_implicit": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
+                "procedural_update": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
                 "avoidance": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
                 "reasoning": {"total": 0, "correct": 0, "partial": 0, "incorrect": 0},
             }
+
+            def _normalize_case_type(case_type: Optional[str]) -> Optional[str]:
+                if case_type == "procedural_recall":
+                    return "procedural_recall_explicit"
+                return case_type if case_type in memory_results else None
+
+            def _add_memory_result(mem_type: str, score_label: str) -> None:
+                if mem_type not in memory_results:
+                    return
+                memory_results[mem_type]["total"] += 1
+                if score_label == "correct":
+                    memory_results[mem_type]["correct"] += 1
+                elif score_label == "partially_correct":
+                    memory_results[mem_type]["partial"] += 1
+                elif score_label == "incorrect":
+                    memory_results[mem_type]["incorrect"] += 1
+
+            def _label_from_numeric_answer_score(score: Any) -> Optional[str]:
+                if score is None:
+                    return None
+                try:
+                    value = float(score)
+                except (TypeError, ValueError):
+                    return None
+                if value >= 1.0:
+                    return "correct"
+                if value > 0.0:
+                    return "partially_correct"
+                return "incorrect"
 
             def _infer_memory_type(session_data: Dict[str, Any], summary: Dict[str, Any]) -> str:
                 topics = session_data.get("script_topics", []) or []
@@ -307,20 +339,26 @@ class OutputManager:
                 return "schedule_recall"
 
             for session_data in output_data["sessions"]:
-                summary = session_data.get("session_summary", {})
+                case_scores = session_data.get("case_scores") or []
+                if case_scores:
+                    for case_score in case_scores:
+                        mem_type = _normalize_case_type(case_score.get("primary_case_type"))
+                        if not mem_type:
+                            continue
+                        numeric_score = (case_score.get("scores") or {}).get("answer_correctness")
+                        score_label = _label_from_numeric_answer_score(numeric_score)
+                        if score_label:
+                            _add_memory_result(mem_type, score_label)
+                    continue
+
+                summary = session_data.get("session_summary") or {}
                 acc_score = summary.get("answer_accuracy_score", "not_applicable")
                 if acc_score == "not_applicable":
                     continue
                 mem_type = _infer_memory_type(session_data, summary)
                 
                 if mem_type in memory_results:
-                    memory_results[mem_type]["total"] += 1
-                    if acc_score == "correct":
-                        memory_results[mem_type]["correct"] += 1
-                    elif acc_score == "partially_correct":
-                        memory_results[mem_type]["partial"] += 1
-                    elif acc_score == "incorrect":
-                        memory_results[mem_type]["incorrect"] += 1
+                    _add_memory_result(mem_type, acc_score)
             
             for mem_type, stats in memory_results.items():
                 total = stats["total"]
@@ -595,6 +633,7 @@ class OutputManager:
                 "mode": run_mode,
                 "assistant_type": assistant_type,
                 "started_at": datetime.now().isoformat(),
+                "status": "running",
             }
             if workload_path is not None:
                 manifest["workload_path"] = workload_path
@@ -610,6 +649,39 @@ class OutputManager:
             file_path = self._output_dir / "run_manifest.json"
             with file_path.open("w", encoding="utf-8") as f:
                 f.write(json.dumps(manifest, indent=2, ensure_ascii=False))
+            return file_path
+
+    def update_run_manifest(self, **updates: Any) -> Path:
+        """增量更新 run_manifest.json，保留启动时写入的字段。"""
+        with self._lock:
+            file_path = self._output_dir / "run_manifest.json"
+            if file_path.exists():
+                try:
+                    manifest = json.loads(file_path.read_text(encoding="utf-8"))
+                except Exception:
+                    manifest = {}
+            else:
+                manifest = {"run_id": self._timestamp}
+
+            clean_updates = {key: value for key, value in updates.items() if value is not None}
+            manifest.update(copy.deepcopy(clean_updates))
+            if "ended_at" not in clean_updates:
+                status = clean_updates.get("status")
+                if status and status != "running":
+                    manifest["ended_at"] = datetime.now().isoformat()
+
+            with file_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(manifest, indent=2, ensure_ascii=False))
+            return file_path
+
+    def save_error_report(self, payload: Dict[str, Any]) -> Path:
+        """保存机器可读失败信息。"""
+        with self._lock:
+            file_path = self._output_dir / "error.json"
+            data = copy.deepcopy(payload)
+            data.setdefault("created_at", datetime.now().isoformat())
+            with file_path.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(data, indent=2, ensure_ascii=False))
             return file_path
 
     def __repr__(self) -> str:
@@ -981,4 +1053,3 @@ except ImportError:
     # 如果 langchain 未安装，提供空实现
     PromptLoggingCallback = None  # type: ignore
     PromptLoggingCallbackFactory = None  # type: ignore
-

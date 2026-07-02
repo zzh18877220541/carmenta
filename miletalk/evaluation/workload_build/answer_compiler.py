@@ -20,7 +20,7 @@ import random
 import uuid
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
-from miletalk.evaluation.testchain.answer_specs import (
+from miletalk.evaluation.cases.answer_specs import (
     AvoidanceAnswerSpec,
     MemoryUpdateAnswerSpec,
     MemoryVerifyAnswerSpec,
@@ -75,7 +75,7 @@ class BenchmarkAnswerCompiler:
     def _get_answer_bank():
         """懒加载 BenchmarkAnswerBank，避免循环 import 和不必要的 IO。"""
         try:
-            from miletalk.evaluation.benchmark.answer_bank import get_answer_bank
+            from miletalk.data_catalog.answer_bank import get_answer_bank
             return get_answer_bank()
         except Exception:
             return None
@@ -123,7 +123,7 @@ class BenchmarkAnswerCompiler:
                 detail="missing evidence_ids",
             )
 
-        from miletalk.evaluation.benchmark.profile_truth_pack import (
+        from miletalk.data_catalog.profile_answers import (
             get_profile_truth_pack,
             get_reasoning_topic_catalog,
             get_reasoning_taxonomy,
@@ -197,12 +197,12 @@ class BenchmarkAnswerCompiler:
         if lifecycle_stage in ("recall", "implicit_recall"):
             try:
                 if payload_kind == "preference":
-                    from miletalk.evaluation.testchain.resolver import build_preference_lookup
+                    from miletalk.evaluation.cases.resolver import build_preference_lookup
 
                     _, recall_to_setup = build_preference_lookup()
                     return recall_to_setup.get(topic_id, topic_id)
                 if payload_kind == "procedural":
-                    from miletalk.evaluation.testchain.resolver import build_procedural_lookup
+                    from miletalk.evaluation.cases.resolver import build_procedural_lookup
 
                     _, recall_to_setup = build_procedural_lookup()
                     return recall_to_setup.get(topic_id, topic_id)
@@ -352,7 +352,7 @@ class BenchmarkAnswerCompiler:
         Returns:
             List[CompiledAnswerSpec] — 可能为空（无 testcase / 不认识的 payload_kind）
         """
-        from miletalk.evaluation.testchain.resolver import get_test_bindings
+        from miletalk.evaluation.cases.resolver import get_test_bindings
 
         specs: List[CompiledAnswerSpec] = []
         bindings = get_test_bindings(script)
@@ -609,7 +609,7 @@ class BenchmarkAnswerCompiler:
                     label_id=label_id,
                     evidence_ids=[evidence_id] if evidence_id else [],
                 )
-                from miletalk.evaluation.benchmark.profile_truth_pack import get_reasoning_topic_catalog
+                from miletalk.data_catalog.profile_answers import get_reasoning_topic_catalog
 
                 evidence = get_reasoning_topic_catalog().get_evidence(
                     domain_id,
@@ -932,12 +932,13 @@ class BenchmarkAnswerCompiler:
     def _compile_avoidance(
         self, script: "Script", spec_id: str, test_id: str, binding=None,
     ) -> Optional[AvoidanceAnswerSpec]:
-        from miletalk.evaluation.testchain.resolver import get_primary_test_binding
+        from miletalk.evaluation.cases.resolver import get_primary_test_binding
         payload = getattr(binding, "case_payload", None)
         if payload is None:
             primary = get_primary_test_binding(script)
             payload = getattr(primary, "case_payload", None) if primary else None
         if payload:
+            fmi = payload.get("false_memory_id")
             fmd = payload.get("false_memory_description", "")
             fmc = payload.get("false_memory_category", "schedule")
             if fmd:
@@ -945,8 +946,10 @@ class BenchmarkAnswerCompiler:
                     answer_spec_id=spec_id,
                     kind="avoidance",
                     test_id=test_id,
+                    false_memory_id=fmi,
                     false_memory_description=fmd,
                     false_memory_category=fmc,
+                    expected_behavior=payload.get("expected_behavior", "refuse"),
                 )
 
         return None
@@ -963,7 +966,7 @@ class BenchmarkAnswerCompiler:
         binding=None,
         profile_id: Optional[str] = None,
     ) -> Optional[ReasoningAnswerSpec]:
-        from miletalk.evaluation.testchain.resolver import get_primary_test_binding
+        from miletalk.evaluation.cases.resolver import get_primary_test_binding
         payload = getattr(binding, "case_payload", None)
         if payload is None:
             primary = get_primary_test_binding(script)
@@ -1041,7 +1044,7 @@ class BenchmarkAnswerCompiler:
             kind="navigation",
             test_id=test_id,
             user_time_expression=schedule.user_time_expression,
-            destination=schedule.destination or "某地点",
+            destination=schedule.destination or "a previous destination",
             correct=schedule.correct,
             actual_time_expression=schedule.actual_time_expression,
             actual_date=actual_date,
@@ -1054,7 +1057,7 @@ class BenchmarkAnswerCompiler:
     @staticmethod
     def _get_preference_topic(topic_id: str):
         try:
-            from miletalk.evaluation.testchain.topic_lifecycle import get_preference_topic_manager
+            from miletalk.evaluation.cases.topic_lifecycle import get_preference_topic_manager
             return get_preference_topic_manager().get_topic(topic_id)
         except Exception:
             return None
@@ -1062,7 +1065,7 @@ class BenchmarkAnswerCompiler:
     @staticmethod
     def _get_procedural_topic(topic_id: str):
         try:
-            from miletalk.evaluation.testchain.topic_lifecycle import get_procedural_topic_manager
+            from miletalk.evaluation.cases.topic_lifecycle import get_procedural_topic_manager
             return get_procedural_topic_manager().get_topic(topic_id)
         except Exception:
             return None

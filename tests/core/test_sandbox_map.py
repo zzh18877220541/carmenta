@@ -10,11 +10,11 @@ Depends on data/world/bramleigh/ (frozen in repo). Covers:
 
 import pytest
 
-from miletalk.world.map_provider import get_map_provider, is_map_available
-from miletalk.core.navigation_state import build_stage_locations_from_route
-from miletalk.world.sandbox_map import SandboxMapClient
-from miletalk.world.schema import World
-from miletalk.world.generator import world_dir_for
+from miletalk.environment.map.provider import get_map_provider, is_map_available
+from miletalk.environment.state.navigation_state import build_stage_locations_from_route
+from miletalk.environment.map.sandbox_client import SandboxMapClient
+from miletalk.data_catalog.world.schema import World
+from miletalk.data_catalog.world.generator import world_dir_for
 
 
 @pytest.fixture(scope="module")
@@ -186,6 +186,31 @@ def test_route_polyline_feeds_stage_locations(client, hz_world):
     assert locations[-1].type == "destination"
     assert locations[-1].name == b.name
     assert all(loc.coordinates for loc in locations)
+
+
+def test_route_location_fallbacks_keep_coordinates():
+    """即使 route polyline 没有足够采样点，中间 stage 也不能得到空坐标。"""
+    class _SparseRoute:
+        polyline = []
+        destination_location = "120.1,30.1"
+        destination_name = "Destination"
+        destination_address = "1 Destination Road"
+
+        def sample_waypoints(self, count):
+            return []
+
+    locations = build_stage_locations_from_route(
+        origin_location=(120.0, 30.0),
+        origin_name="Origin",
+        origin_type="home",
+        route=_SparseRoute(),
+        stage_count=4,
+        origin_address="1 Origin Road",
+    )
+
+    assert len(locations) == 4
+    assert all(location.coordinates for location in locations)
+    assert locations[0].address == "1 Origin Road"
 
 
 def test_plan_driving_route_cross_city(client):

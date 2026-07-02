@@ -13,9 +13,9 @@ import math
 
 import pytest
 
-from miletalk.world import generate_world
-from miletalk.world.generator import CATEGORY_COUNTS
-from miletalk.world.schema import World
+from miletalk.data_catalog.world import generate_world
+from miletalk.data_catalog.world.generator import CATEGORY_COUNTS
+from miletalk.data_catalog.world.schema import World
 
 
 @pytest.fixture(scope="module")

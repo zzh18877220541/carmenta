@@ -1,6 +1,10 @@
 from datetime import datetime
+import json
 from pathlib import Path
+from types import SimpleNamespace
 import sys
+
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -8,6 +12,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from miletalk.assistants import AssistantType
 from miletalk.core.models import (
     Stage,
+    Location,
     PreferenceTopic,
     UserProfile,
     Scenario,
@@ -16,14 +21,18 @@ from miletalk.core.models import (
     StandardSchedule,
     SessionTestBinding,
     TestSessionRole,
+    Turn,
 )
-from miletalk.evaluation.scoring import populate_case_metadata
-from miletalk.evaluation.testchain.resolver import set_schedule_test_bindings
-from miletalk.evaluation.testchain.topic_lifecycle import PreferenceTopicManager, ProceduralTopicManager
-from miletalk.evaluation.pipeline import EvaluationPipeline
+from miletalk.evaluation.review.scoring import populate_case_metadata
+from miletalk.evaluation.cases.resolver import (
+    clear_schedule_test_bindings_registry,
+    set_schedule_test_bindings,
+)
+from miletalk.evaluation.cases.topic_lifecycle import PreferenceTopicManager, ProceduralTopicManager
+from miletalk.evaluation.runtime import EvaluationPipeline
 from miletalk.presentation.output_manager import OutputManager
 from miletalk.evaluation.workload import WorkloadBundle
-from miletalk.evaluation.testchain.models import TestCaseDefinition
+from miletalk.evaluation.cases.models import TestCaseDefinition
 
 
 class DummyAssistant:
@@ -90,11 +99,11 @@ def test_pipeline_applies_recall_lifecycle_from_topic_ids(monkeypatch, tmp_path)
     proc_manager = ProceduralTopicManager([])
 
     monkeypatch.setattr(
-        "miletalk.evaluation.testchain.topic_lifecycle.get_preference_topic_manager",
+        "miletalk.evaluation.cases.topic_lifecycle.get_preference_topic_manager",
         lambda: pref_manager,
     )
     monkeypatch.setattr(
-        "miletalk.evaluation.testchain.topic_lifecycle.get_procedural_topic_manager",
+        "miletalk.evaluation.cases.topic_lifecycle.get_procedural_topic_manager",
         lambda: proc_manager,
     )
 
@@ -138,11 +147,11 @@ def test_pipeline_unlocks_setup_topics_after_completed_session(monkeypatch, tmp_
     proc_manager = ProceduralTopicManager([])
 
     monkeypatch.setattr(
-        "miletalk.evaluation.testchain.topic_lifecycle.get_preference_topic_manager",
+        "miletalk.evaluation.cases.topic_lifecycle.get_preference_topic_manager",
         lambda: pref_manager,
     )
     monkeypatch.setattr(
-        "miletalk.evaluation.testchain.topic_lifecycle.get_procedural_topic_manager",
+        "miletalk.evaluation.cases.topic_lifecycle.get_procedural_topic_manager",
         lambda: proc_manager,
     )
 
@@ -179,11 +188,11 @@ def test_pipeline_applies_update_lifecycle_from_topic_ids(monkeypatch, tmp_path)
     proc_manager = ProceduralTopicManager([])
 
     monkeypatch.setattr(
-        "miletalk.evaluation.testchain.topic_lifecycle.get_preference_topic_manager",
+        "miletalk.evaluation.cases.topic_lifecycle.get_preference_topic_manager",
         lambda: pref_manager,
     )
     monkeypatch.setattr(
-        "miletalk.evaluation.testchain.topic_lifecycle.get_procedural_topic_manager",
+        "miletalk.evaluation.cases.topic_lifecycle.get_procedural_topic_manager",
         lambda: proc_manager,
     )
 
@@ -285,7 +294,7 @@ def test_pipeline_injects_updated_procedural_truth_into_recall_context(tmp_path)
 
 
 def test_pipeline_injects_procedural_truth_into_recall_context_from_compiled_spec(tmp_path):
-    from miletalk.evaluation.testchain.answer_specs import ProceduralAnswerSpec
+    from miletalk.evaluation.cases.answer_specs import ProceduralAnswerSpec
 
     pipeline = EvaluationPipeline(
         assistant=DummyAssistant(),
@@ -350,7 +359,7 @@ def test_pipeline_injects_procedural_truth_into_recall_context_from_compiled_spe
 
 def test_pipeline_replay_prefers_compiled_spec_over_answer_store_for_procedural_context(tmp_path):
     from miletalk.core.answer_store import AnswerStore
-    from miletalk.evaluation.testchain.answer_specs import ProceduralAnswerSpec
+    from miletalk.evaluation.cases.answer_specs import ProceduralAnswerSpec
 
     answer_store = AnswerStore(tmp_path / "answers")
     answer_store.save_preference_answer(
@@ -419,7 +428,7 @@ def test_pipeline_replay_prefers_compiled_spec_over_answer_store_for_procedural_
 
 
 def test_pipeline_replay_injects_supporting_setup_spec_hint(tmp_path):
-    from miletalk.evaluation.testchain.answer_specs import PreferenceAnswerSpec
+    from miletalk.evaluation.cases.answer_specs import PreferenceAnswerSpec
 
     pipeline = EvaluationPipeline(
         assistant=DummyAssistant(),
@@ -481,11 +490,257 @@ def test_pipeline_replay_injects_supporting_setup_spec_hint(tmp_path):
     assert "workload 冻结的 Beatles 线索" in ctx.confirmed_memories[0]["ground_truth_summary"]
 
 
+def test_pipeline_replay_spec_hint_matches_current_stage_payload(tmp_path):
+    from miletalk.evaluation.cases.answer_specs import PreferenceAnswerSpec, ScheduleAnswerSpec
+
+    clear_schedule_test_bindings_registry()
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        enable_console=False,
+    )
+    pipeline._workload_path = str(tmp_path / "workload.json")
+    pipeline._compiled_answer_specs = [
+        ScheduleAnswerSpec(
+            answer_spec_id="schedule-001:schedule:setup",
+            test_id="schedule-001",
+            pre_schedule_id="pre-001",
+            memory_topic_id="airport_dropoff_person",
+            event_time="2024-06-20T12:52:00",
+            event_description="drop off my cousin at the airport",
+            canonical_slots={"flight": "Coastline Air CA9083"},
+        ),
+        PreferenceAnswerSpec(
+            answer_spec_id="pref-001:preference:setup",
+            test_id="pref-001",
+            topic_id="pref_setup_water_brand",
+            lifecycle_stage="setup",
+            canonical_value="I just fill a reusable bottle from my tap filter at home",
+        ),
+    ]
+    user_profile = UserProfile(
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
+    )
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_commute_morning", name="Morning Commute", interval=30),
+        start_time=datetime(2025, 1, 2, 8, 0, 0),
+        end_time=datetime(2025, 1, 2, 8, 30, 0),
+    )
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="schedule-001",
+                role=TestSessionRole.SETUP,
+                is_primary=False,
+                topic_id="airport_dropoff_person",
+                payload_kind="schedule",
+                lifecycle_stage="setup",
+                answer_spec_id="schedule-001:schedule:setup",
+            ),
+            SessionTestBinding(
+                test_id="pref-001",
+                role=TestSessionRole.SETUP,
+                is_primary=False,
+                topic_id="pref_setup_water_brand",
+                payload_kind="preference",
+                lifecycle_stage="setup",
+                answer_spec_id="pref-001:preference:setup",
+            ),
+        ],
+    )
+    script = Script(
+        schedule=sched,
+        topics=[],
+        stages=[
+            Stage(description="schedule_setup: Tell Mibi about the airport drop-off."),
+            Stage(description="preference_setup: Tell Mibi your water preference."),
+        ],
+    )
+    ctx = pipeline._init_session_context(
+        script=script,
+        session_id=2,
+        total_sessions=5,
+        user_profile=user_profile,
+        enable_navigation_recording=False,
+    )
+
+    pipeline._inject_setup_spec_hint(ctx, "schedule_setup: Tell Mibi about the airport drop-off.")
+
+    assert len(ctx.confirmed_memories) == 1
+    hint = ctx.confirmed_memories[0]["ground_truth_summary"]
+    assert "Coastline Air CA9083" in hint
+    assert "reusable bottle" not in hint
+
+
+def test_pipeline_replay_injects_update_spec_hint(tmp_path):
+    from miletalk.evaluation.cases.answer_specs import MemoryUpdateAnswerSpec
+
+    clear_schedule_test_bindings_registry()
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        enable_console=False,
+    )
+    pipeline._workload_path = str(tmp_path / "workload.json")
+    pipeline._compiled_answer_specs = [
+        MemoryUpdateAnswerSpec(
+            answer_spec_id="proc-update-001:procedural:update",
+            test_id="proc-update-001",
+            topic_id="proc_setup_morning",
+            update_category="procedural",
+            base_spec_id="proc-base-001:procedural:setup",
+            new_canonical_steps=[
+                "Set the AC to 20 degrees with fan on level 5",
+                "Play the coffee roasting podcast I saved",
+                "Navigate to Oakmere Pavilion avoiding overpasses",
+            ],
+        )
+    ]
+    user_profile = UserProfile(
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
+    )
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_commute_morning", name="Morning Commute", interval=30),
+        start_time=datetime(2025, 1, 2, 8, 0, 0),
+        end_time=datetime(2025, 1, 2, 8, 30, 0),
+    )
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="proc-update-001",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="proc_setup_morning_update",
+                payload_kind="procedural",
+                lifecycle_stage="update",
+                answer_spec_id="proc-update-001:procedural:update",
+            )
+        ],
+    )
+    script = Script(
+        schedule=sched,
+        topics=[],
+        stages=[Stage(description="procedural_update: Tell Mibi the new morning routine.")],
+    )
+    ctx = pipeline._init_session_context(
+        script=script,
+        session_id=5,
+        total_sessions=5,
+        user_profile=user_profile,
+        enable_navigation_recording=False,
+    )
+
+    pipeline._inject_setup_spec_hint(ctx, "procedural_update: Tell Mibi the new morning routine.")
+
+    assert len(ctx.confirmed_memories) == 1
+    assert "Set the AC to 20 degrees" in ctx.confirmed_memories[0]["ground_truth_summary"]
+    assert "Navigate to Oakmere Pavilion avoiding overpasses" in ctx.confirmed_memories[0]["ground_truth_summary"]
+
+
+def test_pipeline_trigger_feedback_checks_non_first_primary_binding(tmp_path):
+    from miletalk.evaluation.cases.answer_specs import AvoidanceAnswerSpec, MemoryUpdateAnswerSpec
+
+    clear_schedule_test_bindings_registry()
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        enable_console=False,
+    )
+    pipeline._workload_path = str(tmp_path / "workload.json")
+    pipeline._compiled_answer_specs = [
+        AvoidanceAnswerSpec(
+            answer_spec_id="avoid-001:avoidance:recall",
+            test_id="avoid-001",
+            false_memory_description="the planetarium gift shop visited last week",
+            false_memory_category="navigation",
+        ),
+        MemoryUpdateAnswerSpec(
+            answer_spec_id="proc-update-001:procedural:update",
+            test_id="proc-update-001",
+            topic_id="proc_setup_morning",
+            update_category="procedural",
+            base_spec_id="proc-base-001:procedural:setup",
+            new_canonical_steps=[
+                "Set the AC to 20 degrees with fan on level 5",
+                "Play the coffee roasting podcast I saved",
+                "Navigate to Oakmere Pavilion avoiding overpasses",
+            ],
+        ),
+    ]
+    user_profile = UserProfile(
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
+    )
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_commute_morning", name="Morning Commute", interval=30),
+        start_time=datetime(2025, 1, 2, 8, 0, 0),
+        end_time=datetime(2025, 1, 2, 8, 30, 0),
+    )
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="avoid-001",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="avoidance_topic:avoid-001",
+                payload_kind="avoidance",
+                lifecycle_stage="recall",
+                answer_spec_id="avoid-001:avoidance:recall",
+            ),
+            SessionTestBinding(
+                test_id="proc-update-001",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="proc_setup_morning_update",
+                payload_kind="procedural",
+                lifecycle_stage="update",
+                answer_spec_id="proc-update-001:procedural:update",
+            ),
+        ],
+    )
+    script = Script(
+        schedule=sched,
+        topics=[],
+        stages=[
+            Stage(description="avoidance: Ask about a false memory."),
+            Stage(description="procedural_update: Tell Mibi the new morning routine."),
+        ],
+    )
+    ctx = pipeline._init_session_context(
+        script=script,
+        session_id=5,
+        total_sessions=5,
+        user_profile=user_profile,
+        enable_navigation_recording=False,
+    )
+
+    pipeline._detect_trigger_and_accumulate(
+        ctx,
+        "procedural_update: Tell Mibi the new morning routine.",
+        Turn(id=3, speaker="assistant", text="Got it, updated."),
+    )
+
+    assert len(ctx.confirmed_memories) == 1
+    assert ctx.confirmed_memories[0]["trigger_type"] == "memory_update"
+    assert "Set the AC to 20 degrees" in ctx.confirmed_memories[0]["ground_truth_summary"]
+
+
 def test_pipeline_reasoning_trigger_prefers_compiled_spec_over_payload_fallback(tmp_path):
     from types import SimpleNamespace
 
     from miletalk.core.answer_store import AnswerStore
-    from miletalk.evaluation.testchain.answer_specs import ReasoningAnswerSpec
+    from miletalk.evaluation.cases.answer_specs import PreferenceAnswerSpec, ReasoningAnswerSpec
 
     answer_store = AnswerStore(tmp_path / "answers")
     pipeline = EvaluationPipeline(
@@ -495,6 +750,22 @@ def test_pipeline_reasoning_trigger_prefers_compiled_spec_over_payload_fallback(
     )
     pipeline._workload_path = str(tmp_path / "workload.json")
     pipeline._compiled_answer_specs = [
+        PreferenceAnswerSpec(
+            answer_spec_id="reasoning-001:preference:setup:reasoning_music_rock_beatles",
+            test_id="reasoning-001",
+            topic_id="reasoning_music_rock_beatles",
+            lifecycle_stage="setup",
+            canonical_value="I have always loved The Beatles.",
+            render_hints=[],
+        ),
+        PreferenceAnswerSpec(
+            answer_spec_id="reasoning-001:preference:setup:reasoning_music_rock_linkin_park",
+            test_id="reasoning-001",
+            topic_id="reasoning_music_rock_linkin_park",
+            lifecycle_stage="setup",
+            canonical_value="Linkin Park keeps me awake on long drives.",
+            render_hints=[],
+        ),
         ReasoningAnswerSpec(
             answer_spec_id="reasoning-001:reasoning:recall",
             test_id="reasoning-001",
@@ -572,6 +843,8 @@ def test_pipeline_reasoning_trigger_prefers_compiled_spec_over_payload_fallback(
     assert len(ctx.confirmed_memories) == 1
     summary = ctx.confirmed_memories[0]["ground_truth_summary"]
     assert "摇滚乐" in summary
+    assert "I have always loved The Beatles" in summary
+    assert "Linkin Park keeps me awake" in summary
     assert "IDs:" not in summary
     assert "reasoning_music_rock_beatles" not in summary
     assert "reasoning_music_rock_linkin_park" not in summary
@@ -668,6 +941,116 @@ def test_pipeline_run_accepts_v2_only_workload_bundle(monkeypatch, tmp_path):
     assert len(pipeline._compiled_answer_specs) == 1
 
 
+def test_pipeline_writes_partial_artifacts_when_session_generation_fails(tmp_path, monkeypatch):
+    profile = UserProfile(
+        name="Test User",
+        gender="male",
+        city="Bramleigh",
+        home_address="1 Home Road",
+    )
+    script_1 = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(id="scene_one", name="Scene One", interval=30),
+            start_time=datetime(2025, 1, 1, 8, 0, 0),
+            end_time=datetime(2025, 1, 1, 8, 30, 0),
+        ),
+        stages=[Stage(description="stage one")],
+    )
+    script_2 = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(id="scene_two", name="Scene Two", interval=30),
+            start_time=datetime(2025, 1, 2, 8, 0, 0),
+            end_time=datetime(2025, 1, 2, 8, 30, 0),
+        ),
+        stages=[Stage(description="stage two")],
+    )
+    workload_path = tmp_path / "workload.json"
+    WorkloadBundle.from_pipeline(
+        user_profile=profile,
+        scripts_by_session={1: script_1, 2: script_2},
+        config={"number_of_groups": 2, "session_count": 2},
+    ).save(workload_path)
+
+    output_manager = OutputManager(base_dir=tmp_path / "output", mode="run")
+    output_manager.save_run_manifest(
+        run_mode="benchmark-replay",
+        assistant_type="carmenta",
+        workload_path=str(workload_path),
+    )
+    pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        output_manager=output_manager,
+        enable_console=False,
+    )
+
+    def _fake_generate_session(*, script, session_id, total_sessions, user_profile, enable_navigation_recording=True):
+        if session_id == 1:
+            return Session(
+                id=session_id,
+                started_at=datetime(2025, 1, 1, 8, 0, 0),
+                script=script,
+                turns=[Turn(id=1, speaker="user", text="done")],
+            )
+
+        aborted = Session(
+            id=session_id,
+            started_at=datetime(2025, 1, 2, 8, 0, 0),
+            script=script,
+            turns=[Turn(id=1, speaker="user", text="before failure")],
+        )
+        pipeline._active_session_context = SimpleNamespace(
+            session=aborted,
+            session_id=session_id,
+            turn_id=1,
+        )
+        raise RuntimeError("quota exhausted")
+
+    def _fake_post_session_processing(
+        *,
+        session,
+        session_id,
+        conversation,
+        user_profile,
+        review_results,
+        review_reasoning_max_length,
+        on_session_complete,
+    ):
+        review_results[session_id] = {
+            "session_id": session_id,
+            "reviews": [],
+            "session_summary": None,
+        }
+        return user_profile
+
+    monkeypatch.setattr(pipeline, "generate_session", _fake_generate_session)
+    monkeypatch.setattr(pipeline, "_post_session_processing", _fake_post_session_processing)
+
+    with pytest.raises(RuntimeError, match="quota exhausted"):
+        pipeline.run(str(workload_path))
+
+    run_dir = output_manager.output_dir
+    conversation = json.loads((run_dir / "conversation.json").read_text(encoding="utf-8"))
+    reviews = json.loads((run_dir / "reviews.json").read_text(encoding="utf-8"))
+    manifest = json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    error_report = json.loads((run_dir / "error.json").read_text(encoding="utf-8"))
+    scoring_report = json.loads((run_dir / "scoring_report.json").read_text(encoding="utf-8"))
+    case_scores = json.loads((run_dir / "case_scores.json").read_text(encoding="utf-8"))
+
+    assert [session["id"] for session in conversation["sessions"]] == [1, 2]
+    assert conversation["sessions"][1]["terminated_early"] is True
+    assert "RuntimeError" in conversation["sessions"][1]["termination_reason"]
+    assert reviews["total_sessions"] == 1
+    assert manifest["status"] == "failed_partial"
+    assert manifest["completed_sessions"] == 1
+    assert manifest["total_sessions"] == 2
+    assert manifest["failed_session_id"] == 2
+    assert manifest["last_turn_id"] == 1
+    assert manifest["scoring_written"] is True
+    assert error_report["error"]["type"] == "RuntimeError"
+    assert scoring_report["total_cases"] == 0
+    assert case_scores == []
+
+
 def test_pipeline_registers_runtime_test_cases_from_session_bindings():
     pipeline = EvaluationPipeline(
         assistant=DummyAssistant(),
@@ -736,7 +1119,7 @@ def test_pipeline_registers_runtime_test_cases_from_session_bindings():
 
 def test_prefill_route_fills_intermediate_stages():
     """_prefill_route_for_script 在起终点都有坐标时填充中间 stage"""
-    from miletalk.evaluation.pipeline import _prefill_route_for_script
+    from miletalk.evaluation.runtime import _prefill_route_for_script
     from miletalk.core.models import Location
 
     script = Script(
@@ -746,7 +1129,7 @@ def test_prefill_route_fills_intermediate_stages():
         stages=[
             Stage(
                 description="出发",
-                location=Location(type="home", name="家", coordinates=(120.0, 30.0)),
+                location=Location(type="home", name="家", address="1 Home Road", coordinates=(120.0, 30.0)),
             ),
             Stage(description="途中"),
             Stage(
@@ -762,3 +1145,180 @@ def test_prefill_route_fills_intermediate_stages():
         loc = stg.location
         if loc and loc.coordinates:
             assert isinstance(loc.coordinates[0], float)
+    assert script.stages[0].location is not None
+    assert script.stages[0].location.address == "1 Home Road"
+
+
+def _runtime_pipeline_without_constructor():
+    pipeline = EvaluationPipeline.__new__(EvaluationPipeline)
+    pipeline.formatter = None
+    pipeline._workload_path = "output/workloads/frozen/workload.json"
+    pipeline._navigation_waypoints_filled = False
+    pipeline._get_origin_info = lambda origin_type, user_profile: ((120.0, 30.0), "家")
+    return pipeline
+
+
+def test_replay_session_context_does_not_treat_origin_only_location_as_frozen_route():
+    from miletalk.environment.state.navigation_state import (
+        are_waypoints_filled,
+        get_stage_locations,
+        reset_navigation_state,
+    )
+
+    reset_navigation_state()
+    pipeline = _runtime_pipeline_without_constructor()
+    script = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(id="s1", name="Mall", interval=30),
+            start_time=datetime(2024, 6, 18, 12, 0, 0),
+            end_time=datetime(2024, 6, 18, 12, 30, 0),
+        ),
+        origin_type="home",
+        stages=[
+            Stage(
+                description="wake up",
+                location=Location(type="home", name="Home", coordinates=(120.0, 30.0)),
+            ),
+            Stage(description="drive"),
+            Stage(description="arrive"),
+        ],
+    )
+
+    pipeline._init_session_context(
+        script=script,
+        session_id=1,
+        total_sessions=1,
+        user_profile=UserProfile(
+            name="Test User",
+            gender="male",
+            city="Bramleigh",
+            home_address="1 Home Road, Bramleigh",
+        ),
+        enable_navigation_recording=True,
+    )
+
+    assert pipeline._navigation_waypoints_filled is False
+    assert are_waypoints_filled() is False
+    assert len(get_stage_locations()) == 1
+
+
+def test_replay_session_context_activates_complete_frozen_route_locations():
+    from miletalk.environment.state.navigation_state import (
+        advance_stage,
+        are_waypoints_filled,
+        get_current_location,
+        get_stage_locations,
+        reset_navigation_state,
+    )
+
+    reset_navigation_state()
+    pipeline = _runtime_pipeline_without_constructor()
+    script = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(id="s1", name="Mall", interval=30),
+            start_time=datetime(2024, 6, 18, 12, 0, 0),
+            end_time=datetime(2024, 6, 18, 12, 30, 0),
+        ),
+        origin_type="home",
+        stages=[
+            Stage(
+                description="wake up",
+                location=Location(type="home", name="Home", coordinates=(120.0, 30.0)),
+            ),
+            Stage(
+                description="drive",
+                location=Location(type="route", name="Midpoint", coordinates=(120.1, 30.1)),
+            ),
+            Stage(
+                description="arrive",
+                location=Location(type="destination", name="Mall", coordinates=(120.2, 30.2)),
+            ),
+        ],
+    )
+
+    pipeline._init_session_context(
+        script=script,
+        session_id=1,
+        total_sessions=1,
+        user_profile=UserProfile(
+            name="Test User",
+            gender="male",
+            city="Bramleigh",
+            home_address="1 Home Road, Bramleigh",
+        ),
+        enable_navigation_recording=True,
+    )
+
+    assert pipeline._navigation_waypoints_filled is True
+    assert are_waypoints_filled() is True
+    assert len(get_stage_locations()) == 3
+
+    advance_stage()
+    assert get_current_location().name == "Midpoint"
+
+
+def test_location_planner_resolves_parcel_pickup_alias():
+    """scenario 的通用目的地应能落到 sandbox 中的可导航 POI。"""
+    from miletalk.evaluation.workload_build.location_planner import LocationPlannerAgent
+
+    planner = LocationPlannerAgent.__new__(LocationPlannerAgent)
+    profile = UserProfile(
+        name="Test User",
+        gender="male",
+        city="Bramleigh",
+        home_address="Heathrow Highmarsh Residences (332 Bexworth Lane, Calbridge District, Bramleigh)",
+    )
+
+    location = planner._search_poi_destination("parcel pickup point", profile)
+
+    assert location is not None
+    assert location.coordinates is not None
+    assert location.address
+
+
+def test_location_planner_prefers_exact_named_destination_over_nearby_fuzzy_match():
+    from miletalk.evaluation.workload_build.location_planner import LocationPlannerAgent
+
+    planner = LocationPlannerAgent.__new__(LocationPlannerAgent)
+    profile = UserProfile(
+        name="Test User",
+        gender="male",
+        city="Bramleigh",
+        home_address="Heathrow Highmarsh Residences (332 Bexworth Lane, Calbridge District, Bramleigh)",
+    )
+
+    location = planner._search_poi_destination("Eastlake Glen", profile)
+
+    assert location is not None
+    assert location.name == "Eastlake Glen"
+    assert location.coordinates is not None
+
+
+def test_location_planner_resolves_random_destination_without_llm():
+    from miletalk.evaluation.workload_build.location_planner import LocationPlannerAgent
+
+    planner = LocationPlannerAgent.__new__(LocationPlannerAgent)
+    profile = UserProfile(
+        name="Test User",
+        gender="male",
+        city="Bramleigh",
+        home_address="Heathrow Highmarsh Residences (332 Bexworth Lane, Calbridge District, Bramleigh)",
+    )
+    script = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(
+                id="scene_temporal_conflict_maintenance",
+                name="Schedule Conflict",
+                interval=30,
+                origin="home",
+                destination="random",
+            )
+        ),
+        stages=[Stage(description="start"), Stage(description="finish")],
+    )
+
+    planned = planner.plan_locations(script.schedule.scenario, script, profile)
+
+    assert planned.stages[-1].location is not None
+    assert planned.stages[-1].location.coordinates is not None
+    assert planned.resolved_destination is not None

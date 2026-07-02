@@ -9,7 +9,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from miletalk.core.models import GeneralTopic, PreferenceTopic, ToolCallTopic, ProceduralTopic
-from miletalk.evaluation.testchain.topic_lifecycle import (
+from miletalk.evaluation.cases.topic_lifecycle import (
     PreferenceTopicManager,
     ProceduralTopicManager,
 )
@@ -115,11 +115,11 @@ def test_random_select_topics_only_returns_general_and_tool_topics(monkeypatch):
     proc_manager = ProceduralTopicManager([proc_topic])
 
     monkeypatch.setattr(
-        "miletalk.evaluation.testchain.topic_lifecycle.get_preference_topic_manager",
+        "miletalk.evaluation.cases.topic_lifecycle.get_preference_topic_manager",
         lambda: pref_manager,
     )
     monkeypatch.setattr(
-        "miletalk.evaluation.testchain.topic_lifecycle.get_procedural_topic_manager",
+        "miletalk.evaluation.cases.topic_lifecycle.get_procedural_topic_manager",
         lambda: proc_manager,
     )
     monkeypatch.setattr(screenwriter_module.random, "sample", lambda seq, k: list(seq)[:k])

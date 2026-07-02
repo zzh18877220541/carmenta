@@ -58,7 +58,7 @@ def print_profiling():
 
 def get_answer_bank_version():
     try:
-        from miletalk.evaluation.benchmark.answer_bank import get_answer_bank_version
+        from miletalk.data_catalog.answer_bank import get_answer_bank_version
         return get_answer_bank_version()
     except Exception:
         return None
@@ -89,7 +89,8 @@ def save_run_manifest(
 
 def run_pipeline(*, assistant_type, assistant_config, output_manager,
                   workload_path=None, benchmark_profile_id=None,
-                  run_mode=None, answer_bank_version=None):
+                  run_mode=None, answer_bank_version=None,
+                  number_of_groups=None, session_ids=None):
     import miletalk.configs as cfg
     from miletalk.evaluation import generate_pipeline
 
@@ -108,7 +109,8 @@ def run_pipeline(*, assistant_type, assistant_config, output_manager,
 
     conversation, user_profile = generate_pipeline(
         workload_path=workload_path,
-        number_of_groups=cfg.NUMBER_OF_GROUPS,
+        number_of_groups=cfg.NUMBER_OF_GROUPS if number_of_groups is None else number_of_groups,
+        session_ids=session_ids,
         output_manager=output_manager,
         enable_console=cfg.ENABLE_CONSOLE,
         memory_file_path=cfg.MEMORY_FILE,
@@ -126,6 +128,18 @@ def run_pipeline(*, assistant_type, assistant_config, output_manager,
     print(f"\n完成！生成了 {len(conversation.sessions)} 个会话")
     print(f"输出目录: {output_manager.output_dir}")
     return conversation, user_profile
+
+
+def parse_session_ids(value: str) -> list[int]:
+    try:
+        session_ids = [int(part.strip()) for part in value.split(",") if part.strip()]
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("session IDs must be comma-separated integers") from exc
+    if not session_ids:
+        raise argparse.ArgumentTypeError("provide at least one session ID")
+    if any(session_id <= 0 for session_id in session_ids):
+        raise argparse.ArgumentTypeError("session IDs must be positive integers")
+    return session_ids
 
 
 def build_workload_eval_parser(
@@ -150,6 +164,18 @@ def build_workload_eval_parser(
     )
     parser.add_argument("--workload", type=str, required=True, help="workload.json 路径")
     parser.add_argument("--assistant-type", type=str, default=None, choices=valid_types, help=assistant_help)
+    parser.add_argument(
+        "--max-sessions",
+        type=int,
+        default=None,
+        help="最多执行前 N 个 session；默认使用配置 NUMBER_OF_GROUPS，0 表示完整 workload",
+    )
+    parser.add_argument(
+        "--session-ids",
+        type=parse_session_ids,
+        default=None,
+        help="只执行指定 session ID，逗号分隔；调试用，不会自动回放前置 session",
+    )
     return parser
 
 
@@ -179,6 +205,9 @@ def run_workload_eval(
         sys.exit(1)
 
     assistant_type, assistant_config, isolated_dir = resolve_assistant(args)
+    if getattr(args, "max_sessions", None) is not None and getattr(args, "session_ids", None):
+        print("错误: --max-sessions 与 --session-ids 不能同时使用")
+        sys.exit(2)
     output_manager = OutputManager(base_dir=cfg.OUTPUT_BASE_DIR, mode="run")
     metadata = load_workload_metadata(workload_path) if include_benchmark_manifest else {}
     benchmark_profile_id = metadata.get("benchmark_profile_id")
@@ -204,6 +233,8 @@ def run_workload_eval(
         run_mode=run_mode,
         benchmark_profile_id=benchmark_profile_id if include_benchmark_manifest else None,
         answer_bank_version=answer_bank_version if include_benchmark_manifest else None,
+        number_of_groups=getattr(args, "max_sessions", None),
+        session_ids=getattr(args, "session_ids", None),
     )
 
 
@@ -240,6 +271,7 @@ def build_workload_three_stage(
         avoidance_count=cfg.AVOIDANCE_COUNT,
         second_round_preference=cfg.SECOND_ROUND_PREFERENCE,
         second_round_procedural=cfg.SECOND_ROUND_PROCEDURAL,
+        compact_case_packing=getattr(cfg, "COMPACT_CASE_PACKING", False),
         benchmark_profile_id=benchmark_profile_id,
         callback_factory=callback_factory,
         topic_counts=cfg.TOPIC_COUNTS,
@@ -251,7 +283,7 @@ def build_workload_three_stage(
 
 def load_user_profile(benchmark_profile_id=None):
     if benchmark_profile_id:
-        from miletalk.evaluation.benchmark.profiles import get_benchmark_profile
+        from miletalk.data_catalog.profiles import get_benchmark_profile
         from miletalk.core.models import UserProfile
         bp = get_benchmark_profile(benchmark_profile_id)
         if bp is None:
@@ -298,6 +330,10 @@ def apply_profile(profile_name: str):
         cfg.WORKLOAD_PROFILE = profile_name
     for key, value in p.items():
         setattr(cfg, key, value)
+    if "DAY_COUNT" in p:
+        setattr(cfg, "SESSION_COUNT", p["DAY_COUNT"])
+    if "MEMORY_GAP_DAY_RANGE" in p:
+        setattr(cfg, "GAP_RANGE", p["MEMORY_GAP_DAY_RANGE"])
 
 
 def next_benchmark_profile_index(output_path: Path) -> int:
@@ -322,7 +358,7 @@ def next_benchmark_profile_index(output_path: Path) -> int:
 
 def run_benchmark_audit_on_file(workload_path, output_dir=None):
     from miletalk.evaluation.workload import WorkloadBundle
-    from miletalk.evaluation.benchmark.auditor import BenchmarkAuditor
+    from miletalk.data_catalog.auditor import BenchmarkAuditor
 
     workload_path = Path(workload_path)
     bundle = WorkloadBundle.load(workload_path)

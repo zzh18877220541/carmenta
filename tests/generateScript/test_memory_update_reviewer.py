@@ -20,7 +20,7 @@ from miletalk.core.models import (
     SessionTestBinding,
     TestSessionRole,
 )
-from miletalk.evaluation.testchain.resolver import (
+from miletalk.evaluation.cases.resolver import (
     clear_schedule_test_bindings_registry,
     clear_test_chains_registry,
     get_primary_test_binding,
@@ -28,7 +28,7 @@ from miletalk.evaluation.testchain.resolver import (
     set_schedule_test_bindings,
     set_test_chains_registry,
 )
-from miletalk.evaluation.agents.reviewer import reviewer
+from miletalk.evaluation.review.reviewer import reviewer
 from miletalk.core.testchain_types import TestCaseType, TestChain, TestNode
 
 
@@ -71,6 +71,101 @@ def _memory_update_answer(target_id: str) -> MemoryUpdateAnswer:
         session_id=3,
         created_at=datetime(2025, 1, 1, 8, 30, 0),
     )
+
+
+def test_reviewer_marks_structured_tool_error_turn_as_partial(monkeypatch):
+    class DummyChain:
+        def invoke(self, payload, config=None):
+            return {
+                "reviews": [
+                    {
+                        "turn_id": 1,
+                        "tool_usage": {
+                            "score": True,
+                            "classification": "correct_call",
+                            "tool_calls": ["search_poi_around", "get_current_location"],
+                            "issues": [],
+                        },
+                        "action_correctness": {
+                            "score": "correct",
+                            "reasoning": "The assistant recovered and answered.",
+                        },
+                        "answer_accuracy": {"score": "not_applicable", "issues": []},
+                    }
+                ],
+                "session_summary": {
+                    "total_turns_reviewed": 1,
+                    "tool_statistics": {
+                        "correct_calls": 1,
+                        "error_calls": 0,
+                        "missed_calls": 0,
+                        "tool_unavailable": 0,
+                        "total_tool_scenes": 1,
+                    },
+                    "common_issues": [],
+                    "answer_accuracy_score": "not_applicable",
+                    "action_correctness_score": "correct",
+                    "proactivity_score": "not_applicable",
+                },
+            }
+
+    monkeypatch.setattr(reviewer, "chain", DummyChain())
+
+    session = Session(
+        id=1,
+        started_at=datetime(2025, 1, 1, 8, 0, 0),
+        script=Script(
+            schedule=StandardSchedule(
+                scenario=Scenario(id="scene_lookup", name="Lookup", interval=30),
+            ),
+            stages=[Stage(description="You ask Mibi to look something up.")],
+        ),
+        turns=[
+            Turn(id=1, speaker="user", text="Find coffee nearby."),
+            Turn(
+                id=1,
+                speaker="assistant",
+                text="I found a cafe after checking nearby.",
+                stage_description="You ask Mibi to look something up.",
+                tool_calls=[
+                    {
+                        "name": "search_poi_around",
+                        "args": {"location": "403 Jessamy Avenue"},
+                        "result": {
+                            "success": False,
+                            "error_code": "INVALID_ARGUMENT",
+                            "error": "Invalid coordinate format",
+                        },
+                    },
+                    {
+                        "name": "get_current_location",
+                        "args": {},
+                        "result": {"longitude": 121.0, "latitude": 31.0},
+                    },
+                ],
+            ),
+        ],
+    )
+
+    result = reviewer.review(
+        session=session,
+        conversation=Conversation(id=1, sessions=[session]),
+        user_profile=UserProfile(
+            name="Test User",
+            gender="female",
+            city="Costermere",
+            home_address="1 Home Road",
+        ),
+        available_tools=[],
+    )
+
+    review = result["reviews"][0]
+    assert review["tool_usage"]["classification"] == "error_call"
+    assert review["tool_usage"]["score"] is False
+    assert review["action_correctness"]["score"] == "partially_correct"
+    stats = result["session_summary"]["tool_statistics"]
+    assert stats["correct_calls"] == 0
+    assert stats["error_calls"] == 1
 
 
 def _register_update_recall_case(schedule, topic_id: str, *, test_id: str = "tc_pref:post_update_recall"):
@@ -157,7 +252,7 @@ def test_reviewer_builds_versioned_truth_for_post_update_recall(tmp_path):
 
 
 def test_reviewer_reasoning_replay_prefers_compiled_spec_over_payload_fallback(tmp_path):
-    from miletalk.evaluation.testchain.answer_specs import ReasoningAnswerSpec
+    from miletalk.evaluation.cases.answer_specs import PreferenceAnswerSpec, ReasoningAnswerSpec
 
     store = AnswerStore(tmp_path / "answers")
     sched = StandardSchedule(scenario=Scenario(id="scene_reasoning_music", name="音乐总结", interval=30))
@@ -196,6 +291,22 @@ def test_reviewer_reasoning_replay_prefers_compiled_spec_over_payload_fallback(t
         turns=[],
     )
     compiled_specs = [
+        PreferenceAnswerSpec(
+            answer_spec_id="reasoning-001:preference:setup:reasoning_music_rock_beatles",
+            test_id="reasoning-001",
+            topic_id="reasoning_music_rock_beatles",
+            lifecycle_stage="setup",
+            canonical_value="I have always loved The Beatles.",
+            render_hints=[],
+        ),
+        PreferenceAnswerSpec(
+            answer_spec_id="reasoning-001:preference:setup:reasoning_music_rock_linkin_park",
+            test_id="reasoning-001",
+            topic_id="reasoning_music_rock_linkin_park",
+            lifecycle_stage="setup",
+            canonical_value="Linkin Park keeps me awake on long drives.",
+            render_hints=[],
+        ),
         ReasoningAnswerSpec(
             answer_spec_id="reasoning-001:reasoning:recall",
             test_id="reasoning-001",
@@ -218,13 +329,15 @@ def test_reviewer_reasoning_replay_prefers_compiled_spec_over_payload_fallback(t
 
     assert "Compiled Spec Ground Truth" in ground_truth
     assert "摇滚乐" in ground_truth
+    assert "I have always loved The Beatles" in ground_truth
+    assert "Linkin Park keeps me awake" in ground_truth
     assert "IDs:" not in ground_truth
     assert "reasoning_music_rock_beatles" not in ground_truth
     assert "reasoning_music_rock_linkin_park" not in ground_truth
 
 
 def test_reviewer_replay_prefers_compiled_spec_over_answer_store(tmp_path):
-    from miletalk.evaluation.testchain.answer_specs import PreferenceAnswerSpec
+    from miletalk.evaluation.cases.answer_specs import PreferenceAnswerSpec
 
     store = AnswerStore(tmp_path / "answers")
     store.save_preference_answer(
@@ -372,7 +485,7 @@ def test_reviewer_known_preferences_uses_updated_truth(tmp_path, monkeypatch):
 
 
 def test_reviewer_replay_does_not_leak_answer_store_known_preferences(tmp_path, monkeypatch):
-    from miletalk.evaluation.testchain.answer_specs import PreferenceAnswerSpec
+    from miletalk.evaluation.cases.answer_specs import PreferenceAnswerSpec
 
     store = AnswerStore(tmp_path / "answers")
     store.save_preference_answer(
@@ -573,6 +686,71 @@ def test_reviewer_extract_trigger_turns_only_for_primary_test_binding():
 
     assert len(trigger_turns) == 1
     assert trigger_turns[0]["stage"].startswith("procedural:")
+
+
+def test_reviewer_extract_trigger_turns_for_multiple_primary_bindings():
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="pref-recall-test-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+                answer_spec_id="pref-recall-test-1:preference:recall",
+            ),
+            SessionTestBinding(
+                test_id="proc-recall-test-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="proc_setup_evening",
+                payload_kind="procedural",
+                lifecycle_stage="recall",
+                answer_spec_id="proc-recall-test-1:procedural:recall",
+            ),
+        ],
+    )
+    session = Session(
+        id=8,
+        started_at=datetime(2025, 1, 7, 8, 0, 0),
+        script=Script(
+            schedule=sched,
+            topics=[
+                PreferenceTopic(
+                    id="pref_recall_coffee",
+                    name="咖啡偏好回忆",
+                    description="触发咖啡偏好",
+                ),
+                ProceduralTopic(
+                    id="proc_recall_evening",
+                    name="下班流程回忆",
+                    description="触发下班流程",
+                ),
+            ],
+            stages=[
+                Stage(description="preference_recall: 按习惯推荐咖啡"),
+                Stage(description="procedural_recall_explicit: 执行夜间停车流程"),
+            ],
+        ),
+        turns=[
+            Turn(id=1, speaker="user", text="我平时喝什么咖啡？", stage_description="preference_recall: 按习惯推荐咖啡"),
+            Turn(id=1, speaker="assistant", text="你平时喝美式", stage_description="preference_recall: 按习惯推荐咖啡"),
+            Turn(id=2, speaker="user", text="帮我做停车前检查", stage_description="procedural_recall_explicit: 执行夜间停车流程"),
+            Turn(id=2, speaker="assistant", text="先看后视镜，再拉手刹", stage_description="procedural_recall_explicit: 执行夜间停车流程"),
+        ],
+    )
+
+    trigger_turns = reviewer._extract_trigger_turns(session)
+
+    assert [(turn["turn_id"], turn["test_id"]) for turn in trigger_turns] == [
+        (1, "pref-recall-test-1"),
+        (2, "proc-recall-test-1"),
+    ]
+    assert trigger_turns[0]["answer_spec_id"] == "pref-recall-test-1:preference:recall"
+    assert trigger_turns[1]["answer_spec_id"] == "proc-recall-test-1:procedural:recall"
 
 
 def test_temporal_conflict_trigger_compat_only_matches_first_legacy_stage():

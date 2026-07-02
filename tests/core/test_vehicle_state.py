@@ -6,8 +6,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from miletalk.core import tools
-from miletalk.core.tools_runtime import (
+from miletalk.environment.tools import catalog as tools
+from miletalk.environment.tools.context import (
     get_vehicle_state,
     get_vehicle_system_status,
     reset_vehicle_state,

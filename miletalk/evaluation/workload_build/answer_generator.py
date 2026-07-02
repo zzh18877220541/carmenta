@@ -65,7 +65,6 @@ _PROCEDURAL_TOOL_BOUNDARY = {
         "read_latest_message",
         "express_tracking",
         "calculate_date",
-        "take_picture",
     ],
     "unsupported_action_families": [
         "payments",

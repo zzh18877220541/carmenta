@@ -20,13 +20,13 @@ from miletalk.core.models import (
     StandardSchedule,
     TestSessionRole,
 )
-from miletalk.evaluation.agents.reviewer import reviewer
+from miletalk.evaluation.review.reviewer import reviewer
 from miletalk.evaluation.workload_build.scheduler import ScriptScheduleFactory
-from miletalk.evaluation.testchain.resolver import (
+from miletalk.evaluation.cases.resolver import (
     get_schedule_test_bindings_for_schedule,
     set_schedule_test_bindings,
 )
-from miletalk.registry import SCENARIOS
+from miletalk.data_catalog.registry import SCENARIOS
 
 
 screenwriter_module = import_module("miletalk.evaluation.workload_build.screenwriter")
@@ -305,6 +305,25 @@ def test_temporal_conflict_schedule_recall_stage_keeps_conflict_statement():
     assert stages[0].description == original
 
 
+def test_temporal_conflict_schedule_recall_stage_is_inserted_when_missing():
+    stages = [Stage(description="You ask Mibi to save a contact.")]
+    scenario = Scenario(
+        id="scene_temporal_conflict_maintenance",
+        name="Schedule Conflict - Car Service",
+        interval=30,
+    )
+    schedule = MemorySchedule(
+        scenario=scenario,
+        related_pre_schedule_id="pre-1",
+        template_context={"appointment_time": "2024-06-21T15:30:00"},
+    )
+
+    screenwriter_module._normalize_schedule_recall_stage("memory", schedule.scenario, stages, schedule=schedule)
+
+    assert stages[0].description.startswith("schedule_recall:")
+    assert "2024-06-21 15:30" in stages[0].description
+
+
 def test_build_navigation_scenario_uses_current_scenario_fields():
     schedule = NavigationSchedule(
         scenario=Scenario(
@@ -328,6 +347,99 @@ def test_build_navigation_scenario_uses_current_scenario_fields():
     assert rebuilt.destination == "浦东机场"
     assert "[用户说的时间]" not in (rebuilt.description or "")
     assert "[用户说的地方]" not in (rebuilt.description or "")
+
+
+def test_build_navigation_scenario_replaces_english_placeholders():
+    schedule = NavigationSchedule(
+        scenario=Scenario(
+            id="scene_navigation_recall",
+            name="Navigation Recall",
+            description=(
+                "The user asks to go to the [place the user names] they visited "
+                "[the time the user names]."
+            ),
+            interval=30,
+            origin="home",
+            destination="historical_poi",
+            is_navigation=True,
+        ),
+        user_time_expression="three days ago",
+        pre_link_number=3,
+        destination="Brightway Market",
+        actual_time_expression="three days ago",
+        correct=True,
+        is_ready=True,
+    )
+
+    rebuilt = screenwriter_module.screenwriter._build_navigation_scenario(schedule)
+
+    assert "[place the user names]" not in (rebuilt.description or "")
+    assert "[the time the user names]" not in (rebuilt.description or "")
+    assert "Brightway Market" in (rebuilt.description or "")
+    assert "three days ago" in (rebuilt.description or "")
+    assert rebuilt.destination == "Brightway Market"
+
+
+def test_build_navigation_scenario_renders_user_facing_request():
+    schedule = NavigationSchedule(
+        scenario=Scenario(
+            id="scene_navigation_recall",
+            name="Navigation Recall",
+            description=(
+                "The user asks to go to the [place the user names] they visited "
+                "[the time the user names], and the assistant navigates there "
+                "based on the navigation history."
+            ),
+            interval=30,
+            origin="home",
+            destination="historical_poi",
+            is_navigation=True,
+        ),
+        user_time_expression="yesterday",
+        pre_link_number=1,
+        destination="Maple Park",
+        actual_time_expression="yesterday",
+        correct=True,
+        is_ready=True,
+        template_context={"calendar_date": "2024-06-21"},
+    )
+
+    rebuilt = screenwriter_module.screenwriter._build_navigation_scenario(schedule)
+
+    assert rebuilt.description == (
+        "Please take me to Maple Park, the place I went "
+        "yesterday (last Thursday, 2024-06-20)."
+    )
+    assert "The user asks" not in rebuilt.description
+    assert "assistant navigates" not in rebuilt.description
+
+
+def test_build_navigation_scenario_avoids_double_article_for_named_place():
+    schedule = NavigationSchedule(
+        scenario=Scenario(
+            id="scene_navigation_recall",
+            name="Navigation Recall",
+            description=(
+                "The user asks to go to the [place the user names] they visited "
+                "[the time the user names]."
+            ),
+            interval=30,
+            origin="home",
+            destination="historical_poi",
+            is_navigation=True,
+        ),
+        user_time_expression="yesterday",
+        pre_link_number=1,
+        destination="The Brass Lantern Brasserie",
+        actual_time_expression="yesterday",
+        correct=True,
+        is_ready=True,
+    )
+
+    rebuilt = screenwriter_module.screenwriter._build_navigation_scenario(schedule)
+
+    assert "the The Brass" not in (rebuilt.description or "")
+    assert "to The Brass Lantern Brasserie" in (rebuilt.description or "")
 
 
 def test_navigation_assignment_is_not_serialized_into_script_topics():

@@ -94,7 +94,7 @@ def describe_scripts(scripts: Iterable["Script"]) -> None:
 def main() -> None:
     from miletalk.core.models import Script
     from miletalk.evaluation.agents.director import director
-    from miletalk.evaluation.pipeline import generate_pipeline
+    from miletalk.evaluation.runtime import generate_pipeline
 
     base_dir = Path(__file__).resolve().parents[0]
     sample_count = 10

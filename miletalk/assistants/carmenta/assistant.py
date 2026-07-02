@@ -26,7 +26,7 @@ from miletalk.configs import get_prompts_dir, get_agent_model, get_agent_tempera
 from miletalk.llm import get_llm
 from miletalk.core.models import Turn, ToolCall
 from miletalk.core.output_patches import fix_json_output
-from miletalk.core.tools import (
+from miletalk.environment.tools.catalog import (
     set_navigation_tools,
     set_current_time,
     set_recent_conversation,

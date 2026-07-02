@@ -72,6 +72,7 @@ Provide a `score` for each trigger turn's proactivity:
 - If `<trigger_turns>` is empty (`[]`), set `answer_accuracy.score` to `"not_applicable"` for all turns
 - If `<ground_truth>` is `"None"`, also set it to `"not_applicable"`
 - Only evaluate `answer_accuracy` for a turn when its `turn_id` appears in `<trigger_turns>`
+- In compact benchmark sessions, `<ground_truth>` may contain multiple `Case ID` / `Answer Spec ID` entries, and each trigger turn may include matching `test_id` / `answer_spec_id`. For each trigger turn, evaluate it only against the matching ground-truth entry. Do not average or mix evidence from other trigger cases in the same session.
 
 Scoring criteria:
 - **correct**: The assistant fully and accurately referenced/used the key information from ground_truth

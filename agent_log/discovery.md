@@ -23,6 +23,54 @@
 
 ## 2026-06
 
+### 2026-06-30 21:57 Codex stream 断连根因排查
+- 正文：`agent_log/discovery/2026-06-30-2157-codex-stream-disconnect-root-cause.md`
+- 任务：用户反馈 `019f174d-9610-78d2-bce7-8112121299c1` session 频繁出现 `stream disconnected before completion: stream closed before response.completed`，希望定位原因；用户使用 LLM Center 且其他项目同步大规模调用没有同类问题
+- 目的：区分当前仓库 runtime 代码、Codex 配置、LLM Center 中转、Responses SSE 协议、上下文膨胀和自动续跑对断流的影响
+- 成果：确认短 SSE 探测能收到 `response.completed`，端点不是整体不可用；当前 session 后半段存在 `180k-244k` 单轮输入、`262k` 工具输出、5 次 `last_agent_message=null` 的异常完成，旧 Codex 日志中同类事件显示上游 throughput limit；结论是 LLM Center Responses HTTP stream 在长上下文/高推理/自动续跑/潜在并发下提前结束，Codex 未收到 `response.completed` 后报错
+
+### 2026-06-30 20:34 WorldAgent 当前职责边界调研
+- 正文：`agent_log/discovery/2026-06-30-2034-world-agent-role-audit.md`
+- 任务：用户提出 traffic jam 相关问题，并希望先确认 `WorldKnowledgeAgent` 当前有哪些作用，再决定如何取缔它
+- 目的：梳理 WorldAgent 在 runtime、工具、workload fixture、提示词和真实 run 产物中的实际职责，区分必须替换的事实生成路径、可以规则化的渲染路径，以及现有但未真正发挥作用的 replay 机制
+- 成果：确认 WorldAgent 当前主要负责 6 个工具的 LLM 模拟返回、三类工具后的环境描述、以及未被 build 使用起来的 `world_fixtures` replay；`get_system_status` 已走 `VehicleState`；建议按 traffic、read_latest_message、weather、ip/express、take_picture、environment description 顺序迁移
+
+### 2026-06-30 14:58 runtime 接手阅读
+- 正文：`agent_log/discovery/2026-06-30-1458-runtime-handoff-read.md`
+- 任务：用户说明 data 静态数据和 build workload 已完成，即将进入 runtime 开发，要求阅读当前项目
+- 目的：确认目录重构后的当前事实、冻结 workload 产物边界、runtime replay 主链路、case/review/scoring 依赖关系，以及进入 runtime 开发前的优先风险
+- 成果：确认 runtime 应直接从 canonical `evaluation/runtime`、`evaluation/cases`、`evaluation/review`、`environment` 开始；最新 workload 已冻结 scripts/test_chains/answer_specs/navigation_facts 且 auditor 通过；进入 runtime 前优先跑 benchmark replay smoke，并处理 user-sim/reviewer 的中文 truth hint、全局 registry/live fallback、日志输出与 `run_all.py --steps replay` 语义漂移
+
+### 2026-06-30 14:53 avoidance 相关 benchmark cards 梳理
+- 正文：`agent_log/discovery/2026-06-30-1453-avoidance-related-benchmark-cards.md`
+- 任务：用户询问 `docs/research/benchmark_cards` 中是否有 avoidance 相关任务，以及其他 benchmark 是如何实现的
+- 目的：从本地 benchmark cards 中梳理 hallucination refusal、abstention、not-answerable、forgetting absence 等与 MileTalk C7 avoidance 相关的方法
+- 成果：没有完全等价的“用户主动提起不存在长期记忆”任务；最相关的是 EngramaBench 的 fabricated premise abstention、EMemBench 的 precondition-fail adversarial negatives、CAR-bench 的不可完成车载任务拒答、HaluMem 的 memory hallucination 操作级归因、Memora 的 forgetting_absence/FAMA、PersistBench 的 memory safety/privacy 负向使用约束
+
+### 2026-06-30 10:35 miletalk 目标目录心智模型
+- 正文：`agent_log/discovery/2026-06-30-1035-miletalk-target-directory-model.md`
+- 任务：用户同意 P0 并追问 P1 迁移影响、`world_knowledge` 去留、registry 依赖、world/benchmark 命名、testchain/pipeline 边界，要求综合给出符合心智模型的树状结构
+- 目的：把目录审查从错位清单推进到目标架构命名、职责归属和迁移顺序，为 runtime 前目录整理提供决策依据
+- 成果：建议目标五层为 `core/` 纯领域、`data_catalog/` 静态数据资产、`environment/` 工具与沙盒运行环境、`evaluation/` workload/cases/runtime/review、外加 assistants/presentation/configs；`benchmark` 改为 `data_catalog`，`testchain` 改为 `cases`，`pipeline` 改为 `runtime`，`world_knowledge` 抽为 environment external-world service，`profile_truth_pack` 对应代码名收敛为 `profile_answers.py`
+
+### 2026-06-30 10:28 miletalk 目录心智模型审查
+- 正文：`agent_log/discovery/2026-06-30-1028-miletalk-directory-mental-model-audit.md`
+- 任务：用户指出当前仍是目录匹配心智模型的问题，要求检查 `miletalk/` 目录架构是否匹配当前心智模型
+- 目的：对照冻结 workload 两阶段架构，审查 `miletalk/` 实际目录、文件归属和 import 关系，定位会误导后续开发的目录边界
+- 成果：目录大方向已经接近，但尚未完全匹配；`workload_build/`、`pipeline/`、`benchmark/`、`testchain/`、`world/` 边界已成形，剩余主要问题是 runtime 回引 build 私有 helper、`core/` 混入工具运行态和 evaluation agent 依赖、active docs 残留旧 `core/map_*` 与 `evaluation/agents/screenwriter.py` 路径，以及根级 `registry.py` 依赖 benchmark 编译规格
+
+### 2026-06-29 23:44 workload test build 链路审查
+- 正文：`agent_log/discovery/2026-06-29-2344-workload-test-build-chain-audit.md`
+- 任务：用户要求重新完整运行一次 `build workload test`，并检查生成产物里的所有记忆链条和记忆类型是否合理
+- 目的：用最新代码生成 `test` profile workload，并在 auditor 之外二次审查 `test_chains`、`answer_specs`、stage 前缀和各记忆类型分布
+- 成果：build 与 auditor 通过；确认 pre schedule setup 和 procedural implicit opening 修复有效；发现 temporal schedule recall 缺 `schedule_recall:`、navigation recall 仍为占位符、avoidance 未进入 `test_chains`、coverage target 仍有 procedural 命名漂移
+
+### 2026-06-29 23:11 workload build 前序问题复盘
+- 正文：`agent_log/discovery/2026-06-29-2311-workload-build-issue-recap.md`
+- 任务：用户说明 `data/` 静态数据已完成一轮清理，要求回看 workload build 相关旧调研和实现记录，梳理曾发现的问题与未解决项
+- 目的：在继续 build workload 前对齐已解决问题、当前代码状态和剩余风险，避免重复处理已落地事项
+- 成果：确认 build 主链路已规则化并通过 smoke/test benchmark build audit，剩余重点是 stage metadata 迁移、setup canonical 投影、live/debug prefix 捕获错配、coverage target 命名漂移、Stage 3 binding store 线程安全、CLI 文档漂移和重叠入口
+
 ### 2026-06-26 14:08 schedule_answer_pool 与 schedules.json 关系
 - 正文：`agent_log/discovery/2026-06-26-1408-schedule-pool-vs-schedules-json.md`
 - 任务：确认 `data/schedule_answer_pool.yaml` 和 `data/schedules.json` 是否会冲突

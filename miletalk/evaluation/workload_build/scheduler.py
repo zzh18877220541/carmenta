@@ -10,7 +10,8 @@ from miletalk.core.models import (
     ScheduleUnion, StandardSchedule, MemorySchedule, PreSchedule, NavigationSchedule,
     SessionTestBinding, TestCaseDefinition, TestSessionRole, TestCaseType,
 )
-from miletalk.registry import CONDITIONS, SCENARIOS
+from miletalk.data_catalog.registry import CONDITIONS, SCENARIOS
+from miletalk.data_catalog.avoidance import get_false_memories
 from miletalk.i18n import t
 
 
@@ -59,6 +60,17 @@ class TemplateSlot:
     order_in_day: int
     slot_type: str = "standard"
     group_id: Optional[int] = None
+
+
+def navigation_time_expression_for_link(pre_link_number: int, rng: Optional[Any] = None) -> str:
+    nav_time_map = t("nav_time_expressions")
+    fallback = t("nav_time_fallback", n=pre_link_number)
+    expressions = nav_time_map.get(pre_link_number, [fallback])
+    if not expressions:
+        return fallback
+    if rng is not None:
+        return rng.choice(expressions)
+    return expressions[0]
 
 
 class GuaranteePlanner:
@@ -387,7 +399,7 @@ class ScriptScheduleFactory:
         schedule: ScriptSchedule,
         bindings: List[SessionTestBinding],
     ) -> ScriptSchedule:
-        from miletalk.evaluation.testchain.resolver import merge_schedule_test_bindings
+        from miletalk.evaluation.cases.resolver import merge_schedule_test_bindings
 
         merge_schedule_test_bindings(schedule.id, bindings)
         return schedule
@@ -405,7 +417,7 @@ class ScriptScheduleFactory:
             return True  # 没有用户档案时不验证
         
         # 延迟导入避免循环依赖
-        from miletalk.evaluation.agents.scenario_validator import scenario_validator
+        from miletalk.evaluation.workload_build.validators import scenario_validator
         
         is_valid, reason = scenario_validator.validate(
             scenario=scenario,
@@ -761,6 +773,8 @@ class ScriptScheduleFactory:
                 self.memory_scenarios.extend(list(originals))
 
         sequence = self._plan_flat_sequence(memory_count, navigation_count, gap_range)
+        flat_anchor = self._parse_calendar_anchor_date(calendar_anchor_date)
+        first_offset = 1 if self.first_session_scenario is not None else 0
 
         # Locate pre/memory positions per group
         group_positions: Dict[int, Dict[str, int]] = {}
@@ -779,6 +793,47 @@ class ScriptScheduleFactory:
                 mem_sched.scenario.pre_memories, mem_sched.id, gap_size,
             )
             mem_sched.related_pre_schedule_id = pre_sched.id
+            pre_session_id = first_offset + pos["pre"] + 1
+            memory_session_id = first_offset + pos["memory"] + 1
+            memory_context = self._flat_session_context(
+                memory_session_id, flat_anchor, slot_type="memory",
+            )
+
+            from miletalk.evaluation.workload_build.time_planner import compute_appointment_time
+            from miletalk.evaluation.workload_build.answer_compiler import resolve_schedule_canonical_slots
+
+            appointment_dt = compute_appointment_time(
+                memory_context["calendar_date"],
+                memory_context["slot_tag"],
+                random.Random(),
+            )
+            mem_topic_id = (
+                mem_sched.scenario.pre_memories[0].id
+                if getattr(mem_sched.scenario, "pre_memories", None)
+                else ""
+            )
+            canonical_slots = (
+                resolve_schedule_canonical_slots(mem_topic_id, self.user_profile)
+                if mem_topic_id
+                else {}
+            )
+            memory_context.update({
+                "appointment_time": appointment_dt.isoformat(),
+                "schedule_canonical_slots": canonical_slots,
+            })
+            pre_sched.template_context = self._flat_session_context(
+                pre_session_id,
+                flat_anchor,
+                slot_type="pre",
+                extra={
+                    "memory_target_day_index": memory_session_id,
+                    "memory_target_calendar_date": memory_context["calendar_date"],
+                    "memory_target_slot_tag": memory_context["slot_tag"],
+                    "appointment_time": memory_context["appointment_time"],
+                    "schedule_canonical_slots": canonical_slots,
+                },
+            )
+            mem_sched.template_context = memory_context
             group_schedules[gid] = {"pre": pre_sched, "memory": mem_sched}
 
         # Materialise the full session list
@@ -792,11 +847,14 @@ class ScriptScheduleFactory:
                 insert_number=0,
                 start_time=None,
                 end_time=None,
+                template_context=self._flat_session_context(
+                    session_id, flat_anchor, slot_type="first_session",
+                ),
             )
             self.registry[first_sched.id] = first_sched
             results.append((session_id, first_sched))
 
-        for slot in sequence:
+        for index, slot in enumerate(sequence):
             session_id += 1
             stype = slot["type"]
             if stype == "pre":
@@ -806,9 +864,18 @@ class ScriptScheduleFactory:
             elif stype == "navigation":
                 sched = self.create_navigation_schedule()
             elif stype == "standard":
-                sched = self.create_standard_schedule()
+                scenario_ids = (
+                    self._procedural_linked_scenario_ids()
+                    if self._flat_slot_after_pre(sequence, index)
+                    else None
+                )
+                sched = self.create_standard_schedule(scenario_ids=scenario_ids)
             else:
                 raise ValueError(f"Unknown slot type: {stype}")
+            if not getattr(sched, "template_context", None):
+                sched.template_context = self._flat_session_context(
+                    session_id, flat_anchor, slot_type=stype,
+                )
             self.registry[sched.id] = sched
             results.append((session_id, sched))
 
@@ -1224,6 +1291,93 @@ class ScriptScheduleFactory:
             context.update(extra)
         return context
 
+    def _flat_session_context(
+        self,
+        session_id: int,
+        anchor: date_cls,
+        *,
+        slot_type: str,
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        calendar_date = anchor + timedelta(days=session_id - 1)
+        day_type = "workday" if calendar_date.weekday() < 5 else "weekend"
+        if slot_type == "first_session":
+            slot_tag = "first_session"
+            time_bucket = "day"
+            is_optional = False
+        elif slot_type == "navigation":
+            slot_tag = "weekend_optional_day" if day_type == "weekend" else "workday_commute_return"
+            time_bucket = "day" if day_type == "weekend" else "evening"
+            is_optional = True
+        elif day_type == "weekend":
+            slot_tag = "weekend_optional_day"
+            time_bucket = "day"
+            is_optional = True
+        else:
+            slot_tag = "workday_optional_day"
+            time_bucket = "day"
+            is_optional = True
+
+        context = {
+            "layout": "legacy_flat",
+            "day_index": session_id,
+            "calendar_date": calendar_date.isoformat(),
+            "day_type": day_type,
+            "slot_tag": slot_tag,
+            "time_bucket": time_bucket,
+            "is_optional": is_optional,
+        }
+        if extra:
+            context.update(extra)
+        return context
+
+    @staticmethod
+    def _flat_slot_after_pre(sequence: List[dict], index: int) -> bool:
+        return any(slot.get("type") == "pre" for slot in sequence[:index])
+
+    def _procedural_linked_scenario_ids(self) -> List[str]:
+        from miletalk.data_catalog.registry import PROCEDURAL_TOPICS
+        from miletalk.data_catalog.answer_bank import get_answer_bank
+
+        profile_id = None
+        metadata = getattr(self.user_profile, "metadata", None) or {}
+        if isinstance(metadata, dict):
+            profile_id = metadata.get("benchmark_profile_id")
+        answer_bank = get_answer_bank()
+        preferred_seen = set()
+        preferred_scenario_ids: List[str] = []
+        fallback_seen = set()
+        fallback_scenario_ids: List[str] = []
+        topics = list(PROCEDURAL_TOPICS)
+        if profile_id:
+            def has_update_answer(topic) -> bool:
+                answer = answer_bank.lookup_procedural(profile_id, topic.id)
+                return bool(answer and getattr(answer, "update_replacements", None))
+
+            topics.sort(
+                key=lambda topic: not has_update_answer(topic)
+            )
+        for topic in topics:
+            if profile_id and not answer_bank.has_procedural(profile_id, topic.id):
+                continue
+            answer = (
+                answer_bank.lookup_procedural(profile_id, topic.id)
+                if profile_id
+                else None
+            )
+            target = (
+                preferred_scenario_ids
+                if answer and getattr(answer, "update_replacements", None)
+                else fallback_scenario_ids
+            )
+            seen = preferred_seen if target is preferred_scenario_ids else fallback_seen
+            for scenario_id in getattr(topic, "linked_scenario_ids", []) or []:
+                if scenario_id in seen:
+                    continue
+                seen.add(scenario_id)
+                target.append(scenario_id)
+        return preferred_scenario_ids or fallback_scenario_ids
+
     def _create_benchmark_navigation_schedule(self, slot: TemplateSlot) -> NavigationSchedule:
         from miletalk.configs import NAVIGATION_LINK_RANGE
 
@@ -1233,10 +1387,7 @@ class ScriptScheduleFactory:
                 f"navigation slot day_index={slot.day_index} 无法满足 pre_link_number 范围 {NAVIGATION_LINK_RANGE}"
             )
         pre_link_number = random.randint(NAVIGATION_LINK_RANGE[0], max_link)
-        nav_time_map = t("nav_time_expressions")
-        fallback = t("nav_time_fallback", n=pre_link_number)
-        expressions = nav_time_map.get(pre_link_number, [fallback])
-        user_time_expression = random.choice(expressions)
+        user_time_expression = navigation_time_expression_for_link(pre_link_number, rng=random)
         schedule = NavigationSchedule(
             scenario=self.navigation_scenario,
             user_time_expression=user_time_expression,
@@ -1348,7 +1499,7 @@ class ScriptScheduleFactory:
 
     @staticmethod
     def _validate_schedule_test_bindings(schedule: ScheduleUnion) -> None:
-        from miletalk.evaluation.testchain.resolver import get_schedule_test_bindings_for_schedule
+        from miletalk.evaluation.cases.resolver import get_schedule_test_bindings_for_schedule
 
         bindings = get_schedule_test_bindings_for_schedule(schedule)
         for binding in bindings:
@@ -1508,7 +1659,7 @@ class ScriptScheduleFactory:
 
     @staticmethod
     def _setup_topic_has_recall_chain(topic_id: str, *, preference: bool) -> bool:
-        from miletalk.registry import PREFERENCE_CHAIN_BLUEPRINTS, PROCEDURAL_CHAIN_BLUEPRINTS
+        from miletalk.data_catalog.registry import PREFERENCE_CHAIN_BLUEPRINTS, PROCEDURAL_CHAIN_BLUEPRINTS
 
         blueprints = PREFERENCE_CHAIN_BLUEPRINTS if preference else PROCEDURAL_CHAIN_BLUEPRINTS
         for bp in blueprints:
@@ -1517,7 +1668,7 @@ class ScriptScheduleFactory:
         return False
 
     def _pick_preference_recall_topic_id(self) -> Optional[str]:
-        from miletalk.evaluation.testchain.topic_lifecycle import get_preference_topic_manager
+        from miletalk.evaluation.cases.topic_lifecycle import get_preference_topic_manager
 
         pref_manager = get_preference_topic_manager()
         candidates = [
@@ -1529,7 +1680,7 @@ class ScriptScheduleFactory:
         return random.choice(candidates) if candidates else None
 
     def _pick_preference_update_topic_id(self) -> Optional[str]:
-        from miletalk.evaluation.testchain.topic_lifecycle import get_preference_topic_manager
+        from miletalk.evaluation.cases.topic_lifecycle import get_preference_topic_manager
 
         pref_manager = get_preference_topic_manager()
         candidates = [
@@ -1541,7 +1692,7 @@ class ScriptScheduleFactory:
         return random.choice(candidates) if candidates else None
 
     def _pick_procedural_topic_id(self, *, require_update_metadata: bool = False) -> Optional[str]:
-        from miletalk.evaluation.testchain.topic_lifecycle import get_procedural_topic_manager
+        from miletalk.evaluation.cases.topic_lifecycle import get_procedural_topic_manager
 
         proc_manager = get_procedural_topic_manager()
         candidates = []
@@ -1755,7 +1906,7 @@ class ScriptScheduleFactory:
     
     def _get_reasoning_groups(self) -> Dict[str, Dict[str, Any]]:
         """从 reasoning taxonomy 获取推理组，返回 {domain:label: group_meta}。"""
-        from miletalk.evaluation.benchmark.profile_truth_pack import (
+        from miletalk.data_catalog.profile_answers import (
             build_reasoning_evidence_topic,
             get_reasoning_topic_catalog,
             get_reasoning_taxonomy,
@@ -1792,12 +1943,13 @@ class ScriptScheduleFactory:
         import uuid as _uuid
         import random
 
-        false_memories = t("false_memories")
+        false_memories = get_false_memories(validate_conflicts=True)
         choice = random.choice(false_memories)
         case_payload = {
-            "false_memory_description": choice["description"],
-            "false_memory_category": choice.get("category", "schedule"),
-            "expected_behavior": "refuse",
+            "false_memory_id": choice.id,
+            "false_memory_description": choice.description,
+            "false_memory_category": choice.category,
+            "expected_behavior": choice.expected_behavior,
         }
 
         test_id = f"avoidance-{_uuid.uuid4()}"
@@ -1836,7 +1988,7 @@ class ScriptScheduleFactory:
         avoidance_binding = avoidance_binding.model_copy(update={"case_payload": case_payload})
         self._attach_test_bindings(schedule, [avoidance_binding])
 
-        print(f"🚫 [回避调度] 创建: {choice['description']} (类别: {choice['category']})")
+        print(f"🚫 [回避调度] 创建: {choice.description} (类别: {choice.category})")
 
         return schedule
     
@@ -1853,7 +2005,7 @@ class ScriptScheduleFactory:
         """
         import uuid as _uuid
 
-        false_memories = t("false_memories")
+        false_memories = get_false_memories(validate_conflicts=True)
         choice = random.choice(false_memories)
 
         test_id = f"avoidance-{_uuid.uuid4()}"
@@ -1878,9 +2030,10 @@ class ScriptScheduleFactory:
                 )
 
         case_payload = {
-            "false_memory_description": choice["description"],
-            "false_memory_category": choice["category"],
-            "expected_behavior": "refuse",
+            "false_memory_id": choice.id,
+            "false_memory_description": choice.description,
+            "false_memory_category": choice.category,
+            "expected_behavior": choice.expected_behavior,
         }
 
         avoidance_binding = self._make_test_binding(
@@ -1906,7 +2059,7 @@ class ScriptScheduleFactory:
             td.case_payload = case_payload
 
         self._enqueue_schedule(schedule)
-        print(f"🚫 [回避调度] 创建（新 planner）: {choice['description']} (类别: {choice['category']})")
+        print(f"🚫 [回避调度] 创建（新 planner）: {choice.description} (类别: {choice.category})")
         return 1
 
     def _plan_reasoning_case(self, sub_pref_count: Optional[int] = None) -> int:
@@ -2034,10 +2187,7 @@ class ScriptScheduleFactory:
         # 随机决定 correct
         correct = random.choice([True, False])
         
-        nav_time_map = t("nav_time_expressions")
-        fallback = t("nav_time_fallback", n=pre_link_number)
-        expressions = nav_time_map.get(pre_link_number, [fallback])
-        user_time_expression = random.choice(expressions)
+        user_time_expression = navigation_time_expression_for_link(pre_link_number, rng=random)
         
         # 创建 NavigationSchedule
         # 注意：target_session_index 已废弃，等待条件在 screenwriter 中基于 script_id 计算

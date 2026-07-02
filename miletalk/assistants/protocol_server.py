@@ -55,7 +55,7 @@ def get_openai_tools(logger: Optional[logging.Logger] = None) -> list[dict[str, 
 
     try:
         from langchain_core.utils.function_calling import convert_to_openai_function
-        from miletalk.core.tools import get_all_tools
+        from miletalk.environment.tools.catalog import get_all_tools
 
         tools = get_all_tools()
         openai_tools = []
@@ -86,7 +86,7 @@ def execute_miletalk_tool(
     unknown_tool_message: Optional[str] = None,
     tool_exec_failed_message: Optional[str] = None,
 ) -> str:
-    from miletalk.core.tools import get_tool_by_name, set_current_time
+    from miletalk.environment.tools.catalog import get_tool_by_name, set_current_time
 
     if current_time:
         set_current_time(current_time)
@@ -129,7 +129,7 @@ def sync_runtime_context(
     current_location_label: str = "当前位置",
 ) -> None:
     try:
-        from miletalk.core.tools import (
+        from miletalk.environment.tools.catalog import (
             get_navigation_tools,
             set_current_time,
             set_navigation_tools,
@@ -145,7 +145,7 @@ def sync_runtime_context(
         set_recent_conversation(recent_conversation or "")
 
         if current_location:
-            from miletalk.core.navigation_state import (
+            from miletalk.environment.state.navigation_state import (
                 is_navigation_initialized,
                 set_stage_locations,
             )

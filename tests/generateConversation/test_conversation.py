@@ -187,8 +187,8 @@ def describe_user_profile(profile: "UserProfile") -> None:
 def main() -> None:
     from miletalk.core.models import Session
     from miletalk.evaluation.workload_build.profile_generator import profile_generator
-    from miletalk.evaluation.pipeline import generate_pipeline
-    from miletalk.core.tools import ALL_TOOLS
+    from miletalk.evaluation.runtime import generate_pipeline
+    from miletalk.environment.tools.catalog import ALL_TOOLS
 
     base_dir = Path(__file__).resolve().parents[0]
     output_dir = base_dir / "output_conversation"

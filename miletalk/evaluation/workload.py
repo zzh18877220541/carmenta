@@ -35,16 +35,16 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from miletalk.evaluation.testchain.models import TestChain
-from miletalk.evaluation.testchain.answer_specs import (
+from miletalk.evaluation.cases.models import TestChain
+from miletalk.evaluation.cases.answer_specs import (
     CompiledAnswerSpec,
     serialize_answer_specs,
 )
 
 
-WORKLOAD_FORMAT_VERSION = "2.0"
+WORKLOAD_FORMAT_VERSION = "2.1"
 
-_LEGACY_BUNDLE_TOP_LEVEL_FIELDS = ("answers", "test_cases")
+_LEGACY_BUNDLE_TOP_LEVEL_FIELDS = ("answers", "test_cases", "world_fixtures")
 _LEGACY_SCRIPT_FIELDS = ("test_bindings", "case_metadata")
 _LEGACY_SCHEDULE_FIELDS = (
     "false_memory_description",
@@ -54,29 +54,6 @@ _LEGACY_SCHEDULE_FIELDS = (
 )
 _LEGACY_SCHEDULE_TYPES = {"avoidance", "preference_reasoning"}
 
-
-# ============================================================
-# World Fixture
-# ============================================================
-
-class WorldFixtureEntry(BaseModel):
-    """单次工具调用的预生成结果"""
-    tool_name: str
-    tool_args: Dict[str, Any] = Field(default_factory=dict)
-    result: Any = None
-    model_config = ConfigDict(extra="forbid")
-
-
-class SessionWorldFixtures(BaseModel):
-    """一个 session 内所有工具调用 fixture"""
-    session_id: int
-    fixtures: List[WorldFixtureEntry] = Field(default_factory=list)
-    model_config = ConfigDict(extra="forbid")
-
-
-# ============================================================
-# Navigation Facts
-# ============================================================
 
 class NavigationFact(BaseModel):
     """一条 canonical 导航记录"""
@@ -218,7 +195,6 @@ class WorkloadBundle(BaseModel):
     user_profile: Dict[str, Any] = Field(default_factory=dict)
     scripts: List[WorkloadScriptEntry] = Field(default_factory=list)
     navigation_facts: List[NavigationFact] = Field(default_factory=list)
-    world_fixtures: List[SessionWorldFixtures] = Field(default_factory=list)
     test_chains: List[TestChain] = Field(
         default_factory=list,
         description="冻结后的 V2 测试链定义快照，供回放和统计使用",
@@ -274,7 +250,6 @@ class WorkloadBundle(BaseModel):
         *,
         config: Optional[Dict[str, Any]] = None,
         navigation_facts: Optional[List[NavigationFact]] = None,
-        world_fixtures: Optional[List[SessionWorldFixtures]] = None,
         answers: Optional[Dict[str, Any]] = None,
         test_cases: Optional[List[Any]] = None,
         test_chains: Optional[List[TestChain]] = None,
@@ -292,7 +267,6 @@ class WorkloadBundle(BaseModel):
             scripts_by_session: {session_id: Script} 有序字典
             config: 生成配置
             navigation_facts: 预录的导航事实
-            world_fixtures: 预录的世界知识 fixture
             answers: 兼容旧调用方的废弃参数；V2 bundle 不再落盘此字段
             test_cases: 兼容旧调用方的废弃参数；V2 bundle 不再落盘此字段
             test_chains: 冻结后的 V2 测试链
@@ -351,7 +325,6 @@ class WorkloadBundle(BaseModel):
             user_profile=profile_dict,
             scripts=entries,
             navigation_facts=navigation_facts or [],
-            world_fixtures=world_fixtures or [],
             test_chains=test_chains or [],
             answer_specs=answer_specs_dicts,
         )

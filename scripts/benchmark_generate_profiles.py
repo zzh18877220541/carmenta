@@ -26,7 +26,7 @@ def cmd_benchmark_generate_profiles(args):
     ))
 
     from miletalk.evaluation.workload_build.profile_generator import profile_generator
-    from miletalk.evaluation.benchmark.profiles import infer_tags_from_profile
+    from miletalk.data_catalog.profiles import infer_tags_from_profile
 
     import yaml as _yaml
 
@@ -40,7 +40,7 @@ def cmd_benchmark_generate_profiles(args):
     start_index = next_benchmark_profile_index(output_path) if args.append else 1
 
     _GENDERS = ["male", "female"]
-    from miletalk.world.schema import SUPPORTED_SLUGS as _SUPPORTED_SLUGS
+    from miletalk.data_catalog.world.schema import SUPPORTED_SLUGS as _SUPPORTED_SLUGS
     _CITIES = _SUPPORTED_SLUGS
     _FAMILY = [
         "Single, no children",

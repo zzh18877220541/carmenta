@@ -1,6 +1,6 @@
 # miletalk/evaluation/__init__.py
 """
-评估框架层 - 数据编排和质量评估
+评估框架层 - workload 构建、runtime 回放和质量评估
 
 这一层是固定不变的，负责：
 1. 数据编排：脚本生成、用户模拟、阶段控制
@@ -11,13 +11,12 @@
 - generate_pipeline: 向后兼容的入口函数
 - scheduler: 脚本调度器
 
-评估相关 Agents（在 evaluation.agents 子模块中）：
-- screenwriter: 生成对话脚本
-- director: 阶段控制
-- user: 用户模拟
-- profile_generator: 用户画像生成
-- scenario_validator: 场景验证
-- reviewer: 质量审核
+主要目录：
+- workload_build: frozen workload 构建
+- runtime: frozen workload runtime/replay
+- cases: 可评分 case 拓扑、answer spec 和 payload 解析
+- agents: user/director 等运行期 simulator
+- review: reviewer + scoring
 """
 
 __all__ = [
@@ -31,7 +30,7 @@ __all__ = [
 
 def __getattr__(name: str):
     if name in {"EvaluationPipeline", "generate_pipeline"}:
-        from miletalk.evaluation.pipeline import EvaluationPipeline, generate_pipeline
+        from miletalk.evaluation.runtime import EvaluationPipeline, generate_pipeline
 
         exports = {
             "EvaluationPipeline": EvaluationPipeline,

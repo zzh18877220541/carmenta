@@ -33,6 +33,7 @@
 **User 提示词差异**：
 - `user_standard.md`：简洁版，只关注当前场景和阶段演绎
 - `user_pre.md`：包含 `schedule_setup:` 处理逻辑，明确主线（当前场景）/副线（未来安排）关系
+- 两个 User 提示词都会读取 `confirmed_memories`。普通 trigger feedback 必须以其中的 `ground_truth_summary` 为准；如果助手提到的细节已出现在该 summary 中，user-simulator 不能否认自己曾说过这些事实。
 
 ## Stage 前缀规则
 
@@ -46,6 +47,8 @@
 
 补充：
 
+- `schedule_setup:` 在 `PreSchedule` 中必须保留。benchmark profile build 会从冻结 `profile_truth_pack.yaml` 渲染具体 canonical slots；live/full build 没有冻结 schedule truth 时，也会补一个保守的 `schedule_setup:` 引导句，让 runtime 捕获用户现场说出的具体安排。
+- `procedural_recall_implicit:` 绑定到 `data/procedural_topic.yaml` 的 `linked_scenario_ids`。它表示 scenario 本身已经构成隐式触发，stage 生成时应作为该 session 的开场，而不是和普通 topic 一起打散到中段。
 - 在当前 V2 主路径里，`preference_update:` / `procedural_update:` 负责记录“用户给出新值”。
 - update 之后的检查点仍使用 `preference_recall:` / `procedural_recall_*:` 前缀，不再额外引入新的 verify 前缀。
 - 这些检查点在评分和 ground truth 解析时，会通过 `test_chains` / `answer_specs` 归回 update case。

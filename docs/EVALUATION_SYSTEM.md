@@ -41,8 +41,8 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 
 关键实现位置：
 
-- `miletalk/evaluation/pipeline/orchestrator.py`
-- `miletalk/evaluation/agents/reviewer.py`
+- `miletalk/evaluation/runtime/orchestrator.py`
+- `miletalk/evaluation/review/reviewer.py`
 
 ---
 
@@ -73,6 +73,8 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 - 冻结 workload replay
 - 无 live capture 的历史回放
 
+在 workload replay 中，user-simulator 也会读取当前 stage 对应的 compiled spec。`setup` stage 用它生成自然的设置信息，`update` stage 用它生成冻结的新偏好或新流程，避免模拟用户临场编出与正式 truth 不一致的内容。
+
 `AnswerStore` 只在没有对应 compiled spec 时作为兼容路径参与解析。benchmark profile build 中，per-profile `preference` / `procedural` / `reasoning` / `schedule` truth 都需要来自 `profile_truth_pack.yaml`；`reasoning_answers.yaml` 只定义全局 reasoning label taxonomy，`reasoning_topic.yaml` 只提供 reasoning setup evidence 蓝图。这些 truth 缺失时不能静默回落到 topic `candidate_values`、`benchmark_steps` 或 `schedule_pool.yaml`。`preference_topic.yaml` / `procedural_topic.yaml` / `topics.yaml` 只提供可调度和可渲染的蓝图字段；`scenarios.yaml` 的 `pre_memories` 只保存 schedule topic id，并由 registry 通过 `schedule_pool.yaml` hydrate 成运行时 topic。运行态状态、派生类型和 answer fallback 不写进这些静态文件。
 
 当前 reasoning 的冻结语义也已经切到 label-level classification：
@@ -93,11 +95,14 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 
 也就是说，当前系统不是靠“猜当前是什么测试”，而是靠 binding 显式对齐真值与脚本。
 
+`short-test` 这类 compact benchmark 允许一个 session 内有多条 `is_primary=True` trigger binding。Reviewer、user-simulator feedback 和正式 scoring 都要按 primary binding 粒度处理，不能只取 session 中第一条 primary binding。
+
 对 reasoning case 来说，这条主线具体对应为：
 
 - trigger binding 命中链级 `ReasoningAnswerSpec`
 - supporting setup bindings 命中每条 evidence 的 `PreferenceAnswerSpec`
 - 展示和 prompt 渲染优先显示 `domain + label + sampled evidence`
+- Reviewer 与 user-simulator 的 frozen truth 会把 supporting evidence 的 canonical 文本一起渲染出来；只给 label 不够，因为用户反馈和 judge 都需要知道助手提到的具体线索是否来自用户本人
 
 ---
 
@@ -192,19 +197,22 @@ Reviewer 的输出分两部分：
 当前代码里的桶是：
 
 - `schedule_recall`
+- `navigation_recall`
 - `preference_recall`
+- `preference_update`
 - `procedural_recall_explicit`
 - `procedural_recall_implicit`
+- `procedural_update`
 - `avoidance`
 - `reasoning`
 
-这和旧文档里只写一个 `procedural_recall` 已经不一样了。
+compact benchmark 中一个 session 可包含多个 primary case；`memory_success_rates` 会优先按 `case_scores` 中的 case 逐条统计，只有没有 case score 的旧结果才回退到 session 级 `primary_case_type` / topic 推断。这和旧文档里只写一个 `procedural_recall` 已经不一样了。
 
 ---
 
 ## 5. 正式 Scoring 层
 
-正式评分器在 `miletalk/evaluation/scoring.py`。
+正式评分器在 `miletalk/evaluation/review/scoring.py`。
 
 它的核心观点是：
 
@@ -216,13 +224,15 @@ Reviewer 的输出分两部分：
 `MileTalkScorer.build_scoreable_case()` 从这些输入派生 case：
 
 - `script`
-- `Scenario.primary_capability`
 - primary binding 派生出的 `primary_case_type`
+- `Scenario.primary_capability`
 - `topics`
 - `stages`
 - 对应的 reviewer 结果
 
 若脚本无法派生出有效能力类，就不会生成 case。
+
+compact benchmark 中一个 session 可以有多个 primary binding。此时 `ScoreableCase` 的 `content_tags`、`difficulty_tags` 和 `scoring_dimensions` 以当前 primary binding / case type 为准；整场 session 的 topics 和 scenario defaults 只作为旧路径或无明确 case type 时的 fallback。这样 schedule、reasoning、avoidance 等文本判断 case 不会被同 session 的 procedural / navigation trigger 标成 `action_required`。
 
 ### 5.2 当前 primary case type 与能力类
 
@@ -249,7 +259,8 @@ Reviewer 的输出分两部分：
 补充：
 
 - `C6` 主要来自 scenario metadata 或显式的 `proactive_expected` 语义，不是靠 topic 名硬推出来的。
-- `primary_capability` 优先看 scenario metadata；推断映射是兜底路径。
+- 有 primary binding / test chain case type 时，`primary_capability` 优先按上表从 case type 派生；这保证 compact benchmark 中同一 session 的多个 primary trigger 可以分别落到 C2/C3/C4/C7 等不同能力类。
+- 没有明确 case type 时，`Scenario.primary_capability` 作为 fallback，主要服务场景级能力标注和 C6 这类没有独立 case type 的能力。
 
 ### 5.3 当前正式评分维度
 
@@ -344,11 +355,11 @@ Reviewer 的输出分两部分：
 
 | 主题 | 位置 |
 | --- | --- |
-| Reviewer 逻辑 | `miletalk/evaluation/agents/reviewer.py` |
-| Session 后处理 | `miletalk/evaluation/pipeline/orchestrator.py` |
-| Ground truth 解析 | `miletalk/evaluation/testchain/resolver.py` |
+| Reviewer 逻辑 | `miletalk/evaluation/review/reviewer.py` |
+| Session 后处理 | `miletalk/evaluation/runtime/orchestrator.py` |
+| Ground truth 解析 | `miletalk/evaluation/cases/resolver.py` |
 | 运行时真值 | `miletalk/core/answer_store.py` |
-| 正式评分器 | `miletalk/evaluation/scoring.py` |
+| 正式评分器 | `miletalk/evaluation/review/scoring.py` |
 | 产物写盘 | `miletalk/presentation/output_manager.py` |
 | 评分回归测试 | `tests/evaluation/test_scoring.py` |
 

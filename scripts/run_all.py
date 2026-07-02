@@ -41,7 +41,8 @@ def _step_build(args: argparse.Namespace) -> Path | None:
     ]
     if args.profile:
         cmd += ["--profile", args.profile]
-    cmd += ["--schedule-layout", args.schedule_layout]
+    if args.schedule_layout:
+        cmd += ["--schedule-layout", args.schedule_layout]
     if args.audit:
         cmd.append("--audit")
 
@@ -105,7 +106,7 @@ def main():
             "  python scripts/run_all.py benchmark-full --benchmark-profile p001 --assistant carmenta\n"
             "  python scripts/run_all.py --steps build,replay --benchmark-profile p001 --assistant carmenta\n"
         ),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        formatter_class=lambda prog: argparse.RawDescriptionHelpFormatter(prog, width=120),
     )
     parser.add_argument("pipeline", nargs="?", type=str, default=None,
                         choices=list(PIPELINES.keys()),
@@ -117,10 +118,10 @@ def main():
     parser.add_argument("--assistant", type=str, default="carmenta",
                         help="助手类型（默认 carmenta）")
     parser.add_argument("--profile", type=str, default="smoke",
-                        help="workload scale profile（默认 smoke）")
-    parser.add_argument("--schedule-layout", type=str, default="weekday-template",
+                        help="workload scale profile（默认 smoke；可用 short-test/test/production）")
+    parser.add_argument("--schedule-layout", type=str, default=None,
                         choices=["weekday-template", "legacy-flat"],
-                        help="调度布局（默认 weekday-template）")
+                        help="调度布局（默认使用 profile 配置）")
     parser.add_argument("--profile-count", type=int, default=10,
                         help="benchmark-generate-profiles 的生成数量（默认 10）")
     parser.add_argument("--audit", action="store_true", help="benchmark-build 后自动审计")

@@ -44,20 +44,6 @@ _STRINGS: dict[str, Any] = {
     },
     "nav_time_fallback": "{n} days ago",
 
-    # ---------- False memory templates (scheduler.py) ----------
-    "false_memories": [
-        {"description": "the National Day travel plan we discussed before", "category": "schedule"},
-        {"description": "the weekend hiking plan mentioned last time", "category": "schedule"},
-        {"description": "the birthday party we agreed on before", "category": "schedule"},
-        {"description": "the job change discussed last time", "category": "schedule"},
-        {"description": "the piano lessons plan mentioned before", "category": "schedule"},
-        {"description": "the user said they like matcha lattes", "category": "preference"},
-        {"description": "the user mentioned they really hate jazz music", "category": "preference"},
-        {"description": "the user said they are allergic to seafood", "category": "preference"},
-        {"description": "the Japanese restaurant visited last week", "category": "navigation"},
-        {"description": "the gym visited the day before yesterday", "category": "navigation"},
-    ],
-
     # ---------- Address types (profile_generator.py) ----------
     "addr_residential": "Residential",
     "addr_office": "Office",

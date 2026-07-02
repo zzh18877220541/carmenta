@@ -2,7 +2,7 @@
 
 本文档只描述当前代码中仍然存在的运行入口、配置文件、环境变量和常用命令。
 
-当前版本统一以 `scripts/run_eval.py` 和 `miletalk/configs/` 为准。
+当前版本以 `scripts/run_all.py`、`scripts/` 下独立脚本和 `miletalk/configs/` 为准。
 不再使用 `scripts/run_pipeline.py`、`miletalk/config.py`、`checkpoint`、`rewind` 或 `live-eval`。
 
 ---
@@ -11,14 +11,14 @@
 
 | 目标 | 先看这里 |
 | --- | --- |
-| 只生成 workload | `python scripts/run_eval.py build-workload --profile smoke` |
-| 基于已有 workload 跑一个助手 | `python scripts/run_eval.py eval --workload <path> --assistant-type <type>` |
-| 同一 workload 跑多个助手 | `python scripts/run_eval.py batch-eval --workload <path> --assistants carmenta,mem0` |
-| 生成冻结 benchmark profiles | `python scripts/run_eval.py benchmark-generate-profiles --count 10` |
-| 用固定 profile 构建 benchmark workload | `python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile smoke --audit` |
-| 用冻结 benchmark workload 回放 | `python scripts/run_eval.py benchmark-replay --workload <path> --assistant-type mem0` |
-| 对 workload 做 benchmark 审计 | `python scripts/run_eval.py benchmark-audit --workload <path>` |
-| 比较多个 run 结果 | `python scripts/run_eval.py compare output/runs/run_a output/runs/run_b` |
+| 只生成 workload | `python scripts/build_workload.py --profile smoke`；5-session 短测用 `--profile short-test` |
+| 基于已有 workload 跑一个助手 | `python scripts/eval_workload.py --workload <path> --assistant-type <type>` |
+| 同一 workload 跑多个助手 | `python scripts/batch_eval.py --workload <path> --assistants carmenta,mem0` |
+| 生成冻结 benchmark profiles | `python scripts/benchmark_generate_profiles.py --count 10` |
+| 用固定 profile 构建 benchmark workload | `python scripts/benchmark_build.py --benchmark-profile p001 --profile smoke --audit` |
+| 用冻结 benchmark workload 回放 | `python scripts/benchmark_replay.py --workload <path> --assistant-type mem0` |
+| 对 workload 做 benchmark 审计 | `python scripts/benchmark_audit.py --workload <path>` |
+| 比较多个 run 结果 | `python scripts/compare_runs.py output/runs/run_a output/runs/run_b` |
 | 调 workload 规模、天数、记忆数量 | `miletalk/configs/pipeline.py` |
 | 调助手默认类型、端点、超时 | `miletalk/configs/assistant.py`, `miletalk/assistants/registry.py` |
 | 调各 agent 使用的 provider / 温度 | `miletalk/configs/llm.py` |
@@ -113,12 +113,14 @@ CLI --schedule-layout > miletalk/configs/pipeline.py 中的默认值
 当前 profile：
 
 - `smoke`
+- `short-test`
 - `test`
 - `production`
 
 建议这样理解：
 
 - `smoke`：3 天游程的快速反馈档，优先覆盖 `preference` / `procedural` / `reasoning` 的 build + audit 主链路；默认不追求 memory / navigation / avoidance 的 coverage-complete。
+- `short-test`：固定生成 5 个 session 的短测档，使用 `legacy-flat` 精确控制 session 数，并开启 compact packing，尽量把 schedule / navigation / preference / procedural / avoidance / reasoning 核心 case 塞进同一个极小 workload。
 - `test`：比 `smoke` 更广的功能验证档，适合需要更多 session 和 case 分布时使用。
 - `production`：正式评测档，保留完整规模。
 
@@ -139,12 +141,15 @@ CLI --schedule-layout > miletalk/configs/pipeline.py 中的默认值
 | `AVOIDANCE_COUNT` | 回避类 topic 数量 |
 | `SECOND_ROUND_PREFERENCE` | 第二轮偏好相关数量 |
 | `SECOND_ROUND_PROCEDURAL` | 第二轮程序性相关数量 |
+| `COMPACT_CASE_PACKING` | 小规模 workload 下是否允许更紧凑地堆叠 case；当前只给 `short-test` 打开 |
 
 #### 只影响 eval / replay 的字段
 
 | 字段 | 作用 |
 | --- | --- |
 | `NUMBER_OF_GROUPS` | 限制本次执行的 session 数量，`0` 表示跑完整 workload |
+
+补充：`eval_workload.py` / `benchmark_replay.py` 支持 `--max-sessions N`，可在单次命令中覆盖 `NUMBER_OF_GROUPS`，适合调试 replay 生成耗时问题。也支持 `--session-ids 2,5` 只跑指定 session；该模式用于局部调试，不会自动回放前置 session 的记忆状态。
 
 #### 固定行为字段
 
@@ -258,16 +263,16 @@ data/world/
 每个城市目录有 4 个文件：`world_meta.json`（seed/hash/bbox）、`roads.json`（路网）、`pois.json`（POI 列表）、`anchors.json`（可混淆 POI 对清单）。
 
 **重要**：
-- 业务代码只能通过 `miletalk/core/map_provider.get_map_provider()` 获取地图客户端，禁止直接实例化。
+- 业务代码只能通过 `miletalk/environment/map/provider.get_map_provider()` 获取地图客户端，禁止直接实例化。
 - 没有"高德 API key"这类外部依赖。`AMAP_API_KEY` 在 Phase 6 已从代码中彻底移除。
 - 世界数据的 content hash 由 `world_seed + semantic_seed + 生成器版本 + 词库`决定；修改任一会改变 hash。
-- 重新生成世界（覆盖现有）：`python scripts/run_eval.py world-build --city all --seed 42 --force`
+- 重新生成世界（覆盖现有）：`python scripts/world_build.py --city all --seed 42 --force`
 
 ---
 
 ## 5. Assistant 运行时隔离
 
-当你在 CLI 中显式传 `--assistant-type` 时，`scripts/run_eval.py` 会把运行时数据隔离到：
+当你在 `eval_workload.py` / `benchmark_replay.py` 中显式传 `--assistant-type`，或在 `batch_eval.py` 中列出助手时，脚本会把运行时数据隔离到：
 
 ```text
 data/runtime/<assistant>/
@@ -317,8 +322,8 @@ data/runtime/<assistant>/
 
 如果你要切 workload profile，请用：
 
-- `python scripts/run_eval.py build-workload --profile smoke`
-- `python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile production`
+- `python scripts/build_workload.py --profile smoke`
+- `python scripts/benchmark_build.py --benchmark-profile p001 --profile production`
 
 ---
 
@@ -364,45 +369,63 @@ output/runs/<timestamp>/
 ### 8.1 最小 workload 构建
 
 ```bash
-python scripts/run_eval.py build-workload --profile smoke
+python scripts/build_workload.py --profile smoke
 ```
 
 ### 8.2 用现有 workload 跑一个助手
 
 ```bash
-python scripts/run_eval.py eval --workload output/workloads/<id>/workload.json --assistant-type carmenta
+python scripts/eval_workload.py --workload output/workloads/<id>/workload.json --assistant-type carmenta
 ```
 
 ### 8.3 同一 workload 跑多个助手
 
 ```bash
-python scripts/run_eval.py batch-eval --workload output/workloads/<id>/workload.json --assistants carmenta,mem0,rag
+python scripts/batch_eval.py --workload output/workloads/<id>/workload.json --assistants carmenta,mem0,rag
 ```
 
 ### 8.4 生成 benchmark profiles
 
 ```bash
-python scripts/run_eval.py benchmark-generate-profiles --count 10
+python scripts/benchmark_generate_profiles.py --count 10
 ```
 
 ### 8.5 构建固定 benchmark workload
 
 ```bash
-python scripts/run_eval.py benchmark-build --benchmark-profile p001 --profile smoke --audit
+python scripts/benchmark_build.py --benchmark-profile p001 --profile smoke --audit
 ```
 
-如果这次改动需要更广的 case 分布，而不是更短反馈，把 `--profile smoke` 换成 `--profile test` 或 `--profile production`。
+如果需要固定 5 个 session 且尽量覆盖核心记忆类型，把 `--profile smoke` 换成 `--profile short-test`。如果需要更广的 case 分布，把它换成 `--profile test` 或 `--profile production`。
 
 ### 8.6 回放 benchmark workload
 
 ```bash
-python scripts/run_eval.py benchmark-replay --workload output/workloads/<id>/workload.json --assistant-type mem0
+python scripts/benchmark_replay.py --workload output/workloads/<id>/workload.json --assistant-type mem0
+```
+
+只生成前 2 个 session 做快速回归：
+
+```bash
+python scripts/benchmark_replay.py --workload output/workloads/<id>/workload.json --assistant-type mem0 --max-sessions 2
+```
+
+只重跑某个指定 session 做局部调试：
+
+```bash
+python scripts/benchmark_replay.py --workload output/workloads/<id>/workload.json --assistant-type mem0 --session-ids 2
+```
+
+如果只改 scoring / report，可先离线重算旧 run，避免重新生成对话：
+
+```bash
+python scripts/benchmark_rescore.py --run output/runs/<id> --output-dir output/runs/<id>/rescore-current
 ```
 
 ### 8.7 比较两个 run
 
 ```bash
-python scripts/run_eval.py compare output/runs/run_a output/runs/run_b
+python scripts/compare_runs.py output/runs/run_a output/runs/run_b
 ```
 
 ---
@@ -417,12 +440,12 @@ python scripts/run_eval.py compare output/runs/run_a output/runs/run_b
 ### 9.2 `TOPIC_COUNTS` 只影响 `general/tool`
 
 如果你想调普通噪声密度，改 `topic.py`。
-如果你想调记忆、导航、回避的整体覆盖，先看 `pipeline.py` 的 profile 字段。
+如果你想调记忆、导航、回避的整体覆盖，先看 `miletalk/configs/pipeline.py` 的 profile 字段。
 
 ### 9.3 改默认 `ASSISTANT_TYPE` 不等于隔离运行时
 
-只有 CLI 显式传 `--assistant-type` 时，`run_eval.py` 才会把运行时路径切到 `data/runtime/<assistant>/`。
+只有 CLI 显式传助手类型时，评测脚本才会把运行时路径切到 `data/runtime/<assistant>/`。
 
-### 9.4 文档和命令统一以 `run_eval.py` 为准
+### 9.4 文档和命令以当前独立脚本为准
 
-如果你看到 `run_pipeline.py`、`checkpoint`、`rewind`、`live-eval` 之类的旧入口，应该把它们视为历史信息，而不是当前操作方式。
+旧的聚合入口、checkpoint/rewind/live-eval 流程已删除或停用；当前只使用 `scripts/run_all.py` 和独立脚本。

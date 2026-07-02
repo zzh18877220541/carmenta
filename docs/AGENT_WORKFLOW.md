@@ -141,7 +141,7 @@ skill 自己负责**怎么做**。
 
 1. 先看最近改动文件的诊断或 lints
 2. 再跑与本次改动最贴近的 `pytest` 套件
-3. 如果改动影响 CLI、workload、pipeline、presentation 或运行时接线，再补 `run_eval.py` 的 smoke 命令
+3. 如果改动影响 CLI、workload、runtime、presentation 或运行时接线，再补对应独立脚本或 `run_all.py` 的 smoke 命令
 4. 只有 benchmark 相关改动，才补 `benchmark-build`、`benchmark-replay` 或 `benchmark-audit`
 
 具体命令清单看 `docs/TESTING_GUIDE.md`。
@@ -153,12 +153,12 @@ skill 自己负责**怎么做**。
 
 | 任务域 | 先读代码 | 相关文档 | 最近测试 |
 | --- | --- | --- | --- |
-| CLI / workload / benchmark | `scripts/run_eval.py`, `miletalk/evaluation/workload_builder.py`, `miletalk/evaluation/scheduler.py`, `miletalk/evaluation/testcase_allocator.py`, `miletalk/evaluation/benchmark/` | `docs/ARCHITECTURE.md`, `docs/CONFIGURATION_GUIDE.md`, `docs/TESTING_GUIDE.md` | `tests/cli/`, `tests/evaluation/` |
-| Pipeline 运行时 | `miletalk/evaluation/pipeline/orchestrator.py`, `session_runner.py`, `answer_capture.py`, `navigation_runtime.py` | `docs/ARCHITECTURE.md` | `tests/generateScript/`, `tests/evaluation/` |
-| Screenwriter / 时间 / 位置规划 | `miletalk/evaluation/agents/screenwriter.py`, `location_planner.py`, `time_scheduler.py`, `benchmark/time_planner.py` | `docs/ARCHITECTURE.md`, `docs/PROMPT_ROUTING.md` | `tests/generateScript/`, `tests/evaluation/` |
-| Reviewer / scoring / truth 解析 | `miletalk/evaluation/agents/reviewer.py`, `miletalk/evaluation/scoring.py`, `miletalk/evaluation/testchain/resolver.py`, `miletalk/core/answer_store.py` | `docs/EVALUATION_SYSTEM.md`, `docs/ARCHITECTURE.md` | `tests/evaluation/test_scoring.py` |
+| CLI / workload / benchmark | `scripts/run_all.py`, `scripts/build_workload.py`, `scripts/benchmark_build.py`, `scripts/benchmark_audit.py`, `miletalk/evaluation/workload_build/builder.py`, `miletalk/evaluation/workload_build/scheduler.py`, `miletalk/evaluation/workload_build/testcase_allocator.py`, `miletalk/evaluation/workload_build/navigation_fill.py`, `miletalk/data_catalog/` | `docs/ARCHITECTURE.md`, `docs/CONFIGURATION_GUIDE.md`, `docs/TESTING_GUIDE.md` | `tests/cli/`, `tests/evaluation/` |
+| Runtime 回放 | `miletalk/evaluation/runtime/orchestrator.py`, `miletalk/evaluation/runtime/session_runner.py`, `miletalk/evaluation/runtime/answer_capture.py`, `miletalk/evaluation/runtime/navigation_runtime.py` | `docs/ARCHITECTURE.md` | `tests/generateScript/`, `tests/evaluation/` |
+| Screenwriter / 时间 / 位置规划 | `miletalk/evaluation/workload_build/screenwriter.py`, `location_planner.py`, `time_planner.py`, `validators.py`, `navigation_fill.py` | `docs/ARCHITECTURE.md`, `docs/PROMPT_ROUTING.md` | `tests/generateScript/`, `tests/evaluation/` |
+| Reviewer / scoring / truth 解析 | `miletalk/evaluation/review/reviewer.py`, `miletalk/evaluation/review/scoring.py`, `miletalk/evaluation/cases/resolver.py`, `miletalk/core/answer_store.py` | `docs/EVALUATION_SYSTEM.md`, `docs/ARCHITECTURE.md` | `tests/evaluation/test_scoring.py` |
 | Assistant / 协议接入 | `miletalk/assistants/`, `miletalk/assistants/interface.py`, `server_launcher.py`, `generic/adapter.py` | `docs/ASSISTANT_PROTOCOL.md`, `docs/CONFIGURATION_GUIDE.md`, `docs/ARCHITECTURE.md` | 对应 adapter / server 测试 |
-| Core 模型 / 静态数据 / registry | `miletalk/core/models.py`, `miletalk/registry.py`, `data/*.yaml` | `docs/ARCHITECTURE.md`, `docs/CONFIGURATION_GUIDE.md` | 相关模型和 workload 测试 |
+| Core 模型 / 静态数据 / registry | `miletalk/core/models.py`, `miletalk/data_catalog/registry.py`, `data/*.yaml` | `docs/ARCHITECTURE.md`, `docs/CONFIGURATION_GUIDE.md` | 相关模型和 workload 测试 |
 | 输出 / CLI / HTML 报告 | `miletalk/presentation/output_manager.py`, `html_report.py`, `workload_report.py`, `presentation/formatters/console.py` | `docs/EVALUATION_SYSTEM.md`, `docs/TESTING_GUIDE.md` | `tests/presentation/`, `tests/cli/` |
 | 提示词 / i18n | `prompts/en/`, `miletalk/configs/paths.py`, `miletalk/i18n.py` | `docs/PROMPT_ROUTING.md`, `docs/CONFIGURATION_GUIDE.md` | 相关 prompt / agent 行为测试 |
 
@@ -178,17 +178,17 @@ skill 自己负责**怎么做**。
 
 ### 6.3 Workload / 序列化兼容
 
-- 如果修改 `scheduler.py`、`screenwriter.py`、`time_scheduler.py`、`location_planner.py` 或 `workload.py` 的产物结构，必须检查 workload 序列化兼容。
-- 如果修改 `test_chains`、`primary_case_type`、binding payload 或 workload 序列化结构，必须联动检查 `miletalk/evaluation/workload.py`、`miletalk/evaluation/testchain/` 与对应 round-trip 测试。
+- 如果修改 `scheduler.py`、`screenwriter.py`、`time_planner.py`、`location_planner.py`、`navigation_fill.py`、`validators.py` 或 `workload.py` 的产物结构，必须检查 workload 序列化兼容。
+- 如果修改 `test_chains`、`primary_case_type`、binding payload 或 workload 序列化结构，必须联动检查 `miletalk/evaluation/workload.py`、`miletalk/evaluation/cases/` 与对应 round-trip 测试。
 
 ### 6.4 评审体系联动
 
-- 如果修改 reviewer、ground truth、expected action、case score 或聚合指标，必须一起检查 `miletalk/evaluation/agents/reviewer.py`、`miletalk/evaluation/scoring.py`、`miletalk/presentation/output_manager.py`、相关 Reviewer 提示词和 `docs/EVALUATION_SYSTEM.md`。
+- 如果修改 reviewer、ground truth、expected action、case score 或聚合指标，必须一起检查 `miletalk/evaluation/review/reviewer.py`、`miletalk/evaluation/review/scoring.py`、`miletalk/presentation/output_manager.py`、相关 Reviewer 提示词和 `docs/EVALUATION_SYSTEM.md`。
 
 ### 6.5 新 Agent / 新记忆类型
 
 - 新 Agent：检查 `miletalk/assistants/`、`miletalk/configs/assistant.py`、`miletalk/configs/llm.py`、提示词与协议文档。
-- 新记忆类型：至少检查 `data/`、`core/models.py`、`scheduler.py`、`screenwriter.py`、`answer_store.py`、`pipeline/answer_capture.py`、`reviewer.py`、`scoring.py`。
+- 新记忆类型：至少检查 `data/`、`miletalk/core/models.py`、`miletalk/evaluation/workload_build/scheduler.py`、`miletalk/evaluation/workload_build/screenwriter.py`、`miletalk/core/answer_store.py`、`miletalk/evaluation/runtime/answer_capture.py`、`miletalk/evaluation/review/reviewer.py`、`miletalk/evaluation/review/scoring.py`。
 
 ### 6.6 文档同步
 

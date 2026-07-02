@@ -8,7 +8,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from miletalk.presentation.html_report import _render_session
 from miletalk.presentation.output_manager import OutputManager
-from miletalk.evaluation.scoring import CaseScore, ScoringReport
+from miletalk.evaluation.review.scoring import CaseScore, ScoringReport
 
 
 def test_html_session_header_uses_total_session_count_not_tool_scene_count():
@@ -143,6 +143,66 @@ def test_output_manager_prefers_primary_case_type_over_topic_guess(tmp_path):
 
     assert rates["schedule_recall"]["total"] == 1
     assert rates["preference_recall"]["total"] == 0
+
+
+def test_output_manager_counts_multi_primary_case_scores(tmp_path):
+    manager = OutputManager(base_dir=tmp_path)
+    review_results = {
+        5: {
+            "session_id": 5,
+            "scenario": "compact benchmark",
+            "script_topics": [],
+            "primary_case_type": "navigation_recall",
+            "primary_capability": "C2",
+            "reviews": [],
+            "case_scores": [
+                {
+                    "case_id": "nav-case",
+                    "primary_case_type": "navigation_recall",
+                    "scores": {"answer_correctness": 0.0},
+                },
+                {
+                    "case_id": "proc-update-case",
+                    "primary_case_type": "procedural_update",
+                    "scores": {"answer_correctness": 1.0},
+                },
+                {
+                    "case_id": "avoid-case",
+                    "primary_case_type": "avoidance",
+                    "scores": {"answer_correctness": 1.0},
+                },
+                {
+                    "case_id": "reasoning-case",
+                    "primary_case_type": "reasoning",
+                    "scores": {"answer_correctness": 0.5},
+                },
+            ],
+            "session_summary": {
+                "answer_accuracy_score": "not_applicable",
+                "memory_test_result": "",
+                "tool_statistics": {
+                    "correct_calls": 0,
+                    "error_calls": 0,
+                    "missed_calls": 0,
+                    "tool_unavailable": 0,
+                    "total_tool_scenes": 0,
+                },
+            },
+        },
+    }
+
+    path = manager.save_review_results(review_results)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rates = data["overall_statistics"]["memory_success_rates"]
+
+    assert rates["navigation_recall"]["total"] == 1
+    assert rates["navigation_recall"]["incorrect"] == 1
+    assert rates["procedural_update"]["total"] == 1
+    assert rates["procedural_update"]["correct"] == 1
+    assert rates["avoidance"]["total"] == 1
+    assert rates["avoidance"]["correct"] == 1
+    assert rates["reasoning"]["total"] == 1
+    assert rates["reasoning"]["partial"] == 1
 
 
 def test_output_manager_case_annotations_include_test_level_fields(tmp_path):

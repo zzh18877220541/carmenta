@@ -816,7 +816,7 @@ class ConsoleOutputFormatter(OutputFormatter):
 
             # C1-C7 能力分数
             cap_scores = report.capability_scores or {}
-            from miletalk.evaluation.scoring import ALL_CAPABILITIES, CAPABILITY_NAMES
+            from miletalk.evaluation.review.scoring import ALL_CAPABILITIES, CAPABILITY_NAMES
             for cap in ALL_CAPABILITIES:
                 cr = cap_scores.get(cap)
                 name = CAPABILITY_NAMES.get(cap, "")

@@ -19,7 +19,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from miletalk.core.models import GeneralTopic, ToolCallTopic, Scenario, Stage
+from miletalk.core.models import (
+    GeneralTopic,
+    ProceduralTopic,
+    Scenario,
+    Stage,
+    StandardSchedule,
+    ToolCallTopic,
+)
+from miletalk.evaluation.workload_build.testcase_allocator import TestAssignment
 from miletalk.evaluation.workload_build.screenwriter import (
     _rule_generate_stages,
     _tool_intent_phrase,
@@ -130,6 +138,54 @@ def test_new_car_pickup_has_scene_smalltalk_after_opening():
     # 开场之后应有一句关于新车的寒暄，再导航回家
     joined = " || ".join(descs)
     assert any("new car" in d.lower() for d in descs[1:3]), f"缺新车寒暄: {descs}"
+
+
+def test_procedural_implicit_recall_is_scenario_opening():
+    agent = ScreenwriterAgent()
+    schedule = StandardSchedule(
+        scenario=Scenario(
+            id="scene_commute_to_home",
+            name="Commute Home",
+            description="The user wraps up the workday and drives home.",
+            interval=60,
+            origin="work",
+            destination="home",
+        ),
+        template_context={
+            "layout": "weekday_template",
+            "day_index": 1,
+            "calendar_date": "2024-06-17",
+            "day_type": "workday",
+            "slot_tag": "workday_commute_return",
+            "time_bucket": "evening",
+            "is_optional": False,
+        },
+    )
+    topic = ProceduralTopic(
+        id="proc_recall_evening_implicit",
+        name="Procedural Memory - Evening Commute Routine",
+        description="Implicit recall for the evening commute routine.",
+        user_line="You tell Mibi you're done with work and heading home now.",
+    )
+    assignment = TestAssignment(
+        topic=topic,
+        test_case_id="proc-chain-test:implicit-s1",
+        role="trigger",
+        trigger_mode="implicit",
+        payload_kind="procedural",
+        lifecycle_stage="implicit_recall",
+    )
+
+    script = agent.generate_script(
+        schedule=schedule,
+        topic_assignments=[assignment],
+        topic_counts={"general_count": 0, "tool_count": 0},
+    )
+    descs = [stage.description for stage in script.stages]
+
+    assert descs[0].startswith("procedural_recall_implicit:"), descs
+    assert "done with work" in descs[0]
+    assert not descs[0].startswith("You wake up Mibi"), descs
 
 
 def test_screenwriter_agent_constructs_without_llm():

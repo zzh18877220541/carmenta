@@ -34,7 +34,6 @@ def _bundle_data():
         "navigation_facts": [
             {"destination": "健身房", "timestamp": "2024-06-15T10:00:00", "metadata": {"session_id": 1}}
         ],
-        "world_fixtures": [],
         "test_chains": [
             {
                 "test_id": "pref-recall-test-1",
@@ -141,7 +140,6 @@ def _template_bundle_data():
             },
         ],
         "navigation_facts": [],
-        "world_fixtures": [],
         "test_chains": [
             {
                 "test_id": "schedule-recall-1",
@@ -231,7 +229,6 @@ def _reasoning_preview_bundle_data():
             },
         ],
         "navigation_facts": [],
-        "world_fixtures": [],
         "test_chains": [
             {
                 "test_id": "reasoning-001",
@@ -328,7 +325,6 @@ def _preference_recall_preview_bundle_data():
             },
         ],
         "navigation_facts": [],
-        "world_fixtures": [],
         "test_chains": [
             {
                 "test_id": "pref-chain-001",

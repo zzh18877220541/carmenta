@@ -31,10 +31,10 @@
 
 ```text
 agent_memory_evaluation/
-├── scripts/              # 统一 CLI 入口
+├── scripts/              # run_all 串联入口与独立 CLI 脚本
 ├── miletalk/             # 核心实现
-│   ├── core/             # 数据模型、工具、AnswerStore、注册表
-│   ├── evaluation/       # workload、pipeline、scheduler、reviewer、scoring
+│   ├── core/             # 数据模型与 AnswerStore
+│   ├── evaluation/       # workload_build、runtime、cases、review
 │   ├── assistants/       # 被评估助手与协议适配层
 │   ├── presentation/     # CLI / HTML / 报告输出
 │   ├── configs/          # 配置与路径、语言路由
@@ -51,7 +51,7 @@ agent_memory_evaluation/
 ## 4. 最高优先级红线
 
 - `scenario` 的编排权在框架侧，不要把助手写成 workload / scenario 的拥有者。
-- 默认分层是 `core/` → `evaluation/` → `presentation/`，不要制造反向依赖。
+- 默认分层是 `core/` → `data_catalog/` / `environment/` → `evaluation/` → `presentation/`，不要制造反向依赖。
 - 任何影响 LLM 行为的改动，都要同步检查 `prompts/en/` 与 `miletalk/i18n.py`；进入 LLM 上下文或评测产物的字符串必须是英文。
 - 任何影响 CLI、HTML、报告输出的改动，都要同步检查 `miletalk/presentation/`。
 - 任何影响 workload、`test_chains` 或序列化结构的改动，都要检查 round-trip 兼容。
