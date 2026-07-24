@@ -29,6 +29,7 @@ RAG 协议兼容服务器 — 基于向量检索 + BM25 混合检索的车机助
 import os
 import json
 import logging
+import shutil
 from datetime import datetime
 from typing import Dict, Any, Optional, List
 from pathlib import Path
@@ -171,11 +172,22 @@ def _health():
 
 def _reset(request: ResetRequest):
     user_id = request.user_id
+    errors = []
 
     if request.target in ["all", "memory"]:
         if user_id in _user_retrievers:
             _user_retrievers[user_id].clear()
+            _user_retrievers.pop(user_id, None)
             logger.info(f"已清空用户 {user_id} 的检索器")
+        if RAG_PERSIST_DIR:
+            persist = Path(RAG_PERSIST_DIR) / user_id
+            if persist.exists():
+                try:
+                    shutil.rmtree(persist)
+                    logger.info(f"已删除用户 {user_id} 的持久化索引: {persist}")
+                except Exception as exc:
+                    logger.warning(f"删除 RAG 持久化索引失败: {exc}")
+                    errors.append(str(exc))
 
     if request.target in ["all", "conversation"]:
         keys_to_delete = [k for k in _session_history if k.startswith(user_id)]
@@ -185,7 +197,11 @@ def _reset(request: ResetRequest):
         for k in session_keys:
             del _sessions[k]
 
-    return {"success": True, "message": f"User {user_id} data has been reset"}
+    return {
+        "success": not errors,
+        "message": f"User {user_id} data has been reset" if not errors else "Reset incomplete",
+        "errors": errors,
+    }
 
 
 @app.post("/chat")
@@ -226,6 +242,7 @@ async def chat(request: ChatRequest):
 
     # ===== 1. 检索相关上下文 =====
     retrieved_context = ""
+    retrieval_status = "empty_index"
     if len(retriever) > 0:
         emb = get_embedding()
         query_embedding = emb.embed(request.message)
@@ -239,6 +256,11 @@ async def chat(request: ChatRequest):
                 context_parts = [f"- {doc}" for doc, score, meta in results]
                 retrieved_context = "\n".join(context_parts)
                 logger.info(f"检索到 {len(results)} 条上下文 (mode={retriever.mode})")
+                retrieval_status = "ok"
+            else:
+                retrieval_status = "no_results"
+        else:
+            retrieval_status = "embedding_failed"
 
     # ===== 2. 构建系统提示词 =====
     from miletalk.configs.paths import get_prompts_dir
@@ -353,6 +375,13 @@ async def chat(request: ChatRequest):
         "success": True,
         "response": final_response,
         "tool_calls": tool_calls_log if tool_calls_log else None,
+        "metadata": {
+            "memory_backend": "rag",
+            "retrieval_status": retrieval_status,
+            "retriever_size": len(retriever),
+            "retrieved_context_chars": len(retrieved_context),
+            "persist_dir": str(Path(RAG_PERSIST_DIR) / user_id) if RAG_PERSIST_DIR else None,
+        },
     }
 
 

@@ -95,6 +95,13 @@ Reviewer 在 `EvaluationPipeline._post_session_processing()` 里运行。
 
 也就是说，当前系统不是靠“猜当前是什么测试”，而是靠 binding 显式对齐真值与脚本。
 
+结构化归因分两层：
+
+- `TestChain/TestNode` 冻结 case、session、topic、lifecycle stage 与 `answer_spec_id` 的关系。
+- `Stage.test_refs` / `Turn.stage_test_refs` 把具体 stage / turn 绑定回对应 test node。
+
+新 workload 的 reviewer 与 runtime feedback 主路径使用 `stage_test_refs` 提取 `test_id`、`answer_spec_id`、`payload_kind` 和 `lifecycle_stage`。`preference_recall:`、`procedural_recall_*:`、`schedule_recall:` 等前缀只用于 HTML / console 展示，以及旧 workload 的 fallback 兼容；不要再把前缀当成正式归因 source of truth。
+
 `short-test` 这类 compact benchmark 允许一个 session 内有多条 `is_primary=True` trigger binding。Reviewer、user-simulator feedback 和正式 scoring 都要按 primary binding 粒度处理，不能只取 session 中第一条 primary binding。
 
 对 reasoning case 来说，这条主线具体对应为：
@@ -141,6 +148,7 @@ Reviewer 的输出分两部分：
 说明：
 
 - `tool_usage` 是否属于“假装执行”，必须先对照 `<available_tools>`。
+- Reviewer 不再接收或输出 `answer_flag` / `Turn.answer`；是否属于正式答案测试由 `trigger_turns` 与 `stage_test_refs` 决定。
 - `answer_accuracy` 只对 trigger turn 生效。
 - `proactivity` 也只对 trigger turn 生效。
 

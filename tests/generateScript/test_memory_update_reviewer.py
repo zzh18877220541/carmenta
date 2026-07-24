@@ -18,6 +18,7 @@ from miletalk.core.models import (
     Turn,
     UserProfile,
     SessionTestBinding,
+    StageTestRef,
     TestSessionRole,
 )
 from miletalk.evaluation.cases.resolver import (
@@ -166,6 +167,52 @@ def test_reviewer_marks_structured_tool_error_turn_as_partial(monkeypatch):
     stats = result["session_summary"]["tool_statistics"]
     assert stats["correct_calls"] == 0
     assert stats["error_calls"] == 1
+
+
+def test_reviewer_payloads_do_not_emit_legacy_answer_flag():
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="pref-recall-test-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+                answer_spec_id="pref-recall-test-1:preference:recall",
+            )
+        ],
+    )
+    ref = StageTestRef(
+        test_id="pref-recall-test-1",
+        role=TestSessionRole.TRIGGER,
+        is_primary=True,
+        topic_id="pref_setup_coffee",
+        payload_kind="preference",
+        lifecycle_stage="recall",
+        answer_spec_id="pref-recall-test-1:preference:recall",
+    )
+    session = Session(
+        id=7,
+        started_at=datetime(2025, 1, 7, 8, 0, 0),
+        script=Script(
+            schedule=sched,
+            topics=[],
+            stages=[Stage(description="Ask about coffee.", test_refs=[ref])],
+        ),
+        turns=[
+            Turn(id=1, speaker="user", text="What coffee do I usually get?", stage_test_refs=[ref]),
+            Turn(id=1, speaker="assistant", text="You usually get an Americano.", stage_test_refs=[ref]),
+        ],
+    )
+
+    turns_to_review = reviewer._extract_all_assistant_turns(session)
+    trigger_turns = reviewer._extract_trigger_turns(session)
+
+    assert "answer_flag" not in turns_to_review[0]
+    assert "answer_flag" not in trigger_turns[0]
 
 
 def _register_update_recall_case(schedule, topic_id: str, *, test_id: str = "tc_pref:post_update_recall"):
@@ -751,6 +798,79 @@ def test_reviewer_extract_trigger_turns_for_multiple_primary_bindings():
     ]
     assert trigger_turns[0]["answer_spec_id"] == "pref-recall-test-1:preference:recall"
     assert trigger_turns[1]["answer_spec_id"] == "proc-recall-test-1:procedural:recall"
+
+
+def test_reviewer_extract_trigger_turns_from_structured_stage_refs_without_prefix():
+    sched = StandardSchedule(scenario=Scenario(id="scene_commute", name="通勤", interval=30))
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="pref-recall-test-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+                answer_spec_id="pref-recall-test-1:preference:recall",
+            ),
+            SessionTestBinding(
+                test_id="proc-recall-test-1",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="proc_setup_evening",
+                payload_kind="procedural",
+                lifecycle_stage="recall",
+                answer_spec_id="proc-recall-test-1:procedural:recall",
+            ),
+        ],
+    )
+    pref_ref = StageTestRef(
+        test_id="pref-recall-test-1",
+        role=TestSessionRole.TRIGGER,
+        is_primary=True,
+        topic_id="pref_setup_coffee",
+        payload_kind="preference",
+        lifecycle_stage="recall",
+        answer_spec_id="pref-recall-test-1:preference:recall",
+    )
+    session = Session(
+        id=9,
+        started_at=datetime(2025, 1, 7, 8, 0, 0),
+        script=Script(
+            schedule=sched,
+            topics=[],
+            stages=[
+                Stage(description="You ask Mibi to handle your usual coffee preference.", test_refs=[pref_ref]),
+            ],
+        ),
+        turns=[
+            Turn(
+                id=1,
+                speaker="user",
+                text="Handle my coffee preference.",
+                stage_description="You ask Mibi to handle your usual coffee preference.",
+                stage_index=0,
+                stage_test_refs=[pref_ref],
+            ),
+            Turn(
+                id=1,
+                speaker="assistant",
+                text="I will get your usual coffee.",
+                stage_description="You ask Mibi to handle your usual coffee preference.",
+                stage_index=0,
+                stage_test_refs=[pref_ref],
+            ),
+        ],
+    )
+
+    trigger_turns = reviewer._extract_trigger_turns(session)
+
+    assert [(turn["turn_id"], turn["test_id"]) for turn in trigger_turns] == [
+        (1, "pref-recall-test-1"),
+    ]
+    assert trigger_turns[0]["answer_spec_id"] == "pref-recall-test-1:preference:recall"
+    assert trigger_turns[0]["payload_kind"] == "preference"
 
 
 def test_temporal_conflict_trigger_compat_only_matches_first_legacy_stage():

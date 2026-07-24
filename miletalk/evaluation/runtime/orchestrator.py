@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import inspect
 from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple, Callable
@@ -32,8 +33,12 @@ from miletalk.evaluation.cases.resolver import (
     clear_test_chains_registry,
     get_test_bindings,
     get_primary_test_binding,
+    get_primary_test_bindings,
     restore_compat_test_bindings_for_session,
     set_test_chains_registry,
+    find_compiled_spec_for_binding,
+    find_compiled_spec_for_script,
+    render_spec_truth_for_user,
 )
 from miletalk.evaluation.runtime.helpers import (
     PipelineResult,
@@ -90,12 +95,79 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
         self._test_chains: list = []
         self._active_session_context = None
 
+    def _build_oracle_metadata(self, script: Script) -> Dict[str, Any]:
+        """Return current-case gold truth for the explicit oracle baseline."""
+        if getattr(self.assistant, "assistant_type", None) != "oracle":
+            return {}
+        if not self._compiled_answer_specs:
+            return {
+                "oracle_mode": "current_case_truth",
+                "oracle_ground_truth": "",
+                "oracle_answer_spec_ids": [],
+            }
+
+        truth_items: List[str] = []
+        spec_ids: List[str] = []
+        primary_bindings = get_primary_test_bindings(script) or [get_primary_test_binding(script)]
+        for binding in primary_bindings:
+            spec = (
+                find_compiled_spec_for_binding(self._compiled_answer_specs, binding)
+                if binding is not None
+                else find_compiled_spec_for_script(self._compiled_answer_specs, script)
+            )
+            payload_kind = getattr(binding, "payload_kind", None) if binding is not None else None
+            lifecycle_stage = getattr(binding, "lifecycle_stage", None) if binding is not None else None
+            truth = render_spec_truth_for_user(
+                spec,
+                payload_kind,
+                lifecycle_stage,
+                compiled_specs=self._compiled_answer_specs,
+            )
+            spec_id = getattr(spec, "answer_spec_id", None) if spec is not None else None
+            if truth:
+                truth_items.append(truth)
+            if spec_id and spec_id not in spec_ids:
+                spec_ids.append(spec_id)
+
+        return {
+            "oracle_mode": "current_case_truth",
+            "oracle_ground_truth": "\n".join(truth_items),
+            "oracle_answer_spec_ids": spec_ids,
+        }
+
     def _primary_case_type_for_script(self, script: Script) -> Optional[str]:
         pb = get_primary_test_binding(script)
         if pb is None:
             return None
         tc = self._test_registry.cases.get(pb.test_id)
         return tc.primary_case_type if tc else None
+
+    def _call_assistant_lifecycle(
+        self,
+        method_name: str,
+        *,
+        session_id: Optional[int] = None,
+        current_time: Optional[datetime] = None,
+    ) -> None:
+        method = getattr(self.assistant, method_name, None)
+        if not callable(method):
+            return
+        kwargs: Dict[str, Any] = {}
+        try:
+            params = inspect.signature(method).parameters
+        except (TypeError, ValueError):
+            params = {}
+        if session_id is not None and "session_id" in params:
+            kwargs["session_id"] = str(session_id)
+        if current_time is not None and "current_time" in params:
+            kwargs["current_time"] = current_time
+        try:
+            method(**kwargs)
+        except TypeError:
+            if method_name == "start_session" and session_id is not None:
+                method(str(session_id))
+            else:
+                method()
 
     # ------------------------------------------------------------------
     # Topic 生命周期
@@ -209,6 +281,8 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                 "coordinates": list(_sim_loc.coordinates),
             }
 
+        metadata = self._build_oracle_metadata(script)
+
         return AssistantContext(
             scenario={
                 "name": scenario.name,
@@ -229,6 +303,7 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
             user_profile=user_profile,
             schedule_type=schedule.schedule_type.value,
             current_location=current_location_dict,
+            metadata=metadata,
         )
 
     # ------------------------------------------------------------------
@@ -510,10 +585,15 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
             if self.enable_console:
                 print(f"🧹 [评估准备] 清理 {self.assistant.assistant_type} 用户数据...")
             try:
-                self.assistant.reset_user_data("all")
+                reset_ok = self.assistant.reset_user_data("all")
+                if reset_ok is False:
+                    raise RuntimeError(
+                        f"{self.assistant.assistant_type} reset_user_data returned false"
+                    )
             except Exception as e:
-                if self.enable_console:
-                    print(f"⚠️  [评估准备] 清理失败（可忽略）: {e}")
+                raise RuntimeError(
+                    f"Failed to reset assistant state before evaluation: {e}"
+                ) from e
 
         from miletalk.evaluation.workload import WorkloadBundle
 
@@ -621,13 +701,24 @@ class EvaluationPipeline(NavigationRuntimeMixin, AnswerCaptureMixin, SessionRunn
                 if self.output_manager:
                     self.output_manager.log_script(script, script_id=session_id)
 
-                session = self.generate_session(
-                    script=script,
+                self._call_assistant_lifecycle(
+                    "start_session",
                     session_id=session_id,
-                    total_sessions=display_total_sessions,
-                    user_profile=user_profile,
-                    enable_navigation_recording=enable_navigation_recording,
+                    current_time=getattr(script.schedule, "start_time", None),
                 )
+                try:
+                    session = self.generate_session(
+                        script=script,
+                        session_id=session_id,
+                        total_sessions=display_total_sessions,
+                        user_profile=user_profile,
+                        enable_navigation_recording=enable_navigation_recording,
+                    )
+                finally:
+                    self._call_assistant_lifecycle(
+                        "end_session",
+                        current_time=getattr(script.schedule, "end_time", None),
+                    )
                 conversation.sessions.append(session)
 
                 user_profile = self._post_session_processing(

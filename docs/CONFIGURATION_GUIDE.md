@@ -184,6 +184,7 @@ CLI --schedule-layout > miletalk/configs/pipeline.py 中的默认值
 当前内置类型来自注册表：
 
 - `carmenta`
+- `oracle`（显式上界基线，只读取当前 case 的 compiled ground truth）
 - `generic_api`
 - `mem0`
 - `rag`

@@ -17,6 +17,99 @@
 
 ---
 
+## 2026-07-08
+
+### Remove legacy answer flag
+
+---
+本文档的索引：用户要求删除 `answer_flag` / `Turn.answer`，删完后验证并用 carmenta 真实运行
+最终的成果：活动代码、Reviewer payload/prompt 和展示层不再依赖 legacy answer flag；相关 pytest/py_compile/diff check 通过；carmenta short-test replay 完成 5 个 session，但 session 5 reviewer 超时，当前 run 只能作为 smoke 结果，不能作为正式总分
+---
+
+- 任务记录：`agent_log/updates/2026-07-08-1024-remove-answer-flag-changelog.md`
+- 主要结果：
+  - `Turn.answer`、reviewer `answer_flag`、HTML/console answer badge 已从活动路径删除
+  - Reviewer prompt 改为基于 `turns_to_review`、`trigger_turns`、`ground_truth` 和 `known_preferences` 判断记忆使用
+  - 新增 reviewer 回归测试，确认 payload 不再输出 legacy `answer_flag`
+  - 验证：目标 pytest `134 passed`，补充 pytest `59 passed`，`py_compile` 和 `git diff --check` 通过
+  - 真实 run：`output/runs/2026-07-08-00-02-20`，5 个 session 对话完成；session 5 reviewer `Request timed out.`，正式 `overall_score=null`
+  - follow-up：需要 reviewer 重试或 review-only 补跑入口，才能把 session 5 的 C2/C3/C4/C7 case 补成正式分数
+
+## 2026-07-07
+
+### Structured stage test refs
+
+---
+本文档的索引：用户同意抛弃脆弱的前缀匹配，前缀只用于展示；正式归因改用结构化方案
+最终的成果：新增 `Stage.test_refs` / `Turn.stage_test_refs`，runtime、reviewer、feedback 和 auditor 优先使用结构化 refs；前缀仅保留展示和旧 workload fallback；short-test workload build+audit 通过
+---
+
+- 任务记录：`agent_log/updates/2026-07-07-2329-structured-stage-test-refs-changelog.md`
+- 主要结果：
+  - `StageTestRef` 只携带定位字段，不泄漏 `case_payload` / `expected_action`
+  - Screenwriter 生成测试 stage 时挂 refs，compiler 回填 `answer_spec_id`
+  - Runtime user/assistant turn 复制 `stage_test_refs`
+  - Reviewer 与 runtime feedback 优先按 refs 匹配 primary trigger，旧 workload 才回退前缀
+  - Auditor 新增 `missing_stage_test_ref` / `duplicate_stage_test_ref`
+  - 验证：扩展目标测试 `159 passed`，收紧 role/is_primary 匹配后相关回归 `144 passed`，局部 stage 测试 `22 passed`，short-test benchmark build+audit passed
+
+### Unsupported realtime lookup cleanup
+
+---
+本文档的索引：用户确认 `search web` 类场景需要清理，并要求继续扫描有没有相关问题
+最终的成果：清理普通话题、Screenwriter 示例和 `ip_location` 工具短语里的实时新闻/赛事比分/网页搜索暗示；新增静态合同测试；重新生成 short-test workload，auditor 通过且 unsupported realtime lookup 扫描为 0
+---
+
+- 任务记录：`agent_log/updates/2026-07-07-1651-unsupported-realtime-lookup-cleanup-changelog.md`
+- 主要结果：
+  - `data/topics.yaml` 的普通话题改成常识/偏好/经历/概念聊天口径，`Tech News` 显示名改为 `Technology`
+  - Screenwriter 示例不再写 `recent NBA events/performance`
+  - `ip_location` stage 短语不再使用泛化的 `look something up`
+  - 新 workload：`output/workloads/2026-07-07-16-50-29/workload.json`
+  - 验证：新增目标测试 `3 passed`，静态与非测试 stage 回归 `26 passed`，扩展相关回归 `67 passed`，新 workload auditor passed，unsupported realtime lookup 扫描 0 hits
+
+### Mem0 full-session context alignment
+
+---
+本文档的索引：用户要求把 mem0 key 写入 `.env`，并把 mem0 改成使用全量当前 session，同时不把位置/城市放进 LLM 上下文
+最终的成果：`.env` 已配置 `MEM0_API_KEY`；外部协议 payload 改为传当前 session 全量历史；mem0 LLM messages 注入 `<turns>` 但不注入城市/位置；新增回归测试，mem0 health 与 `--max-sessions 1` replay 通过
+---
+
+- 任务记录：`agent_log/updates/2026-07-07-1614-mem0-full-session-context-changelog.md`
+- 主要结果：
+  - `GenericAPIAdapter._build_chat_request()` 不再截断最近 4 turns，改传当前 session 全量历史
+  - `miletalk/assistants/mem0/server.py` 在 system prompt 后注入 `<turns>` 历史消息
+  - `user_city/current_location/scenario_description` 仍只同步工具 runtime，不进入 mem0 LLM prompt/messages
+  - 验证：新增目标测试 `2 passed`、adapter/protocol `14 passed`、扩展相关回归 `92 passed`、mem0 short replay 第一段完成且 reviewer 工具 6/6 正确
+
+### External baseline bugfix and mem0/carmenta comparison
+
+---
+本文档的索引：用户要求集中修复 mem0 short-test 暴露的 bug，并对比 carmenta 与 mem0 的错误来源
+最终的成果：修复外部协议工具参数解包、跨 session 位置污染和 reset 失败诊断；确认当前环境缺 `MEM0_API_KEY`，mem0 replay 会 fail-fast；完成 mem0/carmenta 初步归因，区分框架 bug、信息不足和被测对象问题
+---
+
+- 任务记录：`agent_log/updates/2026-07-07-1545-external-baseline-bugfix-changelog.md`
+- 主要结果：
+  - GenericAPIAdapter 对协议默认 `arguments` 直接解包，工具调用不再记录成 `args.arguments`
+  - 外部 protocol server 每次同步 `current_location` 都覆盖旧导航状态，避免跨 session 位置污染
+  - reset 失败会展示协议返回的 `message/errors`，mem0 缺 key 时明确报 `Reset incomplete: mem0 client not initialized`
+  - 验证：adapter/protocol 近邻 `12 passed`，扩展相关测试 `90 passed`
+
+### Independent Oracle Assistant
+
+---
+本文档的索引：用户要求直接增加一个 `oracle` assistant，不从 Carmenta 做分支
+最终的成果：新增独立 `oracle` assistant type；runtime 仅对 oracle 注入当前 case 的 compiled ground truth metadata；普通助手不泄漏 oracle truth；注册表、CLI 枚举、配置文档和测试索引已同步，近邻验证通过
+---
+
+- 任务记录：`agent_log/updates/2026-07-07-1518-independent-oracle-assistant-changelog.md`
+- 主要结果：
+  - `create_assistant(AssistantType.ORACLE)` 创建独立 `OracleAssistant`
+  - `EvaluationPipeline._build_oracle_metadata()` 基于当前 script primary binding 渲染 `oracle_ground_truth`
+  - `python scripts/eval_workload.py --help` 已显示 `--assistant-type ... oracle ...`
+  - 验证：注册表 `8 passed`、oracle metadata `1 passed`、runtime 近邻 `3 passed`、CLI help `3 passed`、`py_compile` 与 `git diff --check` 通过
+
 ## 2026-06-30
 
 ### Retire WorldKnowledge tool generator

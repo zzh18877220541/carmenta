@@ -9,6 +9,7 @@ from miletalk.core.testchain_types import (
     TestCaseType,
     TestSessionRole,
     SessionTestBinding,
+    StageTestRef,
     TestCaseDefinition,
 )
 
@@ -402,6 +403,7 @@ class Stage(BaseModel):
     """
     description: str = Field(description="中立视角的阶段描述")
     user_description: Optional[str] = Field(default=None, description="用户视角的阶段描述（第二人称）")
+    test_refs: List[StageTestRef] = Field(default_factory=list, description="结构化测试引用；前缀仅用于展示")
     location: Optional[Location] = Field(default=None, description="该阶段对应的位置")
     origin_type: Optional[str] = Field(default=None, description="起点类型，仅第一个 stage 有值: home | work | hometown | random | nearby_4s")
     model_config = ConfigDict(extra="forbid")
@@ -421,14 +423,16 @@ class Turn(BaseModel):
     speaker: Literal["user", "assistant"]
     text: Optional[str] = None
     query: bool = False
-    answer: bool = False
     end: bool = False
     error: bool = False
     revisedcontent: Optional[str] = None
     tool_call: Optional[ToolCall] = None
     tool_calls: List[dict] = Field(default_factory=list, description="所有工具调用记录，格式: [{'name': str, 'args': dict, 'result': Any}]")
+    metadata: dict = Field(default_factory=dict, description="助手或运行时附加诊断信息")
     environment_description: Optional[str] = None  # legacy output field; runtime no longer generates it
     stage_description: Optional[str] = Field(default=None, description="该 turn 所属的 stage 描述")
+    stage_index: Optional[int] = Field(default=None, description="该 turn 所属的 stage 索引")
+    stage_test_refs: List[StageTestRef] = Field(default_factory=list, description="从当前 Stage 复制的结构化测试引用")
     model_config = ConfigDict(extra="forbid")
 
 class Session(BaseModel):

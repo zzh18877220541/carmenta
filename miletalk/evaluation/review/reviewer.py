@@ -1,6 +1,6 @@
 # miletalk/evaluation/review/reviewer.py
 """
-审核智能体 - 负责评审助手回复中的记忆调用质量
+审核智能体 - 负责评审助手回复中的工具、记忆和答案质量
 
 调用时机：在每个 session 对话结束后调用
 输入：
@@ -8,7 +8,7 @@
     - 用户档案
     - 当前记忆库
     - 导航信息（仅导航场景）
-    - 本 session 中 answer=True 的助手回复
+    - 本 session 中所有助手回复与结构化 trigger_turns
 输出：
     - 每条回复的记忆调用正确性评分
     - 每条回复的记忆调用合理性评分
@@ -102,8 +102,8 @@ class ReviewerAgent:
                 "navigation_context": lambda x: x.get("navigation_context", ""),
                 "available_tools": lambda x: x.get("available_tools", ""),
                 "known_preferences": lambda x: x.get("known_preferences", "无"),
-                "answer_turns": lambda x: json.dumps(
-                    x.get("answer_turns", []),
+                "turns_to_review": lambda x: json.dumps(
+                    x.get("turns_to_review", []),
                     ensure_ascii=False,
                     indent=2
                 ),
@@ -121,13 +121,7 @@ class ReviewerAgent:
         )
     
     def _extract_all_assistant_turns(self, session: Session) -> List[Dict[str, Any]]:
-        """从 session 中提取所有助手回复及对应的用户问题
-        
-        提取每一条助手回复，包括：
-        - answer=True: 使用了记忆的回复
-        - answer=False: 未使用记忆的回复
-        - tool_calls: 所有工具调用记录
-        """
+        """从 session 中提取所有助手回复及对应的用户问题。"""
         pairs = []
         turns = session.turns
         
@@ -140,7 +134,6 @@ class ReviewerAgent:
                 
                 pair = {
                     "turn_id": turn.id,
-                    "answer_flag": turn.answer,  # 是否使用了记忆
                     "user": {
                         "turn_id": user_turn.id if user_turn else None,
                         "text": user_turn.text if user_turn else "(无对应用户问题)",
@@ -507,10 +500,20 @@ class ReviewerAgent:
         for i, turn in enumerate(turns):
             if turn.speaker == "assistant":
                 stage = turn.stage_description or ""
-                matched_bindings = [
-                    binding for binding in primary_bindings
-                    if _is_trigger_stage(stage, binding)
-                ]
+                stage_refs = list(getattr(turn, "stage_test_refs", None) or [])
+                if stage_refs:
+                    from miletalk.evaluation.cases.resolver import find_binding_for_stage_ref
+
+                    matched_bindings = [
+                        find_binding_for_stage_ref(session.script, ref) or ref
+                        for ref in stage_refs
+                        if getattr(ref, "is_primary", False)
+                    ]
+                else:
+                    matched_bindings = [
+                        binding for binding in primary_bindings
+                        if _is_trigger_stage(stage, binding)
+                    ]
                 for binding in matched_bindings:
                     user_turn = None
                     if i > 0 and turns[i - 1].speaker == "user":
@@ -518,8 +521,8 @@ class ReviewerAgent:
                     
                     trigger_pairs.append({
                         "turn_id": turn.id,
+                        "stage_index": getattr(turn, "stage_index", None),
                         "stage": stage,
-                        "answer_flag": turn.answer,
                         "test_id": getattr(binding, "test_id", None),
                         "answer_spec_id": getattr(binding, "answer_spec_id", None),
                         "payload_kind": getattr(binding, "payload_kind", None),
@@ -560,7 +563,6 @@ class ReviewerAgent:
                 "turn_id": turn.id,
                 "speaker": turn.speaker,
                 "text": turn.text,
-                "answer": turn.answer,
                 "query": turn.query,
             }
             # 包含助手的工具调用信息
@@ -798,7 +800,7 @@ class ReviewerAgent:
                     lines.append(f"- {truth.topic_name}: {first_text}")
                 known_preferences_text = "\n".join(lines)
         
-        # 构建 payload（只传 trigger_turns 作为待审核内容）
+        # 构建 payload
         payload = {
             "user_profile": user_profile,
             "conversation_history": conversation_history,
@@ -808,7 +810,7 @@ class ReviewerAgent:
             "navigation_context": navigation_context,
             "available_tools": tools_description,
             "known_preferences": known_preferences_text,
-            "answer_turns": turns_to_review,
+            "turns_to_review": turns_to_review,
             "ground_truth": ground_truth,
             "trigger_turns": trigger_turns,
         }

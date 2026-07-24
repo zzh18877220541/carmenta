@@ -43,8 +43,10 @@ from miletalk.evaluation.cases.answer_specs import (
 
 
 WORKLOAD_FORMAT_VERSION = "2.1"
+_STRUCTURAL_V2_COMPAT_FORMATS = {"2.0"}
 
-_LEGACY_BUNDLE_TOP_LEVEL_FIELDS = ("answers", "test_cases", "world_fixtures")
+_LEGACY_BUNDLE_TOP_LEVEL_FIELDS = ("answers", "test_cases")
+_IGNORABLE_STRUCTURAL_V2_FIELDS = ("world_fixtures",)
 _LEGACY_SCRIPT_FIELDS = ("test_bindings", "case_metadata")
 _LEGACY_SCHEDULE_FIELDS = (
     "false_memory_description",
@@ -227,17 +229,24 @@ class WorkloadBundle(BaseModel):
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         format_version = ((data.get("metadata") or {}).get("format_version"))
-        if format_version != WORKLOAD_FORMAT_VERSION:
-            raise ValueError(
-                f"Unsupported workload format version '{format_version}'. "
-                f"Expected '{WORKLOAD_FORMAT_VERSION}'. Legacy bundles are not supported."
-            )
         legacy_fields = [field for field in _LEGACY_BUNDLE_TOP_LEVEL_FIELDS if field in data]
         if legacy_fields:
             raise ValueError(
                 f"Legacy workload fields {legacy_fields} are not supported in "
                 f"workload format {WORKLOAD_FORMAT_VERSION}."
             )
+        if format_version != WORKLOAD_FORMAT_VERSION:
+            if format_version not in _STRUCTURAL_V2_COMPAT_FORMATS:
+                raise ValueError(
+                    f"Unsupported workload format version '{format_version}'. "
+                    f"Expected '{WORKLOAD_FORMAT_VERSION}'. Legacy bundles are not supported."
+                )
+            data = dict(data)
+            for field in _IGNORABLE_STRUCTURAL_V2_FIELDS:
+                data.pop(field, None)
+            metadata = dict(data.get("metadata") or {})
+            metadata["format_version"] = WORKLOAD_FORMAT_VERSION
+            data["metadata"] = metadata
         return cls.model_validate(data)
 
     # ---- 工厂方法 ----

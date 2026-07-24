@@ -8,6 +8,7 @@ from miletalk.evaluation.cases.models import (
     TestCaseType,
     TestSessionRole,
     SessionTestBinding,
+    StageTestRef,
     TestCaseDefinition,
 )
 from miletalk.evaluation.cases.answer_specs import (
@@ -28,6 +29,8 @@ from miletalk.evaluation.cases.resolver import (
     get_test_bindings,
     get_primary_test_binding,
     get_primary_test_bindings,
+    find_binding_for_stage_ref,
+    sync_stage_test_refs_for_script,
     is_trigger_stage,
     determine_trigger_type,
     resolve_ground_truth_for_user,
@@ -49,6 +52,7 @@ __all__ = [
     "TestCaseType",
     "TestSessionRole",
     "SessionTestBinding",
+    "StageTestRef",
     "TestCaseDefinition",
     # compiled answer specs
     "CompiledAnswerSpec",
@@ -67,6 +71,8 @@ __all__ = [
     "get_test_bindings",
     "get_primary_test_binding",
     "get_primary_test_bindings",
+    "find_binding_for_stage_ref",
+    "sync_stage_test_refs_for_script",
     "is_trigger_stage",
     "determine_trigger_type",
     "resolve_ground_truth_for_user",

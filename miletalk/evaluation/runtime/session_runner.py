@@ -58,6 +58,7 @@ from miletalk.evaluation.cases import (
     get_test_bindings,
     get_primary_test_binding,
     get_primary_test_bindings,
+    find_binding_for_stage_ref,
     is_trigger_stage,
     resolve_ground_truth_for_user,
     render_spec_truth_for_user,
@@ -381,9 +382,13 @@ class SessionRunnerMixin:
         )
 
         _current_stage_str = current_stage.description if hasattr(current_stage, 'description') else str(current_stage) if current_stage else None
+        stage_obj = ctx.script.stages[stage_index] if stage_index < len(ctx.script.stages) else None
+        stage_refs = list(getattr(stage_obj, "test_refs", []) or [])
         user_turn = Turn(
             id=ctx.turn_id, speaker="user", text=user_action.get("text", None),
             stage_description=_current_stage_str,
+            stage_index=stage_index,
+            stage_test_refs=stage_refs,
         )
         ctx.session.turns.append(user_turn)
 
@@ -452,11 +457,16 @@ class SessionRunnerMixin:
             callbacks=assistant_callbacks, formatter=self.formatter,
         )
         _assistant_latency = _time_mod.monotonic() - _t0
+        stage_obj = ctx.script.stages[stage_index] if stage_index < len(ctx.script.stages) else None
+        stage_refs = list(getattr(stage_obj, "test_refs", []) or [])
         
         assistant_turn = Turn(
-            id=ctx.turn_id, speaker="assistant", text=response.text, answer=False,
+            id=ctx.turn_id, speaker="assistant", text=response.text,
             tool_call=response.primary_tool_call, tool_calls=response.tool_calls,
+            metadata=response.metadata or {},
             stage_description=_current_stage_str,
+            stage_index=stage_index,
+            stage_test_refs=stage_refs,
         )
         
         if self.formatter:
@@ -486,15 +496,27 @@ class SessionRunnerMixin:
         if not primary_bindings:
             primary_bindings = [get_primary_test_binding(ctx.script)]
 
-        for primary_binding in primary_bindings:
-            if not is_trigger_stage(
-                stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
-                script_topics=ctx.script.topics,
-                schedule_type=ctx.schedule.schedule_type,
-                primary_binding=primary_binding,
-                first_stage_desc=first_stage_desc,
-            ):
-                continue
+        stage_refs = list(getattr(assistant_turn, "stage_test_refs", None) or [])
+        if stage_refs:
+            trigger_bindings = [
+                find_binding_for_stage_ref(ctx.script, ref) or ref
+                for ref in stage_refs
+                if getattr(ref, "is_primary", False)
+            ]
+        else:
+            trigger_bindings = []
+            for primary_binding in primary_bindings:
+                if not is_trigger_stage(
+                    stage_desc=_current_stage_str, scenario_id=ctx.scenario_id_for_trigger,
+                    script_topics=ctx.script.topics,
+                    schedule_type=ctx.schedule.schedule_type,
+                    primary_binding=primary_binding,
+                    first_stage_desc=first_stage_desc,
+                ):
+                    continue
+                trigger_bindings.append(primary_binding)
+
+        for primary_binding in trigger_bindings:
 
             payload_kind = getattr(primary_binding, "payload_kind", None) if primary_binding else None
             lifecycle_stage = getattr(primary_binding, "lifecycle_stage", None) if primary_binding else None
@@ -669,9 +691,8 @@ class SessionRunnerMixin:
         if ctx.stage_start_turn_index != len(ctx.session.turns):
             return
 
-        s = current_stage.strip()
-
         def _binding_matches_stage_hint(binding) -> bool:
+            s = current_stage.strip()
             lifecycle_stage = getattr(binding, "lifecycle_stage", None)
             payload_kind = getattr(binding, "payload_kind", None)
             if lifecycle_stage == "setup":
@@ -694,9 +715,27 @@ class SessionRunnerMixin:
 
         specs = []
         seen_spec_ids = set()
-        for binding in get_test_bindings(ctx.script):
-            if not _binding_matches_stage_hint(binding):
-                continue
+        stage_index = None
+        try:
+            _, stage_index = director.get_current_stage(ctx.script)
+        except Exception:
+            stage_index = None
+        stage_obj = ctx.script.stages[stage_index] if stage_index is not None and stage_index < len(ctx.script.stages) else None
+        stage_refs = list(getattr(stage_obj, "test_refs", None) or [])
+        if stage_refs:
+            candidate_bindings = [
+                find_binding_for_stage_ref(ctx.script, ref) or ref
+                for ref in stage_refs
+                if getattr(ref, "lifecycle_stage", None) in {"setup", "update"}
+            ]
+        else:
+            candidate_bindings = [
+                binding
+                for binding in get_test_bindings(ctx.script)
+                if _binding_matches_stage_hint(binding)
+            ]
+
+        for binding in candidate_bindings:
             spec = find_compiled_spec_for_binding(self._compiled_answer_specs, binding)
             spec_id = getattr(spec, "answer_spec_id", None) if spec is not None else None
             if not spec or not spec_id or spec_id in seen_spec_ids:

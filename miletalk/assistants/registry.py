@@ -48,6 +48,13 @@ ASSISTANT_SPECS = (
         cli_visible=True,
     ),
     AssistantSpec(
+        enum_name="ORACLE",
+        type_name="oracle",
+        display_name="Oracle",
+        assistant_name="oracle",
+        cli_visible=True,
+    ),
+    AssistantSpec(
         enum_name="GENERIC_API",
         type_name="generic_api",
         display_name="Generic API",

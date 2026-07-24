@@ -9,21 +9,18 @@ LLM 模型配置
 # ============================================================
 
 AGENT_MODELS = {
-    "user": "GEMINI",
-    "assistant": "GPT4O_MINI",
-    "director": "GEMINI",
+    "user": "DEEPSEEK",
+    "assistant": "DEEPSEEK",
+    "director": "DEEPSEEK",
     "screenwriter": "DEEPSEEK",
-    "manager": "GEMINI",
-    "recaller": "GEMINI",
-    "profile": "GEMINI",
+    "manager": "DEEPSEEK",
+    "recaller": "DEEPSEEK",
+    "profile": "DEEPSEEK",
     "navigator": "DEEPSEEK",
-    "reviewer": "GEMINI",  # 需要支持 response_format: json_object
+    "reviewer": "DEEPSEEK",  # 需要支持 response_format: json_object
     "world_knowledge": "DEEPSEEK",
     "location_planner": "DEEPSEEK",  # 位置规划
 }
-
-# 临时覆盖：将所有模型改为 DEEPSEEK
-# AGENT_MODELS = {k: "DEEPSEEK" for k in AGENT_MODELS}
 
 
 # ============================================================

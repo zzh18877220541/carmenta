@@ -41,6 +41,18 @@ from miletalk.core.models import ToolCall
 logger = logging.getLogger(__name__)
 
 
+def _format_error_payload(payload: Dict[str, Any]) -> str:
+    error = payload.get("error") or payload.get("detail") or payload.get("message")
+    errors = payload.get("errors")
+    if errors:
+        if isinstance(errors, list):
+            errors_text = "; ".join(str(item) for item in errors)
+        else:
+            errors_text = str(errors)
+        return f"{error}: {errors_text}" if error else errors_text
+    return str(error) if error else "unknown error"
+
+
 # ============================================================
 # ResponseMapper - 响应格式适配器
 # ============================================================
@@ -146,11 +158,20 @@ class ResponseMapper:
         
         # 3. 提取参数
         if self.tool_args_fields:
-            # 从指定字段收集参数
-            args = {}
-            for field in self.tool_args_fields:
-                if field in tc:
-                    args[field] = tc[field]
+            if self.tool_args_fields == ["arguments"]:
+                args = tc.get("arguments", {})
+                if isinstance(args, str):
+                    import json
+                    try:
+                        args = json.loads(args)
+                    except json.JSONDecodeError:
+                        pass
+            else:
+                # 从指定字段收集参数
+                args = {}
+                for field in self.tool_args_fields:
+                    if field in tc:
+                        args[field] = tc[field]
         else:
             # 使用标准字段
             args = tc.get("arguments", tc.get("args", {}))
@@ -497,20 +518,32 @@ class GenericAPIAdapter(AssistantInterface):
                 },
                 timeout=30
             )
-            result = resp.json()
+            try:
+                result = resp.json()
+            except ValueError:
+                body = resp.text[:500]
+                print(
+                    f"❌ [{self.assistant_name}] 重置返回非 JSON: "
+                    f"HTTP {resp.status_code} {body}"
+                )
+                return False
             
             if result.get("success"):
                 print(f"✅ [{self.assistant_name}] 重置成功")
                 return True
             else:
-                print(f"❌ [{self.assistant_name}] 重置失败: {result.get('error')}")
+                print(f"❌ [{self.assistant_name}] 重置失败: {_format_error_payload(result)}")
                 return False
                 
         except Exception as e:
             print(f"❌ [{self.assistant_name}] 重置请求失败: {e}")
             return False
     
-    def start_session(self, session_id: Optional[str] = None) -> bool:
+    def start_session(
+        self,
+        session_id: Optional[str] = None,
+        current_time: Optional[datetime] = None,
+    ) -> bool:
         """
         会话开始 (POST /session/start)
         
@@ -528,6 +561,7 @@ class GenericAPIAdapter(AssistantInterface):
                 json={
                     "user_id": self.user_id,
                     "session_id": session_id,
+                    "current_time": current_time.isoformat() if current_time else None,
                 },
                 timeout=10
             )
@@ -540,7 +574,7 @@ class GenericAPIAdapter(AssistantInterface):
             logger.warning(f"[{self.assistant_name}] Session start failed: {e}")
             return False
     
-    def end_session(self) -> bool:
+    def end_session(self, current_time: Optional[datetime] = None) -> bool:
         """
         会话结束 (POST /session/end)
         
@@ -556,6 +590,7 @@ class GenericAPIAdapter(AssistantInterface):
                 json={
                     "user_id": self.user_id,
                     "session_id": self._current_session_id,
+                    "current_time": current_time.isoformat() if current_time else None,
                 },
                 timeout=10
             )
@@ -675,12 +710,11 @@ class GenericAPIAdapter(AssistantInterface):
         if context.user_profile and context.user_profile.city:
             payload["user_city"] = context.user_profile.city
         
-        # 最近对话历史（供路况等需要上下文的工具）
+        # 当前 session 全量历史（对齐 Carmenta 的 turns 视野；位置/城市仍只给工具 runtime）
         if context.turns:
-            recent = context.turns[-4:]
             lines = []
-            for t in recent:
-                speaker = "用户" if getattr(t, "speaker", "") == "user" else "助手"
+            for t in context.turns:
+                speaker = getattr(t, "speaker", "") or "unknown"
                 text = getattr(t, "text", "") or ""
                 if text:
                     lines.append(f"{speaker}: {text}")

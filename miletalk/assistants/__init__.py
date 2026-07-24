@@ -103,6 +103,10 @@ def create_assistant(
     if assistant_type == AssistantType.CARMENTA:
         from miletalk.assistants.carmenta import CarmentaAssistant
         return CarmentaAssistant(**{"enable_skills": False, **kwargs})
+
+    elif assistant_type == AssistantType.ORACLE:
+        from miletalk.assistants.oracle import OracleAssistant
+        return OracleAssistant()
     
     elif assistant_type in {
         AssistantType.GENERIC_API,

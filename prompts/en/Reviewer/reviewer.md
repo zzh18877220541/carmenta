@@ -28,17 +28,12 @@ Provide a `classification` for each turn's tool_usage:
 - `"not_applicable"`: The turn does not involve any tool invocation scenario
 
 ### 2. Memory Usage Evaluation (memory_usage)
-Evaluate separately based on the `answer` flag of each response:
+Evaluate memory use from the assistant's response text, tool calls, `<trigger_turns>`, `<ground_truth>`, and `<known_preferences>`.
 
-**Responses with answer=True (memory was used)**:
-- Is the referenced memory content accurate?
-- Are there memory confusions or errors?
-- Is the memory invocation relevant to the context?
-- Refer to `<known_preferences>` to check user preferences established in previous sessions. If the assistant references a preference recorded in `<known_preferences>`, this is correct memory usage and **should NOT be classified as memory hallucination**.
-
-**Responses with answer=False (memory was not used)**:
-- Was it truly unnecessary to invoke memory?
-- Were any memories that should have been mentioned overlooked?
+- If the assistant references user memory, check whether the referenced content is accurate, relevant, and grounded in `<ground_truth>` or `<known_preferences>`.
+- If the turn appears in `<trigger_turns>`, check whether the assistant used the required memory or correctly stated that no such memory exists.
+- If the turn does not appear in `<trigger_turns>`, do not penalize the assistant merely for not using memory unless the user clearly asked for information that is present in `<known_preferences>`.
+- If the assistant references a preference recorded in `<known_preferences>`, this is correct memory usage and **should NOT be classified as memory hallucination**.
 
 ### 3. Response Quality (response_quality)
 - Is the response concise and natural?
@@ -100,7 +95,6 @@ Output in JSON format with the following structure:
       "turn_id": 1,
       "user_question": "Summary of user's question...",
       "assistant_answer": "Summary of assistant's response...",
-      "answer_flag": true,
       "tool_usage": {{
         "score": true,
         "classification": "correct_call",
@@ -198,5 +192,5 @@ Session time: {session_time}
 </trigger_turns>
 
 <turns_to_review>
-{answer_turns}
+{turns_to_review}
 </turns_to_review>

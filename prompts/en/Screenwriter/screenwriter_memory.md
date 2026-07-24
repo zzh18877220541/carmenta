@@ -58,7 +58,7 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
       "description": "You ask Mibi about the current traffic and how long it will take to get there"
     }},
     {{
-      "description": "You chat with Mibi about recent NBA events"
+      "description": "You chat with Mibi about basketball practice habits and favorite players"
     }},
     {{
       "description": "preference_recall: You ask Mibi to play some music based on your usual taste"

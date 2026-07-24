@@ -106,6 +106,57 @@ def test_general_topics_yaml_uses_locked_mvp_fields():
         assert set(topic) == {"id", "name", "description"}, f"unexpected general topic fields in {topic['id']}"
 
 
+def test_general_topics_do_not_require_unsupported_realtime_lookup():
+    raw = yaml.safe_load(Path("data/topics.yaml").read_text(encoding="utf-8"))
+    topics = raw.get("topics") or []
+    forbidden = [
+        "news",
+        "latest",
+        "recent performance",
+        "result predictions",
+        "score",
+        "scores",
+        "match result",
+        "web",
+    ]
+
+    offenders = []
+    for topic in topics:
+        text = f"{topic.get('name', '')} {topic.get('description', '')}".lower()
+        for term in forbidden:
+            if term in text:
+                offenders.append((topic["id"], term))
+
+    assert not offenders
+
+
+def test_screenwriter_examples_do_not_imply_web_or_sports_lookup():
+    prompt_paths = [
+        Path("prompts/en/Screenwriter/screenwriter_standard.md"),
+        Path("prompts/en/Screenwriter/screenwriter_memory.md"),
+        Path("prompts/en/Screenwriter/screenwriter_pre.md"),
+    ]
+    forbidden = [
+        "search the web",
+        "web search",
+        "latest",
+        "recent nba",
+        "recent performance",
+        "game schedule",
+        "match score",
+        "tech news",
+    ]
+
+    offenders = []
+    for path in prompt_paths:
+        text = path.read_text(encoding="utf-8").lower()
+        for term in forbidden:
+            if term in text:
+                offenders.append((str(path), term))
+
+    assert not offenders
+
+
 def test_scenarios_yaml_pre_memories_use_schedule_topic_ids():
     raw = yaml.safe_load(Path("data/scenarios.yaml").read_text(encoding="utf-8"))
     scenarios = raw.get("scenarios") or []

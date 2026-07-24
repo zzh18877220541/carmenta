@@ -67,6 +67,33 @@ class SessionTestBinding(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class StageTestRef(BaseModel):
+    """Stage/Turn 级测试引用。
+
+    只携带定位字段，避免把 case_payload / expected_action 等评分内部数据
+    泄漏进 user-sim 或 director 可见的 Script payload。
+    """
+
+    __test__ = False
+    test_id: str = Field(description="显式 test case 标识")
+    role: TestSessionRole = Field(description="当前 stage/turn 在测试链中的角色")
+    is_primary: bool = Field(default=False, description="当前 stage/turn 是否承载该 test 的主触发")
+    topic_id: Optional[str] = Field(default=None, description="关联 topic ID（若有）")
+    payload_kind: Optional[str] = Field(default=None, description="payload 类型，如 preference/procedural/schedule")
+    lifecycle_stage: Optional[
+        Literal["setup", "recall", "update", "implicit_recall", "verify"]
+    ] = Field(default=None, description="topic lifecycle 阶段")
+    trigger_mode: Optional[Literal["explicit", "implicit"]] = Field(
+        default=None,
+        description="程序性 recall 触发模式（仅 procedural recall 有效）",
+    )
+    answer_spec_id: Optional[str] = Field(
+        default=None,
+        description="关联的 CompiledAnswerSpec.answer_spec_id",
+    )
+    model_config = ConfigDict(extra="forbid")
+
+
 class TestCaseDefinition(BaseModel):
     __test__ = False
     test_id: str = Field(description="测试链唯一标识")

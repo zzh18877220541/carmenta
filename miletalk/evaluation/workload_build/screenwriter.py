@@ -22,6 +22,7 @@ from miletalk.core.models import (
     GeneralTopic, ToolCallTopic, PreSchedule, MemorySchedule, StandardSchedule,
     NavigationSchedule, PreferenceTopic, ProceduralTopic, UserProfile,
 )
+from miletalk.core.testchain_types import StageTestRef, TestSessionRole
 from miletalk.evaluation.stage_prefixes import (
     AVOIDANCE_PREFIX,
     PREFERENCE_RECALL_PREFIX,
@@ -383,6 +384,39 @@ def render_test_stage_description(
     return None
 
 
+def _stage_test_ref_from_assignment(assignment) -> StageTestRef:
+    role_map = {
+        "setup": TestSessionRole.SETUP,
+        "trigger": TestSessionRole.TRIGGER,
+        "supporting": TestSessionRole.SUPPORTING,
+        "gap": TestSessionRole.GAP,
+        "verify": TestSessionRole.VERIFY,
+    }
+    raw_role = getattr(assignment, "role", None)
+    role = role_map.get(str(raw_role), TestSessionRole.SUPPORTING)
+    topic = getattr(assignment, "topic", None)
+    return StageTestRef(
+        test_id=getattr(assignment, "test_case_id"),
+        role=role,
+        is_primary=(role == TestSessionRole.TRIGGER),
+        topic_id=getattr(topic, "id", None) if topic is not None else None,
+        payload_kind=getattr(assignment, "payload_kind", None),
+        lifecycle_stage=getattr(assignment, "lifecycle_stage", None),
+        trigger_mode=getattr(assignment, "trigger_mode", None),
+    )
+
+
+def _stage_from_test_assignment(assignment, user_profile: Optional[UserProfile] = None) -> Optional[Stage]:
+    rendered = render_test_stage_description(assignment, user_profile)
+    if rendered is None:
+        return None
+    return Stage(
+        description=rendered,
+        user_description=rendered,
+        test_refs=[_stage_test_ref_from_assignment(assignment)],
+    )
+
+
 def _is_scenario_opening_test_assignment(assignment) -> bool:
     return (
         getattr(assignment, "payload_kind", None) == "procedural"
@@ -420,19 +454,69 @@ def render_test_stages(
         return None
 
     for assignment in topic_assignments:
-        rendered = render_test_stage_description(assignment, user_profile)
-        if rendered is None:
+        stage = _stage_from_test_assignment(assignment, user_profile)
+        if stage is None:
             continue
         prefix = _test_assignment_prefix(assignment)
         idx = _find_unconsumed_stage(prefix)
         if idx is not None:
-            stages[idx].description = rendered
-            stages[idx].user_description = rendered
+            stages[idx].description = stage.description
+            stages[idx].user_description = stage.user_description
+            stages[idx].test_refs = list(stage.test_refs)
             consumed[idx] = True
         else:
             # LLM 漏生成该测试 stage：补插，保证 contract 满足。
-            stages.append(Stage(description=rendered, user_description=rendered))
+            stages.append(stage)
             consumed[len(stages) - 1] = True
+
+
+def _append_stage_ref_once(stage: Stage, ref: StageTestRef) -> None:
+    for existing in stage.test_refs:
+        if (
+            existing.test_id == ref.test_id
+            and existing.topic_id == ref.topic_id
+            and existing.lifecycle_stage == ref.lifecycle_stage
+            and existing.payload_kind == ref.payload_kind
+        ):
+            return
+    stage.test_refs.append(ref)
+
+
+def _find_stage_by_prefix(stages: list[Stage], prefix: str) -> Optional[Stage]:
+    for stage in stages:
+        text = (stage.user_description or stage.description or "").strip()
+        if text.startswith(prefix):
+            return stage
+    return None
+
+
+def _attach_native_assignment_refs_to_stages(
+    stages: list[Stage],
+    topic_assignments: list,
+    schedule_type: str,
+) -> None:
+    """为 schedule/navigation 这类非 render_test_stage_description 生成的 stage 挂结构化 ref。"""
+    if not stages:
+        return
+
+    for assignment in topic_assignments:
+        payload_kind = getattr(assignment, "payload_kind", None)
+        lifecycle_stage = getattr(assignment, "lifecycle_stage", None)
+        if payload_kind == "schedule":
+            if lifecycle_stage == "setup":
+                stage = _find_stage_by_prefix(stages, SCHEDULE_SETUP_PREFIX)
+            elif lifecycle_stage == "recall":
+                stage = _find_stage_by_prefix(stages, SCHEDULE_RECALL_PREFIX)
+            else:
+                stage = None
+        elif payload_kind == "navigation":
+            stage = stages[0] if schedule_type == "navigation" else None
+        else:
+            stage = None
+
+        if stage is None:
+            continue
+        _append_stage_ref_once(stage, _stage_test_ref_from_assignment(assignment))
 
 
 _TOOL_INTENT_PHRASES = {
@@ -448,7 +532,7 @@ _TOOL_INTENT_PHRASES = {
     "get_system_status": "check the car's status",
     "get_current_location": "check where you are now",
     "express_tracking": "track a package",
-    "ip_location": "look something up",
+    "ip_location": "check the approximate location of an IP address",
     "calculate_date": "work out a date",
     "add_contact": "save a contact",
     "make_phone_call": "make a phone call",
@@ -499,8 +583,10 @@ def _rule_generate_stages(
     r = rng or random
     destination = _scenario_destination_label(scenario)
 
-    def _stage(text: str) -> Stage:
-        return Stage(description=text, user_description=text)
+    def _stage(item) -> Stage:
+        if isinstance(item, Stage):
+            return item
+        return Stage(description=item, user_description=item)
 
     stages: list[Stage] = []
 
@@ -512,8 +598,8 @@ def _rule_generate_stages(
     if schedule_type == "memory":
         pass
     elif opening_tests:
-        for desc in opening_tests:
-            stages.append(_stage(desc))
+        for item in opening_tests:
+            stages.append(_stage(item))
     elif schedule_type == "navigation":
         nav_desc = (getattr(scenario, "description", None) or "").strip()
         opening = (
@@ -541,8 +627,8 @@ def _rule_generate_stages(
         tool_name = (getattr(t, "related_tools", None) or [getattr(t, "name", "")])[0]
         intent = _tool_intent_phrase(tool_name)
         middle.append(_stage(f"You ask Mibi to {intent}."))
-    for desc in (test_descriptions or []):
-        middle.append(_stage(desc))
+    for item in (test_descriptions or []):
+        middle.append(_stage(item))
 
     r.shuffle(middle)
     stages.extend(middle)
@@ -764,12 +850,12 @@ class ScreenwriterAgent:
         test_descriptions = []
         opening_test_descriptions = []
         for a in topic_assignments:
-            rendered = render_test_stage_description(a, user_profile)
-            if rendered is not None:
+            stage = _stage_from_test_assignment(a, user_profile)
+            if stage is not None:
                 if _is_scenario_opening_test_assignment(a):
-                    opening_test_descriptions.append(rendered)
+                    opening_test_descriptions.append(stage)
                 else:
-                    test_descriptions.append(rendered)
+                    test_descriptions.append(stage)
 
         import random as _random
         _rng = _random.Random()
@@ -786,6 +872,7 @@ class ScreenwriterAgent:
         # schedule_setup/recall 由专用函数覆写或补插（紧跟开场）。
         _normalize_schedule_recall_stage(schedule_type, schedule.scenario, stages, schedule=schedule)
         render_schedule_setup_stage(schedule, stages, user_profile)
+        _attach_native_assignment_refs_to_stages(stages, topic_assignments, schedule_type)
 
         schedule.start_time = start_time
         schedule.end_time = end_time

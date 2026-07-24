@@ -40,7 +40,7 @@ You are a "Screenwriter Agent". Your task is to generate a "script task list tha
       "description": "schedule_setup: You mention to Mibi that you need to pick up your daughter at Pudong Airport on a certain day, and ask it to remember"
     }},
     {{
-      "description": "You chat with Mibi about recent NBA events"
+      "description": "You chat with Mibi about basketball practice habits and favorite players"
     }},
     {{
       "description": "preference_setup: You tell Mibi what kind of music you like"

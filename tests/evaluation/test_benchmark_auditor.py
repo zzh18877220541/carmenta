@@ -59,6 +59,20 @@ def _proc_spec(*, spec_id="tc-proc-1:procedural:recall", test_id="tc-proc-1", to
     }
 
 
+def _script_entry_with_refs(*, session_id=2, refs=None):
+    return {
+        "session_id": session_id,
+        "script_json": {
+            "stages": [
+                {
+                    "description": "preference_recall: ask about coffee",
+                    "test_refs": refs or [],
+                }
+            ]
+        },
+    }
+
+
 class TestBenchmarkAuditorInstantiation:
     def test_instantiate_with_default_targets(self):
         auditor = BenchmarkAuditor()
@@ -228,6 +242,77 @@ class TestBenchmarkAuditorAudit:
         report = auditor.audit(bundle)
         rules = [e.rule for e in report.validation_errors]
         assert "node_answer_spec_not_found" in rules
+
+    def test_stage_test_ref_satisfies_test_node_mapping(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(
+            profile_id="p001",
+            build_mode="live",
+            answer_specs=[_pref_spec()],
+            test_chains=[
+                TestChain(
+                    test_id="tc-pref-1",
+                    case_type=TestCaseType.PREFERENCE_RECALL,
+                    nodes=[
+                        TestNode(
+                            session_id=2,
+                            topic_id="pref_setup_coffee",
+                            stage="recall",
+                            answer_spec_id="tc-pref-1:preference:recall",
+                        )
+                    ],
+                )
+            ],
+            scripts=[
+                _script_entry_with_refs(
+                    refs=[
+                        {
+                            "test_id": "tc-pref-1",
+                            "role": "trigger",
+                            "is_primary": True,
+                            "topic_id": "pref_setup_coffee",
+                            "payload_kind": "preference",
+                            "lifecycle_stage": "recall",
+                            "answer_spec_id": "tc-pref-1:preference:recall",
+                        }
+                    ]
+                )
+            ],
+        )
+
+        report = auditor.audit(bundle)
+
+        rules = [e.rule for e in report.validation_errors]
+        assert "missing_stage_test_ref" not in rules
+        assert "duplicate_stage_test_ref" not in rules
+
+    def test_missing_stage_test_ref_is_reported(self):
+        auditor = BenchmarkAuditor(coverage_targets=CoverageTargets())
+        bundle = _MinimalBundle(
+            profile_id="p001",
+            build_mode="live",
+            answer_specs=[_pref_spec()],
+            test_chains=[
+                TestChain(
+                    test_id="tc-pref-1",
+                    case_type=TestCaseType.PREFERENCE_RECALL,
+                    nodes=[
+                        TestNode(
+                            session_id=2,
+                            topic_id="pref_setup_coffee",
+                            stage="recall",
+                            answer_spec_id="tc-pref-1:preference:recall",
+                        )
+                    ],
+                )
+            ],
+            scripts=[_script_entry_with_refs(refs=[])],
+        )
+
+        report = auditor.audit(bundle)
+
+        rules = [e.rule for e in report.validation_errors]
+        assert "missing_stage_test_ref" in rules
 
     def test_empty_preference_canonical_value_is_reported(self):
         spec = _pref_spec()

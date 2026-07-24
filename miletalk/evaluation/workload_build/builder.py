@@ -33,6 +33,7 @@ from miletalk.evaluation.workload import (
     WorkloadBundle,
     NavigationFact,
 )
+from miletalk.evaluation.cases.resolver import sync_stage_test_refs_for_script
 from miletalk.presentation.output_manager import OutputManager
 from miletalk.presentation._console import console
 
@@ -187,6 +188,7 @@ def build_workload(
 
             new_specs = compiler.compile_for_script(script, session_id, user_profile=user_profile)
             bindings_for_sync = get_schedule_test_bindings_for_schedule(script.schedule)
+            sync_stage_test_refs_for_script(script, bindings_for_sync)
 
             nav_fact = extract_nav_fact_to_value(script, session_id)
             return {

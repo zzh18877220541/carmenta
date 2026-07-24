@@ -12,11 +12,16 @@ from __future__ import annotations
 
 import json
 import tempfile
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, List
 
 import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 
 # ============================================================
@@ -371,6 +376,54 @@ class TestWorkloadReplayUsageOfFrozenData:
         assert len(specs) == 1
         assert specs[0].kind == "navigation"
         assert specs[0].destination == "超市"  # type: ignore[attr-defined]
+
+    def test_workload_load_accepts_structural_v2_0_bundle_for_rescore(self, tmp_path: Path):
+        """2.0 short-test 产物若已是结构化 bundle，可被当前 rescore 读取。"""
+        from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata, WorkloadScriptEntry
+
+        bundle = WorkloadBundle(
+            metadata=WorkloadMetadata(description="legacy structural bundle"),
+            user_profile={"name": "Test User"},
+            scripts=[
+                WorkloadScriptEntry(
+                    session_id=1,
+                    script_json={
+                        "schedule": {
+                            "schedule_type": "standard",
+                            "scenario": {"id": "s1", "name": "Commute", "interval": 30},
+                        },
+                        "topics": [],
+                        "stages": [{"description": "stage one"}],
+                    },
+                )
+            ],
+        )
+        data = bundle.model_dump(mode="json")
+        data["metadata"]["format_version"] = "2.0"
+        data["world_fixtures"] = {"unused": []}
+        p = tmp_path / "workload-v20.json"
+        p.write_text(json.dumps(data), encoding="utf-8")
+
+        loaded = WorkloadBundle.load(p)
+
+        assert loaded.metadata.format_version == "2.1"
+        assert loaded.scripts[0].to_script().schedule.scenario.id == "s1"
+
+    def test_workload_load_still_rejects_legacy_embedded_answers(self, tmp_path: Path):
+        from miletalk.evaluation.workload import WorkloadBundle, WorkloadMetadata
+
+        data = WorkloadBundle(
+            metadata=WorkloadMetadata(description="legacy answers"),
+            user_profile={},
+            scripts=[],
+        ).model_dump(mode="json")
+        data["metadata"]["format_version"] = "2.0"
+        data["answers"] = {"preference": []}
+        p = tmp_path / "legacy-answers.json"
+        p.write_text(json.dumps(data), encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Legacy workload fields"):
+            WorkloadBundle.load(p)
 
 
 # ============================================================

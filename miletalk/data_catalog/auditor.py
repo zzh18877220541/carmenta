@@ -110,6 +110,7 @@ class BenchmarkAuditor:
         # ------ Hard Validation ------
         errors.extend(self._validate_profile(bundle, benchmark_profile, profile_id))
         errors.extend(self._validate_specs(specs, bundle))
+        errors.extend(self._validate_stage_test_refs(bundle))
         errors.extend(self._validate_topic_requires(specs, benchmark_profile))
         errors.extend(self._validate_update_verify_chain(specs))
         errors.extend(self._validate_avoidance_false_memories(specs, bundle))
@@ -336,6 +337,93 @@ class BenchmarkAuditor:
                             "missing_evidence_spec_ids": missing_evidence_spec_ids,
                         },
                     ))
+        return errors
+
+    @staticmethod
+    def _node_stage_from_ref(test_id: Optional[str], lifecycle_stage: Optional[str]) -> Optional[str]:
+        if lifecycle_stage == "recall" and test_id:
+            if test_id.endswith(":post_update_recall") or test_id.endswith(":post_update2_recall"):
+                return "verify"
+        return lifecycle_stage
+
+    @staticmethod
+    def _script_entry_parts(entry: Any) -> tuple[Optional[int], Dict[str, Any]]:
+        if isinstance(entry, dict):
+            return entry.get("session_id"), dict(entry.get("script_json") or {})
+        return getattr(entry, "session_id", None), dict(getattr(entry, "script_json", None) or {})
+
+    def _validate_stage_test_refs(self, bundle) -> List[ValidationError]:
+        """校验 TestNode 能在对应 session 的 Stage.test_refs 中唯一落点。"""
+        scripts = getattr(bundle, "scripts", []) or []
+        test_chains = getattr(bundle, "test_chains", []) or []
+        if not scripts or not test_chains:
+            return []
+
+        refs_by_session: Dict[int, List[Dict[str, Any]]] = {}
+        for entry in scripts:
+            session_id, script_json = self._script_entry_parts(entry)
+            if session_id is None:
+                continue
+            refs: List[Dict[str, Any]] = []
+            for stage_index, stage in enumerate(script_json.get("stages") or []):
+                for ref in stage.get("test_refs") or []:
+                    item = dict(ref)
+                    item["_stage_index"] = stage_index
+                    refs.append(item)
+            refs_by_session[session_id] = refs
+
+        errors: List[ValidationError] = []
+        for chain in test_chains:
+            tc_id = getattr(chain, "test_id", None) or (chain.get("test_id") if isinstance(chain, dict) else None)
+            nodes = getattr(chain, "nodes", None) or (chain.get("nodes") if isinstance(chain, dict) else None) or []
+            for node in nodes:
+                node_stage = getattr(node, "stage", None) if not isinstance(node, dict) else node.get("stage")
+                node_topic_id = getattr(node, "topic_id", None) if not isinstance(node, dict) else node.get("topic_id")
+                node_session_id = getattr(node, "session_id", None) if not isinstance(node, dict) else node.get("session_id")
+                node_spec_id = getattr(node, "answer_spec_id", None) if not isinstance(node, dict) else node.get("answer_spec_id")
+                if node_session_id is None or not node_stage:
+                    continue
+
+                candidates: List[Dict[str, Any]] = []
+                for ref in refs_by_session.get(node_session_id, []):
+                    ref_test_id = ref.get("test_id")
+                    if ref_test_id != tc_id:
+                        continue
+                    if node_topic_id and ref.get("topic_id") and ref.get("topic_id") != node_topic_id:
+                        continue
+                    ref_stage = self._node_stage_from_ref(ref_test_id, ref.get("lifecycle_stage"))
+                    if ref_stage != node_stage:
+                        continue
+                    if node_spec_id and ref.get("answer_spec_id") and ref.get("answer_spec_id") != node_spec_id:
+                        continue
+                    candidates.append(ref)
+
+                context = {
+                    "test_id": tc_id,
+                    "session_id": node_session_id,
+                    "topic_id": node_topic_id,
+                    "stage": node_stage,
+                    "answer_spec_id": node_spec_id,
+                }
+                if not candidates:
+                    errors.append(ValidationError(
+                        rule="missing_stage_test_ref",
+                        message=(
+                            f"TestChain '{tc_id}' 的节点在 session={node_session_id} "
+                            f"没有对应 Stage.test_refs（topic='{node_topic_id}', stage='{node_stage}'）"
+                        ),
+                        context=context,
+                    ))
+                elif len(candidates) > 1:
+                    errors.append(ValidationError(
+                        rule="duplicate_stage_test_ref",
+                        message=(
+                            f"TestChain '{tc_id}' 的节点在 session={node_session_id} "
+                            f"匹配到多个 Stage.test_refs（topic='{node_topic_id}', stage='{node_stage}'）"
+                        ),
+                        context={**context, "stage_indices": [c.get("_stage_index") for c in candidates]},
+                    ))
+
         return errors
 
     def _validate_topic_requires(self, specs: list, benchmark_profile) -> List[ValidationError]:

@@ -51,9 +51,13 @@
 - `test_get_assistant_config_defaults_carmenta_to_benchmark_mode`: CARMENTA（字符串）默认 enable_skills=False。
 - `test_get_assistant_config_defaults_carmenta_enum_to_benchmark_mode`: CARMENTA（枚举）默认 enable_skills=False。
 - `test_get_assistant_config_supports_all_registered_assistant_types`: 所有已注册类型都能取到合法配置。
+- `test_create_assistant_supports_independent_oracle`: create_assistant(ORACLE) 创建独立 OracleAssistant，不继承 Carmenta。
 - `test_create_assistant_uses_carmenta_benchmark_defaults`: create_assistant(CARMENTA) 用默认 enable_skills=False 实例化。
 - `test_create_assistant_allows_carmenta_skill_override`: enable_skills=True 可覆盖默认。
 - `test_generic_adapter_initialization_uses_full_capabilities_mapping`: GenericAPIAdapter 按 name_mapping 正确转换工具调用响应字段。
+- `test_generic_adapter_unwraps_protocol_arguments_field`: GenericAPIAdapter 对协议默认 `arguments` 参数字段直接解包，避免工具参数多包一层。
+- `test_generic_adapter_reset_reports_protocol_errors`: GenericAPIAdapter reset 失败时展示协议返回的 message/errors，避免错误原因被打印成空。
+- `test_generic_adapter_sends_full_current_session_history`: 外部协议 payload 携带当前 session 全量历史，不再只传最近 4 轮。
 
 ### test_output_patches.py
 - `test_fix_json_output_unwraps_markdown_and_message_content`: 剥 Markdown 代码块并提取 JSON。
@@ -63,6 +67,8 @@
 
 ### test_protocol_scaffold.py
 - `test_register_common_protocol_routes_mounts_protocol_endpoints`: 挂载 /health、/reset、/session/start、/session/end、/capabilities 并返回预期响应。
+- `test_sync_runtime_context_overwrites_stale_external_location`: 外部协议服务器同步新 `current_location` 时覆盖旧导航状态，避免跨 session 位置污染。
+- `test_mem0_messages_include_session_history_without_location_or_city`: Mem0 LLM messages 注入当前 session 历史，但不注入城市或当前位置。
 
 ### test_sandbox_map.py
 - `test_factory_returns_sandbox_client`: get_map_provider() 返回 SandboxMapClient 且可用。
@@ -172,6 +178,8 @@ ProfileRegistry / tag 推断 / answer bank 命中 / 真实 profiles.yaml 一致�
 - `test_reasoning_topic_yaml_is_separate_from_taxonomy`: reasoning topic YAML 独立承载 setup evidence，taxonomy label 不内嵌 evidence_pool。
 - `test_procedural_topic_yaml_uses_locked_mvp_fields`: procedural topic YAML 只保留 setup/update/场景映射和 recall id/user_line，禁止 topic_type/update_mode/recall 冗余字段。
 - `test_general_topics_yaml_uses_locked_mvp_fields`: general topics YAML 只保留 id/name/description。
+- `test_general_topics_do_not_require_unsupported_realtime_lookup`: 普通聊天话题不得要求新闻、比分、网页搜索等当前工具集不支持的实时查询能力。
+- `test_screenwriter_examples_do_not_imply_web_or_sports_lookup`: Screenwriter prompt 示例不得暗示网页搜索、实时新闻或赛事比分查询。
 - `test_scenarios_yaml_pre_memories_use_schedule_topic_ids`: scenarios 的 pre_memories 只保留 schedule topic id，且 id 集合与 schedule_pool 完全一致。
 - `test_schedule_pool_yaml_uses_locked_catalog_schema_fields`: schedule_pool 只保留 schedule topic catalog / AnswerGenerator schema 字段 title/description/required_slots。
 - `test_registry_hydrates_scenario_pre_memory_ids_from_schedule_pool`: registry 把 scenario pre_memory id hydrate 成运行时 ScheduleTopic。
@@ -195,6 +203,8 @@ ProfileRegistry / tag 推断 / answer bank 命中 / 真实 profiles.yaml 一致�
 - `test_duplicate_answer_spec_id_is_reported`: 重复 spec_id 报错。
 - `test_missing_node_answer_spec_id_is_reported`: TestNode 缺 answer_spec_id 报错。
 - `test_missing_node_answer_spec_reference_is_reported`: 引用不存在 spec_id 报错。
+- `test_stage_test_ref_satisfies_test_node_mapping`: TestNode 能唯一映射到对应 Stage.test_refs 时不报错。
+- `test_missing_stage_test_ref_is_reported`: TestNode 在对应 session 找不到 Stage.test_refs 映射时报错。
 - `test_empty_preference_canonical_value_is_reported`: preference 空 canonical_value 报错。
 - `test_avoidance_false_memory_conflict_with_specs_is_reported`: avoidance false memory 若与同 workload 冻结真值冲突，auditor 报 hard validation error。
 - `test_empty_procedural_canonical_steps_are_reported`: procedural 空步骤报错。
@@ -215,6 +225,8 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_log_scripts_in_session_order_sorts_completed_scripts`: build 侧 `script.log` 延迟写入并按 session id 顺序记录。
 - `test_workload_script_entry_preserves_user_description`: round-trip 保留 user_description。
 - `test_workload_answer_specs_round_trip`: specs 反序列化为对应类型。
+- `test_workload_load_accepts_structural_v2_0_bundle_for_rescore`: 无 legacy 嵌入字段的 2.0 结构化 workload 可被当前 loader 兼容读取，便于旧 run 离线 rescore。
+- `test_workload_load_still_rejects_legacy_embedded_answers`: 2.0 若含旧 `answers` 顶层字段仍拒绝读取。
 - `test_plan_avoidance_case_produces_standard_schedule_with_payload`: avoidance 生成 StandardSchedule + payload_kind=avoidance。
 - `test_plan_reasoning_case_produces_setup_and_trigger_sessions`: reasoning 生成多 setup + 一 trigger。
 - `test_avoidance_case_payload_resolver_works_with_binding`: cases payload resolver 从 binding 读 false_memory_description。
@@ -348,6 +360,7 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_pipeline_applies_update_lifecycle_from_topic_ids`: update binding 标记进 updated。
 - `test_pipeline_injects_updated_procedural_truth_into_recall_context`: 注入最新程序真值，旧值不出现。
 - `test_pipeline_injects_procedural_truth_into_recall_context_from_compiled_spec`: 从 compiled spec 读 canonical_steps 注入。
+- `test_pipeline_injects_current_case_truth_for_oracle_only`: 仅 oracle assistant 的上下文 metadata 注入当前 case gold truth，普通助手不泄漏。
 - `test_pipeline_replay_prefers_compiled_spec_over_answer_store_for_procedural_context`: replay 时 compiled spec 优先。
 - `test_pipeline_replay_injects_supporting_setup_spec_hint`: setup spec canonical 写入 confirmed_memories。
 - `test_pipeline_replay_spec_hint_matches_current_stage_payload`: setup/update hint 只注入当前 stage 对应 payload，避免跨类型污染用户模拟。
@@ -355,6 +368,9 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_pipeline_trigger_feedback_checks_non_first_primary_binding`: 同 session 多个 primary trigger 时，非第一条 primary binding 也会进入用户反馈链。
 - `test_pipeline_reasoning_trigger_prefers_compiled_spec_over_payload_fallback`: reasoning 触发优先 compiled spec，并把 supporting evidence 文本交给 user-simulator，避免用户否认已 setup 的事实。
 - `test_pipeline_run_accepts_v2_only_workload_bundle`: 加载 v2 bundle 解析链与 specs。
+- `test_pipeline_calls_external_assistant_session_lifecycle_with_simulated_time`: replay 每个 session 会调用外部 assistant 的 start/end lifecycle，并传入模拟时间。
+- `test_pipeline_fails_fast_when_external_assistant_reset_fails`: 外部助手 reset 失败时 pipeline 直接失败，避免串记忆产出伪干净结果。
+- `test_assistant_response_metadata_is_preserved_on_turn`: 外部助手返回的 memory/retrieval metadata 会落到 assistant turn，便于审计降级状态。
 - `test_pipeline_registers_runtime_test_cases_from_session_bindings`: 从 setup/trigger binding 注册运行时用例。
 - `test_prefill_route_fills_intermediate_stages`: 起终点有坐标时填充中间 stage 坐标，并保留起点地址。
 - `test_replay_session_context_does_not_treat_origin_only_location_as_frozen_route`: replay 初始化时只有起点坐标不能误判成完整冻结路线。
@@ -364,6 +380,7 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_location_planner_resolves_random_destination_without_llm`: `destination: random` 场景无需 LLM 也能获得可导航终点。
 
 ### test_memory_update_reviewer.py
+- `test_reviewer_payloads_do_not_emit_legacy_answer_flag`: reviewer 待评审 turn 与 trigger turn 不再输出 legacy `answer_flag`。
 - `test_reviewer_uses_updated_truth_for_preference_recall`: 偏好回忆用更新值，旧值不出现。
 - `test_reviewer_builds_versioned_truth_for_post_update_recall`: post_update_recall 真值含新旧值。
 - `test_reviewer_reasoning_replay_prefers_compiled_spec_over_payload_fallback`: reasoning 优先 compiled spec，包含 supporting evidence 文本且不暴露 evidence ID。
@@ -442,12 +459,15 @@ answer spec 编译 / answer bank 解析 / replay 真值优先级。
 - `test_inserts_missing_test_stage`: LLM 漏生成的测试 stage 被补插。
 - `test_contract_satisfied_for_multiple_assignments`: 多 assignment（setup+recall）前缀都出现。
 - `test_non_test_stages_untouched`: general/tool 等非测试 stage 不受影响。
+- `test_sync_stage_test_refs_backfills_answer_spec_id`: 编译后 binding 上的 answer_spec_id 会回填到 Stage.test_refs。
+- `test_stage_ref_matching_respects_role_and_primary_flag`: StageTestRef 匹配 binding 时必须同时尊重 role/is_primary，避免同 test_id 下误配。
 
 ### test_nontest_stage_render.py
 > 步骤 3：非测试 stage 由规则模板生成，screenwriter 完全去 LLM。
 - `test_rule_generate_stages_has_opening_and_closing_with_destination`: 产出开场（含 destination）+ 收尾（含 parking），纯英文。
 - `test_rule_generate_stages_includes_general_and_tool_topics`: general/tool stage 含对应 topic 名。
 - `test_rule_generate_stages_respects_topic_counts`: stage 数 = 开场 + general×N + tool×N + 收尾。
+- `test_ip_location_phrase_does_not_imply_general_web_lookup`: ip_location 工具短语必须指向 IP 地址定位，不得泛化成网页搜索。
 - `test_procedural_implicit_recall_is_scenario_opening`: procedural implicit recall 作为 scenario 开场触发，不被打散到中段。
 - `test_screenwriter_agent_constructs_without_llm`: ScreenwriterAgent 可无参构造，不依赖/不连 LLM。
 

@@ -31,7 +31,7 @@ class ChatRequest(BaseModel):
     )
     user_city: Optional[str] = Field(None, description="用户所在城市")
     scenario_description: Optional[str] = Field(None, description="当前驾驶场景描述")
-    recent_conversation: Optional[str] = Field(None, description="最近 2 轮对话历史（格式化文本）")
+    recent_conversation: Optional[str] = Field(None, description="当前 session 全量对话历史（格式化文本）")
 
 
 class ResetRequest(BaseModel):
@@ -146,7 +146,7 @@ def sync_runtime_context(
 
         if current_location:
             from miletalk.environment.state.navigation_state import (
-                is_navigation_initialized,
+                reset_navigation_state,
                 set_stage_locations,
             )
             from miletalk.core.models import Location
@@ -155,8 +155,8 @@ def sync_runtime_context(
             name = current_location.get("name", current_location_label)
             if coords and len(coords) >= 2:
                 loc = Location(type="origin", name=name, coordinates=tuple(coords[:2]))
-                if not is_navigation_initialized():
-                    set_stage_locations([loc])
+                reset_navigation_state()
+                set_stage_locations([loc])
 
         from miletalk.core.navigationtools import NavigationTools
 

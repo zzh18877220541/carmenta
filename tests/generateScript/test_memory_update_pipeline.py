@@ -10,6 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from miletalk.assistants import AssistantType
+from miletalk.assistants.interface import AssistantResponse
 from miletalk.core.models import (
     Stage,
     Location,
@@ -44,6 +45,41 @@ class DummyAssistant:
 
     def cleanup(self):
         return None
+
+
+class LifecycleRecordingAssistant(DummyAssistant):
+    assistant_type = "generic_api:test"
+
+    def __init__(self):
+        self.started = []
+        self.ended = []
+
+    def start_session(self, session_id=None, current_time=None):
+        self.started.append((session_id, current_time))
+        return True
+
+    def end_session(self, current_time=None):
+        self.ended.append(current_time)
+        return True
+
+
+class ResetFailingAssistant(DummyAssistant):
+    assistant_type = "generic_api:reset-fail"
+
+    def reset_user_data(self, target="all"):
+        return False
+
+
+class MetadataAssistant(DummyAssistant):
+    def respond(self, user_input, context, callbacks=None, formatter=None):
+        return AssistantResponse(
+            text="ok",
+            metadata={"memory_backend": "rag", "retrieval_status": "empty_index"},
+        )
+
+
+class OracleMarkerAssistant(DummyAssistant):
+    assistant_type = "oracle"
 
 
 def _sourced_text(text: str, session_id: int, turn_id: int = 1):
@@ -88,6 +124,86 @@ def _preference_topic(topic_id: str) -> PreferenceTopic:
         name="咖啡偏好",
         description="建立咖啡偏好",
     )
+
+
+def test_pipeline_injects_current_case_truth_for_oracle_only(tmp_path):
+    from miletalk.evaluation.cases.answer_specs import PreferenceAnswerSpec
+
+    spec = PreferenceAnswerSpec(
+        answer_spec_id="tc_pref_recall:preference:recall",
+        test_id="tc_pref_recall",
+        topic_id="pref_setup_coffee",
+        lifecycle_stage="recall",
+        canonical_value="I always want an oat milk latte before the school run.",
+    )
+    sched = StandardSchedule(
+        scenario=Scenario(id="scene_commute_morning", name="Morning Commute", interval=30),
+        start_time=datetime(2025, 1, 2, 8, 0, 0),
+        end_time=datetime(2025, 1, 2, 8, 30, 0),
+    )
+    set_schedule_test_bindings(
+        sched.id,
+        [
+            SessionTestBinding(
+                test_id="tc_pref_recall",
+                role=TestSessionRole.TRIGGER,
+                is_primary=True,
+                topic_id="pref_setup_coffee",
+                payload_kind="preference",
+                lifecycle_stage="recall",
+                answer_spec_id="tc_pref_recall:preference:recall",
+            )
+        ],
+    )
+    script = Script(
+        schedule=sched,
+        topics=[_preference_topic("pref_setup_coffee")],
+        stages=[Stage(description="preference_recall: recommend the coffee stop")],
+    )
+    session = Session(id=1, started_at=datetime(2025, 1, 2, 8, 0, 0))
+    user_profile = UserProfile(
+        name="Alex Carter",
+        gender="male",
+        city="costermere",
+        home_address="home",
+        work_address="office",
+    )
+
+    oracle_pipeline = EvaluationPipeline(
+        assistant=OracleMarkerAssistant(),
+        enable_console=False,
+    )
+    oracle_pipeline._compiled_answer_specs = [spec]
+    oracle_context = oracle_pipeline._build_assistant_context(
+        script=script,
+        session=session,
+        memories=[],
+        recalled_memories=[],
+        user_profile=user_profile,
+        current_stage="preference_recall: recommend the coffee stop",
+        stage_index=0,
+    )
+
+    assert oracle_context.metadata["oracle_mode"] == "current_case_truth"
+    assert "oat milk latte" in oracle_context.metadata["oracle_ground_truth"]
+    assert oracle_context.metadata["oracle_answer_spec_ids"] == ["tc_pref_recall:preference:recall"]
+
+    normal_pipeline = EvaluationPipeline(
+        assistant=DummyAssistant(),
+        enable_console=False,
+    )
+    normal_pipeline._compiled_answer_specs = [spec]
+    normal_context = normal_pipeline._build_assistant_context(
+        script=script,
+        session=session,
+        memories=[],
+        recalled_memories=[],
+        user_profile=user_profile,
+        current_stage="preference_recall: recommend the coffee stop",
+        stage_index=0,
+    )
+
+    assert "oracle_ground_truth" not in normal_context.metadata
 
 
 def test_pipeline_applies_recall_lifecycle_from_topic_ids(monkeypatch, tmp_path):
@@ -1048,7 +1164,131 @@ def test_pipeline_writes_partial_artifacts_when_session_generation_fails(tmp_pat
     assert manifest["scoring_written"] is True
     assert error_report["error"]["type"] == "RuntimeError"
     assert scoring_report["total_cases"] == 0
-    assert case_scores == []
+
+
+def test_pipeline_calls_external_assistant_session_lifecycle_with_simulated_time(tmp_path, monkeypatch):
+    profile = UserProfile(
+        name="Test User",
+        gender="male",
+        city="Bramleigh",
+        home_address="1 Home Road",
+    )
+    script = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(id="scene_one", name="Scene One", interval=30),
+            start_time=datetime(2025, 1, 1, 8, 0, 0),
+            end_time=datetime(2025, 1, 1, 8, 30, 0),
+        ),
+        stages=[Stage(description="stage one")],
+    )
+    workload_path = tmp_path / "workload.json"
+    WorkloadBundle.from_pipeline(
+        user_profile=profile,
+        scripts_by_session={1: script},
+        config={"number_of_groups": 1, "session_count": 1},
+    ).save(workload_path)
+
+    assistant = LifecycleRecordingAssistant()
+    pipeline = EvaluationPipeline(
+        assistant=assistant,
+        enable_console=False,
+    )
+
+    def _fake_generate_session(*, script, session_id, total_sessions, user_profile, enable_navigation_recording=True):
+        return Session(
+            id=session_id,
+            started_at=script.schedule.start_time,
+            script=script,
+            turns=[],
+        )
+
+    def _fake_post_session_processing(
+        *,
+        session,
+        session_id,
+        conversation,
+        user_profile,
+        review_results,
+        review_reasoning_max_length,
+        on_session_complete,
+    ):
+        return user_profile
+
+    monkeypatch.setattr(pipeline, "generate_session", _fake_generate_session)
+    monkeypatch.setattr(pipeline, "_post_session_processing", _fake_post_session_processing)
+
+    pipeline.run(str(workload_path))
+
+    assert assistant.started == [("1", datetime(2025, 1, 1, 8, 0, 0))]
+    assert assistant.ended == [datetime(2025, 1, 1, 8, 30, 0)]
+
+
+def test_pipeline_fails_fast_when_external_assistant_reset_fails(tmp_path):
+    profile = UserProfile(
+        name="Test User",
+        gender="male",
+        city="Bramleigh",
+        home_address="1 Home Road",
+    )
+    script = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(id="scene_one", name="Scene One", interval=30),
+            start_time=datetime(2025, 1, 1, 8, 0, 0),
+        ),
+        stages=[Stage(description="stage one")],
+    )
+    workload_path = tmp_path / "workload.json"
+    WorkloadBundle.from_pipeline(
+        user_profile=profile,
+        scripts_by_session={1: script},
+        config={"number_of_groups": 1, "session_count": 1},
+    ).save(workload_path)
+
+    pipeline = EvaluationPipeline(
+        assistant=ResetFailingAssistant(),
+        enable_console=False,
+    )
+
+    with pytest.raises(RuntimeError, match="Failed to reset assistant state"):
+        pipeline.run(str(workload_path))
+
+
+def test_assistant_response_metadata_is_preserved_on_turn():
+    script = Script(
+        schedule=StandardSchedule(
+            scenario=Scenario(id="scene_one", name="Scene One", interval=30),
+            start_time=datetime(2025, 1, 1, 8, 0, 0),
+        ),
+        stages=[Stage(description="stage one")],
+    )
+    profile = UserProfile(
+        name="Test User",
+        gender="male",
+        city="Bramleigh",
+        home_address="1 Home Road",
+    )
+    pipeline = EvaluationPipeline(
+        assistant=MetadataAssistant(),
+        enable_console=False,
+    )
+    ctx = pipeline._init_session_context(script, 1, 1, profile, True)
+    user_turn = Turn(id=1, speaker="user", text="hello")
+
+    assistant_turn, _ = pipeline._generate_assistant_turn(
+        ctx,
+        current_stage="stage one",
+        stage_index=0,
+        memories=[],
+        user_turn=user_turn,
+        recaller_callbacks=None,
+        assistant_callbacks=None,
+        _current_stage_str="stage one",
+    )
+
+    assert assistant_turn.metadata == {
+        "memory_backend": "rag",
+        "retrieval_status": "empty_index",
+    }
 
 
 def test_pipeline_registers_runtime_test_cases_from_session_bindings():

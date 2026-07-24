@@ -352,8 +352,6 @@ class ConsoleOutputFormatter(OutputFormatter):
         flags = []
         if turn.query:
             flags.append("🔍 查询")
-        if turn.answer:
-            flags.append("💬 回答")
         if turn.end:
             flags.append("✓ 结束")
         if turn.error:
@@ -701,7 +699,7 @@ class ConsoleOutputFormatter(OutputFormatter):
             from datetime import datetime
             timestamp = datetime.now().strftime("%H:%M:%S")
             session_info = f" (Session {session_id})" if session_id else ""
-            print(self._colorize(f"📋 [{timestamp}] 审核{session_info}: 本 session 没有需要评审的回复 (answer=True)", "detail"))
+            print(self._colorize(f"📋 [{timestamp}] 审核{session_info}: 本 session 没有需要评审的助手回复", "detail"))
     
     def review_count(self, count: int, session_id: int = None):
         """输出待审核数量（线程安全）"""
@@ -852,4 +850,3 @@ class ConsoleOutputFormatter(OutputFormatter):
     def finalize(self):
         """完成所有输出 - 控制台不需要额外操作"""
         pass
-

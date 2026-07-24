@@ -53,17 +53,32 @@ LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
 # ============================================================
 
 _mem0_client = None
+_mem0_init_error: Optional[str] = None
 _llm_client = None
 
 
 def get_mem0_client():
     """延迟初始化 mem0 客户端"""
-    global _mem0_client
+    global _mem0_client, _mem0_init_error
     if _mem0_client is None and MEM0_API_KEY:
-        from mem0 import MemoryClient
-        _mem0_client = MemoryClient(api_key=MEM0_API_KEY)
-        logger.info("Mem0 客户端初始化成功")
+        try:
+            from mem0 import MemoryClient
+            _mem0_client = MemoryClient(api_key=MEM0_API_KEY)
+            _mem0_init_error = None
+            logger.info("Mem0 客户端初始化成功")
+        except Exception as exc:
+            _mem0_init_error = f"{type(exc).__name__}: {exc}"
+            logger.error(f"Mem0 客户端初始化失败: {_mem0_init_error}")
     return _mem0_client
+
+
+def get_mem0_status() -> Dict[str, Any]:
+    client = get_mem0_client() if MEM0_API_KEY else None
+    return {
+        "enabled": bool(MEM0_API_KEY),
+        "available": client is not None,
+        "error": _mem0_init_error,
+    }
 
 
 def get_llm_client():
@@ -90,22 +105,50 @@ app = FastAPI(
 _sessions: Dict[str, Dict] = {}
 
 
+def _build_llm_messages(
+    *,
+    system_prompt: str,
+    user_message: str,
+    recent_conversation: Optional[str] = None,
+) -> List[Dict[str, str]]:
+    messages = [{"role": "system", "content": system_prompt}]
+    if recent_conversation:
+        messages.append({
+            "role": "user",
+            "content": f"<turns>\n{recent_conversation}\n</turns>",
+        })
+    messages.append({"role": "user", "content": user_message})
+    return messages
+
+
 def _health():
     """健康检查端点"""
-    return {"status": "ok", "version": "1.0.0"}
+    mem0_status = get_mem0_status()
+    return {
+        "status": "ok",
+        "version": "1.0.0",
+        "memory_enabled": mem0_status["enabled"],
+        "memory_available": mem0_status["available"],
+        "memory_error": mem0_status["error"],
+        "llm_configured": bool(LLM_API_KEY),
+    }
 
 
 def _reset(request: ResetRequest):
     """重置用户数据"""
     mem0 = get_mem0_client()
+    errors = []
     
     if request.target in ["all", "memory"]:
-        if mem0:
+        if not mem0:
+            errors.append(_mem0_init_error or "mem0 client not initialized")
+        else:
             try:
                 mem0.delete_all(user_id=request.user_id)
                 logger.info(f"已重置用户 {request.user_id} 的记忆")
             except Exception as e:
                 logger.warning(f"重置记忆失败: {e}")
+                errors.append(str(e))
     
     if request.target in ["all", "conversation"]:
         # 清理会话状态
@@ -113,7 +156,11 @@ def _reset(request: ResetRequest):
         for k in keys_to_delete:
             del _sessions[k]
     
-    return {"success": True, "message": f"User {request.user_id} data has been reset"}
+    return {
+        "success": not errors,
+        "message": f"User {request.user_id} data has been reset" if not errors else "Reset incomplete",
+        "errors": errors,
+    }
 
 
 @app.post("/chat")
@@ -140,6 +187,8 @@ async def chat(request: ChatRequest):
     
     # 1. 检索相关记忆
     memories = []
+    memory_status = "disabled" if not mem0 else "ok"
+    memory_errors = []
     if mem0:
         try:
             result = mem0.search(request.message, filters={"user_id": request.user_id}, limit=5)
@@ -147,6 +196,8 @@ async def chat(request: ChatRequest):
             logger.info(f"检索到 {len(memories)} 条记忆")
         except Exception as e:
             logger.warning(f"记忆检索失败: {e}")
+            memory_status = "search_failed"
+            memory_errors.append(str(e))
     
     # 2. 构建系统提示
     memory_text = "\n".join([f"- {m.get('memory', '')}" for m in memories]) if memories else _t("no_memory")
@@ -159,10 +210,11 @@ async def chat(request: ChatRequest):
     system_prompt = system_prompt.replace("{memory_text}", memory_text)
 
     # 3. LLM 调用 + Function Calling
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": request.message}
-    ]
+    messages = _build_llm_messages(
+        system_prompt=system_prompt,
+        user_message=request.message,
+        recent_conversation=request.recent_conversation,
+    )
     
     tool_calls_log = []
     max_iterations = 5
@@ -247,11 +299,19 @@ async def chat(request: ChatRequest):
             )
         except Exception as e:
             logger.warning(f"保存记忆失败: {e}")
+            memory_status = "add_failed" if memory_status == "ok" else memory_status
+            memory_errors.append(str(e))
     
     return {
         "success": True,
         "response": final_response,
         "tool_calls": tool_calls_log if tool_calls_log else None,
+        "metadata": {
+            "memory_backend": "mem0",
+            "memory_status": memory_status,
+            "memory_count": len(memories),
+            "memory_errors": memory_errors,
+        },
     }
 
 
@@ -286,6 +346,13 @@ def _capabilities():
         features={
             "time_injection": True,
             "session_management": True,
+            "memory": {
+                "backend": "mem0",
+                "enabled": bool(MEM0_API_KEY),
+                "available": get_mem0_status()["available"],
+                "error": get_mem0_status()["error"],
+                "operations_visible": False,
+            },
         },
         memory_operations_enabled=False,
     )

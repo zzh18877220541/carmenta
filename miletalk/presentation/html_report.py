@@ -290,8 +290,6 @@ def _render_badges(turn: Dict) -> str:
     badges = []
     if turn.get("query"):
         badges.append('<span class="badge badge-query">&#x1f50d; 查询</span>')
-    if turn.get("answer"):
-        badges.append('<span class="badge badge-answer">&#x1f4ac; 回答</span>')
     if turn.get("end"):
         badges.append('<span class="badge badge-end">&#x2714; 结束</span>')
     if turn.get("error"):
@@ -556,15 +554,10 @@ def _render_single_review(r: Dict) -> str:
         sug_items = "".join(f"<li>{_escape(s)}</li>" for s in suggestions)
         suggestions_html = f'<div class="review-suggestions"><strong>&#x1f4a1; 建议：</strong><ul>{sug_items}</ul></div>'
 
-    # answer_flag 标记
-    answer_flag = r.get("answer_flag")
-    flag_badge = '<span class="badge badge-answer">&#x1f4ac; 回答</span>' if answer_flag else ""
-
     return f"""
             <div class="review-item">
                 <div class="review-item-header">
                     <span class="review-turn-id">Turn {turn_id}</span>
-                    {flag_badge}
                     {"<span class='review-score " + score_class + "'>" + cls_label + "</span>" if cls_label else ""}
                 </div>
                 <div class="review-qa">
@@ -873,11 +866,6 @@ body {{
     background: #e3f2fd;
     color: #1565c0;
     border: 1px solid #90caf9;
-}}
-.badge-answer {{
-    background: #e8f5e9;
-    color: #2e7d32;
-    border: 1px solid #a5d6a7;
 }}
 .badge-end {{
     background: #f3e5f5;

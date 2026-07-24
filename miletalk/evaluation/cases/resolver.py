@@ -391,6 +391,60 @@ def get_primary_test_bindings(script: "Script") -> List[Any]:
     ]
 
 
+def stage_ref_matches_binding(ref: Any, binding: Any) -> bool:
+    if ref is None or binding is None:
+        return False
+    if getattr(ref, "test_id", None) != getattr(binding, "test_id", None):
+        return False
+
+    ref_role = getattr(getattr(ref, "role", None), "value", getattr(ref, "role", None))
+    binding_role = getattr(getattr(binding, "role", None), "value", getattr(binding, "role", None))
+    if ref_role and binding_role and ref_role != binding_role:
+        return False
+
+    ref_primary = getattr(ref, "is_primary", None)
+    binding_primary = getattr(binding, "is_primary", None)
+    if ref_primary is not None and binding_primary is not None and bool(ref_primary) != bool(binding_primary):
+        return False
+
+    ref_spec = getattr(ref, "answer_spec_id", None)
+    binding_spec = getattr(binding, "answer_spec_id", None)
+    if ref_spec and binding_spec and ref_spec != binding_spec:
+        return False
+
+    for attr in ("topic_id", "payload_kind", "lifecycle_stage", "trigger_mode"):
+        ref_val = getattr(ref, attr, None)
+        binding_val = getattr(binding, attr, None)
+        if ref_val and binding_val and ref_val != binding_val:
+            return False
+    return True
+
+
+def find_binding_for_stage_ref(script: "Script", ref: Any) -> Optional[Any]:
+    for binding in get_test_bindings(script):
+        if stage_ref_matches_binding(ref, binding):
+            return binding
+    return None
+
+
+def sync_stage_test_refs_for_script(script: "Script", bindings: Optional[List[Any]] = None) -> None:
+    """把 binding 编译后得到的 answer_spec_id 回填到 Stage.test_refs。"""
+    if script is None:
+        return
+    binding_list = bindings if bindings is not None else get_test_bindings(script)
+    for stage in getattr(script, "stages", []) or []:
+        for ref in getattr(stage, "test_refs", []) or []:
+            if getattr(ref, "answer_spec_id", None):
+                continue
+            binding = next(
+                (candidate for candidate in binding_list if stage_ref_matches_binding(ref, candidate)),
+                None,
+            )
+            spec_id = getattr(binding, "answer_spec_id", None) if binding is not None else None
+            if spec_id:
+                ref.answer_spec_id = spec_id
+
+
 # ============================================================
 # 触发阶段检测
 # ============================================================

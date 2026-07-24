@@ -21,6 +21,26 @@
 
 ---
 
+## 2026-07
+
+### 2026-07-07 15:50 Mem0 与 Carmenta 上下文差异
+- 正文：`agent_log/discovery/2026-07-07-1550-mem0-carmenta-context-diff.md`
+- 任务：用户认为 `search web` 场景在当前工具集中没有对应能力，要求输出 mem0 与 Carmenta 的上下文差异以便决策
+- 目的：明确两类助手实际收到什么上下文、工具能力如何暴露、哪些错误能归因于上下文差异，哪些应归因于测试场景或被测助手行为
+- 成果：确认当前工具集没有 `search_web/news/sports` 类工具；相关场景应标记为工具幻觉/不可用能力测试或从普通测试集中移除。mem0 相比 Carmenta 缺少结构化 turns、记忆召回诊断、sandbox/tool boundary 解释，这会放大误用工具，但无法弥补工具集缺 web 能力的根因
+
+### 2026-07-07 15:09 Carmenta oracle 状态调研
+- 正文：`agent_log/discovery/2026-07-07-1509-carmenta-oracle-status.md`
+- 任务：用户询问当前 Carmenta 是否是 oracle，即是否把所有正确答案喂给它回答
+- 目的：区分 Carmenta 的助手上下文、user-sim 的 canonical truth 注入、trigger feedback 和 AnswerStore/reviewer truth 路径，避免 baseline 解读错误
+- 成果：确认 Carmenta 不是直接 oracle；它不会收到 `answer_specs` / `ground_truth_summary`，只看到对话历史和自身 memory store 召回结果。冻结 truth 会注入 user-simulator，使用户在 setup/update 阶段说出 canonical 答案，并在 trigger 后反馈，因此属于从用户话语和反馈中学习的白盒记忆助手，不是全答案 prompt oracle
+
+### 2026-07-07 14:52 Experiment wrap-up gap audit
+- 正文：`agent_log/discovery/2026-07-07-1452-experiment-wrapup-gap-audit.md`
+- 任务：用户想对当前项目做一次小收束，暂定使用 mem0、full-context、RAG 得到一个结果，并询问目前还差什么；用户强调主要担心 bug，而不是能否跑起来
+- 目的：判断当前仓库离一组可信 baseline 结果还差哪些验证、修复或重跑，重点识别会污染结论的 bug 风险
+- 成果：确认 baseline 类型注册存在，但本地没有 mem0/RAG/fullcontext 的当前可评分 run；旧 carmenta short-test 产物缺 overall 覆盖且 workload format 2.0 不能被当前 rescore 读取；最短收束路径是重新生成当前格式 workload，先跑 carmenta sanity，再按 fullcontext、RAG、mem0 顺序跑完整 replay 并检查 reset、health、case coverage 与 review/scoring 完整性
+
 ## 2026-06
 
 ### 2026-06-30 21:57 Codex stream 断连根因排查

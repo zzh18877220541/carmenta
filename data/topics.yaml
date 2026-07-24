@@ -1,23 +1,23 @@
 topics:
   - id: sports
     name: Sports
-    description: Chatting about matches, teams, star players and result predictions, good for passing time on the road
+    description: Chatting about favorite activities, teams, training habits and memorable games, good for passing time on the road
 
   - id: esports
     name: Esports
-    description: Talking about pro teams, tournaments and player gossip across the competitive gaming scene
+    description: Talking about favorite games, teams, tournament memories and gaming habits
 
   - id: games
     name: Video Games
-    description: Console, PC and mobile game topics, playthrough impressions and discussion of new releases
+    description: Console, PC and mobile game topics, playthrough impressions and favorite genres
 
   - id: music
     name: Music
-    description: News from the music world, concert experiences and in-car playlist talk
+    description: Favorite artists, concert experiences and in-car playlist talk
 
   - id: movies
     name: Movies
-    description: Reviews of new releases, classic rewatches, genre discussion and post-viewing thoughts
+    description: Favorite films, classic rewatches, genre discussion and post-viewing thoughts
 
   - id: tv_series
     name: TV Series
@@ -25,19 +25,19 @@ topics:
 
   - id: anime
     name: Anime
-    description: News on new seasons, revisiting classics, character and worldbuilding discussion
+    description: Favorite series, revisiting classics, character and worldbuilding discussion
 
   - id: books
     name: Books
     description: Fiction and nonfiction reading talk, reading lists and favorite quotes
 
   - id: tech_news
-    name: Tech News
-    description: Product launches, industry trends and casual chat about the gadget scene
+    name: Technology
+    description: Personal takes on gadgets, software habits, industry concepts and design ideas
 
   - id: ai_robotics
     name: AI and Robotics
-    description: News and takes on large models, autonomous driving and robotics
+    description: Conceptual chat about large models, autonomous driving and robotics
 
   - id: gadgets
     name: Devices and Hardware
@@ -45,7 +45,7 @@ topics:
 
   - id: cars_ev
     name: Cars and Electrification
-    description: Chatting about new cars, charging experiences, ownership tips and modding stories
+    description: Chatting about car ownership, charging experiences, driving tips and modding stories
 
   - id: travel
     name: Travel
@@ -69,11 +69,11 @@ topics:
 
   - id: finance_investing
     name: Personal Finance and Investing
-    description: Casual talk about funds and stocks, risk awareness and asset allocation
+    description: Casual talk about budgeting, saving habits, risk awareness and asset allocation
 
   - id: local_events
     name: Local Events
-    description: City exhibitions, music festivals, sporting events and community activities
+    description: Past or planned city outings, exhibitions, festivals and community activities
 
   - id: weather
     name: Weather
@@ -109,7 +109,7 @@ topics:
 
   - id: jokes_fun
     name: Jokes and Trivia
-    description: Corny jokes, news oddities and lighthearted banter
+    description: Corny jokes, harmless trivia and lighthearted banter
 
   - id: life_hacks
     name: Life Hacks
@@ -125,7 +125,7 @@ topics:
 
   - id: science_space
     name: Science and Space
-    description: Fun science, space exploration and astronomy news
+    description: Fun science, space exploration and astronomy concepts
 
   - id: home_improvement
     name: Home and Organization

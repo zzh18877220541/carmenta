@@ -116,8 +116,6 @@ def describe_conversation(conversation: "Conversation") -> None:
             flags = []
             if turn.query:
                 flags.append("查询")
-            if turn.answer:
-                flags.append("回答")
             if turn.end:
                 flags.append("结束")
             if turn.error:

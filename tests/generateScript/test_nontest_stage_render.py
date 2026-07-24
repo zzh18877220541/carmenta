@@ -100,6 +100,15 @@ def test_tool_intent_phrase_covers_known_tools():
         assert _is_ascii(phrase)
 
 
+def test_ip_location_phrase_does_not_imply_general_web_lookup():
+    phrase = _tool_intent_phrase("ip_location").lower()
+
+    assert "ip address" in phrase
+    assert "look something up" not in phrase
+    assert "web" not in phrase
+    assert "search" not in phrase
+
+
 def test_test_descriptions_are_interspersed_not_all_at_end():
     # 给若干 general/tool + test，test 不应总在末尾（收尾之前）
     tests = ["preference_setup: You tell Mibi about your preference regarding 'X'."]
